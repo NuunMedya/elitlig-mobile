@@ -20,10 +20,12 @@
  */
 
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import {
   Avatar,
   Chip,
+  CollapsibleTop,
+  useInCollapsibleScreen,
   ChipGroup,
   EmptyState,
   RatingPill,
@@ -70,6 +72,7 @@ type LineFilter = PosLine | "ALL";
 const AVATAR = 56;
 
 export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLabel, onOpenPlayer }: SquadTabProps) {
+  const collapsible = useInCollapsibleScreen();
   const [filter, setFilter] = useState<LineFilter>("ALL");
 
   const counts = useMemo(() => {
@@ -120,19 +123,22 @@ export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLa
 
   if (loading) {
     return (
-      <ScrollView {...scrollProps} contentContainerStyle={[styles.content, styles.skeleton]}>
+      <Animated.ScrollView {...scrollProps} contentContainerStyle={[styles.content, styles.skeleton]}>
+        <CollapsibleTop contentStyle={[styles.content, styles.skeleton]} />
         {[0, 1, 2].map((row) => (
           <View key={row} style={styles.pair}>
             <Skeleton height={196} radius="xl" style={styles.cell} />
             <Skeleton height={196} radius="xl" style={styles.cell} />
           </View>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
     );
   }
 
-  const header =
-    squad.length > 0 ? (
+  const header = (
+    <>
+      <CollapsibleTop contentStyle={styles.content} />
+      {squad.length > 0 ? (
       <View style={styles.header}>
         <ChipGroup>
           <Chip label="Tümü" selected={filter === "ALL"} onPress={() => setFilter("ALL")} count={squad.length} />
@@ -152,16 +158,19 @@ export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLa
           </Text>
         ) : null}
       </View>
-    ) : null;
+      ) : null}
+    </>
+  );
 
   return (
-    <SectionList
+    <Animated.SectionList
       {...scrollProps}
       sections={sections}
       keyExtractor={pairKey}
       renderItem={renderItem}
       renderSectionHeader={renderSectionHeader}
-      stickySectionHeadersEnabled
+      // Kayan başlıkta yapışkan bölüm başlığı sabit satırın ARKASINA yapışırdı.
+      stickySectionHeadersEnabled={!collapsible}
       refreshControl={refreshControl}
       contentContainerStyle={styles.content}
       ListHeaderComponent={header}

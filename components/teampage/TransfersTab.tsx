@@ -20,8 +20,8 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { EmptyState, ErrorState, IconTile, Reveal, SectionHeader, SkeletonListRow, Touchable } from "@/components/ui";
+import { Animated, StyleSheet, Text, View } from "react-native";
+import { CollapsibleTop, EmptyState, ErrorState, IconTile, Reveal, SectionHeader, SkeletonListRow, Touchable } from "@/components/ui";
 import { formatDateShort, timeAgo } from "@/lib/format";
 import type { NewsItem } from "@/lib/types";
 import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
@@ -45,12 +45,13 @@ export function TransfersTab({
   onOpenNews,
 }: TransfersTabProps) {
   return (
-    <ScrollView
+    <Animated.ScrollView
       {...scrollProps}
       refreshControl={refreshControl}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <CollapsibleTop contentStyle={styles.content} />
       <SectionHeader title="Transfer hareketleri" meta={items.length ? `${items.length} kayıt` : undefined} />
 
       {loading ? (
@@ -81,7 +82,7 @@ export function TransfersTab({
           ))}
         </View>
       )}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

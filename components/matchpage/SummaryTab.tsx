@@ -22,7 +22,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import {
-  FlatList,
+  Animated,
   StyleSheet,
   Text,
   View,
@@ -33,6 +33,7 @@ import { MatchPhotoSlider } from "@/components/MatchPhotoSlider";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   Aurora,
+  CollapsibleTop,
   EmptyState,
   FormChips,
   GlowRim,
@@ -335,7 +336,7 @@ export function SummaryTab({
 
   return (
     <>
-    <FlatList
+    <Animated.FlatList
       {...scrollProps}
       data={scheduled ? EMPTY_ITEMS : items}
       keyExtractor={timelineKey}
@@ -344,7 +345,12 @@ export function SummaryTab({
       contentContainerStyle={styles.listContent}
       initialNumToRender={14}
       windowSize={9}
-      ListHeaderComponent={header}
+      ListHeaderComponent={
+        <>
+          <CollapsibleTop contentStyle={styles.listContent} />
+          {header}
+        </>
+      }
       ListEmptyComponent={
         scheduled ? null : (
           <PaperCard>

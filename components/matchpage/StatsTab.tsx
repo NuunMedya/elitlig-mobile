@@ -28,6 +28,8 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-na
 
 import {
   Avatar,
+  CollapsibleBody,
+  CollapsibleTop,
   EmptyState,
   GradientBar,
   IconTile,
@@ -102,11 +104,13 @@ export function StatsTab({
   /* Oynanmamış maçın istatistiği olamaz; boş kart yerine ne zaman geleceğini söyle. */
   if (state === "scheduled") {
     return (
-      <EmptyState
-        icon="stats-chart-outline"
-        title="Maç henüz oynanmadı"
-        body="Maç başladığında goller, kurtarışlar ve kartlar burada iki takım karşılaştırmalı görünür."
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="stats-chart-outline"
+          title="Maç henüz oynanmadı"
+          body="Maç başladığında goller, kurtarışlar ve kartlar burada iki takım karşılaştırmalı görünür."
+        />
+      </CollapsibleBody>
     );
   }
 
@@ -130,6 +134,7 @@ export function StatsTab({
 
   return (
     <Animated.ScrollView {...scrollProps} refreshControl={refreshControl} contentContainerStyle={styles.content}>
+      <CollapsibleTop contentStyle={styles.content} />
       {/* — Kahraman: gol payı halkası + takım cetveli — */}
       <Reveal scaleFrom={0.98}>
         <PaperCard>

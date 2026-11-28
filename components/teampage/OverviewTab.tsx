@@ -25,9 +25,10 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import {
   Card,
+  CollapsibleTop,
   EmptyState,
   GradientBar,
   PlayerRow,
@@ -174,12 +175,13 @@ export function OverviewTab({
   const hasLeaders = Boolean(leaders && (leaders.goals || leaders.assists || leaders.matches));
 
   return (
-    <ScrollView
+    <Animated.ScrollView
       {...scrollProps}
       refreshControl={refreshControl}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <CollapsibleTop contentStyle={styles.content} />
       {/* 1–2 — Maçlar. Hiç maçı olmayan takımda iki ayrı boş durum (sıradaki
           maç yok + form yok) üst üste ekranın yarısını yiyordu; tek cümle yeter. */}
       {!matchesLoading && !nextMatch && recent.length === 0 ? (
@@ -430,7 +432,7 @@ export function OverviewTab({
           compact
         />
       )}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

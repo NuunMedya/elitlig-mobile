@@ -209,6 +209,16 @@ export type { BottomSheetProps } from "./BottomSheet";
 export { ScreenHeader, useHeaderScroll } from "./ScreenHeader";
 export type { ScreenHeaderProps, ScreenHeaderAction } from "./ScreenHeader";
 
+export {
+  CollapsibleBody,
+  CollapsibleScreen,
+  CollapsibleTop,
+  useCollapsibleHeader,
+  useCollapsibleRefreshOffset,
+  useInCollapsibleScreen,
+} from "./CollapsibleScreen";
+export type { CollapsibleHeader, CollapsibleScreenProps } from "./CollapsibleScreen";
+
 export { FAB, useFabAutoHide } from "./FAB";
 export type { FABProps } from "./FAB";
 

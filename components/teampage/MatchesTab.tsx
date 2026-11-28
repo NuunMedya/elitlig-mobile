@@ -28,9 +28,11 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import {
   Card,
+  CollapsibleTop,
+  useInCollapsibleScreen,
   Chip,
   ChipGroup,
   EmptyState,
@@ -98,6 +100,7 @@ export function MatchesTab({
   onOpenMatch,
   onAddCalendar,
 }: MatchesTabProps) {
+  const collapsible = useInCollapsibleScreen();
   const fixtures = mode === "fixtures";
   const [league, setLeague] = useState<string>(ALL);
 
@@ -182,15 +185,18 @@ export function MatchesTab({
 
   if (loading) {
     return (
-      <ScrollView {...scrollProps} contentContainerStyle={styles.content}>
+      <Animated.ScrollView {...scrollProps} contentContainerStyle={styles.content}>
+        <CollapsibleTop contentStyle={styles.content} />
         <SkeletonMatchRow count={6} />
-      </ScrollView>
+      </Animated.ScrollView>
     );
   }
 
   const winRate = records && records.total.played ? records.total.wins / records.total.played : 0;
 
   const header = (
+    <>
+    <CollapsibleTop contentStyle={styles.content} />
     <View style={styles.header}>
       {leagues.length > 1 ? (
         <ChipGroup style={styles.chips}>
@@ -254,16 +260,18 @@ export function MatchesTab({
         </Card>
       ) : null}
     </View>
+    </>
   );
 
   return (
-    <SectionList
+    <Animated.SectionList
       {...scrollProps}
       sections={sections}
       keyExtractor={matchKey}
       renderItem={renderItem}
       renderSectionHeader={renderSectionHeader}
-      stickySectionHeadersEnabled
+      // Kayan başlıkta yapışkan bölüm başlığı sabit satırın ARKASINA yapışırdı.
+      stickySectionHeadersEnabled={!collapsible}
       refreshControl={refreshControl}
       contentContainerStyle={styles.content}
       ListHeaderComponent={header}
