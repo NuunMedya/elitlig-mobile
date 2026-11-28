@@ -16,11 +16,13 @@
 
 import { useRouter } from "expo-router";
 import React, { memo, useCallback } from "react";
-import { FlatList, StyleSheet, Text, View, type RefreshControlProps } from "react-native";
+import { Animated, StyleSheet, Text, View, type RefreshControlProps } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
 import {
   Aurora,
+  CollapsibleBody,
+  CollapsibleTop,
   EmptyState,
   FormChips,
   Odometer,
@@ -100,15 +102,18 @@ export function HeadToHeadTab({
 
   if (loading && meetings.length === 0) {
     return (
-      <View style={styles.loading}>
-        <SkeletonCard lines={3} />
-        <SkeletonListRow count={5} />
-      </View>
+      <CollapsibleBody>
+        <View style={styles.loading}>
+          <SkeletonCard lines={3} />
+          <SkeletonListRow count={5} />
+        </View>
+      </CollapsibleBody>
     );
   }
 
   const header = (
     <View>
+      <CollapsibleTop contentStyle={styles.content} />
       {/* — Kahraman: mürekkep sahne, iki arma, karşılaşma sayısı — */}
       <Reveal scaleFrom={0.98}>
         <View style={styles.hero}>
@@ -160,7 +165,7 @@ export function HeadToHeadTab({
   );
 
   return (
-    <FlatList
+    <Animated.FlatList
       {...scrollProps}
       data={meetings}
       keyExtractor={matchKey}

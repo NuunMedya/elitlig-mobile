@@ -63,10 +63,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Badge,
+  CollapsibleBody,
+  CollapsibleScreen,
+  CollapsibleTop,
   EmptyState,
   ErrorState,
   GradientBar,
@@ -81,7 +84,8 @@ import {
   Tabs,
   TeamLogo,
   Touchable,
-  useHeaderScroll,
+  useCollapsibleHeader,
+  useCollapsibleRefreshOffset,
   useRefresh,
   type FormResult,
   type TabItem,
@@ -568,7 +572,8 @@ export default function PlayerDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const scope = useScope();
-  const { scrollY, scrollProps } = useHeaderScroll();
+  const collapse = useCollapsibleHeader();
+  const { scrollProps, reset: resetScroll } = collapse;
 
   const playerId = Number(params.id);
   const validId = Number.isFinite(playerId) && playerId > 0;
@@ -580,16 +585,16 @@ export default function PlayerDetailScreen() {
   const routeTab = resolveTab(firstParam(params.tab));
   useEffect(() => {
     setTab(routeTab);
-    scrollY.setValue(0);
-  }, [routeTab, scrollY]);
+    resetScroll();
+  }, [routeTab, resetScroll]);
 
   const changeTab = useCallback(
     (next: PlayerTab) => {
       setTab(next);
-      scrollY.setValue(0); // Yeni içeriğin tepesindeyiz; başlık yeniden açılsın.
+      resetScroll(); // Yeni içeriğin tepesindeyiz; başlık yeniden açılsın.
       router.setParams({ tab: next });
     },
-    [router, scrollY],
+    [router, resetScroll],
   );
 
   const playerQuery = useQuery({
@@ -858,18 +863,17 @@ export default function PlayerDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      {/* Alt başlık YOK: mevki ve kulüp kimliğin içinde yazıyor. Başlık adı da
-          açık hâlde çizilmez (kimlik taşıyor); kaydırıp daraltınca satıra
-          gelir — bkz. ScreenHeader. */}
-      <ScreenHeader
-        title={playerName}
-        back
-        actions={actions}
-        scrollY={scrollY}
-        hero={hero}
-        tabs={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
-      />
+    /* Alt başlık YOK: mevki ve kulüp kimliğin içinde yazıyor. Kimlik içerikle
+       birlikte kayar; geçince ad sabit satırda belirir, sekmeler yapışır —
+       bkz. CollapsibleScreen. */
+    <CollapsibleScreen
+      collapse={collapse}
+      style={styles.screen}
+      title={playerName}
+      actions={actions}
+      hero={hero}
+      strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
+    >
 
       {tab === "genel" ? (
         <GeneralTab
@@ -926,13 +930,13 @@ export default function PlayerDetailScreen() {
         losses={num(player.losses)}
         city={team?.city ?? null}
       />
-    </SafeAreaView>
+    </CollapsibleScreen>
   );
 }
 
 /** Her segmentin listesine geçen ortak kaydırma bağlantısı. */
 interface ScrollChrome {
-  onScroll: (event: Parameters<ReturnType<typeof useHeaderScroll>["scrollProps"]["onScroll"]>[0]) => void;
+  onScroll: (event: Parameters<ReturnType<typeof useCollapsibleHeader>["scrollProps"]["onScroll"]>[0]) => void;
   scrollEventThrottle: number;
 }
 
@@ -997,7 +1001,8 @@ function GeneralTab({
 }: GeneralTabProps) {
   const router = useRouter();
   const scope = useScope();
-  const refresh = useRefresh(refetchPlayer, { refreshing: isRefetching });
+  const refreshOffset = useCollapsibleRefreshOffset();
+  const refresh = useRefresh(refetchPlayer, { progressViewOffset: refreshOffset, refreshing: isRefetching });
 
   /* Kapsam içi sıralama listesi — lig içi sıralar ve başarı rozetleri buradan
      türetilir (kimlikteki asist hücresi de aynı sorguyu kabukta paylaşır). */
@@ -1160,7 +1165,8 @@ function GeneralTab({
 
   return (
     <>
-    <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+    <Animated.ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+      <CollapsibleTop contentStyle={styles.content} />
       {/* ————— Form: son maçlar sütun sütun ————— */}
       {profileQuery.isLoading ? (
         <SkeletonCard lines={3} />
@@ -1298,7 +1304,7 @@ function GeneralTab({
           </View>
         </>
       ) : null}
-    </ScrollView>
+    </Animated.ScrollView>
     <GoalClipPlayer visible={openClipId != null} initialId={openClipId} clips={goalClips.all} onClose={closeClip} />
     </>
   );
@@ -1398,7 +1404,8 @@ function StatsTab({
     retry: false,
   });
 
-  const refresh = useRefresh(seasonQuery.refetch, { refreshing: seasonQuery.isRefetching });
+  const refreshOffset = useCollapsibleRefreshOffset();
+  const refresh = useRefresh(seasonQuery.refetch, { progressViewOffset: refreshOffset, refreshing: seasonQuery.isRefetching });
 
   const played = useMemo(() => playedAppearances(profileQuery.data?.appearances), [profileQuery.data]);
 
@@ -1525,19 +1532,26 @@ function StatsTab({
 
   if (seasonQuery.isLoading) {
     return (
-      <View style={styles.loadingBody}>
-        <SkeletonCard lines={2} />
-        <SkeletonTable count={5} columns={6} />
-      </View>
+      <CollapsibleBody>
+        <View style={styles.loadingBody}>
+          <SkeletonCard lines={2} />
+          <SkeletonTable count={5} columns={6} />
+        </View>
+      </CollapsibleBody>
     );
   }
 
   if (seasonQuery.isError) {
-    return <ErrorState error={seasonQuery.error} onRetry={seasonQuery.refetch} />;
+    return (
+      <CollapsibleBody>
+        <ErrorState error={seasonQuery.error} onRetry={seasonQuery.refetch} />
+      </CollapsibleBody>
+    );
   }
 
   return (
-    <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+    <Animated.ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+      <CollapsibleTop contentStyle={styles.content} />
       <StatTiles tiles={tiles} />
 
       <SectionHeader style={styles.flushHeader} title="Sezon sezon" meta={`${seasons.length} sezon`} />
@@ -1593,7 +1607,7 @@ function StatsTab({
       {detailQuery.isError && seasons.length > 0 ? (
         <ErrorState error={detailQuery.error} onRetry={detailQuery.refetch} variant="banner" />
       ) : null}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 
@@ -1662,7 +1676,8 @@ function MatchesTab({ playerId, scrollProps }: { playerId: number; scrollProps: 
     retry: false,
   });
 
-  const refresh = useRefresh(profileQuery.refetch, { refreshing: profileQuery.isRefetching });
+  const refreshOffset = useCollapsibleRefreshOffset();
+  const refresh = useRefresh(profileQuery.refetch, { progressViewOffset: refreshOffset, refreshing: profileQuery.isRefetching });
 
   const rows = useMemo(() => playedAppearances(profileQuery.data?.appearances), [profileQuery.data]);
   const items = useMemo(() => groupByMonth(rows), [rows]);
@@ -1748,37 +1763,43 @@ function MatchesTab({ playerId, scrollProps }: { playerId: number; scrollProps: 
 
   if (profileQuery.isLoading) {
     return (
-      <View style={styles.loadingBody}>
-        <SkeletonCard lines={1} />
-        <SkeletonListRow count={8} />
-      </View>
+      <CollapsibleBody>
+        <View style={styles.loadingBody}>
+          <SkeletonCard lines={1} />
+          <SkeletonListRow count={8} />
+        </View>
+      </CollapsibleBody>
     );
   }
 
   if (profileQuery.isError) {
     return (
-      <EmptyState
-        icon="football-outline"
-        title="Maç kaydı alınamadı"
-        body="Bu oyuncunun maç kayıtlarına şu an ulaşılamıyor."
-        action={{ label: "Tekrar dene", onPress: () => profileQuery.refetch(), haptic: "light" }}
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="football-outline"
+          title="Maç kaydı alınamadı"
+          body="Bu oyuncunun maç kayıtlarına şu an ulaşılamıyor."
+          action={{ label: "Tekrar dene", onPress: () => profileQuery.refetch(), haptic: "light" }}
+        />
+      </CollapsibleBody>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <EmptyState
-        icon="football-outline"
-        title="Henüz maç yok"
-        body="Oyuncu yayınlanmış bir maçta forma giydiğinde listesi burada oluşur."
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="football-outline"
+          title="Henüz maç yok"
+          body="Oyuncu yayınlanmış bir maçta forma giydiğinde listesi burada oluşur."
+        />
+      </CollapsibleBody>
     );
   }
 
   return (
     <>
-      <FlatList
+      <Animated.FlatList
         {...scrollProps}
         data={items}
         renderItem={renderItem}
@@ -1790,8 +1811,11 @@ function MatchesTab({ playerId, scrollProps }: { playerId: number; scrollProps: 
         windowSize={9}
         extraData={clipsByMatch}
         ListHeaderComponent={
-          <View style={styles.matchesSummary} onLayout={(event) => setHeadHeight(event.nativeEvent.layout.height)}>
-            <StatTiles tiles={summary} />
+          <View onLayout={(event) => setHeadHeight(event.nativeEvent.layout.height)}>
+            <CollapsibleTop contentStyle={styles.listContent} />
+            <View style={styles.matchesSummary}>
+              <StatTiles tiles={summary} />
+            </View>
           </View>
         }
       />
@@ -1834,7 +1858,8 @@ function CareerTab({
     retry: false,
   });
 
-  const refresh = useRefresh(profileQuery.refetch, { refreshing: profileQuery.isRefetching });
+  const refreshOffset = useCollapsibleRefreshOffset();
+  const refresh = useRefresh(profileQuery.refetch, { progressViewOffset: refreshOffset, refreshing: profileQuery.isRefetching });
 
   const appearances = useMemo(() => playedAppearances(profileQuery.data?.appearances), [profileQuery.data]);
 
@@ -1917,32 +1942,37 @@ function CareerTab({
 
   if (profileQuery.isLoading) {
     return (
-      <View style={styles.loadingBody}>
-        <SkeletonCard lines={1} />
-        <SkeletonListRow count={5} />
-      </View>
+      <CollapsibleBody>
+        <View style={styles.loadingBody}>
+          <SkeletonCard lines={1} />
+          <SkeletonListRow count={5} />
+        </View>
+      </CollapsibleBody>
     );
   }
 
   if (profileQuery.isError || (teams.length === 0 && appearances.length === 0)) {
     return (
-      <EmptyState
-        icon="time-outline"
-        title="Kariyer kaydı yok"
-        body="Oyuncunun yayınlanmış maçı olduğunda takım geçmişi burada oluşur."
-        action={
-          profileQuery.isError
-            ? { label: "Tekrar dene", onPress: () => profileQuery.refetch(), haptic: "light" }
-            : undefined
-        }
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="time-outline"
+          title="Kariyer kaydı yok"
+          body="Oyuncunun yayınlanmış maçı olduğunda takım geçmişi burada oluşur."
+          action={
+            profileQuery.isError
+              ? { label: "Tekrar dene", onPress: () => profileQuery.refetch(), haptic: "light" }
+              : undefined
+          }
+        />
+      </CollapsibleBody>
     );
   }
 
   const shownDiscipline = discipline.slice(0, 20);
 
   return (
-    <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+    <Animated.ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+      <CollapsibleTop contentStyle={styles.content} />
       <StatTiles tiles={summary} />
 
       {/* ————— Takım geçmişi ————— */}
@@ -2031,7 +2061,7 @@ function CareerTab({
           ))}
         </View>
       )}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

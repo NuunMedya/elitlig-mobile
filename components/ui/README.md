@@ -39,6 +39,7 @@ Tokenlar AYRI kapıdan: `import { colors, space, type, radius, layout, elevate, 
 | `ToastProvider` / `useToast` | Kısa geri bildirim. Sağlayıcı `app/_layout.tsx`'te, SafeAreaProvider içinde |
 | `BottomSheet` | Seçim/eylem menüsü, filtre paneli. İçine FlatList koyacaksan `scrollable={false}` |
 | `useHeaderScroll` | `ScreenHeader`ın daralma bağlantısı — kendi `Animated.event`ini yazma. `hero` veren ekranda ZORUNLU: kimlik ancak bununla kapanır |
+| `CollapsibleScreen` · `useCollapsibleHeader` | Kimlikli detay sayfalarının (maç, takım, oyuncu) kabuğu: kimlik içerikle BİRLİKTE kayar, geri/eylem satırı ve sekme şeridi yapışık kalır. Sekme listesi `Animated.*` olmalı (yerel sürücülü `onScroll`), ilk çocuğu `<CollapsibleTop contentStyle={…} />`; kaydırmayan hâller `<CollapsibleBody>` ile sarılır. Yapışkan bölüm başlığı kullanma (sabit satırın arkasına yapışır) — `useInCollapsibleScreen()` ile kapat |
 | `FAB` / `useFabAutoHide` | Ekran başına TEK birincil eylem |
 | `TabBarIcon` | Sekme çubuğu ikonu; `badge="live"\|"dot"\|sayı`, `indicator` |
 

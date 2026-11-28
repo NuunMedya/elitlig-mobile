@@ -39,6 +39,8 @@ import {
 import {
   Avatar,
   BottomSheet,
+  CollapsibleBody,
+  CollapsibleTop,
   Button,
   EmptyState,
   ErrorState,
@@ -163,6 +165,7 @@ export function LineupTab({
           // oyuncu olabilir ve React aynı anahtarı iki kez görürse birini çizmez.
           key: `${prefix}-${playerKey(row, index)}`,
           name: playerNameOf(row),
+          photo: row.playerImg,
           number: row.number,
           position: row.position,
           goals: contrib?.goals ?? 0,
@@ -182,23 +185,31 @@ export function LineupTab({
 
   if (loading) {
     return (
-      <View style={styles.loading}>
-        <SkeletonListRow count={8} avatar />
-      </View>
+      <CollapsibleBody>
+        <View style={styles.loading}>
+          <SkeletonListRow count={8} avatar />
+        </View>
+      </CollapsibleBody>
     );
   }
 
   if (error && !kadro) {
-    return <ErrorState error={error} onRetry={onRetry} />;
+    return (
+      <CollapsibleBody>
+        <ErrorState error={error} onRetry={onRetry} />
+      </CollapsibleBody>
+    );
   }
 
   if (!(kadro?.home?.length || kadro?.away?.length)) {
     return (
-      <EmptyState
-        icon="people-outline"
-        title="Kadrolar açıklanmadı"
-        body="Takımlar kadrolarını girdiğinde saha dizilişi ve yedekler burada görünür."
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="people-outline"
+          title="Kadrolar açıklanmadı"
+          body="Takımlar kadrolarını girdiğinde saha dizilişi ve yedekler burada görünür."
+        />
+      </CollapsibleBody>
     );
   }
 
@@ -208,6 +219,7 @@ export function LineupTab({
   return (
     <>
       <Animated.ScrollView {...scrollProps} refreshControl={refreshControl} contentContainerStyle={styles.content}>
+        <CollapsibleTop contentStyle={styles.content} />
         {anyStarters ? (
           <View style={styles.pitchBlock}>
             <TeamStrip

@@ -14,10 +14,11 @@
  * NEDEN KENDİ ATMOSFERİ (Arena §3, README "Maç detayı — sahne"): takım ve
  * oyuncu sayfaları kimliği grafit başlık bloğunun İÇİNDE taşır. Maç detayı
  * bir kimlik değil bir ANDIR; skor tablosu sahnenin üstünde duran bir nesne
- * olarak çizilir, sahne arkasında ışık gibi kâğıda yıkanır. Başlık
- * `transparent` kiptedir; kaydırınca tablo kapanır, başlık satırı grafitle
- * opaklaşır ve "ÖZM 13–9 VUR" kısaltmasını taşır; sekmeler kâğıtta yapışık
- * kalır.
+ * olarak çizilir, sahne arkasında ışık gibi kâğıda yıkanır. Kabuk
+ * `CollapsibleScreen` (şeffaf kip): skor tablosu sekme içeriğiyle BİRLİKTE
+ * kayar; geri/paylaş satırı yerinde kalır, kaydırınca grafitle opaklaşır ve
+ * "ÖZM 13–9 VUR" kısaltmasını taşır; sekmeler tablo geçince satırın altına
+ * yapışır.
  *
  * SABİT SEKMELER: Özet · Kadro · İstatistik · H2H · Puan — maçın durumuna ve
  * veriye göre gizlenmez, adı/sırası değişmez; verisi olmayan sekme kendi
@@ -76,14 +77,14 @@ import {
   type MatchTab,
 } from "@/components/matchpage/shared";
 import {
+  CollapsibleScreen,
   EmptyState,
   ErrorState,
-  HeaderToneContext,
   ScreenHeader,
   Skeleton,
   Tabs,
   refreshControlProps,
-  useHeaderScroll,
+  useCollapsibleHeader,
   useRefresh,
   type ScreenHeaderAction,
   type TabItem,
@@ -126,7 +127,8 @@ export default function MatchDetailScreen() {
   const teams = useTeamLogos();
   const { isFavoriteMatch } = useFavorite();
   const flow = useFollowFlow();
-  const { scrollY, scrollProps } = useHeaderScroll();
+  const collapse = useCollapsibleHeader();
+  const { scrollProps, reset: resetScroll } = collapse;
 
   const matchId = Number(firstParam(params.id));
   const validId = Number.isFinite(matchId) && matchId > 0;
@@ -137,8 +139,8 @@ export default function MatchDetailScreen() {
 
   useEffect(() => {
     setTab(routeTab);
-    scrollY.setValue(0);
-  }, [routeTab, scrollY]);
+    resetScroll();
+  }, [routeTab, resetScroll]);
 
   /* ---- Sorgular ---- */
   const matchQuery = useQuery({
@@ -234,10 +236,10 @@ export default function MatchDetailScreen() {
   const changeTab = useCallback(
     (next: MatchTab) => {
       setTab(next);
-      scrollY.setValue(0); // Yeni listenin tepesindeyiz; başlık yeniden açılsın.
+      resetScroll(); // Yeni listenin tepesindeyiz; başlık yeniden açılsın.
       router.setParams({ tab: next });
     },
-    [router, scrollY],
+    [router, resetScroll],
   );
 
   /* ---- Takım maçları: Özet (form, aralarındaki maçlar, fotoğraflar) ve H2H ---- */
@@ -407,7 +409,12 @@ export default function MatchDetailScreen() {
     );
   }
 
-  const refreshControl = <RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} />;
+  const refreshControl = (
+    <RefreshControl
+      {...refreshControlProps(refresh.refreshing, refresh.onRefresh)}
+      progressViewOffset={collapse.refreshOffset}
+    />
+  );
 
   /* Daralan başlıktaki kısaltma: "ÖZM 13–9 VUR" / "MİX – MEN". */
   const compactTitle =
@@ -416,47 +423,46 @@ export default function MatchDetailScreen() {
       : `${teamCode(match.first_team_name)} ${homeScore ?? 0}–${awayScore ?? 0} ${teamCode(match.second_team_name)}`;
 
   return (
-    <View style={styles.screen}>
-      <MatchStage photo={mediaUrl(match.match_picture)}>
-        <ScreenHeader
-          title={compactTitle}
-          back
-          transparent
-          onDark
-          surface={colors.matchTint}
-          scrollY={scrollY}
-          actions={actions}
-          hero={
-            <View style={styles.hero}>
-              <Scoreboard
-                match={match}
-                state={state}
-                snapshot={snapshot}
-                homeScore={homeScore}
-                awayScore={awayScore}
-                homeLogo={homeLogo}
-                awayLogo={awayLogo}
-                homeTeamId={homeTeamId}
-                awayTeamId={awayTeamId}
-                scorers={scorers}
-                timeline={timeline}
-                following={favorite}
-                onToggleFollow={toggleFollow}
-                onOpenNotifications={openNotifications}
-                onAddToCalendar={addToCalendar}
-                onShare={live ? shareText : () => setShareOpen(true)}
-              />
-            </View>
-          }
-          bottom={
-            /* Sekmeler KÂĞITTA: başlık şeffaf kipte "ink" tonu yayıyor; şerit
-               onun dışında, kâğıdın üstünde durduğu için tonu burada düzeltilir. */
-            <HeaderToneContext.Provider value="paper">
-              <Tabs items={tabItems} value={activeTab} onChange={changeTab} sticky surface={colors.matchCanvas} />
-            </HeaderToneContext.Provider>
-          }
-        />
-      </MatchStage>
+    <CollapsibleScreen
+      collapse={collapse}
+      style={styles.screen}
+      title={compactTitle}
+      variant="transparent"
+      surface={colors.matchTint}
+      backdrop={<MatchAtmosphere photo={mediaUrl(match.match_picture)} />}
+      actions={actions}
+      hero={
+        <View style={styles.hero}>
+          <Scoreboard
+            match={match}
+            state={state}
+            snapshot={snapshot}
+            homeScore={homeScore}
+            awayScore={awayScore}
+            homeLogo={homeLogo}
+            awayLogo={awayLogo}
+            homeTeamId={homeTeamId}
+            awayTeamId={awayTeamId}
+            scorers={scorers}
+            timeline={timeline}
+            following={favorite}
+            onToggleFollow={toggleFollow}
+            onOpenNotifications={openNotifications}
+            onAddToCalendar={addToCalendar}
+            onShare={live ? shareText : () => setShareOpen(true)}
+          />
+        </View>
+      }
+      /* Sekmeler KÂĞITTA: şerit atmosferin dışında, kâğıdın üstünde durur;
+         kimlik geçince sabit satırın altına yapışır. */
+      stripTone="paper"
+      stripSurface={colors.matchCanvas}
+      strip={
+        <View style={styles.strip}>
+          <Tabs items={tabItems} value={activeTab} onChange={changeTab} sticky surface={colors.matchCanvas} />
+        </View>
+      }
+    >
 
       {activeTab === "ozet" || activeTab === "canli" ? (
         <SummaryTab
@@ -553,7 +559,7 @@ export default function MatchDetailScreen() {
           stats={statRows}
         />
       ) : null}
-    </View>
+    </CollapsibleScreen>
   );
 }
 
@@ -673,6 +679,10 @@ const styles = StyleSheet.create({
   hero: {
     paddingTop: space.xs,
     paddingBottom: space.lg,
+  },
+  /* Eski başlıktaki süzgeç bandının 4px nefesi. */
+  strip: {
+    paddingTop: space.xs,
   },
   loading: {
     paddingTop: space.lg,

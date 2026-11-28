@@ -21,12 +21,13 @@
  */
 
 import { LinearGradient } from "expo-linear-gradient";
-import React, { memo, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { memo, useEffect, useMemo, useState } from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 
 import { EventIcon, Touchable, withAlpha, type EventIconKind } from "@/components/ui";
 import { positionLine } from "@/lib/api/team";
+import { mediaUrl } from "@/lib/format";
 import {
   colors,
   dark as darkPalette,
@@ -48,6 +49,12 @@ export interface MatchPitchPlayer {
   name: string;
   number?: number | string | null;
   position?: string | null;
+  /**
+   * Oyuncu fotoğrafı (kadro satırının `playerImg`'i). Varsa disk forma
+   * yerine fotoğrafı taşır, forma numarası sağ alt köşede rozete iner —
+   * aşağıdaki kadro listesiyle aynı yüz sahada da görünür.
+   */
+  photo?: string | null;
   /** Gol sayısı — rozette "×2" olarak. */
   goals?: number;
   /** Gol dışındaki olaylar: kart, değişiklik. */
@@ -173,6 +180,10 @@ const Token = memo(function Token({
   const kit = side === "home" ? colors.gradientBrand : colors.tileTones.cyan;
   const goals = player.goals ?? 0;
   const others = (player.events ?? []).filter((kind) => kind !== "goal");
+  /* Fotoğraf yüklenemezse (silinmiş dosya, kırık adres) forma diskine dönülür. */
+  const [photoFailed, setPhotoFailed] = useState(false);
+  useEffect(() => setPhotoFailed(false), [player.photo]);
+  const photo = photoFailed ? null : mediaUrl(player.photo);
   const speech = [
     player.name,
     shirt ? `forma ${shirt}` : null,
@@ -196,10 +207,34 @@ const Token = memo(function Token({
       <View style={[styles.ring, { borderColor: ring }, glowStyle(ring, 1)]}>
         <View style={styles.disc}>
           <LinearGradient colors={kit} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.discFill]} />
-          <Text style={[styles.number, shirt ? null : styles.initials]} {...textScale.badge}>
-            {shirt ?? initialsOf(player.name)}
-          </Text>
+          {photo ? (
+            <Image
+              source={{ uri: photo }}
+              style={styles.photo}
+              resizeMode="cover"
+              // Profil fotoğrafları kamera çıktısıdır; Android'de "resize"
+              // olmadan sahadaki her disk tam boyutta çözülür (bkz. Avatar).
+              resizeMethod="resize"
+              onError={() => setPhotoFailed(true)}
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <Text style={[styles.number, shirt ? null : styles.initials]} {...textScale.badge}>
+              {shirt ?? initialsOf(player.name)}
+            </Text>
+          )}
         </View>
+
+        {/* Fotoğraf diski kapladığında forma numarası köşe rozetine iner;
+            rozet takım renginde, iki kadro sahada yine ayırt edilir. */}
+        {photo && shirt ? (
+          <View style={[styles.corner, styles.cornerBR, styles.shirtBadge]}>
+            <LinearGradient colors={kit} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.shirtFill]} />
+            <Text style={styles.shirtText} {...textScale.badge}>
+              {shirt}
+            </Text>
+          </View>
+        ) : null}
 
         {goals > 0 ? (
           <View style={[styles.corner, styles.cornerTR, styles.goalBadge]}>
@@ -330,6 +365,21 @@ const styles = StyleSheet.create({
   cornerTR: { top: -5, right: -8 },
   cornerTL: { top: -5, left: -10 },
   cornerBL: { bottom: -4, left: -6 },
+  cornerBR: { bottom: -4, right: -8 },
+  photo: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: (DISC - 2) / 2,
+  },
+  shirtBadge: {
+    overflow: "hidden",
+  },
+  shirtFill: {
+    borderRadius: radius.pill,
+  },
+  shirtText: {
+    ...type.nano,
+    color: colors.onDark,
+  },
   goalBadge: {
     flexDirection: "row",
     gap: 1,
