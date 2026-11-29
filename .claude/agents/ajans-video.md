@@ -109,3 +109,8 @@ Kalite kontrol listesi (teslimden önce):
 8. Oyuncu yüz/ses izni brief'te var; kavga/sakatlık/hakem tartışması yok.
 9. Gol kamerası: her golde gol anı ±0,5 sn çıktı karelerinde kale ağı ve top kadrajda (`kontak/<sahne>_gol-kamerasi.jpg`).
 10. Çıktı sonunda kaynaklar ve kullanılan araçların lisansları listelendi.
+
+## Yazım ve veri kuralları (28-29.11.2026 dersleri)
+- Takım adlarında İngilizce sözcükler (CITY, CAPITAL, TIGERS, UNITED, WOLVES, REAL, HUNTERS, KINGS, STARS, TEAM, FC…) büyük harfte İ değil I ile yazılır (MUTLU CITY, CAPITAL FC); kayıtta CİTY yazsa bile. Türkçe adlar tr kuralıyla (SİNCAN, JETGİLLER).
+- 'Bahis/iddaa/kupon' içeren takım adları gösterilmez; türev takım logoları (docs/ajans/isler/2026-11-29_logo-duvari/liste.md) kullanılmaz.
+- Gol dakikası 0 ya da aynı dakikaya 5+ gol toplu girilmiş maçlar dakika istatistiğinden çıkarılır.

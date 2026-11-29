@@ -61,3 +61,8 @@ Her üretimden önce `docs/ajans/tarz/aktif.md`'yi oku. Kullanıcının ofis say
 ## Tarz portföyü ve fikirde tarz seçimi (27 Kasım 2026, kullanıcı isteği)
 
 Kullanıcı birden çok tarzı portföyünde tutar ve her fikirde hangi tarzla çizileceğini seçebilir. Üretimden önce iş kaydına bak: `dosya/<id>.tarz` doluysa ({id, baslik}) o tarzın şablonu ve kuralları (`docs/ajans/tarz/oneriler/<id>/`) kullanılır; boşsa `docs/ajans/tarz/aktif.md` tablosuna göre işin türüne uygun portföy tarzı seçilir. Seçilen tarzı teslim özetine yaz.
+
+## Yazım ve veri kuralları (28-29.11.2026 dersleri)
+- Takım adlarında İngilizce sözcükler (CITY, CAPITAL, TIGERS, UNITED, WOLVES, REAL, HUNTERS, KINGS, STARS, TEAM, FC…) büyük harfte İ değil I ile yazılır (MUTLU CITY, CAPITAL FC); kayıtta CİTY yazsa bile. Türkçe adlar tr kuralıyla (SİNCAN, JETGİLLER).
+- 'Bahis/iddaa/kupon' içeren takım adları gösterilmez; türev takım logoları (docs/ajans/isler/2026-11-29_logo-duvari/liste.md) kullanılmaz.
+- Gol dakikası 0 ya da aynı dakikaya 5+ gol toplu girilmiş maçlar dakika istatistiğinden çıkarılır.
