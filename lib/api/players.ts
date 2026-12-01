@@ -10,7 +10,7 @@ import type { ApiPlayer, PlayerListResponse, PlayerRankRow, PlayerSort, Scope } 
  * yayınlanmış maçlar sayılır.
  */
 export const getPlayerRankings = (
-  scope: Partial<Pick<Scope, "cityId" | "leagueId" | "seasonId">> & { startDate?: string },
+  scope: Partial<Pick<Scope, "cityId" | "leagueId" | "seasonId">> & { startDate?: string; groupId?: number | null },
   sort: PlayerSort = "topScorers"
 ) =>
   get<PlayerListResponse>("/api/oyuncu-listesi", {
@@ -18,6 +18,10 @@ export const getPlayerRankings = (
     leagueId: scope.leagueId,
     seasonId: scope.seasonId,
     startDate: scope.startDate,
+    /* Grup: sezon "Her grup ayrı" ayarındaysa grubun puan tablosuyla aynı
+       maçlardan, yalnız gruba eklenen takımların oyuncuları sayılır. "Sezon
+       geneli" ayarında sunucu grubu yok sayar. */
+    groupId: scope.groupId ?? undefined,
     sort,
   });
 

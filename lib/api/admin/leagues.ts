@@ -596,6 +596,8 @@ export interface SeasonOverview {
     season_id: number | null;
     show_overall_standings: boolean;
     group_display_mode: string;
+    /** "sezon" · "grup" */
+    player_stats_scope?: string;
     standings_type?: string;
   } | null;
   groups: SeasonGroup[];
@@ -608,7 +610,7 @@ export const getSeasonOverview = (seasonId: number) =>
 
 export const updateSeasonGroupSettings = (
   seasonId: number,
-  body: { showOverallStandings?: boolean; groupDisplayMode?: string }
+  body: { showOverallStandings?: boolean; groupDisplayMode?: string; playerStatsScope?: "sezon" | "grup" }
 ) => patch<{ settings: SeasonOverview["settings"] }>(`${G}/season/${seasonId}/settings`, body);
 
 export const resolveSeasonGroups = (seasonId: number) => post<SeasonOverview>(`${G}/season/${seasonId}/resolve`);
