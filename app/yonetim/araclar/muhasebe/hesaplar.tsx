@@ -26,7 +26,6 @@ import { BalanceLine } from "@/components/admin/accounting/ozet/BalanceLine";
 import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
 import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
 import { Badge, EmptyState, Skeleton, SkeletonCard, Touchable, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
@@ -142,7 +141,7 @@ export default function AccountsScreen() {
         void statement.refetch();
       }}
       refreshing={query.isRefetching}
-      overlay={canCreate ? <ToolFab app="muhasebe" insetBottom={false} label="Hesap aç" onPress={() => setEditing("new")} accessibilityLabel="Yeni hesap aç" /> : null}
+      actions={canCreate ? [{ icon: "add", accessibilityLabel: "Hesap aç", onPress: () => setEditing("new") }] : undefined}
     >
       {query.isLoading ? (
         <>
@@ -189,6 +188,14 @@ export default function AccountsScreen() {
                 }}
               />
             ))}
+            {canCreate ? (
+              <Touchable feedback="card" haptic="light" onPress={() => setEditing("new")} style={[styles.addCard, { width: cardW }]} accessibilityRole="button" accessibilityLabel="Hesap aç">
+                <Ionicons name="add-circle-outline" size={32} color={APP.accent} />
+                <Text style={styles.addText} {...textScale.dense}>
+                  Hesap aç
+                </Text>
+              </Touchable>
+            ) : null}
           </ScrollView>
 
           {shown.length > 1 ? (
@@ -354,6 +361,8 @@ const styles = StyleSheet.create({
   cardName: { ...type.h3, color: colors.textPrimary },
   cardSub: { ...type.caption, color: colors.textSecondary },
   cardBalance: { ...type.scoreHero, color: colors.textPrimary },
+  addCard: { minHeight: 148, alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.xxl, borderWidth: hairline * 2, borderStyle: "dashed", borderColor: APP.accent },
+  addText: { ...type.h3, color: APP.accent },
   dots: { flexDirection: "row", justifyContent: "center", gap: space.xs },
   dot: { width: 6, height: 6, borderRadius: radius.pill, backgroundColor: colors.border },
   dotOn: { width: 18, backgroundColor: APP.accent },
