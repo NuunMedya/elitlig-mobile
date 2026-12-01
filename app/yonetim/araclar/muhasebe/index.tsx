@@ -10,9 +10,7 @@
  * Kayıt eklemek (+) düğmesindedir (alt çubuk, `useQuickAdd`); bu ekranda ayrı
  * hızlı kutu, FAB ya da "Defterler" karoları yoktur.
  *
- * GÖRÜNÜRLÜK web visibleSections ile aynı: Maç Muhasebesi alt çubukta
- * accounting.* yetkisiyle, Türkiye Geneli (5. sekme değilse) aşağıdaki
- * "Diğer defterler" satırında görünür.
+ * Raporlar (kategori, cari, düzenli ödeme, maç, Türkiye) en alttaki satırdan açılır.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -30,7 +28,6 @@ import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext
 import { Note } from "@/components/admin/accounting/parts";
 import { Delta, LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
 import { EmptyState, Reveal, SectionHeader, Skeleton, SkeletonCard, SkeletonListRow, Touchable, withAlpha } from "@/components/ui";
-import { hasAnyPermission } from "@/lib/admin/access";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
@@ -46,9 +43,7 @@ import {
   money,
   monthLabel,
   todayKey,
-  visibleSections,
 } from "@/lib/api/admin/accounting";
-import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 const APP = TOOL_APPS.muhasebe;
@@ -85,15 +80,11 @@ function periodRange(period: Period, now: Date) {
 }
 
 export default function AccountingHubScreen() {
-  const auth = useAuth();
   const router = useRouter();
   const quick = useQuickAdd();
   const now = useMemo(() => new Date(), []);
   const [period, setPeriod] = useState<Period>("this_month");
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
-  const sections = visibleSections(auth.user, (perms) => hasAnyPermission(auth.user, perms));
-  const hasMac = sections.some((s) => s.key === "mac");
-  const turkiye = sections.find((s) => s.key === "turkiye");
 
   useEffect(() => {
     AsyncStorage.getItem(PERIOD_KEY)
@@ -350,14 +341,12 @@ export default function AccountingHubScreen() {
             </View>
           ) : null}
 
-          {turkiye && hasMac ? (
-            <View style={styles.section}>
-              <SectionHeader title="Diğer defterler" inset="flush" />
-              <Lines>
-                <LineRow icon="earth-outline" tone="gold" title={turkiye.label} sub={turkiye.hint} chevron onPress={() => router.push(turkiye.route as never)} />
-              </Lines>
-            </View>
-          ) : null}
+          <View style={styles.section}>
+            <SectionHeader title="Raporlar" inset="flush" />
+            <Lines>
+              <LineRow icon="pie-chart-outline" tone="violet" title="Raporlar" sub="Kategori dağılımı, cariler, düzenli ödemeler" chevron onPress={() => router.push(`${HOME}/raporlar` as never)} />
+            </Lines>
+          </View>
         </>
       )}
     </AdminScreen>

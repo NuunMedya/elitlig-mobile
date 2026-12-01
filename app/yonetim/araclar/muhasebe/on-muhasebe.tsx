@@ -1,118 +1,120 @@
 /**
- * ÖN MUHASEBE — web Muhasebe → Ön Muhasebe (tools/Ledger.js).
+ * HAREKETLER — alt çubuğun ikinci sekmesi (web Ön Muhasebe → Hareketler + Vade takibi).
  *
- * Kişisel gelir-gider defteri; kayıtlar yalnız sahibine görünür.
- *   Üstte  : dönem seçimi (bu ay, geçen ay, çeyrek, yıl, son 12 ay, tümü,
- *            özel aralık), dönem özeti (gelir, gider, net, bekleyen alacak/
- *            borç, KDV dengesi) ve 12 aylık gelir-gider trendi.
- *   Sekmeler: Hareketler (arama + tür/durum/kategori/hesap süzgeci, toplam),
- *            Vade takibi (bekleyenler vade sırasıyla, kalan gün), Kategoriler
- *            (gelir/gider dağılımı), Cariler (kişi/firma bakiyeleri) ve
- *            Düzenli ödemeler (fatura/kira/maaş: dönemi tek dokunuşla işle).
- * Göstergeye, kategoriye ya da cariye dokunmak Hareketler'i o süzgeçle açar.
+ * Kişisel gelir-gider defteri tek akışta:
+ *   · Üstte (yapışkan): ‹ ay › gezgini ve dönem toplamları (Gelir / Gider / Net).
+ *   · Arama + süzgeç düğmesi (tür, durum, kategori, hesap sayfası); etkin süzgeçler
+ *     çubuğun altında kaldırılabilir çip olarak görünür.
+ *   · Tümü | Gelir | Gider | Bekleyen segmenti (Vade takibi "Bekleyen"e katıldı;
+ *     rozet = bekleyen sayısı).
+ *   · Gün gün gruplu liste, gün neti başlıkta. Satırı SAĞA kaydır: Ödendi / Tahsil
+ *     edildi; SOLA kaydır: Sil ("Geri al" toast'u). Uzun basma menüsü yedek olarak durur.
+ *   · Satıra dokunmak salt okunur ayrıntı sayfasını açar ("Düzenle" tam formu açar).
  *
- * TASARIM: gece sahnesinde dönemin net sonucu (dönen rakam), dokunulabilir
- * gelir/gider hapları, alacak-borç-KDV cam sayaçları; iki renkli hızlı ekle
- * karosu; degrade trend; hareketler GÜN GÜN gruplu tek kartlarda, kategori
- * karosu + Archivo tutar (gelir yeşil, gider kırmızı).
+ * Kayıt eklemek alt çubuktaki (+) düğmesindedir. Düzenli ödemeler, kategori ve
+ * cari dağılımı Raporlar'a taşındı.
  *
- * DIŞA AKTARMA: süzülmüş kayıtlar Excel uyumlu CSV olarak paylaşılır. Web'deki
- * "Rapor (yazdır)" tarayıcı yazdırmasıdır; telefonda karşılığı CSV paylaşımı.
- *
- * Dönem tercihi cihazda saklanır (web localStorage ile aynı anahtar).
+ * Rota parametreleri: ?yeni=income|expense (form açık), ?duzenle=<id> (kaydı düzenle),
+ * ?tur ?kategori ?cari ?from ?to (Raporlar'dan süzgeçli geliş).
  */
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useQuery } from "@tanstack/react-query";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
-import { ActionSheet, AdminScreen, DateField, Panel, SelectField, StatRow, confirmAction, useAdminMutation, type FormValues } from "@/components/admin";
+import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type FormValues } from "@/components/admin";
 import { LedgerEntrySheet, blankLedger, ledgerToForm } from "@/components/admin/accounting/LedgerEntrySheet";
-import { AccountStrip, BarRow, Muted, Note, TrendBars } from "@/components/admin/accounting/parts";
-import { RecurringTab } from "@/components/admin/accounting/RecurringTab";
-import { TransferSheet } from "@/components/admin/accounting/financeSheets";
+import { Note } from "@/components/admin/accounting/parts";
 import { shareCsv } from "@/components/admin/accounting/share";
-import { Button, Chip, ChipGroup, EmptyState, IconTile, Input, Reveal, SegmentedControl, SkeletonCard, Tabs, Touchable } from "@/components/ui";
+import { PeriodBar, useLedgerPeriod } from "@/components/admin/accounting/shell/period";
+import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
+import { SwipeRow } from "@/components/admin/accounting/shell/SwipeRow";
+import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
+import { BottomSheet, Button, Chip, EmptyState, Input, SkeletonListRow, Touchable, useRefresh, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
   LEDGER_METHODS,
-  LEDGER_PERIODS,
   LEDGER_STATUS_BY_TYPE,
   LEDGER_TYPE_LABELS,
-  compactMoney,
   createLedgerEntry,
-  createTransfer,
   filterLedger,
   getLedger,
   getToolContacts,
   isLedgerOverdue,
   ledgerCsv,
-  ledgerPeriodRange,
   ledgerTotals,
   listAccounts,
   money,
   removeLedgerEntry,
-  shortMonth,
   todayKey,
   updateLedgerEntry,
-  type EntryType,
   type LedgerBody,
   type LedgerEntry,
   type LedgerFilters,
-  type LedgerPeriod,
-  type LedgerSummary,
 } from "@/lib/api/admin/accounting";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
-const PERIOD_KEY = "tools:ledger:period";
-type Tab = "entries" | "pending" | "recurring" | "categories" | "parties";
+const APP = TOOL_APPS.muhasebe;
 const EMPTY_FILTERS: LedgerFilters = { type: "", status: "", category: "", query: "", account: "" };
-const EMPTY_SUMMARY: LedgerSummary = {
-  income: 0, expense: 0, net: 0, receivable: 0, payable: 0, overdue: 0, overdue_amount: 0, vat_balance: 0, vat_collected: 0, vat_paid: 0, categories: [], parties: [],
-};
 const KEY = ["admin", "ledger"] as const;
+type Seg = "all" | "income" | "expense" | "pending";
+
+const bodyOf = (e: LedgerEntry): LedgerBody => ({
+  type: e.type,
+  amount: e.amount,
+  vat_rate: e.vat_rate || 0,
+  category: e.category || "",
+  party: e.party || "",
+  description: e.description || "",
+  entry_date: e.entry_date,
+  due_date: e.due_date,
+  status: e.status,
+  method: e.method || "cash",
+  document_no: e.document_no || "",
+  note: e.note || "",
+  account_id: e.account_id,
+});
 
 export default function LedgerScreen() {
-  const [period, setPeriod] = useState<LedgerPeriod>("this_month");
-  const [custom, setCustom] = useState<{ from: string; to: string }>({ from: "", to: "" });
-  const [tab, setTab] = useState<Tab>("entries");
+  const toast = useToast();
+  const qc = useQueryClient();
+  const params = useLocalSearchParams<{ yeni?: string; duzenle?: string; tur?: string; kategori?: string; cari?: string; from?: string; to?: string }>();
+  const period = useLedgerPeriod("tools:ledger:period");
   const [filters, setFilters] = useState<LedgerFilters>(EMPTY_FILTERS);
+  const [filterSheet, setFilterSheet] = useState(false);
   const [editor, setEditor] = useState<{ initial: FormValues; id?: number; nonce: number } | null>(null);
   const [menu, setMenu] = useState<LedgerEntry | null>(null);
-  const [transfer, setTransfer] = useState(false);
-  const params = useLocalSearchParams<{ yeni?: string; duzenle?: string }>();
+  const [detail, setDetail] = useState<LedgerEntry | null>(null);
   const [wantEdit, setWantEdit] = useState<number | null>(null);
-  // Özet ekranındaki "Gider ekle / Gelir ekle" kısayolu formu açık getirir.
+  const [hint, setHint] = useState(true);
+  const { range } = period;
+
+  // Rota parametreleri: yeni kayıt formu, tek kaydı düzenle, Raporlar'dan süzgeçli geliş.
   useEffect(() => {
     if (params.yeni === "income" || params.yeni === "expense") setEditor({ initial: blankLedger(params.yeni), nonce: Date.now() });
   }, [params.yeni]);
-
   useEffect(() => {
-    AsyncStorage.getItem(PERIOD_KEY)
-      .then((v) => {
-        if (v && LEDGER_PERIODS.some((p) => p.key === v)) setPeriod(v as LedgerPeriod);
-      })
-      .catch(() => undefined);
-  }, []);
-  const choosePeriod = (key: LedgerPeriod) => {
-    setPeriod(key);
-    AsyncStorage.setItem(PERIOD_KEY, key).catch(() => undefined);
-  };
+    if (params.duzenle) setWantEdit(Number(params.duzenle));
+  }, [params.duzenle]);
+  useEffect(() => {
+    if (!params.tur && !params.kategori && !params.cari && !params.from) return;
+    setFilters({ ...EMPTY_FILTERS, type: params.tur === "income" || params.tur === "expense" ? params.tur : "", category: params.kategori || "", query: params.cari || "" });
+    if (params.from && params.to) period.setCustom({ from: params.from, to: params.to });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.tur, params.kategori, params.cari, params.from, params.to]);
 
-  const range = useMemo(() => ledgerPeriodRange(period, new Date(), custom), [period, custom]);
   const query = useQuery({ queryKey: [...KEY, range.from, range.to], queryFn: () => getLedger({ from: range.from || undefined, to: range.to || undefined }) });
   const contacts = useQuery({ queryKey: ["admin", "tools", "contacts"], queryFn: getToolContacts, staleTime: 5 * 60_000 });
   const postable = useQuery({ queryKey: ["admin", "finance", "accounts", "postable"], queryFn: () => listAccounts({ postable: true }), retry: false });
-  const allAccounts = useQuery({ queryKey: ["admin", "finance", "accounts"], queryFn: () => listAccounts(), retry: false });
   const accounts = useMemo(() => (postable.data?.items || []).filter((a) => !a.archived), [postable.data]);
   const accountName = (id: string | number) => accounts.find((a) => String(a.id) === String(id))?.name || `Hesap #${id}`;
+  const refresh = useRefresh(() => query.refetch(), { refreshing: query.isRefetching });
 
-  const items = query.data?.items || [];
-  const summary = query.data?.summary || EMPTY_SUMMARY;
+  const items = useMemo(() => query.data?.items || [], [query.data]);
   const filtered = useMemo(() => filterLedger(items, filters), [items, filters]);
   const sums = useMemo(() => ledgerTotals(filtered), [filtered]);
   const categories = useMemo(() => [...new Set(items.map((e) => e.category).filter(Boolean) as string[])], [items]);
@@ -120,12 +122,23 @@ export default function LedgerScreen() {
     () => [...new Set([...items.map((e) => e.party), ...(contacts.data?.items || []).map((c) => c.company || c.name)].filter(Boolean) as string[])],
     [items, contacts.data]
   );
-  const pending = useMemo(() => items.filter((e) => e.status === "pending").sort((a, b) => (a.due_date || "9999").localeCompare(b.due_date || "9999")), [items]);
-  const periodLabel = LEDGER_PERIODS.find((p) => p.key === period)?.label;
-  const hasFilter = Boolean(filters.type || filters.status || filters.category || filters.query || filters.account);
+  const pendingAll = useMemo(() => items.filter((e) => e.status === "pending"), [items]);
   const accountIds = [...new Set([...accounts.map((a) => String(a.id)), ...items.filter((e) => e.account_id).map((e) => String(e.account_id))])];
 
-  const invalidate = [[...KEY], ["admin", "finance"]];
+  const seg: Seg = filters.status === "pending" ? "pending" : filters.type === "income" ? "income" : filters.type === "expense" ? "expense" : "all";
+  const setSeg = (next: Seg) =>
+    setFilters((f) => ({
+      ...f,
+      type: next === "income" || next === "expense" ? next : "",
+      status: next === "pending" ? "pending" : f.status === "pending" ? "" : f.status,
+    }));
+
+  const listed = useMemo(
+    () => (seg === "pending" ? [...filtered].sort((a, b) => (a.due_date || "9999").localeCompare(b.due_date || "9999")) : filtered),
+    [filtered, seg]
+  );
+
+  const invalidate = [[...KEY], ["admin", "finance"], ["admin", "tools"]];
   const save = useAdminMutation(({ body, id }: { body: LedgerBody; id?: number | null }) => (id ? updateLedgerEntry(id, body) : createLedgerEntry(body)), {
     success: (res, v) => {
       const item = res?.item;
@@ -135,314 +148,162 @@ export default function LedgerScreen() {
     invalidate,
     silentError: true,
   });
-  const remove = useAdminMutation((e: LedgerEntry) => removeLedgerEntry(e.id), { success: "Kayıt silindi.", invalidate });
-  const markPaid = useAdminMutation((e: LedgerEntry) => updateLedgerEntry(e.id, { status: "paid", entry_date: todayKey() }), {
-    success: (_r, e) => (e.type === "income" ? "Tahsil edildi olarak işaretlendi." : "Ödendi olarak işaretlendi."),
-    invalidate,
-  });
-  const saveTransfer = useAdminMutation((v: { body: Parameters<typeof createTransfer>[0]; message: string }) => createTransfer(v.body), {
-    success: (_r, v) => v.message,
-    invalidate: [["admin", "finance"]],
-    silentError: true,
-  });
 
   const open = (initial: FormValues, id?: number) => setEditor({ initial, id, nonce: Date.now() });
 
-  // Özet'teki bir satıra dokunmak o kaydın düzenleme formunu açar (?duzenle=<id>).
-  // Kayıt seçili dönemde değilse dönem "Son 12 ay"a genişletilip bir kez daha aranır.
-  useEffect(() => {
-    if (params.duzenle) setWantEdit(Number(params.duzenle));
-  }, [params.duzenle]);
+  // Özet'teki satır ya da başka ekranlardan ?duzenle=<id>: kayıt dönemde yoksa dönem "Son 12 ay"a genişler.
   useEffect(() => {
     if (wantEdit == null || query.isLoading || query.isFetching) return;
     const entry = items.find((x) => x.id === wantEdit);
     if (entry) {
       open(ledgerToForm(entry), entry.id);
       setWantEdit(null);
-    } else if (period !== "last_12" && period !== "all") setPeriod("last_12");
+    } else if (period.kind !== "last_12" && period.kind !== "all") period.choose("last_12");
     else setWantEdit(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantEdit, items, query.isLoading, query.isFetching, period]);
-  const askRemove = async (e: LedgerEntry) => {
-    if (await confirmAction({ title: "Kayıt silinsin mi?", message: `"${e.description || LEDGER_TYPE_LABELS[e.type]}" silinecek.`, confirmLabel: "Sil", destructive: true })) {
-      remove.mutate(e);
-      setEditor(null);
+  }, [wantEdit, items, query.isLoading, query.isFetching, period.kind]);
+
+  const after = () => Promise.all(invalidate.map((key) => qc.invalidateQueries({ queryKey: key })));
+
+  /* ---- tek dokunuş eylemleri (geri al toast'uyla) ---- */
+  const markPaid = async (e: LedgerEntry) => {
+    try {
+      await updateLedgerEntry(e.id, { status: "paid", entry_date: todayKey() });
+      await after();
+      toast.show({
+        message: e.type === "income" ? "Tahsil edildi olarak işaretlendi." : "Ödendi olarak işaretlendi.",
+        tone: "success",
+        duration: 5000,
+        action: { label: "Geri al", onPress: () => void updateLedgerEntry(e.id, { status: "pending", entry_date: e.entry_date, due_date: e.due_date }).then(() => after()).catch((x) => toast.show({ message: errorText(x), tone: "danger" })) },
+      });
+    } catch (x) {
+      toast.show({ message: errorText(x), tone: "danger" });
     }
   };
-  const go = (next: Partial<LedgerFilters>) => {
-    setTab("entries");
-    setFilters({ ...EMPTY_FILTERS, ...next });
+  const removeWithUndo = async (e: LedgerEntry) => {
+    try {
+      await removeLedgerEntry(e.id);
+      await after();
+      toast.show({
+        message: `"${e.description || LEDGER_TYPE_LABELS[e.type]}" silindi.`,
+        tone: "neutral",
+        duration: 6000,
+        action: { label: "Geri al", onPress: () => void createLedgerEntry(bodyOf(e)).then(() => after()).catch((x) => toast.show({ message: errorText(x), tone: "danger" })) },
+      });
+    } catch (x) {
+      toast.show({ message: errorText(x), tone: "danger" });
+    }
   };
-  const exportCsv = () => void shareCsv(`on-muhasebe-${range.from || "tum"}-${range.to || "kayitlar"}.csv`, ledgerCsv(filtered));
-  const maxCategory = Math.max(1, ...summary.categories.map((c) => c.total));
+  const askRemove = async (e: LedgerEntry) => {
+    if (await confirmAction({ title: "Kayıt silinsin mi?", message: `"${e.description || LEDGER_TYPE_LABELS[e.type]}" silinecek.`, confirmLabel: "Sil", destructive: true })) {
+      setEditor(null);
+      void removeWithUndo(e);
+    }
+  };
+
+  const exportCsv = () => void shareCsv(`hareketler-${range.from || "tum"}-${range.to || "kayitlar"}.csv`, ledgerCsv(filtered));
+  const activeCount = [filters.status && filters.status !== "pending" ? 1 : 0, filters.category ? 1 : 0, filters.account ? 1 : 0].reduce((a, b) => a + b, 0);
+  const statusLabel = (s: LedgerFilters["status"]) => ({ "": "", paid: "Gerçekleşen", pending: "Bekleyen", overdue: "Vadesi geçen" })[s];
 
   return (
     <AdminScreen
       app="muhasebe"
       title="Hareketler"
       subtitle="Kişisel gelir-gider defteri"
-      onRefresh={query.refetch}
-      refreshing={query.isRefetching}
+      scroll={false}
       actions={filtered.length ? [{ icon: "share-outline", accessibilityLabel: "Kayıtları CSV olarak paylaş", onPress: exportCsv }] : undefined}
     >
-      {query.isLoading ? (
-        <SkeletonCard />
-      ) : query.error ? (
-        <Note tone="danger" text={errorText(query.error)} action={{ label: "Tekrar dene", onPress: () => void query.refetch() }} />
-      ) : (
-        <Reveal index={0}>
-          <ToolStage
-            icon="receipt"
-            tone="mint"
-            overline={`${summary.net >= 0 ? "Net kâr" : "Net zarar"} · ${periodLabel ?? ""}`}
-            value={money(summary.net)}
-            valueTone={summary.net < 0 ? "danger" : undefined}
-            caption={range.from ? `${formatDate(range.from)} – ${formatDate(range.to)}${summary.income ? ` · kâr marjı %${Math.round((summary.net / summary.income) * 100)}` : ""}` : "Tüm kayıtlar"}
-            chips={
-              <>
-                <Touchable feedback="chip" onPress={() => go({ type: "income" })} accessibilityRole="button" accessibilityLabel={`Gelir ${money(summary.income)}, gelirleri göster`}>
-                  <StageChip icon="arrow-down" tone="win" label={`Gelir ${money(summary.income)}`} />
-                </Touchable>
-                <Touchable feedback="chip" onPress={() => go({ type: "expense" })} accessibilityRole="button" accessibilityLabel={`Gider ${money(summary.expense)}, giderleri göster`}>
-                  <StageChip icon="arrow-up" tone="danger" label={`Gider ${money(summary.expense)}`} />
-                </Touchable>
-              </>
-            }
-            stats={[
-              { label: "Alacak", value: compactMoney(summary.receivable), tone: summary.overdue ? "danger" : summary.receivable ? "warn" : undefined, onPress: () => setTab("pending") },
-              { label: "Borç", value: compactMoney(summary.payable), tone: summary.payable ? "danger" : undefined, onPress: () => setTab("pending") },
-              { label: "KDV dengesi", value: compactMoney(summary.vat_balance) },
-            ]}
-          />
-        </Reveal>
-      )}
-
-      <ChipGroup scrollable contentPadding={0}>
-        {LEDGER_PERIODS.map((p) => (
-          <Chip key={p.key} label={p.label} size="sm" selected={period === p.key} onPress={() => choosePeriod(p.key)} />
-        ))}
-      </ChipGroup>
-      {period === "custom" ? (
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <DateField label="Başlangıç" value={custom.from || null} onChange={(v) => setCustom((c) => ({ ...c, from: v || "" }))} clearable />
-          </View>
-          <View style={styles.flex}>
-            <DateField label="Bitiş" value={custom.to || null} onChange={(v) => setCustom((c) => ({ ...c, to: v || "" }))} clearable />
+      <ScrollView stickyHeaderIndices={[0]} refreshControl={refresh.control} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {/* Yapışkan: ay gezgini + dönem toplamları */}
+        <View style={styles.sticky}>
+          <PeriodBar period={period} />
+          <View style={styles.totals} accessible accessibilityLabel={`Gelir ${money(sums.income)}, gider ${money(sums.expense)}, net ${money(sums.net)}`}>
+            <Total label="Gelir" value={money(sums.income)} color={colors.win} />
+            <View style={styles.divider} />
+            <Total label="Gider" value={money(sums.expense)} color={colors.danger} />
+            <View style={styles.divider} />
+            <Total label={sums.net >= 0 ? "Net kâr" : "Net zarar"} value={money(sums.net)} color={sums.net >= 0 ? colors.win : colors.danger} />
           </View>
         </View>
-      ) : null}
-      {summary.overdue ? (
-        <Note tone="danger" icon="alarm-outline" text={`${summary.overdue} kaydın vadesi geçti · ${money(summary.overdue_amount)}`} action={{ label: "Vade takibi", onPress: () => setTab("pending") }} />
-      ) : null}
 
-      <View style={styles.row}>
-        <Touchable feedback="card" haptic="light" onPress={() => open(blankLedger("income"))} style={[styles.quickBtn, styles.quickIncome]} accessibilityRole="button" accessibilityLabel="Gelir ekle">
-          <IconTile icon="arrow-down" tone="mint" size={32} glow={false} />
-          <Text style={styles.quickLabel} {...textScale.dense}>Gelir ekle</Text>
-        </Touchable>
-        <Touchable feedback="card" haptic="light" onPress={() => open(blankLedger("expense"))} style={[styles.quickBtn, styles.quickExpense]} accessibilityRole="button" accessibilityLabel="Gider ekle">
-          <IconTile icon="arrow-up" tone="red" size={32} glow={false} />
-          <Text style={styles.quickLabel} {...textScale.dense}>Gider ekle</Text>
-        </Touchable>
-      </View>
+        <View style={styles.body}>
+          <View style={styles.searchRow}>
+            <View style={styles.flex}>
+              <Input variant="search" leadingIcon="search" value={filters.query} onChangeText={(q) => setFilters((f) => ({ ...f, query: q }))} placeholder="Açıklama, cari, belge no…" autoCapitalize="none" />
+            </View>
+            <Touchable feedback="icon" haptic="selection" onPress={() => setFilterSheet(true)} style={[styles.filterBtn, activeCount ? styles.filterOn : null]} accessibilityRole="button" accessibilityLabel={activeCount ? `Süzgeçler, ${activeCount} etkin` : "Süzgeçler"}>
+              <Ionicons name="options-outline" size={22} color={activeCount ? APP.accent : colors.textPrimary} />
+              {activeCount ? <View style={styles.filterDot} /> : null}
+            </Touchable>
+          </View>
 
-      <Panel title="Son 12 ay · gelir / gider">
-        <TrendBars
-          rows={(query.data?.trend || []).map((m) => ({ key: m.month, label: shortMonth(m.month).split(" ")[0], title: shortMonth(m.month), income: m.income, expense: m.expense, net: m.net }))}
-          emptyText="Gerçekleşen kayıt eklendikçe grafik dolacak."
-        />
-      </Panel>
+          {activeCount ? (
+            <View style={styles.chips}>
+              {filters.status && filters.status !== "pending" ? <Chip label={statusLabel(filters.status)} size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, status: "" }))} /> : null}
+              {filters.category ? <Chip label={filters.category} size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, category: "" }))} /> : null}
+              {filters.account ? <Chip label={filters.account === "none" ? "Hesapsız" : accountName(filters.account)} size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, account: "" }))} /> : null}
+            </View>
+          ) : null}
 
-      {allAccounts.data ? <AccountStrip accounts={(allAccounts.data.items || []).filter((a) => !a.archived)} scope="personal" onTransfer={() => setTransfer(true)} /> : null}
-
-      <Tabs
-        items={[
-          { key: "entries", label: "Hareketler" },
-          { key: "pending", label: "Vade takibi", badge: pending.length || undefined },
-          { key: "recurring", label: "Düzenli ödemeler" },
-          { key: "categories", label: "Kategoriler" },
-          { key: "parties", label: "Cariler" },
-        ]}
-        value={tab}
-        onChange={setTab}
-        distribute="scroll"
-      />
-
-      {tab === "entries" ? (
-        <>
-          <Input variant="search" leadingIcon="search" value={filters.query} onChangeText={(q) => setFilters((f) => ({ ...f, query: q }))} placeholder="Açıklama, cari, belge no…" autoCapitalize="none" />
-          <SegmentedControl
+          <PillTabs
             items={[
-              { key: "", label: "Tüm türler" },
+              { key: "all", label: "Tümü" },
               { key: "income", label: "Gelir" },
               { key: "expense", label: "Gider" },
+              { key: "pending", label: "Bekleyen", badge: pendingAll.length || undefined },
             ]}
-            value={filters.type}
-            onChange={(k) => setFilters((f) => ({ ...f, type: k as LedgerFilters["type"] }))}
-            stretch
-            size="sm"
+            value={seg}
+            onChange={setSeg}
           />
-          <ChipGroup scrollable contentPadding={0}>
-            {([["", "Tüm durumlar"], ["paid", "Gerçekleşen"], ["pending", "Bekleyen"], ["overdue", "Vadesi geçen"]] as const).map(([k, l]) => (
-              <Chip key={k || "all"} label={l} size="sm" selected={filters.status === k} onPress={() => setFilters((f) => ({ ...f, status: k }))} />
-            ))}
-          </ChipGroup>
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <SelectField<string>
-                label="Kategori"
-                value={filters.category || null}
-                placeholder="Tüm kategoriler"
-                clearable
-                options={[...categories, "Diğer"].map((c) => ({ value: c, label: c }))}
-                onChange={(v) => setFilters((f) => ({ ...f, category: v || "" }))}
-              />
-            </View>
-            {accountIds.length ? (
-              <View style={styles.flex}>
-                <SelectField<string>
-                  label="Hesap"
-                  value={filters.account || null}
-                  placeholder="Tüm hesaplar"
-                  clearable
-                  options={[{ value: "none", label: "Hesap seçilmemiş" }, ...accountIds.map((id) => ({ value: id, label: accountName(id) }))]}
-                  onChange={(v) => setFilters((f) => ({ ...f, account: v || "" }))}
-                />
-              </View>
-            ) : null}
-          </View>
-          {hasFilter ? <Button label="Süzgeçleri temizle" icon="close" size="sm" variant="ghost" onPress={() => setFilters(EMPTY_FILTERS)} /> : null}
-          {filtered.length ? (
+
+          {query.isLoading ? (
             <>
-              <StatRow
-                items={[
-                  { label: "Kayıt", value: sums.count },
-                  { label: "Gelir", value: money(sums.income), tone: "win" },
-                  { label: "Gider", value: money(sums.expense), tone: "danger" },
-                  { label: "Net", value: money(sums.net), tone: sums.net >= 0 ? "win" : "danger" },
-                ]}
-              />
-              {groupByDay(filtered).map((group, gi) => (
-                <View key={group.day} style={styles.dayGroup}>
-                  <View style={styles.dayHead}>
-                    <Text style={styles.dayTitle} {...textScale.dense}>
-                      {upperTR(formatDate(group.day, false))}
-                    </Text>
-                    <Text style={[styles.dayNet, { color: group.net >= 0 ? colors.win : colors.danger }]} {...textScale.badge}>
-                      {money(group.net, { signed: true })}
-                    </Text>
+              <SkeletonListRow />
+              <SkeletonListRow />
+              <SkeletonListRow />
+              <SkeletonListRow />
+            </>
+          ) : query.error ? (
+            <Note tone="danger" text={errorText(query.error)} action={{ label: "Tekrar dene", onPress: () => void query.refetch() }} />
+          ) : listed.length ? (
+            <>
+              {seg === "pending" ? (
+                <Lines>{listed.map((e) => rowOf(e))}</Lines>
+              ) : (
+                groupByDay(listed).map((group) => (
+                  <View key={group.day} style={styles.dayGroup}>
+                    <View style={styles.dayHead}>
+                      <Text style={styles.dayTitle} {...textScale.dense}>
+                        {upperTR(formatDate(group.day, false))}
+                      </Text>
+                      <Text style={[styles.dayNet, { color: group.net >= 0 ? colors.win : colors.danger }]} {...textScale.badge}>
+                        {money(group.net, { signed: true })}
+                      </Text>
+                    </View>
+                    <Lines>{group.items.map((e) => rowOf(e))}</Lines>
                   </View>
-                  <Lines>
-                    {group.items.map((e, i) => (
-                      <Reveal key={e.id} index={gi < 2 ? i : 0}>
-                        <LedgerCard entry={e} accountName={accountName} onPress={() => open(ledgerToForm(e), e.id)} onLongPress={() => setMenu(e)} />
-                      </Reveal>
-                    ))}
-                  </Lines>
-                </View>
-              ))}
-              <Muted>Düzenlemek için dokunun; tahsil/ödendi, benzerini ekle ve sil için basılı tutun.</Muted>
+                ))
+              )}
+              {hint ? (
+                <Touchable feedback="row" onPress={() => setHint(false)} style={styles.hint} accessibilityRole="button" accessibilityLabel="İpucunu kapat">
+                  <Ionicons name="swap-horizontal" size={16} color={colors.textTertiary} />
+                  <Text style={styles.hintText} {...textScale.dense}>
+                    Sağa kaydır: ödendi · sola kaydır: sil · dokun: ayrıntı
+                  </Text>
+                </Touchable>
+              ) : null}
             </>
           ) : (
             <EmptyState
               icon="receipt-outline"
               title={items.length ? "Süzgece uyan kayıt yok" : "Bu dönemde kayıt yok"}
-              body={items.length ? "Süzgeçleri değiştirip yeniden deneyin." : "İlk gelir ya da gider kaydınızı ekleyin."}
-              action={items.length ? undefined : { label: "Kayıt ekle", onPress: () => open(blankLedger("expense")) }}
+              body={items.length ? "Süzgeçleri değiştirip yeniden deneyin." : "Alt çubuktaki (+) ile ilk gelir ya da giderinizi ekleyin."}
+              action={items.length ? { label: "Süzgeçleri temizle", onPress: () => setFilters(EMPTY_FILTERS) } : undefined}
               variant="inline"
             />
           )}
-        </>
-      ) : null}
-
-      {tab === "pending" ? (
-        pending.length ? (
-          <Lines>
-            {pending.map((e) => {
-              const overdue = isLedgerOverdue(e);
-              const days = e.due_date ? Math.round((new Date(`${e.due_date}T00:00:00`).getTime() - new Date(`${todayKey()}T00:00:00`).getTime()) / 86400000) : null;
-              const visual = categoryVisual(e.category, e.type);
-              return (
-                <LineRow
-                  key={e.id}
-                  icon={visual.icon}
-                  tone={visual.tone}
-                  title={e.description || e.party || LEDGER_TYPE_LABELS[e.type]}
-                  sub={`${e.type === "income" ? "Alacak" : "Borç"}${e.party ? ` · ${e.party}` : ""}`}
-                  meta={e.due_date ? `Vade ${formatDate(e.due_date)}` : "Vade belirtilmedi"}
-                  metaIcon="calendar-outline"
-                  stripe={overdue ? colors.danger : days != null && days <= 3 ? colors.warn : null}
-                  value={money(e.amount)}
-                  valueTone={e.type === "income" ? "win" : "danger"}
-                  badge={days != null ? { label: days < 0 ? `${-days} gün geçti` : days === 0 ? "Bugün" : `${days} gün kaldı`, tone: overdue ? "danger" : days <= 3 ? "warn" : "neutral" } : null}
-                  onPress={() => open(ledgerToForm(e), e.id)}
-                >
-                  <View style={styles.inline}>
-                    <Button label={e.type === "income" ? "Tahsil edildi" : "Ödendi"} icon="checkmark" size="sm" variant="secondary" onPress={() => markPaid.mutate(e)} />
-                  </View>
-                </LineRow>
-              );
-            })}
-          </Lines>
-        ) : (
-          <EmptyState icon="checkmark-circle-outline" title="Bekleyen alacak ya da borç yok" body="Durumu “Bekliyor” olan kayıtlar burada vade sırasıyla listelenir." variant="inline" />
-        )
-      ) : null}
-
-      {tab === "recurring" ? <RecurringTab /> : null}
-
-      {tab === "categories" ? (
-        summary.categories.length ? (
-          (["income", "expense"] as EntryType[]).map((t) => {
-            const list = summary.categories.filter((c) => c.type === t);
-            const total = list.reduce((n, c) => n + c.total, 0);
-            return (
-              <Panel key={t} title={`${LEDGER_TYPE_LABELS[t]} dağılımı · ${money(total)}`}>
-                {list.length ? (
-                  list.map((c) => (
-                    <BarRow
-                      key={c.name}
-                      label={c.name}
-                      value={money(c.total)}
-                      ratio={c.total / maxCategory}
-                      tone={t === "income" ? "win" : "danger"}
-                      sub={`${c.count} kayıt · %${total ? Math.round((c.total / total) * 100) : 0}`}
-                      onPress={() => go({ type: t, category: c.name })}
-                    />
-                  ))
-                ) : (
-                  <Muted>Kayıt yok.</Muted>
-                )}
-              </Panel>
-            );
-          })
-        ) : (
-          <EmptyState icon="bar-chart-outline" title="Henüz kategori yok" variant="inline" />
-        )
-      ) : null}
-
-      {tab === "parties" ? (
-        summary.parties.length ? (
-          <Lines>
-            {summary.parties.map((p) => (
-              <LineRow
-                key={p.name}
-                avatar={{ name: p.name }}
-                title={p.name}
-                sub={`Tahsil ${compactMoney(p.income)} · Ödenen ${compactMoney(p.expense)}`}
-                meta={`${p.count} kayıt${p.receivable ? ` · Alacak ${money(p.receivable)}` : ""}${p.payable ? ` · Borç ${money(p.payable)}` : ""}`}
-                value={money(p.balance, { signed: true })}
-                valueTone={p.balance >= 0 ? "win" : "danger"}
-                chevron
-                onPress={() => go({ query: p.name })}
-              />
-            ))}
-          </Lines>
-        ) : (
-          <EmptyState icon="people-outline" title="Cari bilgisi olan kayıt yok" body="Kayıtlara cari (kişi / firma) yazdıkça bakiyeleri burada toplanır." variant="inline" />
-        )
-      ) : null}
+        </View>
+      </ScrollView>
 
       <ActionSheet
         visible={menu != null}
@@ -451,13 +312,37 @@ export default function LedgerScreen() {
         actions={
           menu
             ? [
-                { label: menu.type === "income" ? "Tahsil edildi" : "Ödendi", icon: "checkmark-circle-outline", hidden: menu.status !== "pending", onPress: () => markPaid.mutate(menu) },
+                { label: menu.type === "income" ? "Tahsil edildi" : "Ödendi", icon: "checkmark-circle-outline", hidden: menu.status !== "pending", onPress: () => void markPaid(menu) },
                 { label: "Benzerini ekle", icon: "copy-outline", onPress: () => open(ledgerToForm(menu, { id: undefined, entry_date: todayKey(), status: "paid", due_date: "" })) },
                 { label: "Düzenle", icon: "create-outline", onPress: () => open(ledgerToForm(menu), menu.id) },
-                { label: "Sil", icon: "trash-outline", danger: true, onPress: () => void askRemove(menu) },
+                { label: "Sil", icon: "trash-outline", danger: true, onPress: () => void removeWithUndo(menu) },
               ]
             : []
         }
+      />
+
+      <FilterSheet
+        visible={filterSheet}
+        onClose={() => setFilterSheet(false)}
+        filters={filters}
+        onChange={setFilters}
+        categories={categories}
+        accounts={accountIds.map((id) => ({ key: id, label: accountName(id) }))}
+        count={filtered.length}
+      />
+
+      <DetailSheet
+        entry={detail}
+        accountName={accountName}
+        onClose={() => setDetail(null)}
+        onEdit={(e) => {
+          setDetail(null);
+          open(ledgerToForm(e), e.id);
+        }}
+        onPaid={(e) => {
+          setDetail(null);
+          void markPaid(e);
+        }}
       />
 
       {editor ? (
@@ -475,13 +360,156 @@ export default function LedgerScreen() {
           onDelete={editor.id ? () => { const e = items.find((x) => x.id === editor.id); if (e) void askRemove(e); } : undefined}
         />
       ) : null}
-      <TransferSheet
-        visible={transfer}
-        onClose={() => setTransfer(false)}
-        accounts={(allAccounts.data?.items || []).filter((a) => !a.archived)}
-        onSubmit={(body, message) => saveTransfer.mutateAsync({ body, message })}
-      />
     </AdminScreen>
+  );
+
+  function rowOf(e: LedgerEntry) {
+    return (
+      <SwipeRow
+        key={e.id}
+        right={e.status === "pending" ? { label: e.type === "income" ? "Tahsil et" : "Öde", icon: "checkmark-circle", onTrigger: () => void markPaid(e) } : undefined}
+        left={{ label: "Sil", icon: "trash-outline", onTrigger: () => void removeWithUndo(e) }}
+      >
+        <LedgerCard entry={e} accountName={accountName} onPress={() => setDetail(e)} onLongPress={() => setMenu(e)} />
+      </SwipeRow>
+    );
+  }
+}
+
+function Total({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <View style={styles.total}>
+      <Text style={styles.totalLabel} {...textScale.badge}>
+        {upperTR(label)}
+      </Text>
+      <Text style={[styles.totalValue, { color }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+/* ------------------------------- süzgeç sayfası ------------------------------- */
+
+function FilterSheet({
+  visible,
+  onClose,
+  filters,
+  onChange,
+  categories,
+  accounts,
+  count,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  filters: LedgerFilters;
+  onChange: (f: LedgerFilters) => void;
+  categories: string[];
+  accounts: { key: string; label: string }[];
+  count: number;
+}) {
+  const set = (patch: Partial<LedgerFilters>) => onChange({ ...filters, ...patch });
+  return (
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="Süzgeçler"
+      snap="content"
+      footer={
+        <View style={styles.sheetFooter}>
+          <Button label="Temizle" variant="secondary" onPress={() => onChange({ ...EMPTY_FILTERS, query: filters.query })} style={styles.flex} />
+          <Button label={`${count} kaydı göster`} onPress={onClose} style={styles.flexWide} />
+        </View>
+      }
+    >
+      <View style={styles.sheet}>
+        <Text style={styles.sheetLabel} {...textScale.badge}>TÜR</Text>
+        <PillTabs
+          items={[{ key: "", label: "Tümü" }, { key: "income", label: "Gelir" }, { key: "expense", label: "Gider" }]}
+          value={filters.type}
+          onChange={(k) => set({ type: k as LedgerFilters["type"] })}
+        />
+        <Text style={styles.sheetLabel} {...textScale.badge}>DURUM</Text>
+        <PillTabs
+          scroll
+          items={[{ key: "", label: "Tümü" }, { key: "paid", label: "Gerçekleşen" }, { key: "pending", label: "Bekleyen" }, { key: "overdue", label: "Vadesi geçen" }]}
+          value={filters.status}
+          onChange={(k) => set({ status: k as LedgerFilters["status"] })}
+        />
+        {categories.length ? (
+          <>
+            <Text style={styles.sheetLabel} {...textScale.badge}>KATEGORİ</Text>
+            <PillTabs scroll items={[{ key: "", label: "Tümü" }, ...categories.map((c) => ({ key: c, label: c })), { key: "Diğer", label: "Diğer" }]} value={filters.category} onChange={(k) => set({ category: k })} />
+          </>
+        ) : null}
+        {accounts.length ? (
+          <>
+            <Text style={styles.sheetLabel} {...textScale.badge}>HESAP</Text>
+            <PillTabs scroll items={[{ key: "", label: "Tümü" }, { key: "none", label: "Hesapsız" }, ...accounts.map((a) => ({ key: a.key, label: a.label }))]} value={filters.account} onChange={(k) => set({ account: k })} />
+          </>
+        ) : null}
+      </View>
+    </BottomSheet>
+  );
+}
+
+/* ------------------------------- ayrıntı sayfası ------------------------------- */
+
+function DetailSheet({ entry, accountName, onClose, onEdit, onPaid }: { entry: LedgerEntry | null; accountName: (id: number) => string; onClose: () => void; onEdit: (e: LedgerEntry) => void; onPaid: (e: LedgerEntry) => void }) {
+  const e = entry;
+  const method = e ? LEDGER_METHODS.find((m) => m.key === e.method)?.label : null;
+  const overdue = e ? isLedgerOverdue(e) : false;
+  const rows: [string, string | null][] = e
+    ? [
+        ["Tür", LEDGER_TYPE_LABELS[e.type]],
+        ["Kategori", e.category],
+        ["Cari", e.party],
+        ["İşlem tarihi", formatDate(e.entry_date)],
+        ["Vade", e.due_date ? formatDate(e.due_date) : null],
+        ["Durum", overdue ? "Vadesi geçti" : LEDGER_STATUS_BY_TYPE[e.type][e.status]],
+        ["Hesap", e.account_id ? accountName(e.account_id) : null],
+        ["Ödeme yöntemi", method || null],
+        ["KDV", e.vat_rate ? `%${e.vat_rate} · matrah ${money(e.net_amount)}` : null],
+        ["Belge no", e.document_no],
+        ["Not", e.note],
+      ]
+    : [];
+  return (
+    <BottomSheet
+      visible={e != null}
+      onClose={onClose}
+      title={e ? e.description || LEDGER_TYPE_LABELS[e.type] : undefined}
+      snap="content"
+      footer={
+        e ? (
+          <View style={styles.sheetFooter}>
+            {e.status === "pending" ? <Button label={e.type === "income" ? "Tahsil et" : "Öde"} icon="checkmark" variant="secondary" onPress={() => onPaid(e)} style={styles.flex} /> : null}
+            <Button label="Düzenle" icon="create-outline" onPress={() => onEdit(e)} style={styles.flexWide} />
+          </View>
+        ) : undefined
+      }
+    >
+      {e ? (
+        <View style={styles.sheet}>
+          <Text style={[styles.detailAmount, { color: e.type === "income" ? colors.win : colors.danger }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+            {e.type === "income" ? "+" : "−"}
+            {money(e.amount)}
+          </Text>
+          {rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <View key={k} style={styles.detailRow}>
+                <Text style={styles.detailKey} {...textScale.dense}>
+                  {k}
+                </Text>
+                <Text style={styles.detailVal} {...textScale.dense}>
+                  {v}
+                </Text>
+              </View>
+            ))}
+        </View>
+      ) : null}
+    </BottomSheet>
   );
 }
 
@@ -495,7 +523,7 @@ function LedgerCard({ entry: e, accountName, onPress, onLongPress }: { entry: Le
       tone={visual.tone}
       title={e.description || LEDGER_TYPE_LABELS[e.type]}
       sub={[e.category, e.party].filter(Boolean).join(" · ") || null}
-      meta={[method, e.account_id ? accountName(e.account_id) : null, e.vat_rate ? `KDV %${e.vat_rate}` : null, e.document_no ? `Belge ${e.document_no}` : null].filter(Boolean).join(" · ") || null}
+      meta={[method, e.account_id ? accountName(e.account_id) : null, e.vat_rate ? `KDV %${e.vat_rate}` : null].filter(Boolean).join(" · ") || null}
       value={`${e.type === "income" ? "+" : "−"}${money(e.amount)}`}
       valueTone={e.type === "income" ? "win" : "danger"}
       valueSub={e.status === "pending" && e.due_date ? `Vade ${formatDate(e.due_date, false)}` : null}
@@ -510,7 +538,7 @@ function LedgerCard({ entry: e, accountName, onPress, onLongPress }: { entry: Le
 /** Kayıtları gün gün toplar (sıra korunur); her günün net toplamıyla. */
 function groupByDay(entries: LedgerEntry[]) {
   const map = new Map<string, { day: string; items: LedgerEntry[]; net: number }>();
-  const sorted = [...entries].sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || ""));
+  const sorted = [...entries].sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || "") || b.id - a.id);
   for (const e of sorted) {
     const day = e.entry_date || "";
     const group = map.get(day) ?? { day, items: [], net: 0 };
@@ -522,16 +550,32 @@ function groupByDay(entries: LedgerEntry[]) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: space.sm },
-  quickBtn: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 56, paddingHorizontal: space.md, borderRadius: radius.xl, borderWidth: hairline },
-  quickIncome: { backgroundColor: colors.winDim, borderColor: colors.border },
-  quickExpense: { backgroundColor: colors.dangerDim, borderColor: colors.border },
-  quickLabel: { ...type.h4, color: colors.textPrimary },
+  flex: { flex: 1 },
+  flexWide: { flex: 2 },
+  content: { paddingBottom: space.giant * 2 },
+  sticky: { gap: space.sm, paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.sm, backgroundColor: colors.bg },
+  totals: { flexDirection: "row", alignItems: "center", paddingVertical: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  total: { flex: 1, alignItems: "center", gap: space.xxs, paddingHorizontal: space.xs },
+  totalLabel: { ...type.micro, color: colors.textTertiary },
+  totalValue: { ...type.metricSm },
+  divider: { width: hairline, alignSelf: "stretch", backgroundColor: colors.separator },
+  body: { gap: space.md, paddingHorizontal: layout.screenPadding, paddingTop: space.xs },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  filterBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  filterOn: { backgroundColor: APP.accentSoft, borderColor: APP.accent },
+  filterDot: { position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: radius.pill, backgroundColor: APP.accent },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
   dayGroup: { gap: space.xs },
   dayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.xs, paddingTop: space.xs },
   dayTitle: { ...type.overline, color: colors.textTertiary },
   dayNet: { ...type.numSmStrong },
-  flex: { flex: 1 },
-  list: { gap: space.sm },
-  inline: { flexDirection: "row", marginTop: space.xs },
+  hint: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
+  hintText: { ...type.caption, color: colors.textTertiary },
+  sheet: { gap: space.md, paddingBottom: space.md },
+  sheetLabel: { ...type.overline, color: colors.textTertiary },
+  sheetFooter: { flexDirection: "row", gap: space.sm },
+  detailAmount: { ...type.scoreHero, textAlign: "center" },
+  detailRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.lg, minHeight: 44, borderTopWidth: hairline, borderTopColor: colors.separator },
+  detailKey: { ...type.bodySm, color: colors.textTertiary },
+  detailVal: { ...type.h4, color: colors.textPrimary, flexShrink: 1, textAlign: "right" },
 });

@@ -402,6 +402,7 @@ const completion = (m: AccMatch, keys: string[]) => (keys.length ? keys.filter((
 
 export function LedgerView({
   book,
+  hideStage,
   categories,
   missingCount,
   canManage,
@@ -412,6 +413,8 @@ export function LedgerView({
   onEditEntry,
 }: {
   book: AccBook;
+  /** Üstteki gelir/gider sahnesini gizler (Maçlar ekranı KPI şeridini kendisi çizer). */
+  hideStage?: boolean;
   categories: AccCategory[];
   missingCount: number;
   canManage: boolean;
@@ -439,7 +442,7 @@ export function LedgerView({
 
   return (
     <View style={styles.gap}>
-      <StageStatsCard
+      {hideStage ? null : <StageStatsCard
         stats={[
           { label: "Gelir", value: compactMoney(s.income), tone: "win" },
           { label: "Gider", value: compactMoney(s.expense), tone: "danger" },
@@ -447,7 +450,7 @@ export function LedgerView({
           ...(filling != null ? [{ label: "Doluluk", value: `%${filling}`, tone: "accent" as const }] : []),
         ]}
         footer={`Alacak ${money(s.receivable)} · Borç ${money(s.payable)}`}
-      />
+      />}
       <Input variant="search" leadingIcon="search" value={query} onChangeText={setQuery} placeholder="Takım, saha ya da kalem ara" autoCapitalize="none" />
       <View style={styles.row}>
         <SegmentedControl

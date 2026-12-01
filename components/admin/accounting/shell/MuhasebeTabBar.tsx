@@ -6,9 +6,9 @@
  * her sekmeden hızlı kayıt sayfasını açar.
  *
  * GÖRÜNÜRLÜK (visibleSections ile aynı): beşinci sekme Maç Muhasebesi
- * (accounting.* yetkisi); yetki yoksa Türkiye Geneli (yetki + Türkiye geneli
- * rol); ikisi de yoksa çubuk dört hedeflidir. İkisi birden varsa Türkiye
- * Geneli Özet'teki "Diğer defterler" satırından açılır.
+ * (accounting.* yetkisi); yetki yoksa Raporlar (kategori, cari, düzenli ödeme,
+ * Türkiye geneli yetkisi varsa Türkiye). Yetkisi olanlarda Raporlar Özet'teki
+ * satırdan açılır.
  *
  * HAREKET: seçili sekmenin arkasındaki hap yaylanarak kayar; simge seçilince
  * hafifçe zıplar; "hareketi azalt" açıksa hap anında yer değiştirir.
@@ -36,7 +36,7 @@ const PILL_HEIGHT = 30;
 const ADD_SIZE = 56;
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type TabKey = "ozet" | "hareketler" | "hesaplar" | "mac" | "turkiye";
+type TabKey = "ozet" | "hareketler" | "hesaplar" | "mac" | "raporlar" | "turkiye";
 
 interface TabDef {
   key: TabKey;
@@ -47,11 +47,12 @@ interface TabDef {
 }
 
 /** Aktif sekme: yola göre. Hesap ayrıntısı Hesaplar'a, Türkiye (5. sekme değilse) hiçbirine ait. */
-function activeKey(path: string): TabKey {
+function activeKey(path: string, hasMac: boolean): TabKey {
+  if (path.endsWith("/raporlar")) return "raporlar";
   if (path.endsWith("/on-muhasebe")) return "hareketler";
   if (path.includes("/hesap")) return "hesaplar";
   if (path.endsWith("/mac")) return "mac";
-  if (path.endsWith("/turkiye")) return "turkiye";
+  if (path.endsWith("/turkiye")) return hasMac ? "turkiye" : "raporlar";
   return "ozet";
 }
 
@@ -81,13 +82,12 @@ export function MuhasebeTabBar({ onAdd }: { onAdd: () => void }) {
       { key: "hesaplar", label: "Hesaplar", icon: "wallet-outline", iconOn: "wallet", route: `${HOME}/hesaplar` },
     ];
     const mac = sections.find((s) => s.key === "mac");
-    const turkiye = sections.find((s) => s.key === "turkiye");
     if (mac) list.push({ key: "mac", label: "Maçlar", icon: "football-outline", iconOn: "football", route: mac.route });
-    else if (turkiye) list.push({ key: "turkiye", label: "Türkiye", icon: "earth-outline", iconOn: "earth", route: turkiye.route });
+    else list.push({ key: "raporlar", label: "Raporlar", icon: "bar-chart-outline", iconOn: "bar-chart", route: `${HOME}/raporlar` });
     return list;
   }, [sections]);
 
-  const current = activeKey(path);
+  const current = activeKey(path, sections.some((x) => x.key === "mac"));
   const left = tabs.slice(0, 2);
   const right = tabs.slice(2);
 
