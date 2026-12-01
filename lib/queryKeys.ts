@@ -40,8 +40,12 @@ export const queryKeys = {
   teamsByCity: (city?: string) => ["teams", "city", city ?? null] as const,
   team: (id: number) => ["teams", "detail", id] as const,
 
-  playerRankings: (scope?: Partial<ScopeKey>, sort?: PlayerSort) =>
-    ["players", "rankings", ...scopePart(scope), sort ?? null] as const,
+  /** groupId yalnız grup seçiliyse eklenir; sezon geneli anahtar değişmez
+   *  (Puan / İstatistik / Oyuncular bölmeleri aynı önbelleği paylaşır). */
+  playerRankings: (scope?: Partial<ScopeKey> & { groupId?: number | null }, sort?: PlayerSort) =>
+    scope?.groupId
+      ? (["players", "rankings", ...scopePart(scope), sort ?? null, "group", scope.groupId] as const)
+      : (["players", "rankings", ...scopePart(scope), sort ?? null] as const),
   player: (id: number) => ["players", "detail", id] as const,
 
   newsFeed: (scope?: Partial<ScopeKey>) => ["news", "feed", ...scopePart(scope)] as const,
