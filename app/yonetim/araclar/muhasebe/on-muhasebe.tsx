@@ -30,8 +30,6 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
 import { ActionSheet, AdminScreen, DateField, Panel, SelectField, StatRow, confirmAction, useAdminMutation, type FormValues } from "@/components/admin";
-import { AccountingNav } from "@/components/admin/accounting/AccountingNav";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
 import { LedgerEntrySheet, blankLedger, ledgerToForm } from "@/components/admin/accounting/LedgerEntrySheet";
 import { AccountStrip, BarRow, Muted, Note, TrendBars } from "@/components/admin/accounting/parts";
 import { RecurringTab } from "@/components/admin/accounting/RecurringTab";
@@ -86,8 +84,8 @@ export default function LedgerScreen() {
   const [editor, setEditor] = useState<{ initial: FormValues; id?: number; nonce: number } | null>(null);
   const [menu, setMenu] = useState<LedgerEntry | null>(null);
   const [transfer, setTransfer] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const params = useLocalSearchParams<{ yeni?: string }>();
+  const params = useLocalSearchParams<{ yeni?: string; duzenle?: string }>();
+  const [wantEdit, setWantEdit] = useState<number | null>(null);
   // Özet ekranındaki "Gider ekle / Gelir ekle" kısayolu formu açık getirir.
   useEffect(() => {
     if (params.yeni === "income" || params.yeni === "expense") setEditor({ initial: blankLedger(params.yeni), nonce: Date.now() });
@@ -149,6 +147,22 @@ export default function LedgerScreen() {
   });
 
   const open = (initial: FormValues, id?: number) => setEditor({ initial, id, nonce: Date.now() });
+
+  // Özet'teki bir satıra dokunmak o kaydın düzenleme formunu açar (?duzenle=<id>).
+  // Kayıt seçili dönemde değilse dönem "Son 12 ay"a genişletilip bir kez daha aranır.
+  useEffect(() => {
+    if (params.duzenle) setWantEdit(Number(params.duzenle));
+  }, [params.duzenle]);
+  useEffect(() => {
+    if (wantEdit == null || query.isLoading || query.isFetching) return;
+    const entry = items.find((x) => x.id === wantEdit);
+    if (entry) {
+      open(ledgerToForm(entry), entry.id);
+      setWantEdit(null);
+    } else if (period !== "last_12" && period !== "all") setPeriod("last_12");
+    else setWantEdit(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantEdit, items, query.isLoading, query.isFetching, period]);
   const askRemove = async (e: LedgerEntry) => {
     if (await confirmAction({ title: "Kayıt silinsin mi?", message: `"${e.description || LEDGER_TYPE_LABELS[e.type]}" silinecek.`, confirmLabel: "Sil", destructive: true })) {
       remove.mutate(e);
@@ -165,9 +179,7 @@ export default function LedgerScreen() {
   return (
     <AdminScreen
       app="muhasebe"
-      appTabs={<AccountingNav current="on-muhasebe" />}
-      overlay={<ToolFab app="muhasebe" label="Yeni kayıt" onPress={() => setAdding(true)} onLongPress={() => open(blankLedger("expense"))} accessibilityLabel="Yeni gelir ya da gider kaydı" />}
-      title="Ön Muhasebe"
+      title="Hareketler"
       subtitle="Kişisel gelir-gider defteri"
       onRefresh={query.refetch}
       refreshing={query.isRefetching}
@@ -446,17 +458,6 @@ export default function LedgerScreen() {
               ]
             : []
         }
-      />
-
-      <ActionSheet
-        visible={adding}
-        onClose={() => setAdding(false)}
-        title="Yeni kayıt"
-        actions={[
-          { label: "Gider ekle", icon: "arrow-up-circle-outline", onPress: () => open(blankLedger("expense")) },
-          { label: "Gelir ekle", icon: "arrow-down-circle-outline", onPress: () => open(blankLedger("income")) },
-          { label: "Virman yap", icon: "swap-horizontal", hidden: (allAccounts.data?.items || []).filter((a) => !a.archived).length < 2, onPress: () => setTransfer(true) },
-        ]}
       />
 
       {editor ? (

@@ -24,7 +24,6 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { Lines, ToolStage } from "@/components/admin/tools/ToolKit";
 import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { AccountingNav } from "@/components/admin/accounting/AccountingNav";
 import { ToolFab } from "@/components/admin/tools/ToolApp";
 import {
   AccessSheet,
@@ -161,13 +160,12 @@ export default function AccountsScreen() {
   return (
     <AdminScreen
       app="muhasebe"
-      appTabs={<AccountingNav current="hesaplar" />}
       title="Hesaplar ve Virman"
       subtitle="Kasa · banka · aktarma"
       onRefresh={refresh}
       refreshing={query.isRefetching}
       actions={canTransfer ? [{ icon: "swap-horizontal", accessibilityLabel: "Virman yap", onPress: () => setTransfer({}) }] : undefined}
-      overlay={canCreate ? <ToolFab app="muhasebe" label="Hesap aç" onPress={() => setEditing("new")} accessibilityLabel="Yeni hesap aç" /> : null}
+      overlay={canCreate ? <ToolFab app="muhasebe" insetBottom={false} label="Hesap aç" onPress={() => setEditing("new")} accessibilityLabel="Yeni hesap aç" /> : null}
     >
       {query.isLoading ? (
         <>
