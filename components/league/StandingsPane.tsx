@@ -71,7 +71,7 @@ import {
 import type { TeamRowColumns } from "@/components/ui/TeamRow";
 import { FollowStar } from "@/components/FollowControls";
 import { getPlayerRankings } from "@/lib/api/players";
-import { getGroupStandings, getSeasonOverview, seasonGroupKeys } from "@/lib/api/seasonGroups";
+import { getGroupStandings, getSeasonOverview, seasonGroupKeys, statsGroupsOf } from "@/lib/api/seasonGroups";
 import { getStandings } from "@/lib/api/standings";
 import { formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
@@ -215,10 +215,17 @@ export function StandingsPane({ scrollProps, onOpenPlayers }: StandingsPaneProps
     staleTime: 60_000,
   });
 
-  /* Gol krallığı — İstatistik/Oyuncular ile aynı sorgu anahtarı: önbellek ortak. */
+  /* Gol krallığı — İstatistik/Oyuncular ile aynı sorgu anahtarı: önbellek ortak.
+     Bir grup sekmesi açıksa ve sezon "Her grup ayrı" istatistik ayarındaysa
+     krallık da o grubun (tablosuyla aynı maçlardan) gelir. */
+  const scorersGroupId =
+    activeGroupId != null && statsGroupsOf(overviewQuery.data).some((group) => group.id === activeGroupId)
+      ? activeGroupId
+      : null;
+  const scorersKey = { ...scopeKey, groupId: scorersGroupId };
   const scorersQuery = useQuery({
-    queryKey: queryKeys.playerRankings(scopeKey, "topScorers"),
-    queryFn: () => getPlayerRankings(scopeKey, "topScorers"),
+    queryKey: queryKeys.playerRankings(scorersKey, "topScorers"),
+    queryFn: () => getPlayerRankings(scorersKey, "topScorers"),
     enabled: scope.ready,
     staleTime: 60_000,
   });

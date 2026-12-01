@@ -104,6 +104,8 @@ export interface SeasonOverview {
     show_overall_standings?: boolean;
     /** "sekme" · "agac" */
     group_display_mode?: string;
+    /** Oyuncu istatistikleri: "sezon" (gruplara ayrılmaz) · "grup" (her grup ayrı). */
+    player_stats_scope?: string;
     standings_type?: string;
   } | null;
   groups: SeasonGroup[];
@@ -136,6 +138,17 @@ export async function getGroupStandings(groupId: number): Promise<StandingRow[]>
   );
   if (Array.isArray(data)) return data;
   return Array.isArray(data?.standings) ? data.standings : [];
+}
+
+/**
+ * Oyuncu istatistiği için grup sekmeleri. Sezon "Sezon geneli" ayarındaysa ya
+ * da grup yoksa boş döner (sekme çıkmaz). Varsayılan "Lig Aşaması" grubu sezonun
+ * tamamıdır; "Genel" sekmesinden farkı olmadığı için listelenmez.
+ */
+export function statsGroupsOf(overview: Pick<SeasonOverview, "settings" | "groups"> | null | undefined): SeasonGroup[] {
+  if (!overview) return [];
+  if ((overview.settings?.player_stats_scope ?? "grup") === "sezon") return [];
+  return overview.groups.filter((group) => !group.is_default);
 }
 
 export const seasonGroupKeys = {

@@ -117,8 +117,10 @@ export default function LeagueStructureScreen() {
   /* ---------- mutasyonlar ---------- */
 
   const saveSettings = useAdminMutation(
-    (body: { showOverallStandings?: boolean; groupDisplayMode?: string }) => updateSeasonGroupSettings(seasonId!, body),
-    { success: "Görünüm ayarı kaydedildi.", invalidate: [KEY] }
+    (body: { showOverallStandings?: boolean; groupDisplayMode?: string; playerStatsScope?: "sezon" | "grup" }) =>
+      updateSeasonGroupSettings(seasonId!, body),
+    /* Ziyaretçi ekranlarının grup kurgusu ve oyuncu sıralamaları da tazelenir. */
+    { success: "Görünüm ayarı kaydedildi.", invalidate: [KEY, ["season-groups"], ["players", "rankings"]] }
   );
 
   const resolve = useAdminMutation(() => resolveSeasonGroups(seasonId!), {
@@ -463,6 +465,15 @@ export default function LeagueStructureScreen() {
                 { key: "agac", label: "Ağaç şeması" },
               ]}
               onChange={(v) => can.update && saveSettings.mutate({ groupDisplayMode: v })}
+            />
+            <SegmentField
+              label="Oyuncu istatistikleri"
+              value={settings?.player_stats_scope === "sezon" ? "sezon" : "grup"}
+              options={[
+                { key: "sezon", label: "Sezon geneli" },
+                { key: "grup", label: "Her grup ayrı" },
+              ]}
+              onChange={(v) => can.update && saveSettings.mutate({ playerStatsScope: v as "sezon" | "grup" })}
             />
           </OpsGroup>
 

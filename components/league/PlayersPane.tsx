@@ -30,6 +30,11 @@
  * dosyadaki ince `RankRow`la çizilir — 42px satır, 24px avatar, 12px ad.
  * Sıralamada mevki ve forma numarası yoktur; ortak satırın o yükü burada
  * gereksizdi ve Lig sekmesinde ekrana iki kat oyuncu sığar.
+ *
+ * GRUPLAR: sezon gruplara bölünmüş ve "Her grup ayrı" istatistik ayarındaysa
+ * ölçüt çiplerinin üstünde grup çipleri çıkar ("Genel" + gruplar). Grup
+ * seçilince liste o grubun puan tablosuyla aynı maçlardan, yalnız gruba
+ * eklenen takımların oyuncularıyla gelir. "Sezon geneli" ayarında çip çıkmaz.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -53,6 +58,7 @@ import {
   useRefresh,
 } from "@/components/ui";
 import { getPlayerRankings } from "@/lib/api/players";
+import { getSeasonOverview, seasonGroupKeys, statsGroupsOf } from "@/lib/api/seasonGroups";
 import { formatDecimal, formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import type { PlayerRankRow, PlayerSort } from "@/lib/types";
@@ -227,13 +233,30 @@ export function PlayersPane({ scrollProps, initialSort = "topScorers" }: Players
 
   const [sort, setSort] = useState<PaneSort>(initialSort);
   const [search, setSearch] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
 
   const active = SORTS.find((item) => item.key === sort) ?? SORTS[0];
+
+  /* Sezonun grup kurgusu (Puan bölmesiyle ortak önbellek). Okunamazsa grup
+     çipi çıkmaz, liste sezon geneli kalır. */
+  const seasonId = scope.seasonId;
+  const overviewQuery = useQuery({
+    queryKey: seasonGroupKeys.overview(seasonId),
+    queryFn: () => getSeasonOverview(seasonId as number),
+    enabled: scope.ready && seasonId != null,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const groups = useMemo(() => statsGroupsOf(overviewQuery.data), [overviewQuery.data]);
+  /* Seçim türetilir: sezon değişince ya da ayar "Sezon geneli"ne dönünce
+     geçersiz kalan grup sessizce "Genel"e düşer. */
+  const groupId = groups.some((group) => group.id === selectedGroup) ? selectedGroup : null;
 
   const scopeKey = {
     cityId: scope.cityId ?? undefined,
     leagueId: scope.leagueId ?? undefined,
     seasonId: scope.seasonId ?? undefined,
+    groupId,
   };
 
   /* Tek istek: Puan / İstatistik bölmeleriyle ortak anahtar (bkz. dosya başı). */
@@ -335,6 +358,26 @@ export function PlayersPane({ scrollProps, initialSort = "topScorers" }: Players
           }
           ListHeaderComponent={
             <View style={styles.listHeader}>
+              {groups.length ? (
+                <ChipGroup style={styles.sortChips}>
+                  <Chip
+                    label="Genel"
+                    icon="layers-outline"
+                    selected={groupId == null}
+                    size="sm"
+                    onPress={() => setSelectedGroup(null)}
+                  />
+                  {groups.map((group) => (
+                    <Chip
+                      key={group.id}
+                      label={group.group_name}
+                      selected={group.id === groupId}
+                      size="sm"
+                      onPress={() => setSelectedGroup(group.id)}
+                    />
+                  ))}
+                </ChipGroup>
+              ) : null}
               <ChipGroup style={styles.sortChips}>
                 {SORTS.map((item) => (
                   <Chip

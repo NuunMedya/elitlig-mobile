@@ -48,13 +48,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTeamAccess } from "@/components/club/team/useTeamAccess";
 import { FollowActions } from "@/components/FollowActions";
 import {
+  CollapsibleScreen,
   EmptyState,
   ErrorState,
   ScreenHeader,
   Skeleton,
   SkeletonCard,
   Tabs,
-  useHeaderScroll,
+  useCollapsibleHeader,
   useRefresh,
   useToast,
   type TabItem,
@@ -179,7 +180,8 @@ export default function TeamDetailScreen() {
   const toast = useToast();
   const { isFavorite } = useFavorite();
   const flow = useFollowFlow();
-  const { scrollY, scrollProps } = useHeaderScroll();
+  const collapse = useCollapsibleHeader();
+  const { scrollProps, reset: resetScroll } = collapse;
 
   const [tab, setTab] = useState<TeamTab>(() => resolveTab(firstParam(tabParam)));
   const [shareOpen, setShareOpen] = useState(false);
@@ -189,16 +191,16 @@ export default function TeamDetailScreen() {
   const routeTab = resolveTab(firstParam(tabParam));
   useEffect(() => {
     setTab(routeTab);
-    scrollY.setValue(0);
-  }, [routeTab, scrollY]);
+    resetScroll();
+  }, [routeTab, resetScroll]);
 
   const changeTab = useCallback(
     (next: TeamTab) => {
       setTab(next);
-      scrollY.setValue(0); // Yeni listenin tepesindeyiz; başlık yeniden açılsın.
+      resetScroll(); // Yeni listenin tepesindeyiz; başlık yeniden açılsın.
       router.setParams({ tab: next });
     },
-    [router, scrollY],
+    [router, resetScroll],
   );
 
   /* ---------------------------- Sorgular ---------------------------- */
@@ -522,6 +524,7 @@ export default function TeamDetailScreen() {
   }, [teamQuery, matchesQuery, standingsQuery, rankingsQuery, followersQuery]);
 
   const refresh = useRefresh(handleRefresh, {
+    progressViewOffset: collapse.refreshOffset,
     refreshing:
       matchesQuery.isRefetching || standingsQuery.isRefetching || rankingsQuery.isRefetching,
   });
@@ -737,15 +740,14 @@ export default function TeamDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScreenHeader
-        title={teamLabel}
-        back
-        scrollY={scrollY}
-        actions={headerActions}
-        hero={hero}
-        tabs={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
-      />
+    <CollapsibleScreen
+      collapse={collapse}
+      style={styles.screen}
+      title={teamLabel}
+      actions={headerActions}
+      hero={hero}
+      strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
+    >
 
       {tab === "genel" ? (
         <OverviewTab
@@ -856,7 +858,7 @@ export default function TeamDetailScreen() {
         city={team.city ?? scope.cityLabel ?? null}
         standings={standingsQuery.data}
       />
-    </SafeAreaView>
+    </CollapsibleScreen>
   );
 }
 

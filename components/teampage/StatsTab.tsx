@@ -22,9 +22,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import {
   Card,
+  CollapsibleTop,
   EmptyState,
   IconTile,
   Odometer,
@@ -78,12 +79,13 @@ export function StatsTab({
   const diff = total.goalsFor - total.goalsAgainst;
 
   return (
-    <ScrollView
+    <Animated.ScrollView
       {...scrollProps}
       refreshControl={refreshControl}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <CollapsibleTop contentStyle={styles.content} />
       {loading ? (
         <>
           <SectionHeader title="Genel denge" />
@@ -259,7 +261,7 @@ export function StatsTab({
           </Card>
         </>
       ) : null}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

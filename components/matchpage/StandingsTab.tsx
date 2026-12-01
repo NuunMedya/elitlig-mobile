@@ -14,10 +14,10 @@
 
 import { useRouter } from "expo-router";
 import React, { memo, useCallback } from "react";
-import { FlatList, StyleSheet, Text, View, type RefreshControlProps } from "react-native";
+import { Animated, StyleSheet, Text, View, type RefreshControlProps } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
-import { Aurora, EmptyState, ErrorState, Odometer, RankBadge, Reveal, SkeletonStandings, TeamLogo, Touchable } from "@/components/ui";
+import { Aurora, CollapsibleBody, CollapsibleTop, EmptyState, ErrorState, Odometer, RankBadge, Reveal, SkeletonStandings, TeamLogo, Touchable } from "@/components/ui";
 import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
 import type { StandingRow } from "@/lib/types";
 import type { ScrollChrome } from "./shared";
@@ -85,19 +85,33 @@ export function StandingsTab({
 
   if (!scoped) {
     return (
-      <EmptyState
-        icon="podium-outline"
-        title="Puan tablosu yok"
-        body="Bu maç bir lig ya da sezona bağlı olmadığı için tablo gösterilemiyor."
-      />
+      <CollapsibleBody>
+        <EmptyState
+          icon="podium-outline"
+          title="Puan tablosu yok"
+          body="Bu maç bir lig ya da sezona bağlı olmadığı için tablo gösterilemiyor."
+        />
+      </CollapsibleBody>
     );
   }
 
-  if (loading) return <SkeletonStandings count={10} />;
-  if (error && list.length === 0) return <ErrorState error={error} onRetry={onRetry} />;
+  if (loading) {
+    return (
+      <CollapsibleBody>
+        <SkeletonStandings count={10} />
+      </CollapsibleBody>
+    );
+  }
+  if (error && list.length === 0) {
+    return (
+      <CollapsibleBody>
+        <ErrorState error={error} onRetry={onRetry} />
+      </CollapsibleBody>
+    );
+  }
 
   return (
-    <FlatList
+    <Animated.FlatList
       {...scrollProps}
       data={list}
       keyExtractor={standingKey}
@@ -110,6 +124,7 @@ export function StandingsTab({
       ListHeaderComponent={
         list.length ? (
           <View>
+            <CollapsibleTop contentStyle={styles.content} />
             <DuelSlice
               rows={list}
               homeTeamId={homeTeamId}
@@ -142,7 +157,9 @@ export function StandingsTab({
               </Text>
             </View>
           </View>
-        ) : null
+        ) : (
+          <CollapsibleTop contentStyle={styles.content} />
+        )
       }
       ListEmptyComponent={
         <EmptyState
