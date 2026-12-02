@@ -1152,6 +1152,11 @@ const A_clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 }
 {
   // İyi oynayan: kazanır, sıradaki kulübe geçer. Kötü oynayan: kaybeder, tur biter.
+  // Belirlenimci: kaleci kararları Math.random'dan gelir; tohumsuz çalışınca
+  // "kötü" bot nadiren şansla kazanıp denetimi rastgele kırıyordu (CI).
+  const realRandom = Math.random;
+  let rs = 20261202;
+  Math.random = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
   const { A, run, over } = boot("penalti");
   A.game.setRoster(penRoster);
   A.game.start();
@@ -1170,6 +1175,7 @@ const A_clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
     (advanced || Boolean(over())) && Boolean(end) && end.stats && end.stats.wins < 2 && !end.stats.champion && end.stats.keepers === 2,
     `iyi oyuncu: ${advanced ? "2. maça geçti (" + d.opponent + ")" : "ilk maçı kaybetti"} · kötü oyuncu: ${end ? "tur bitti, skor " + end.score : "bitmedi"}`,
   );
+  Math.random = realRandom;
 }
 
 {

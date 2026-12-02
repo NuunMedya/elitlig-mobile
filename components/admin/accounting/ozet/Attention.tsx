@@ -36,7 +36,7 @@ import {
 import { animateNextLayout, colors, hairline, radius, space, textScale, type } from "@/theme";
 
 const APP = TOOL_APPS.muhasebe;
-const LEDGER_ROUTE = "/yonetim/araclar/muhasebe/on-muhasebe";
+const RECURRING_ROUTE = "/yonetim/araclar/muhasebe/raporlar?sekme=duzenli";
 const SHOWN = 4;
 
 interface Row {
@@ -122,7 +122,8 @@ export function AttentionCard({ entries, loading }: { entries: LedgerEntry[]; lo
 
   const act = async (row: Row) => {
     if (row.act === "open") {
-      router.push(LEDGER_ROUTE as never);
+      // Tutarı değişken düzenli ödeme: tutar girişi ve ödeme Raporlar ▸ Düzenli'de.
+      router.push(RECURRING_ROUTE as never);
       return;
     }
     if (busy) return;

@@ -8,7 +8,7 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { DateField } from "@/components/admin";
@@ -31,11 +31,15 @@ export function useLedgerPeriod(storageKey: string, initial?: LedgerPeriod) {
   const [kind, setKind] = useState<LedgerPeriod>(initial || "this_month");
   const [range, setRange] = useState<DayRange>(() => ledgerPeriodRange(initial || "this_month", new Date()));
   const [sheet, setSheet] = useState(false);
+  // Açık bir aralık (rapordan inilen from/to) ya da kullanıcı seçimi uygulandıysa
+  // eşzamansız tercih okuması onu EZMEZ.
+  const touched = useRef(false);
 
   useEffect(() => {
     if (initial) return;
     AsyncStorage.getItem(storageKey)
       .then((v) => {
+        if (touched.current) return;
         if (v && LEDGER_PERIODS.some((p) => p.key === v) && v !== "custom") {
           setKind(v as LedgerPeriod);
           setRange(ledgerPeriodRange(v as LedgerPeriod, new Date()));
@@ -46,6 +50,7 @@ export function useLedgerPeriod(storageKey: string, initial?: LedgerPeriod) {
 
   const choose = useCallback(
     (next: LedgerPeriod) => {
+      touched.current = true;
       setKind(next);
       if (next !== "custom") setRange(ledgerPeriodRange(next, new Date()));
       AsyncStorage.setItem(storageKey, next).catch(() => undefined);
@@ -53,6 +58,7 @@ export function useLedgerPeriod(storageKey: string, initial?: LedgerPeriod) {
     [storageKey]
   );
   const setCustom = useCallback((r: DayRange) => {
+    touched.current = true;
     setKind("custom");
     setRange(r);
   }, []);

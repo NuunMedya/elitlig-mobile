@@ -14,7 +14,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, AdminScreen, type SheetAction } from "@/components/admin";
@@ -127,6 +127,9 @@ function Categories({ summary, period, range }: { summary: LedgerSummary | null;
     return list;
   }, [summary, kind]);
   const total = rows.reduce((n, c) => n + c.total, 0);
+  // Dönem/veri değişince eski dilim indeksi yeni listede olmayabilir → çökmesin.
+  useEffect(() => setSelected(null), [range.from, range.to]);
+  const sel = selected != null && selected < rows.length ? selected : null;
   const go = (name: string) => router.push({ pathname: `${HOME}/on-muhasebe`, params: { tur: kind, kategori: name, from: range.from, to: range.to } } as never);
 
   return (
@@ -137,10 +140,10 @@ function Categories({ summary, period, range }: { summary: LedgerSummary | null;
           <View style={styles.card}>
             <DonutChart
               slices={rows.map((r) => ({ name: r.name, value: r.total }))}
-              selected={selected}
+              selected={sel}
               onSelect={(i) => setSelected((cur) => (cur === i ? null : i))}
-              centerTop={selected != null ? rows[selected].name : `${kind === "expense" ? "Gider" : "Gelir"} · ${period}`}
-              centerBottom={money(selected != null ? rows[selected].total : total)}
+              centerTop={sel != null ? rows[sel].name : `${kind === "expense" ? "Gider" : "Gelir"} · ${period}`}
+              centerBottom={money(sel != null ? rows[sel].total : total)}
               replayKey={`${kind}-${range.from}-${range.to}-${rows.length}`}
             />
           </View>
@@ -151,7 +154,7 @@ function Categories({ summary, period, range }: { summary: LedgerSummary | null;
                 feedback="row"
                 onPress={() => go(c.name)}
                 onLongPress={() => setSelected(i)}
-                style={[styles.catRow, selected === i ? { backgroundColor: APP.accentSoft } : null]}
+                style={[styles.catRow, sel === i ? { backgroundColor: APP.accentSoft } : null]}
                 accessibilityRole="button"
                 accessibilityLabel={`${c.name}, ${money(c.total)}, yüzde ${Math.round((c.total / total) * 100)}. Hareketlerde göster`}
               >
