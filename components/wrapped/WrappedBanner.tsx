@@ -15,7 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient as SvgLinear, Stop, Text as SvgText } from "react-native-svg";
 
 import { Touchable, withAlpha } from "@/components/ui";
@@ -45,8 +45,8 @@ export function WrappedBanner({ variant = "hero" }: { variant?: "hero" | "card" 
     }, []),
   );
 
-  // Geliştirmede ?wrappedDemo ile girişsiz önizleme (ekran görüntüsü).
-  const preview = __DEV__ && /wrappedDemo/.test(String((globalThis as { location?: { search?: string } }).location?.search ?? ""));
+  // Geliştirmede (web) localStorage "wrappedDemo"=1 ile girişsiz önizleme (ekran görüntüsü).
+  const preview = __DEV__ && Platform.OS === "web" && (globalThis as { localStorage?: Storage }).localStorage?.getItem("wrappedDemo") === "1";
   if ((!auth.user && !preview) || !wrappedSeason() || !state) return null;
   if (variant === "hero" && state.hidden) return null;
 
@@ -80,9 +80,9 @@ export function WrappedBanner({ variant = "hero" }: { variant?: "hero" | "card" 
       <View style={styles.body}>
         <Text style={styles.over}>{compact ? `${WRAPPED_YEAR} ÖZETİN` : `${WRAPPED_YEAR} ÖZETİN HAZIR`}</Text>
         <Text style={styles.title} numberOfLines={2}>
-          {compact ? (state.seen ? "Yeniden izle, paylaş" : "Yılının hikâyesi seni bekliyor") : "Gollerin, tahminlerin, takımın ve tipin."}
+          {compact ? (state.seen ? "Yeniden izle, paylaş" : "Yılının hikâyesi seni bekliyor") : "Yılının hikâyesi seni bekliyor."}
         </Text>
-        {!compact ? <Text style={styles.sub}>İzle, tek dokunuşla hikâyende paylaş.</Text> : null}
+        {!compact ? <Text style={styles.sub}>Gollerin, takımın, tipin. İzle ve paylaş.</Text> : null}
       </View>
 
       <View style={styles.play}>
