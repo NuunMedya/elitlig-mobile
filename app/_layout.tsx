@@ -223,6 +223,7 @@ export default function RootLayout() {
                   <Stack.Screen name="yonetim/gorev-yeni" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
 
                   {/* Modal olanlar: bir görevi bitirip kapanan, yığına ait olmayan ekranlar. */}
+                  <Stack.Screen name="yilin-ozeti" options={{ presentation: "fullScreenModal", animation: "fade", gestureEnabled: false }} />
                   <Stack.Screen name="ara" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="giris" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="kayit" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: false }} />
