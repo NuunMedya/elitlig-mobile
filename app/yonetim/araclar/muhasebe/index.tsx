@@ -1,370 +1,382 @@
 /**
- * MUHASEBE MERKEZİ — web /yonetim/araclar/muhasebe (AccountingHub).
+ * MUHASEBE ÖZET — alt çubuğun ilk sekmesi (web AccountingHub'ın telefon karşılığı).
  *
- * Dört bölüm tek yerde; her biri ayrı ekranda düzenlenir:
- *   Hesaplar ve Virman · Ön Muhasebe · Maç Muhasebesi · Türkiye Geneli
+ * TEK SAHNE: toplam bakiye (dönen rakam) + dönem anahtarı (Bu ay / Geçen ay /
+ * 3 ay) + gelir · gider · net ve önceki döneme göre değişim.
+ * Altında: aylık gelir/gider grafiği (dokununca ayın değerleri), "Dikkat
+ * gerektirenler" (tek dokunuşla öde / tahsil et), hesap rayı ve son hareketler
+ * (satıra dokunmak o kaydın düzenleme formunu açar).
  *
- * GÖRÜNÜRLÜK web visibleSections ile birebir: Maç Muhasebesi accounting.*
- * yetkisiyle, Türkiye Geneli national_accounting.* yetkisi + Türkiye geneli
- * rolle görünür; Hesaplar ve Ön Muhasebe her yönetim kullanıcısına açık.
+ * Kayıt eklemek (+) düğmesindedir (alt çubuk, `useQuickAdd`); bu ekranda ayrı
+ * hızlı kutu, FAB ya da "Defterler" karoları yoktur.
  *
- * TASARIM: gece sahnesinde toplam bakiye (dönen rakam) + bu ayın gelir/gider
- * hapları + net/alacak/borç cam sayaçları; hap biçimli hızlı gider kutusu;
- * hesaplar renk degradeli yatay kart rayı; son hareketler kategori karolu
- * tek kart; defterler degrade karo ızgarası.
- *
- * ÖZET: hesapların toplam bakiyesi ve kapsam toplamları üstte; virman
- * düğmesi en az iki yönetilebilir hesap varsa açılır (web "Virman").
+ * Raporlar (kategori, cari, düzenli ödeme, maç, Türkiye) en alttaki satırdan açılır.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { ActionSheet, AdminScreen, useAdminMutation } from "@/components/admin";
-import { Pop } from "@/components/admin/home/AppTiles";
-import { LineRow, Lines, StageChip, TileButton, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
-import { AccountingNav } from "@/components/admin/accounting/AccountingNav";
-import { TransferSheet } from "@/components/admin/accounting/financeSheets";
+import { AdminScreen } from "@/components/admin";
+import { AttentionCard } from "@/components/admin/accounting/ozet/Attention";
+import { TrendChart } from "@/components/admin/accounting/ozet/TrendChart";
+import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { Note } from "@/components/admin/accounting/parts";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
-import { EmptyState, Reveal, SectionHeader, SkeletonCard, Touchable, useToast, withAlpha, type IconTileTone } from "@/components/ui";
-import { hasAnyPermission } from "@/lib/admin/access";
+import { Delta, LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
+import { EmptyState, Reveal, SectionHeader, Skeleton, SkeletonCard, SkeletonListRow, Touchable, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
-import { parseQuickAmount } from "@/lib/admin/quickParse";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
   KIND_ICON,
   LEDGER_TYPE_LABELS,
-  SCOPES,
   SCOPE_BOOK,
   SCOPE_LABEL,
-  canManageAccount,
   compactMoney,
-  createLedgerEntry,
-  createTransfer,
   getLedger,
   ledgerPeriodRange,
   listAccounts,
   money,
+  monthLabel,
   todayKey,
-  visibleSections,
 } from "@/lib/api/admin/accounting";
-import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, touchSlop, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
-const TONES: Record<string, IconTileTone> = { hesaplar: "violet", "on-muhasebe": "mint", mac: "cyan", turkiye: "gold" };
 const APP = TOOL_APPS.muhasebe;
-const LEDGER_ROUTE = "/yonetim/araclar/muhasebe/on-muhasebe";
+const HOME = "/yonetim/araclar/muhasebe";
+const PERIOD_KEY = "muhasebe:ozet:period";
+
+type Period = "this_month" | "last_month" | "last_3";
+const PERIODS: { key: Period; label: string; caption: string }[] = [
+  { key: "this_month", label: "Bu ay", caption: "bu ay" },
+  { key: "last_month", label: "Geçen ay", caption: "geçen ay" },
+  { key: "last_3", label: "3 ay", caption: "son 3 ay" },
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const monthKeyOf = (y: number, m: number) => {
+  const d = new Date(y, m, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+};
+
+/** Dönemin ay anahtarları; `back` kadar geriye kaydırılmış hâli önceki dönemdir. */
+function periodMonths(period: Period, now: Date, back = 0): string[] {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const len = period === "last_3" ? 3 : 1;
+  const end = period === "last_month" ? m - 1 : m;
+  const out: string[] = [];
+  for (let i = len - 1; i >= 0; i--) out.push(monthKeyOf(y, end - i - back * len));
+  return out;
+}
+
+function periodRange(period: Period, now: Date) {
+  if (period === "last_3") return { from: todayKey(new Date(now.getFullYear(), now.getMonth() - 2, 1)), to: todayKey(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
+  return ledgerPeriodRange(period, now);
+}
 
 export default function AccountingHubScreen() {
-  const auth = useAuth();
   const router = useRouter();
-  const toast = useToast();
-  const [transfer, setTransfer] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [quick, setQuick] = useState("");
-  const sections = visibleSections(auth.user, (perms) => hasAnyPermission(auth.user, perms));
+  const quick = useQuickAdd();
+  const now = useMemo(() => new Date(), []);
+  const [period, setPeriod] = useState<Period>("this_month");
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(PERIOD_KEY)
+      .then((v) => {
+        if (v && PERIODS.some((p) => p.key === v)) setPeriod(v as Period);
+      })
+      .catch(() => undefined);
+  }, []);
+  const choosePeriod = (key: Period) => {
+    setPeriod(key);
+    setSelectedMonth(null);
+    AsyncStorage.setItem(PERIOD_KEY, key).catch(() => undefined);
+  };
+
   const finance = useQuery({ queryKey: ["admin", "finance", "accounts"], queryFn: () => listAccounts() });
   const accounts = (finance.data?.items || []).filter((a) => !a.archived);
-  const canTransfer = accounts.filter(canManageAccount).length >= 2;
-  const scopes = SCOPES.filter((s) => finance.data?.access?.[s]?.view || accounts.some((a) => a.scope === s));
 
-  // Bu ayın kişisel defteri: özet rakamları ve son hareketler (Ön Muhasebe ile aynı önbellek anahtarı).
-  const range = useMemo(() => ledgerPeriodRange("this_month", new Date()), []);
+  /* Seçili dönemin özeti + 12 aylık eğilim; açık kayıtlar ve son hareketler için son 12 ay. */
+  const range = useMemo(() => periodRange(period, now), [period, now]);
   const ledger = useQuery({ queryKey: ["admin", "ledger", range.from, range.to], queryFn: () => getLedger({ from: range.from || undefined, to: range.to || undefined }) });
+  const yearRange = useMemo(() => ledgerPeriodRange("last_12", now), [now]);
+  const year = useQuery({ queryKey: ["admin", "ledger", yearRange.from, yearRange.to], queryFn: () => getLedger({ from: yearRange.from || undefined, to: yearRange.to || undefined }) });
+
   const summary = ledger.data?.summary;
+  const trend = useMemo(() => (year.data?.trend?.length ? year.data.trend : ledger.data?.trend) || [], [year.data, ledger.data]);
+  const months = useMemo(() => periodMonths(period, now), [period, now]);
+  const previous = useMemo(() => {
+    const keys = periodMonths(period, now, 1);
+    const rows = keys.map((k) => trend.find((t) => t.month === k));
+    if (rows.some((r) => !r)) return null;
+    return rows.reduce((s, r) => s + (r?.net || 0), 0);
+  }, [period, now, trend]);
+  const net = summary?.net ?? 0;
+  const deltaPct = previous != null && previous !== 0 ? ((net - previous) / Math.abs(previous)) * 100 : null;
+  const periodCaption = PERIODS.find((p) => p.key === period)?.caption || "";
+
   const recent = useMemo(
-    () => [...(ledger.data?.items || [])].sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || "") || b.id - a.id).slice(0, 5),
-    [ledger.data]
+    () => [...(year.data?.items || [])].sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || "") || b.id - a.id).slice(0, 5),
+    [year.data]
   );
+  const selected = selectedMonth ? trend.find((t) => t.month === selectedMonth) : null;
 
-  const save = useAdminMutation((args: { body: Parameters<typeof createTransfer>[0]; message: string }) => createTransfer(args.body), {
-    success: (_r, v) => v.message,
-    invalidate: [["admin", "finance"]],
-    silentError: true,
-  });
-
-  /** Hızlı gider: "1.250 hakem ücreti" → bugünün tarihiyle, nakit, ödendi (masaüstü hızlı kayıt ile aynı). */
-  const quickExpense = useAdminMutation(
-    (input: { amount: number; description: string }) =>
-      createLedgerEntry({
-        type: "expense",
-        amount: input.amount,
-        vat_rate: 0,
-        category: "",
-        party: "",
-        description: input.description,
-        entry_date: todayKey(),
-        due_date: null,
-        status: "paid",
-        method: "cash",
-        document_no: "",
-        note: "",
-        account_id: null,
-      }),
-    {
-      success: (_r, v) => `${money(v.amount)} gider kaydedildi${v.description ? `: ${v.description}` : ""}.`,
-      invalidate: [["admin", "ledger"], ["admin", "finance"], ["admin", "tools"]],
-      onSuccess: () => setQuick(""),
-    }
-  );
-  const parsedQuick = parseQuickAmount(quick);
-  const submitQuick = () => {
-    if (quickExpense.isPending || !quick.trim()) return;
-    if (!parsedQuick) {
-      toast.show({ message: "Tutarı başa yaz: örn. 1.250 hakem ücreti", tone: "danger" });
-      return;
-    }
-    quickExpense.mutate(parsedQuick);
-  };
-  const openLedger = (yeni?: "income" | "expense") => router.push((yeni ? { pathname: LEDGER_ROUTE, params: { yeni } } : LEDGER_ROUTE) as never);
-
+  const total = finance.data?.totals?.all || 0;
   const financeError = finance.error ? errorText(finance.error) : null;
+  const loading = finance.isLoading;
+  const brandNew = !loading && !financeError && !ledger.isLoading && !accounts.length && !(year.data?.items || []).length;
+
+  const editEntry = (id: number) => router.push({ pathname: `${HOME}/on-muhasebe`, params: { duzenle: String(id) } } as never);
 
   return (
     <AdminScreen
       app="muhasebe"
-      appTabs={<AccountingNav current="ozet" />}
       title="Muhasebe"
-      subtitle={finance.data ? `Toplam bakiye ${money(finance.data.totals?.all || 0)}` : "Hesaplar, defterler ve virman"}
+      subtitle="Özet"
       onRefresh={() => {
         void finance.refetch();
         void ledger.refetch();
+        void year.refetch();
       }}
       refreshing={finance.isRefetching || ledger.isRefetching}
-      actions={canTransfer ? [{ icon: "swap-horizontal", accessibilityLabel: "Virman yap", onPress: () => setTransfer(true) }] : undefined}
-      overlay={<ToolFab app="muhasebe" label="Yeni kayıt" onPress={() => setAdding(true)} onLongPress={() => openLedger("expense")} accessibilityLabel="Yeni gelir, gider ya da virman" />}
     >
-      {finance.isLoading ? (
-        <SkeletonCard />
+      {loading ? (
+        <>
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </>
       ) : financeError ? (
         <Note tone="danger" text={financeError} icon="alert-circle-outline" action={{ label: "Tekrar dene", onPress: () => void finance.refetch() }} />
       ) : (
-        <Reveal index={0}>
-          <ToolStage
-            icon="wallet"
-            tone="mint"
-            overline="Toplam bakiye · tüm hesaplar"
-            value={money(finance.data?.totals?.all || 0)}
-            valueTone={(finance.data?.totals?.all || 0) < 0 ? "danger" : undefined}
-            caption={`${accounts.length} hesap · görebildikleriniz`}
-            onPress={() => router.push("/yonetim/araclar/muhasebe/hesaplar" as never)}
-            chips={
-              summary ? (
-                <>
-                  <StageChip icon="arrow-down" tone="win" label={`Bu ay gelir ${compactMoney(summary.income)}`} />
-                  <StageChip icon="arrow-up" tone="danger" label={`Gider ${compactMoney(summary.expense)}`} />
-                </>
-              ) : null
-            }
-            stats={
-              summary
-                ? [
-                    { label: summary.net >= 0 ? "Net kâr" : "Net zarar", value: compactMoney(summary.net), tone: summary.net >= 0 ? "win" : "danger", onPress: () => openLedger() },
-                    { label: "Alacak", value: compactMoney(summary.receivable), tone: summary.receivable ? "warn" : undefined, onPress: () => openLedger() },
-                    { label: "Borç", value: compactMoney(summary.payable), tone: summary.payable ? "danger" : undefined, onPress: () => openLedger() },
-                  ]
-                : undefined
-            }
-          />
-        </Reveal>
-      )}
+        <>
+          <Reveal index={0}>
+            <ToolStage
+              icon="wallet"
+              tone="mint"
+              overline="Toplam bakiye · tüm hesaplar"
+              value={money(total)}
+              valueTone={total < 0 ? "danger" : undefined}
+              caption={`${accounts.length} hesap · görebildikleriniz`}
+              chips={
+                <View style={styles.periodRow} accessibilityRole="tablist">
+                  {PERIODS.map((p) => (
+                    <Touchable
+                      key={p.key}
+                      feedback="chip"
+                      haptic="selection"
+                      onPress={() => choosePeriod(p.key)}
+                      hitSlop={space.sm}
+                      style={[styles.period, period === p.key ? styles.periodOn : null]}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: period === p.key }}
+                      accessibilityLabel={p.label}
+                    >
+                      <Text style={[styles.periodText, period === p.key ? styles.periodTextOn : null]} {...textScale.badge}>
+                        {p.label}
+                      </Text>
+                    </Touchable>
+                  ))}
+                </View>
+              }
+              stats={
+                summary
+                  ? [
+                      { label: "Gelir", value: compactMoney(summary.income), tone: "win" },
+                      { label: "Gider", value: compactMoney(summary.expense), tone: "danger" },
+                      { label: summary.net >= 0 ? "Net kâr" : "Net zarar", value: compactMoney(summary.net), tone: summary.net >= 0 ? "win" : "danger" },
+                    ]
+                  : undefined
+              }
+            >
+              {summary ? (
+                <View style={styles.netLine}>
+                  {deltaPct != null ? <Delta onDark value={deltaPct} text={`%${Math.abs(Math.round(deltaPct))}`} /> : null}
+                  <Text style={styles.netText} numberOfLines={1} {...textScale.dense}>
+                    {deltaPct != null ? `önceki döneme göre · net ${periodCaption}` : `Net sonuç · ${periodCaption}`}
+                  </Text>
+                </View>
+              ) : (
+                <Skeleton height={14} width="60%" />
+              )}
+            </ToolStage>
+          </Reveal>
 
-      <View style={styles.quick}>
-        <View style={[styles.quickIcon, { backgroundColor: APP.accentSoft }]}>
-          <Ionicons name="flash" size={16} color={APP.accent} />
-        </View>
-        <TextInput
-          value={quick}
-          onChangeText={setQuick}
-          placeholder="Hızlı gider: 1.250 hakem ücreti"
-          placeholderTextColor={colors.textTertiary}
-          style={styles.quickInput}
-          returnKeyType="send"
-          onSubmitEditing={submitQuick}
-          maxLength={200}
-          accessibilityLabel="Hızlı gider kaydı; önce tutar, sonra açıklama"
-        />
-        <Touchable
-          feedback="icon"
-          haptic="success"
-          onPress={submitQuick}
-          disabled={quickExpense.isPending || !quick.trim()}
-          hitSlop={touchSlop(36)}
-          accessibilityLabel="Gideri kaydet"
-          style={[styles.quickSend, { backgroundColor: APP.accent }, !quick.trim() ? styles.off : null]}
-        >
-          <Ionicons name="arrow-up" size={18} color={APP.onAccent} />
-        </Touchable>
-      </View>
-      <Text style={styles.hintText} {...textScale.dense}>
-        {parsedQuick
-          ? `${money(parsedQuick.amount)} gider${parsedQuick.description ? ` · ${parsedQuick.description}` : ""} · bugün, nakit, ödendi`
-          : "Bugünün tarihiyle, nakit ve ödendi olarak Ön Muhasebe'ye yazılır. Ayrıntı için Yeni kayıt."}
-      </Text>
-
-      {ledger.error ? (
-        <Note tone="danger" text={errorText(ledger.error)} icon="alert-circle-outline" action={{ label: "Tekrar dene", onPress: () => void ledger.refetch() }} />
-      ) : null}
-
-      {summary?.overdue ? (
-        <Note
-          tone="warn"
-          icon="hourglass-outline"
-          text={`${summary.overdue} kaydın vadesi geçti · bekleyen alacak ${money(summary.receivable)}`}
-          action={{ label: "Vade takibi", onPress: () => openLedger() }}
-        />
-      ) : null}
-
-      {accounts.length ? (
-        <View style={styles.section}>
-          <SectionHeader title="Hesaplarım" meta={`${accounts.length}`} inset="flush" action={{ label: "Tümü", onPress: () => router.push("/yonetim/araclar/muhasebe/hesaplar" as never) }} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railScroller} contentContainerStyle={styles.rail}>
-            {accounts.map((a, index) => (
-              <Reveal key={a.id} index={index} axis="x">
-                <Touchable
-                  feedback="card"
-                  onPress={() => router.push({ pathname: "/yonetim/araclar/muhasebe/hesap/[id]", params: { id: String(a.id) } } as never)}
-                  style={styles.account}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${a.name}, ${SCOPE_LABEL[a.scope]}: ${money(a.balance)}`}
-                >
-                  <LinearGradient colors={[withAlpha(a.color || colors.brand, 0.34), withAlpha(a.color || colors.brand, 0.06)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                  <View style={styles.accountHead}>
-                    <View style={[styles.accountIcon, { backgroundColor: a.color || colors.brand }]}>
-                      <Ionicons name={KIND_ICON[a.kind] || "wallet-outline"} size={15} color={colors.onDark} />
+          {brandNew ? (
+            <EmptyState
+              icon="wallet-outline"
+              title="İlk kaydını ekle"
+              body="Gelir ve giderlerini (+) ile saniyeler içinde kaydet; grafik ve özetler kendiliğinden dolar."
+              action={{ label: "Kayıt ekle", onPress: () => quick.open() }}
+              variant="inline"
+            />
+          ) : (
+            <>
+              {ledger.error || year.error ? (
+                <Note tone="danger" text={errorText(ledger.error || year.error)} icon="alert-circle-outline" action={{ label: "Tekrar dene", onPress: () => { void ledger.refetch(); void year.refetch(); } }} />
+              ) : (
+                <Reveal index={1}>
+                  <View style={styles.card}>
+                    <View style={styles.cardHead}>
+                      <Text style={styles.cardTitle} {...textScale.dense}>
+                        Gelir ve gider
+                      </Text>
+                      <View style={styles.legend}>
+                        <View style={[styles.dot, { backgroundColor: colors.win }]} />
+                        <Text style={styles.legendText} {...textScale.badge}>Gelir</Text>
+                        <View style={[styles.dot, { backgroundColor: colors.danger }]} />
+                        <Text style={styles.legendText} {...textScale.badge}>Gider</Text>
+                      </View>
                     </View>
-                    <Text style={styles.accountScope} numberOfLines={1} {...textScale.badge}>
-                      {upperTR(SCOPE_LABEL[a.scope])}
+                    <Text style={styles.readout} numberOfLines={1} accessibilityLiveRegion="polite" {...textScale.dense}>
+                      {selected
+                        ? `${monthLabel(selected.month)} · Gelir ${compactMoney(selected.income)} · Gider ${compactMoney(selected.expense)} · Net ${compactMoney(selected.income - selected.expense)}`
+                        : "Bir aya dokunarak değerlerini görün"}
                     </Text>
+                    {year.isLoading && !trend.length ? (
+                      <Skeleton height={168} radius="md" />
+                    ) : trend.length ? (
+                      <TrendChart data={trend} active={months} selected={selectedMonth} onSelect={(m) => setSelectedMonth((cur) => (cur === m ? null : m))} replayKey={period} />
+                    ) : (
+                      <Text style={styles.readout} {...textScale.long}>
+                        Gerçekleşen kayıt eklendikçe grafik dolacak.
+                      </Text>
+                    )}
                   </View>
-                  <Text style={styles.accountName} numberOfLines={1} {...textScale.dense}>
-                    {a.name}
-                  </Text>
-                  <Text style={[styles.accountValue, a.balance < 0 ? { color: colors.danger } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-                    {money(a.balance)}
-                  </Text>
-                  {a.pending && (a.pending.income || a.pending.expense) ? (
-                    <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
-                      Bekleyen {a.pending.income ? `+${compactMoney(a.pending.income)}` : ""}
-                      {a.pending.income && a.pending.expense ? " / " : ""}
-                      {a.pending.expense ? `−${compactMoney(a.pending.expense)}` : ""}
-                    </Text>
-                  ) : (
-                    <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
-                      {SCOPE_BOOK[a.scope]}
-                    </Text>
-                  )}
-                </Touchable>
-              </Reveal>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      <View style={styles.section}>
-        <SectionHeader title="Son hareketler" meta="Bu ay" inset="flush" action={recent.length ? { label: "Tümü", onPress: () => openLedger() } : undefined} />
-        {ledger.isLoading ? (
-          <SkeletonCard />
-        ) : recent.length ? (
-          <Lines>
-            {recent.map((e, index) => {
-              const visual = categoryVisual(e.category, e.type);
-              return (
-                <Reveal key={e.id} index={index}>
-                  <LineRow
-                    icon={visual.icon}
-                    tone={visual.tone}
-                    title={e.description || e.party || LEDGER_TYPE_LABELS[e.type]}
-                    sub={[e.category, e.party].filter(Boolean).join(" · ") || null}
-                    meta={formatDate(e.entry_date)}
-                    metaIcon="time-outline"
-                    value={`${e.type === "income" ? "+" : "−"}${money(e.amount)}`}
-                    valueTone={e.type === "income" ? "win" : "danger"}
-                    badge={e.status === "pending" ? { label: e.type === "income" ? "Tahsil edilecek" : "Ödenecek", tone: "warn" } : null}
-                    onPress={() => openLedger()}
-                  />
                 </Reveal>
-              );
-            })}
-          </Lines>
-        ) : (
-          <EmptyState compact variant="inline" icon="receipt-outline" title="Bu ay kayıt yok" body="Gelir ve giderlerinizi hızlı gider kutusundan ya da Yeni kayıt ile ekleyin." />
-        )}
-      </View>
+              )}
 
-      <View style={styles.section}>
-        <SectionHeader title="Defterler" inset="flush" />
-        <View style={styles.grid}>
-          {sections.map((s, index) => (
-            <Pop key={s.key} index={index} style={styles.cell}>
-              <TileButton
-                icon={s.icon}
-                tone={TONES[s.key]}
-                title={s.label}
-                hint={s.key === "hesaplar" && finance.data ? `${money(finance.data.totals?.all || 0)} · ${s.hint}` : s.hint}
-                onPress={() => router.push(s.route as never)}
-                style={styles.tile}
-              />
-            </Pop>
-          ))}
-        </View>
-      </View>
+              <Reveal index={2}>
+                <AttentionCard entries={year.data?.items || []} loading={year.isLoading} />
+              </Reveal>
+            </>
+          )}
 
-      {sections.length < 4 ? (
-        <View style={styles.hint}>
-          <Text style={styles.hintText} {...textScale.long}>
-            Maç Muhasebesi il muhasebe yetkisiyle, Türkiye Geneli ise Türkiye geneli muhasebe yetkisi ve Türkiye geneli rolle görünür.
-          </Text>
-        </View>
-      ) : null}
+          {accounts.length ? (
+            <View style={styles.section}>
+              <SectionHeader title="Hesaplarım" meta={`${accounts.length}`} inset="flush" action={{ label: "Tümü", onPress: () => router.push(`${HOME}/hesaplar` as never) }} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railScroller} contentContainerStyle={styles.rail}>
+                {accounts.map((a, index) => (
+                  <Reveal key={a.id} index={index} axis="x">
+                    <Touchable
+                      feedback="card"
+                      onPress={() => router.push({ pathname: `${HOME}/hesap/[id]`, params: { id: String(a.id) } } as never)}
+                      style={styles.account}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${a.name}, ${SCOPE_LABEL[a.scope]}: ${money(a.balance)}`}
+                    >
+                      <LinearGradient colors={[withAlpha(a.color || colors.brand, 0.34), withAlpha(a.color || colors.brand, 0.06)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                      <View style={styles.accountHead}>
+                        <View style={[styles.accountIcon, { backgroundColor: a.color || colors.brand }]}>
+                          <Ionicons name={KIND_ICON[a.kind] || "wallet-outline"} size={15} color={colors.onDark} />
+                        </View>
+                        <Text style={styles.accountScope} numberOfLines={1} {...textScale.badge}>
+                          {upperTR(SCOPE_LABEL[a.scope])}
+                        </Text>
+                      </View>
+                      <Text style={styles.accountName} numberOfLines={1} {...textScale.dense}>
+                        {a.name}
+                      </Text>
+                      <Text style={[styles.accountValue, a.balance < 0 ? { color: colors.danger } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+                        {money(a.balance)}
+                      </Text>
+                      {a.pending && (a.pending.income || a.pending.expense) ? (
+                        <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
+                          Bekleyen {a.pending.income ? `+${compactMoney(a.pending.income)}` : ""}
+                          {a.pending.income && a.pending.expense ? " / " : ""}
+                          {a.pending.expense ? `−${compactMoney(a.pending.expense)}` : ""}
+                        </Text>
+                      ) : (
+                        <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
+                          {SCOPE_BOOK[a.scope]}
+                        </Text>
+                      )}
+                    </Touchable>
+                  </Reveal>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
 
-      <ActionSheet
-        visible={adding}
-        onClose={() => setAdding(false)}
-        title="Yeni kayıt"
-        actions={[
-          { label: "Gider ekle", icon: "arrow-up-circle-outline", onPress: () => openLedger("expense") },
-          { label: "Gelir ekle", icon: "arrow-down-circle-outline", onPress: () => openLedger("income") },
-          { label: "Virman yap", icon: "swap-horizontal", hidden: !canTransfer, onPress: () => setTransfer(true) },
-          { label: "Maç muhasebesine git", icon: "football-outline", hidden: !sections.some((x) => x.key === "mac"), onPress: () => router.push("/yonetim/araclar/muhasebe/mac" as never) },
-        ]}
-      />
+          {!brandNew ? (
+            <View style={styles.section}>
+              <SectionHeader title="Son hareketler" inset="flush" action={recent.length ? { label: "Tümü", onPress: () => router.push(`${HOME}/on-muhasebe` as never) } : undefined} />
+              {year.isLoading ? (
+                <>
+                  <SkeletonListRow />
+                  <SkeletonListRow />
+                  <SkeletonListRow />
+                </>
+              ) : recent.length ? (
+                <Lines>
+                  {recent.map((e, index) => {
+                    const visual = categoryVisual(e.category, e.type);
+                    return (
+                      <Reveal key={e.id} index={index}>
+                        <LineRow
+                          icon={visual.icon}
+                          tone={visual.tone}
+                          title={e.description || e.party || LEDGER_TYPE_LABELS[e.type]}
+                          sub={[e.category, e.party].filter(Boolean).join(" · ") || null}
+                          meta={formatDate(e.entry_date)}
+                          metaIcon="time-outline"
+                          value={`${e.type === "income" ? "+" : "−"}${money(e.amount)}`}
+                          valueTone={e.type === "income" ? "win" : "danger"}
+                          badge={e.status === "pending" ? { label: e.type === "income" ? "Tahsil edilecek" : "Ödenecek", tone: "warn" } : null}
+                          onPress={() => editEntry(e.id)}
+                        />
+                      </Reveal>
+                    );
+                  })}
+                </Lines>
+              ) : (
+                <EmptyState compact variant="inline" icon="receipt-outline" title="Kayıt yok" body="Gelir ve giderlerinizi (+) düğmesiyle ekleyin." />
+              )}
+            </View>
+          ) : null}
 
-      <TransferSheet
-        visible={transfer}
-        onClose={() => setTransfer(false)}
-        accounts={accounts}
-        onSubmit={(body, message) => save.mutateAsync({ body, message })}
-      />
+          <View style={styles.section}>
+            <SectionHeader title="Raporlar" inset="flush" />
+            <Lines>
+              <LineRow icon="pie-chart-outline" tone="violet" title="Raporlar" sub="Kategori dağılımı, cariler, düzenli ödemeler" chevron onPress={() => router.push(`${HOME}/raporlar` as never)} />
+            </Lines>
+          </View>
+        </>
+      )}
     </AdminScreen>
   );
 }
 
 const styles = StyleSheet.create({
   section: { gap: space.sm, marginTop: space.sm },
-  quick: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingLeft: space.sm,
-    paddingRight: space.sm,
-    minHeight: 54,
+  periodRow: { flexDirection: "row", gap: space.xs },
+  period: {
+    minHeight: 32,
+    justifyContent: "center",
+    paddingHorizontal: space.md,
     borderRadius: radius.pill,
+    backgroundColor: colors.inkPill,
     borderWidth: hairline,
-    borderColor: colors.glassLine,
-    backgroundColor: colors.glass,
+    borderColor: colors.inkPillBorder,
   },
-  quickIcon: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  quickInput: { flex: 1, ...type.body, color: colors.textPrimary, paddingVertical: space.sm },
-  quickSend: { width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  off: { opacity: 0.4 },
+  periodOn: { backgroundColor: colors.onDark, borderColor: colors.onDark },
+  periodText: { ...type.labelXs, color: colors.onDarkMuted },
+  periodTextOn: { color: colors.inkBlock },
+  netLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  netText: { ...type.caption, color: colors.onDarkMuted, flex: 1 },
+  card: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  cardTitle: { ...type.h3, color: colors.textPrimary },
+  legend: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  dot: { width: 8, height: 8, borderRadius: radius.pill },
+  legendText: { ...type.micro, color: colors.textSecondary, marginRight: space.sm },
+  readout: { ...type.caption, color: colors.textSecondary, minHeight: 15 },
   railScroller: { marginHorizontal: -layout.screenPadding },
   rail: { gap: space.sm, paddingHorizontal: layout.screenPadding },
   account: {
@@ -384,9 +396,4 @@ const styles = StyleSheet.create({
   accountName: { ...type.labelSm, color: colors.textSecondary },
   accountValue: { ...type.metric, color: colors.textPrimary },
   accountMeta: { ...type.micro, color: colors.textTertiary },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  cell: { flexBasis: "47%", flexGrow: 1 },
-  tile: { flexBasis: "auto" },
-  hint: { paddingHorizontal: space.xs },
-  hintText: { ...type.caption, color: colors.textTertiary, paddingHorizontal: space.sm },
 });

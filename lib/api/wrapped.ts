@@ -142,9 +142,11 @@ export interface WrappedVideoJob {
 }
 
 /** Kareler (1080×1920 JPEG) sırayla yüklenir; sunucu videoyu arka planda hazırlar. */
-export function requestWrappedVideo(year: number, frames: string[]) {
+export function requestWrappedVideo(year: number, frames: string[], groups?: number[]) {
   const form = new FormData();
   form.append("year", String(year));
+  // Her kartın ara görüntü sayısı ("3,3,…"): sunucu kart içini kısa geçişlerle akıtır.
+  if (groups?.length) form.append("groups", groups.join(","));
   frames.forEach((uri, i) => {
     form.append("frames", { uri, name: `kare-${String(i + 1).padStart(2, "0")}.jpg`, type: "image/jpeg" } as unknown as Blob);
   });

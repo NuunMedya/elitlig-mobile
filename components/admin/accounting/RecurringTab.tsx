@@ -19,7 +19,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, confirmAction, useAdminMutation, type FormValues } from "@/components/admin";
 import { LineRow, Lines, StageChip, ToolStage } from "@/components/admin/tools/ToolKit";
-import { Button, EmptyState, SectionHeader, Skeleton, SkeletonCard, type IconTileTone } from "@/components/ui";
+import { Button, EmptyState, ProgressRing, SectionHeader, Skeleton, SkeletonCard, type IconTileTone } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
 import {
@@ -66,8 +66,13 @@ const dayText = (o: RecurringOccurrence) =>
 
 const blank = (): FormValues => ({ type: "expense", kind: "bill", name: "", amount: "", variable_amount: false, frequency: "monthly", start_date: todayKey(), method: "bank", party: "", note: "" });
 
-export function RecurringTab() {
-  const query = useQuery({ queryKey: [...KEY], queryFn: () => getRecurring() });
+/**
+ * `month` ("YYYY-MM") verilirse o ayın dönemleri gösterilir (Raporlar → Düzenli, ay gezgini);
+ * `compact` iç sahneyi (ToolStage) kaldırır ve yerine ilerleme halkası kartı koyar —
+ * böylece ekranda tek sahne kalır.
+ */
+export function RecurringTab({ month: monthKey, compact }: { month?: string; compact?: boolean } = {}) {
+  const query = useQuery({ queryKey: [...KEY, monthKey || "now"], queryFn: () => getRecurring(monthKey) });
   const [menu, setMenu] = useState<RecurringOccurrence | null>(null);
   const [amountFor, setAmountFor] = useState<RecurringOccurrence | null>(null);
   const [editor, setEditor] = useState<{ item?: RecurringItem; nonce: number } | null>(null);
@@ -142,7 +147,7 @@ export function RecurringTab() {
             <Button
               label={o.type === "income" ? "Tahsil edildi" : "Ödendi"}
               icon="checkmark"
-              size="sm"
+              size={compact ? "md" : "sm"}
               variant="secondary"
               loading={post.isPending && post.variables?.o.key === o.key}
               onPress={() => pay(o)}
@@ -155,7 +160,21 @@ export function RecurringTab() {
 
   return (
     <>
-      {summary && items.length ? (
+      {summary && items.length && compact ? (
+        <View style={styles.ringCard}>
+          <ProgressRing value={Math.min(1, paidRatio)} size={84} thickness={9} tone="win" label={`%${Math.round(paidRatio * 100)}`} sublabel="ödendi" />
+          <View style={styles.ringText}>
+            <Text style={styles.ringTitle} {...textScale.dense}>
+              {money(summary.paid_expense)} / {money(summary.expected_expense)}
+            </Text>
+            <Text style={styles.ringSub} {...textScale.dense}>
+              {summary.overdue_count ? `${summary.overdue_count} dönem gecikti` : summary.remaining_expense ? `Kalan ${money(summary.remaining_expense)}` : "Bu ay hepsi tamam"}
+            </Text>
+            <Button label="Düzenli ödeme ekle" icon="add" size="sm" variant="secondary" onPress={() => setEditor({ nonce: Date.now() })} />
+          </View>
+        </View>
+      ) : null}
+      {summary && items.length && !compact ? (
         <ToolStage
           icon="repeat"
           tone="mint"
@@ -380,6 +399,10 @@ function DueStamp({ date, tone }: { date: string; tone: "danger" | "warn" | "win
 }
 
 const styles = StyleSheet.create({
+  ringCard: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  ringText: { flex: 1, gap: space.xs, alignItems: "flex-start" },
+  ringTitle: { ...type.h3, color: colors.textPrimary },
+  ringSub: { ...type.caption, color: colors.textSecondary },
   stack: { gap: space.md },
   section: { gap: space.sm },
   inline: { flexDirection: "row", marginTop: space.xs },
