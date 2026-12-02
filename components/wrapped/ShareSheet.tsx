@@ -58,7 +58,7 @@ const dock = StyleSheet.create({
 
 /* ───────────────────────── Panel ───────────────────────── */
 
-export type VideoPhase = "idle" | "capturing" | "uploading" | "rendering" | "downloading" | "error";
+export type VideoPhase = "idle" | "capturing" | "uploading" | "rendering" | "downloading" | "ready" | "error";
 
 export interface VideoState {
   phase: VideoPhase;
@@ -83,14 +83,15 @@ const THUMB = 104;
 
 export function ShareSheet({ visible, onClose, slides, index, onShareImage, onShareVideo, imageBusy, video, videoSupported }: SheetProps) {
   const insets = useSafeAreaInsets();
-  const busy = video.phase !== "idle" && video.phase !== "error";
+  // Video arka planda hazırlanırken panel kapatılabilir, "Bu kare" kullanılabilir.
+  const preparing = video.phase !== "idle" && video.phase !== "error" && video.phase !== "ready";
   const seconds = Math.round(slides.length * 2.6 + 1);
   const fan = [slides[0], slides[Math.floor(slides.length / 2)], slides[slides.length - 1]].filter(Boolean);
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={busy ? undefined : onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View entering={FadeIn.duration(180)} style={sheet.scrim}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onClose} accessibilityLabel="Kapat" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Kapat" />
       </Animated.View>
       <Animated.View entering={SlideInDown.springify().damping(18)} style={[sheet.panel, { paddingBottom: insets.bottom + space.lg }]}>
         <View style={sheet.handle} />
@@ -99,14 +100,14 @@ export function ShareSheet({ visible, onClose, slides, index, onShareImage, onSh
             <Text style={sheet.title}>Paylaş</Text>
             <Text style={sheet.sub}>Instagram hikâyesi, WhatsApp durumu ya da galerine.</Text>
           </View>
-          <Touchable onPress={onClose} disabled={busy} style={sheet.close} accessibilityRole="button" accessibilityLabel="Kapat">
+          <Touchable onPress={onClose} style={sheet.close} accessibilityRole="button" accessibilityLabel="Kapat">
             <Ionicons name="close" size={20} color={P.onDark} />
           </Touchable>
         </View>
 
         <View style={sheet.options}>
           {/* Bu kare */}
-          <Touchable onPress={onShareImage} disabled={imageBusy || busy} feedback="card" haptic="light" style={sheet.card} accessibilityRole="button" accessibilityLabel="Bu kareyi görsel olarak paylaş">
+          <Touchable onPress={onShareImage} disabled={imageBusy} feedback="card" haptic="light" style={sheet.card} accessibilityRole="button" accessibilityLabel="Bu kareyi görsel olarak paylaş">
             <View style={sheet.preview}>
               {slides[index] ? (
                 <View style={sheet.thumb}>
@@ -124,7 +125,7 @@ export function ShareSheet({ visible, onClose, slides, index, onShareImage, onSh
           </Touchable>
 
           {/* Tüm seri */}
-          <Touchable onPress={onShareVideo} disabled={busy || !videoSupported} feedback="card" haptic="light" style={[sheet.card, !videoSupported && sheet.dim]} accessibilityRole="button" accessibilityLabel="Tüm seriyi video olarak paylaş">
+          <Touchable onPress={onShareVideo} disabled={!videoSupported} feedback="card" haptic="light" style={[sheet.card, !videoSupported && sheet.dim]} accessibilityRole="button" accessibilityLabel="Tüm seriyi video olarak paylaş">
             <View style={sheet.preview}>
               {fan.map((s, i) => (
                 <View key={s.key} style={[sheet.thumb, sheet.fanned, { transform: [{ rotate: `${(i - 1) * 9}deg` }, { translateX: (i - 1) * 16 }, { translateY: i === 1 ? -4 : 6 }], zIndex: i === 1 ? 2 : 1 }]}>
@@ -140,7 +141,7 @@ export function ShareSheet({ visible, onClose, slides, index, onShareImage, onSh
                 <Ionicons name="videocam" size={14} color={P.tileTones.pink[0]} />
               </View>
               <Text style={sheet.cardTitle}>Tüm seri</Text>
-              <Text style={sheet.cardSub}>{videoSupported ? `Video · ~${seconds} sn` : "Uygulamada"}</Text>
+              <Text style={sheet.cardSub}>{!videoSupported ? "Uygulamada" : video.phase === "ready" ? "Hazır · dokun, paylaş" : preparing ? `Hazırlanıyor %${Math.round(video.progress * 100)}` : `Video · ~${seconds} sn`}</Text>
             </View>
           </Touchable>
         </View>
@@ -149,7 +150,7 @@ export function ShareSheet({ visible, onClose, slides, index, onShareImage, onSh
           <View style={sheet.progressBox}>
             <View style={sheet.progressHead}>
               <Text style={sheet.progressLabel}>{phaseLabel(video, slides.length)}</Text>
-              {video.phase !== "error" ? <Text style={sheet.progressPct}>{`%${Math.round(video.progress * 100)}`}</Text> : null}
+              {video.phase !== "error" && video.phase !== "ready" ? <Text style={sheet.progressPct}>{`%${Math.round(video.progress * 100)}`}</Text> : null}
             </View>
             {video.phase !== "error" ? (
               <View style={sheet.track}>
@@ -170,11 +171,13 @@ export function ShareSheet({ visible, onClose, slides, index, onShareImage, onSh
 function phaseLabel(v: VideoState, total: number): string {
   switch (v.phase) {
     case "capturing":
-      return `Kareler hazırlanıyor ${Math.min(total, Math.round(v.progress * total))}/${total}`;
+      return `Kareler hazırlanıyor ${Math.min(total, Math.round((v.progress / 0.3) * total))}/${total}`;
+    case "ready":
+      return "Videon hazır";
     case "uploading":
       return "Yükleniyor…";
     case "rendering":
-      return "Videon kurgulanıyor…";
+      return "Videon kurgulanıyor… paneli kapatabilirsin, hazırlanmaya devam eder";
     case "downloading":
       return "Neredeyse hazır…";
     case "error":

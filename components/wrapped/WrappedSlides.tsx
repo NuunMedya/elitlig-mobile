@@ -933,9 +933,10 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
           <In i={0}>
             <Kicker u={u} color={TONES.mint.a}>Tribünde</Kicker>
           </In>
-          <Title u={u} scale={1.1} start={1}>{f.follows.teamCount ? "Kalbin hep\nbu formalar için attı." : "Maç günleri\nsenin günlerindi."}</Title>
+          <Title u={u} scale={1.1} start={1}>{f.follows.teamCount ? "Tribünden hiç\ngözünü ayırmadın." : "Maç günleri\nsenin günlerindi."}</Title>
           {f.follows.teams.length ? (
             <View style={{ gap: u(10), marginTop: u(18) }}>
+              <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>TAKİP ETTİĞİN TAKIMLAR</Text>
               {f.follows.teams.slice(0, 3).map((team, i) => (
                 <In key={team.id} i={i + 2} style={[styles.row, { gap: u(12), alignItems: "center" }]}>
                   <Crest u={u} name={team.name} logo={team.logo} size={36} />

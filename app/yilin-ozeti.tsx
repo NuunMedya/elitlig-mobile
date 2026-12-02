@@ -24,17 +24,19 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import * as Sharing from "expo-sharing";
+import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
 
 import { ErrorState, Touchable, useToast } from "@/components/ui";
 import { ShareDock, ShareSheet, type VideoState } from "@/components/wrapped/ShareSheet";
 import { buildSlides, SLIDE_MS, WrappedCanvas } from "@/components/wrapped/WrappedSlides";
-import { demoWrapped, getYearWrapped } from "@/lib/api/wrapped";
+import { demoWrapped, getYearWrapped, type YearWrapped } from "@/lib/api/wrapped";
+import { mediaUrl } from "@/lib/format";
 import { captureAndShare, shareFileName } from "@/lib/share/capture";
 import { WRAPPED_SEEN_KEY, WRAPPED_YEAR } from "@/lib/wrapped/constants";
-import { shareSeriesVideo } from "@/lib/wrapped/seriesVideo";
+import { prepareSeriesVideo, shareVideoFile } from "@/lib/wrapped/seriesVideo";
 import { useWrappedTracking } from "@/lib/wrapped/useWrappedTracking";
 import { useAuth } from "@/providers/AuthProvider";
 import { dark as P, radius, space, type } from "@/theme";
@@ -42,6 +44,20 @@ import { dark as P, radius, space, type } from "@/theme";
 const DOCK_H = 84;
 const TOPBAR_H = 40;
 const IDLE_VIDEO: VideoState = { phase: "idle", progress: 0 };
+
+/** Karelerdeki uzak görseller (foto, armalar, klip kapakları): yakalamadan önce bir kez önbelleğe alınır. */
+function remoteImages(data: YearWrapped): string[] {
+  const urls = [
+    data.user.image,
+    data.player?.team?.logo,
+    data.player?.duo?.image,
+    ...(data.player?.clips ?? []).map((c) => c.poster),
+    ...data.fan.follows.teams.map((t) => t.logo),
+  ];
+  return [...new Set(urls.map((u) => (u ? mediaUrl(u) ?? u : null)).filter((u): u is string => Boolean(u)))];
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 export default function YearWrappedScreen() {
   const auth = useAuth();
@@ -72,6 +88,12 @@ export default function YearWrappedScreen() {
   const progress = useRef(new Animated.Value(0)).current;
   const hostRef = useRef<View>(null);
   const cancelled = useRef(false);
+  /** Yakalama kabı tek: görsel ve video yakalamaları sıraya girer. */
+  const captureChain = useRef<Promise<unknown>>(Promise.resolve());
+  const imagesReady = useRef<Promise<unknown> | null>(null);
+  /** Arka planda hazırlanan tüm seri videosu (panel açılınca başlar). */
+  const videoJob = useRef<Promise<string | null> | null>(null);
+  const wantVideo = useRef(false);
   const frozen = __DEV__ && params.kare != null;
 
   const availH = screenH - insets.top - insets.bottom - DOCK_H - TOPBAR_H;
@@ -134,58 +156,119 @@ export default function YearWrappedScreen() {
     };
   }, [index, busy, slides.length, go, progress]);
 
-  /** Gizli kapta `i`. kareyi son hâliyle çizip yakalar. */
+  /**
+   * Gizli kapta `i`. kareyi son hâliyle çizip yakalar. Uzak görseller ilk
+   * yakalamadan önce bir kez önbelleğe alınır; sonrası kare başına iki çizim
+   * karesi beklemekle yetinir (önceden her kare 0,3–0,7 sn bekliyordu).
+   */
   const captureSlide = useCallback(
-    async (i: number) => {
-      setCaptureIndex(i);
-      // Kare çizilsin, görseller (foto, klip kapağı, logo) yüklensin.
-      await new Promise((resolve) => setTimeout(resolve, slides[i]?.key === "clip" ? 700 : 320));
-      return captureRef(hostRef, { format: "jpg", quality: 0.88, width: 1080, height: 1920, result: "tmpfile" });
+    (i: number, size: { width: number; height: number; quality: number }) => {
+      const run = async () => {
+        if (!imagesReady.current && data) {
+          imagesReady.current = Promise.race([Promise.all(remoteImages(data).map((u) => Image.prefetch(u).catch(() => false))), new Promise((r) => setTimeout(r, 4000))]);
+        }
+        await imagesReady.current;
+        setCaptureIndex(i);
+        await nextFrame();
+        await new Promise((r) => setTimeout(r, slides[i]?.key === "clip" ? 250 : 60));
+        await nextFrame();
+        return captureRef(hostRef, { format: "jpg", quality: size.quality, width: size.width, height: size.height, result: "tmpfile" });
+      };
+      const next = captureChain.current.then(run, run);
+      captureChain.current = next.catch(() => undefined);
+      return next;
     },
-    [slides],
+    [slides, data],
   );
 
+  const videoKey = data ? `${WRAPPED_YEAR}:${auth.user?.id ?? 0}:${data.asOf ?? ""}:${slides.map((x) => x.key).join(",")}` : "";
+
+  const shareReadyVideo = async (file: string) => {
+    wantVideo.current = false;
+    try {
+      await shareVideoFile(file, WRAPPED_YEAR);
+      track("share_video");
+    } catch (error) {
+      toast.show({ message: error instanceof Error ? error.message : "Video paylaşılamadı.", tone: "danger" });
+    }
+  };
+
+  /** Videoyu arka planda hazırlamaya başlar (zaten başladıysa aynı işi döndürür). */
+  const prepareVideo = () => {
+    if (Platform.OS === "web" || !slides.length || demo) return null;
+    if (videoJob.current) return videoJob.current;
+    cancelled.current = false;
+    track("video_requested");
+    const job = prepareSeriesVideo({
+      year: WRAPPED_YEAR,
+      key: videoKey,
+      count: slides.length,
+      capture: (i) => captureSlide(i, { width: 720, height: 1280, quality: 0.8 }),
+      onState: setVideo,
+      isCancelled: () => cancelled.current,
+    })
+      .then((file) => {
+        setCaptureIndex(null);
+        if (file && wantVideo.current) void shareReadyVideo(file);
+        if (!file) videoJob.current = null;
+        return file;
+      })
+      .catch((error) => {
+        setCaptureIndex(null);
+        videoJob.current = null;
+        wantVideo.current = false;
+        setVideo({ phase: "error", progress: 0, note: error instanceof Error && error.message ? error.message : "Video hazırlanamadı." });
+        return null;
+      });
+    videoJob.current = job;
+    return job;
+  };
+
   if (!auth.user && !demo) return <Redirect href="/giris" />;
+
+  const openSheet = () => {
+    setSheetOpen(true);
+    // Panel açılır açılmaz video arka planda hazırlanmaya başlar.
+    prepareVideo();
+  };
 
   const shareImage = async () => {
     const slide = slides[index];
     if (!slide) return;
     setImageBusy(true);
     try {
-      setCaptureIndex(index);
-      await new Promise((resolve) => setTimeout(resolve, slide.key === "clip" ? 700 : 320));
-      const outcome = await captureAndShare(hostRef, "story", shareFileName(`${WRAPPED_YEAR}-ozetim`, slide.key));
-      if (outcome === "unavailable") toast.show({ message: "Bu cihazda paylaşım kapalı.", tone: "warn" });
-      else track("share_image", slide.key);
+      if (Platform.OS === "web") {
+        setCaptureIndex(index);
+        await nextFrame();
+        const outcome = await captureAndShare(hostRef, "story", shareFileName(`${WRAPPED_YEAR}-ozetim`, slide.key));
+        if (outcome !== "unavailable") track("share_image", slide.key);
+        return;
+      }
+      const uri = await captureSlide(index, { width: 1080, height: 1920, quality: 0.92 });
+      if (!(await Sharing.isAvailableAsync())) {
+        toast.show({ message: "Bu cihazda paylaşım kapalı.", tone: "warn" });
+        return;
+      }
+      await Sharing.shareAsync(uri, { mimeType: "image/jpeg", UTI: "public.jpeg", dialogTitle: "Görseli kaydet ya da paylaş" });
+      track("share_image", slide.key);
     } catch {
       toast.show({ message: "Görsel hazırlanamadı. Tekrar dene.", tone: "danger" });
     } finally {
-      setCaptureIndex(null);
+      if (!videoJob.current || video.phase === "ready" || video.phase === "error") setCaptureIndex(null);
       setImageBusy(false);
     }
   };
 
   const shareVideo = async () => {
-    if (Platform.OS === "web" || !slides.length) return;
-    cancelled.current = false;
-    track("video_requested");
-    try {
-      const result = await shareSeriesVideo({
-        year: WRAPPED_YEAR,
-        count: slides.length,
-        capture: captureSlide,
-        onState: setVideo,
-        isCancelled: () => cancelled.current,
-      });
-      setCaptureIndex(null);
-      if (result === "shared") {
-        track("share_video");
-        setVideo(IDLE_VIDEO);
-      }
-    } catch (error) {
-      setCaptureIndex(null);
-      setVideo({ phase: "error", progress: 0, note: error instanceof Error && error.message ? error.message : "Video hazırlanamadı." });
+    if (video.phase === "error") {
+      videoJob.current = null;
+      setVideo(IDLE_VIDEO);
     }
+    wantVideo.current = true;
+    const job = prepareVideo();
+    if (!job) return;
+    const file = await job;
+    if (file && wantVideo.current) await shareReadyVideo(file);
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/skorlar"));
@@ -239,14 +322,14 @@ export default function YearWrappedScreen() {
           </View>
 
           <View style={styles.dockWrap}>
-            <ShareDock width={canvasW} first={index === 0} last={index === slides.length - 1} onPrev={() => go(-1)} onNext={() => go(1)} onRestart={() => setIndex(0)} onShare={() => setSheetOpen(true)} />
+            <ShareDock width={canvasW} first={index === 0} last={index === slides.length - 1} onPrev={() => go(-1)} onNext={() => go(1)} onRestart={() => setIndex(0)} onShare={openSheet} />
           </View>
 
           <ShareSheet
             visible={sheetOpen}
             onClose={() => {
-              cancelled.current = true;
-              setVideo(IDLE_VIDEO);
+              // Video hazırlanmaya devam eder; yalnız "hazır olunca paylaş" isteği düşer.
+              wantVideo.current = false;
               setSheetOpen(false);
             }}
             slides={slides}
