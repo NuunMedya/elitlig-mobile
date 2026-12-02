@@ -187,6 +187,8 @@ export default function YearWrappedScreen() {
           setCaptureIndex(i);
           await nextFrame();
           await tracker.idle(5000);
+          // Yüklenen görselin çözülüp çizilmesi için kısa pay (ilk kart: büyük fotoğraf).
+          await new Promise((r) => setTimeout(r, i === 0 ? 400 : 150));
         } else {
           // Aynı kartın başka anı: yalnız zaman değişir, görseller zaten yüklü.
           setCapture((prev) => (prev ? { ...prev, ms } : prev));

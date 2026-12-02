@@ -6,14 +6,16 @@
  * parçanın tam sürümü sunucuda ses kanalına konur (elitlig-server ·
  * services/wrappedVideo).
  *
- * · Ses aç/kapa tercihi cihazda hatırlanır.
+ * · Ses aç/kapa tercihi cihazda hatırlanır (üst şeritteki düğme).
+ * · iPhone sessiz modundayken de çalar: özet bir hikâye deneyimidir ve
+ *   kullanıcı düğmeyle kapatabilir. (İlk sürümde sessiz modda hiç çalmıyordu.)
+ * · Çalma, parça YÜKLENDİKTEN sonra başlar (öncesindeki play() bazı cihazlarda
+ *   yutuluyordu); hafif giriş (fade-in).
  * · Uygulama arka plana geçince ya da ekran kapanınca durur; dönünce sürer.
- * · Hafif giriş (fade-in) — ekran açılır açılmaz patlamasın.
- * · Telefon sessizdeyken iOS'ta sistemin kuralı geçerlidir (zorlanmaz).
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useAudioPlayer } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
@@ -23,13 +25,19 @@ const VOLUME = 0.7;
 
 export function useWrappedMusic(enabled: boolean) {
   const player = useAudioPlayer(MUSIC);
+  const status = useAudioPlayerStatus(player);
+  const loaded = Boolean(status?.isLoaded);
   const [muted, setMuted] = useState<boolean | null>(null);
+  const [active, setActive] = useState(AppState.currentState === "active");
   const fade = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(MUTED_KEY)
       .then((v) => setMuted(v === "1"))
       .catch(() => setMuted(false));
+    void setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false }).catch(() => undefined);
+    const sub = AppState.addEventListener("change", (state) => setActive(state === "active"));
+    return () => sub.remove();
   }, []);
 
   const stopFade = () => {
@@ -67,22 +75,12 @@ export function useWrappedMusic(enabled: boolean) {
     }
   }, [player]);
 
-  // Aç/kapa ve ekranın etkinliği.
+  const shouldPlay = enabled && active && muted === false && loaded;
   useEffect(() => {
-    if (muted == null) return;
-    if (enabled && !muted) start();
+    if (shouldPlay) start();
     else pause();
-    return pause;
-  }, [enabled, muted, start, pause]);
-
-  // Arka plan / ön plan.
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active") pause();
-      else if (enabled && muted === false) start();
-    });
-    return () => sub.remove();
-  }, [enabled, muted, start, pause]);
+  }, [shouldPlay, start, pause]);
+  useEffect(() => pause, [pause]);
 
   const toggle = useCallback(() => {
     setMuted((m) => {
