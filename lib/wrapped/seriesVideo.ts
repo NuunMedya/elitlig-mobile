@@ -1,8 +1,10 @@
 /**
  * YILIN ÖZETİ — TÜM SERİYİ TEK VİDEO OLARAK PAYLAŞ.
  *
- * Akış: kareler animasyonsuz son hâlleriyle 720×1280 JPEG olarak yakalanır
- * (çağıranın `capture(i)`) → tek istekte sunucuya yüklenir (POST
+ * Akış: her kart animasyonun üç anında yakalanır (başlık düşerken, rakamlar
+ * sayarken, son hâl — `PHASES`); bunlar uygulamadaki animasyonun gerçek ara
+ * kareleridir (bkz. components/wrapped/motion · zamana göre çizim). Ara anlar
+ * 540×960, son hâl 720×1280 JPEG → tek istekte sunucuya yüklenir (POST
  * /api/wrapped/video) → sunucu geçişli MP4 kurgular → hazır olana dek
  * yoklanır → MP4 önbelleğe indirilir → yerel paylaşım sayfası.
  *
@@ -26,9 +28,17 @@ import type { VideoState } from "@/components/wrapped/ShareSheet";
 
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 4 * 60_000;
-const CACHE_KEY = "elitlig.wrapped.video.v1";
+// v2: animasyonlu (kart başına 3 an) video; v1 animasyonsuzdu, yeniden kullanılmaz.
+const CACHE_KEY = "elitlig.wrapped.video.v2";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Kart başına yakalanan anlar (ms); son değer "son hâl". */
+export const PHASES: { ms: number | null; size: { width: number; height: number; quality: number } }[] = [
+  { ms: 420, size: { width: 540, height: 960, quality: 0.7 } },
+  { ms: 950, size: { width: 540, height: 960, quality: 0.7 } },
+  { ms: null, size: { width: 720, height: 1280, quality: 0.82 } },
+];
 
 interface Cached {
   key: string;
@@ -56,7 +66,8 @@ export async function prepareSeriesVideo(opts: {
   year: number;
   key: string;
   count: number;
-  capture: (index: number) => Promise<string>;
+  /** `ms` null → son hâl. */
+  capture: (index: number, ms: number | null, size: { width: number; height: number; quality: number }) => Promise<string>;
   onState: (state: VideoState) => void;
   isCancelled: () => boolean;
 }): Promise<string | null> {
@@ -68,18 +79,20 @@ export async function prepareSeriesVideo(opts: {
     return cached;
   }
 
-  // 1 · Kareler (%0–30)
+  // 1 · Kareler × anlar (%0–30)
   const frames: string[] = [];
   for (let i = 0; i < count; i++) {
-    if (isCancelled()) return null;
     onState({ phase: "capturing", progress: (i / count) * 0.3 });
-    frames.push(await capture(i));
+    for (const ph of PHASES) {
+      if (isCancelled()) return null;
+      frames.push(await capture(i, ph.ms, ph.size));
+    }
   }
 
   // 2 · Yükleme (%30–45)
   if (isCancelled()) return null;
   onState({ phase: "uploading", progress: 0.35 });
-  let job = await requestWrappedVideo(year, frames);
+  let job = await requestWrappedVideo(year, frames, Array.from({ length: count }, () => PHASES.length));
 
   // 3 · Sunucu kurgusu (%45–90)
   const began = Date.now();

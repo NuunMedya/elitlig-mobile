@@ -33,7 +33,7 @@ import { mediaUrl } from "@/lib/format";
 import { font, unitFor, type Unit } from "@/lib/share/canvas";
 import { dark as P, upperTR } from "@/theme";
 import { Donut, Gauge, MonthArea, SplitBar, WeekColumns } from "./charts";
-import { Blob, Drop, ImageTrackerContext, In, LOGO, n, Ribbon, SlideImage, StillContext, useCountUp, Watermark, type ImageTracker, type MarkKind } from "./motion";
+import { Blob, Drop, FINAL_MS, ImageTrackerContext, In, LOGO, n, Ribbon, SlideImage, StillContext, useCountUp, Watermark, type ImageTracker, type MarkKind } from "./motion";
 
 export { SLIDE_MS } from "./motion";
 
@@ -1222,13 +1222,18 @@ function ClipVideo({ url }: { url: string }) {
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" />;
 }
 
-/** Tek kareyi verilen genişlikte çizer (9:16). `still`: animasyonsuz son hâl (yakalama). */
-export function WrappedCanvas({ slide, width, index, total, capturing, still, tracker }: { slide: SlideDef; width: number; index: number; total: number; capturing?: boolean; still?: boolean; tracker?: ImageTracker | null }) {
+/**
+ * Tek kareyi verilen genişlikte çizer (9:16).
+ * `still`: animasyonsuz son hâl; `phaseMs`: animasyonun o milisaniyesinde donuk
+ * hâl (yakalama, "tüm seri" videosunun ara görüntüleri).
+ */
+export function WrappedCanvas({ slide, width, index, total, capturing, still, phaseMs, tracker }: { slide: SlideDef; width: number; index: number; total: number; capturing?: boolean; still?: boolean; phaseMs?: number | null; tracker?: ImageTracker | null }) {
   const u = unitFor(width);
+  const phase = phaseMs ?? (still ? FINAL_MS : null);
   return (
     <ImageTrackerContext.Provider value={tracker ?? null}>
-      <StillContext.Provider value={Boolean(still)}>
-        <View style={{ width, height: (width * 16) / 9 }}>{slide.render(u, { index, total, capturing: capturing || still })}</View>
+      <StillContext.Provider value={phase}>
+        <View style={{ width, height: (width * 16) / 9 }}>{slide.render(u, { index, total, capturing: capturing || phase != null })}</View>
       </StillContext.Provider>
     </ImageTrackerContext.Provider>
   );

@@ -66,7 +66,7 @@ export default function YearWrappedScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const params = useLocalSearchParams<{ demo?: string; kare?: string; panel?: string }>();
+  const params = useLocalSearchParams<{ demo?: string; kare?: string; panel?: string; an?: string }>();
   const demo = __DEV__ ? demoWrapped(params.demo) : null;
 
   const query = useQuery({
@@ -87,7 +87,12 @@ export default function YearWrappedScreen() {
   /** Yakalama kabında çizilen kare (null → kap boş). */
   const [captureIndex, setCaptureIndex] = useState<number | null>(null);
   /** Her yakalamada yeni takipçi + yeniden kurulum: kaptaki tüm görseller yeniden kaydolur. */
-  const [capture, setCapture] = useState<{ tracker: ImageTracker; nonce: number } | null>(null);
+  const [capture, setCapture] = useState<{ tracker: ImageTracker; nonce: number; ms: number | null } | null>(null);
+  const hostIndex = useRef<number | null>(null);
+  useEffect(() => {
+    // Kap kapandıysa bir sonraki yakalama kartı yeniden kurar.
+    if (captureIndex == null) hostIndex.current = null;
+  }, [captureIndex]);
   const progress = useRef(new Animated.Value(0)).current;
   const hostRef = useRef<View>(null);
   const cancelled = useRef(false);
@@ -165,20 +170,27 @@ export default function YearWrappedScreen() {
    * karesi beklemekle yetinir (önceden her kare 0,3–0,7 sn bekliyordu).
    */
   const captureSlide = useCallback(
-    (i: number, size: { width: number; height: number; quality: number }) => {
+    (i: number, size: { width: number; height: number; quality: number }, ms: number | null = null) => {
       const run = async () => {
         if (!imagesReady.current && data) {
           imagesReady.current = Promise.race([Promise.all(remoteImages(data).map((u) => Image.prefetch(u).catch(() => false))), new Promise((r) => setTimeout(r, 4000))]);
         }
         await imagesReady.current;
-        const tracker = new ImageTracker();
-        setCapture((prev) => ({ tracker, nonce: (prev?.nonce ?? 0) + 1 }));
-        setCaptureIndex(i);
+        if (hostIndex.current !== i) {
+          // Yeni kart: kap yeniden kurulur, tüm görseller yüklenene kadar beklenir (en çok 5 sn).
+          const tracker = new ImageTracker();
+          hostIndex.current = i;
+          setCapture((prev) => ({ tracker, nonce: (prev?.nonce ?? 0) + 1, ms }));
+          setCaptureIndex(i);
+          await nextFrame();
+          await tracker.idle(5000);
+        } else {
+          // Aynı kartın başka anı: yalnız zaman değişir, görseller zaten yüklü.
+          setCapture((prev) => (prev ? { ...prev, ms } : prev));
+          await nextFrame();
+        }
         await nextFrame();
-        // Fotoğraf, arma ve logoların hepsi gerçekten çizilene kadar (en çok 5 sn).
-        await tracker.idle(5000);
-        await nextFrame();
-        await new Promise((r) => setTimeout(r, 80));
+        await new Promise((r) => setTimeout(r, 50));
         return captureRef(hostRef, { format: "jpg", quality: size.quality, width: size.width, height: size.height, result: "tmpfile" });
       };
       const next = captureChain.current.then(run, run);
@@ -210,7 +222,7 @@ export default function YearWrappedScreen() {
       year: WRAPPED_YEAR,
       key: videoKey,
       count: slides.length,
-      capture: (i) => captureSlide(i, { width: 720, height: 1280, quality: 0.8 }),
+      capture: (i, ms, size) => captureSlide(i, size, ms),
       onState: setVideo,
       isCancelled: () => cancelled.current,
     })
@@ -314,13 +326,13 @@ export default function YearWrappedScreen() {
             {hostSlide && captureIndex != null ? (
               <View style={styles.host} pointerEvents="none" importantForAccessibility="no-hide-descendants">
                 <View ref={hostRef} collapsable={false} style={{ width: canvasW, height: canvasH }}>
-                  <WrappedCanvas key={`cap-${hostSlide.key}-${capture?.nonce ?? 0}`} slide={hostSlide} width={canvasW} index={captureIndex} total={slides.length} still tracker={capture?.tracker} />
+                  <WrappedCanvas key={`cap-${hostSlide.key}-${capture?.nonce ?? 0}`} slide={hostSlide} width={canvasW} index={captureIndex} total={slides.length} still phaseMs={capture?.ms ?? null} tracker={capture?.tracker} />
                 </View>
               </View>
             ) : null}
 
-            <View style={styles.stage}>
-              <WrappedCanvas key={slide.key} slide={slide} width={canvasW} index={index} total={slides.length} />
+            <View style={styles.stage} testID="wrapped-stage">
+              <WrappedCanvas key={slide.key} slide={slide} width={canvasW} index={index} total={slides.length} phaseMs={__DEV__ && params.an ? Number(params.an) : null} />
               <View style={[StyleSheet.absoluteFill, styles.tapRow]}>
                 <Pressable style={styles.tapBack} onPress={() => go(-1)} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={220} accessibilityRole="button" accessibilityLabel="Önceki kare" />
                 <Pressable style={styles.tapNext} onPress={() => go(1)} onLongPress={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={220} accessibilityRole="button" accessibilityLabel="Sonraki kare" />

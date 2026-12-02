@@ -14,13 +14,12 @@ import Svg, { Circle, Defs, G, Line, LinearGradient as SvgLinear, Path, Stop, Te
 import { useReduceMotion, withAlpha } from "@/components/ui";
 import { font, type Unit } from "@/lib/share/canvas";
 import { dark as P } from "@/theme";
-import { StillContext } from "./motion";
+import { progressAt, usePhase } from "./motion";
 
 /** 0 → 1, `delay` sonra `duration` içinde (ease-out). Yakalama modunda 1. */
 export function useProgress(delay = 300, duration = 1100): number {
-  const capture = useContext(StillContext);
-  const reduce = useReduceMotion();
-  const still = capture || reduce;
+  const ms = usePhase();
+  const still = ms != null;
   const [p, setP] = useState(still ? 1 : 0);
   useEffect(() => {
     if (still) {
@@ -37,6 +36,7 @@ export function useProgress(delay = 300, duration = 1100): number {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [still, delay, duration]);
+  if (ms != null) return 1 - (1 - progressAt(ms, delay, duration)) ** 3;
   return p;
 }
 

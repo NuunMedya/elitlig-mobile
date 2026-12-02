@@ -23,8 +23,22 @@ export const SLIDE_MS = 6500;
 /** Beyaz, saydam zeminli ElitLig logosu (yıldız + oyuncu + yazı). */
 export const LOGO = require("../../assets/images/elitlig-beyaz.png");
 
-/** true → animasyonsuz, son hâl (yakalama). */
-export const StillContext = createContext(false);
+/**
+ * ZAMANA GÖRE ÇİZİM (yakalama): değer verilirse kare, animasyonun o
+ * milisaniyesindeki hâliyle DONUK çizilir — paylaşım görseli ve "tüm seri"
+ * videosunun ara görüntüleri uygulamadaki animasyonun gerçek ara kareleridir.
+ * null → canlı animasyon. FINAL_MS → son hâl.
+ */
+export const FINAL_MS = 10_000_000;
+export const StillContext = createContext<number | null>(null);
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const easeOutCubic = (x: number) => 1 - (1 - x) ** 3;
+const easeInOutQuad = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+/** withSpring({damping:12, stiffness:150, mass:0.8}) yaklaşığı. */
+const springAt = (x: number) => (x >= 1 ? 1 : 1 - Math.exp(-5.2 * x) * Math.cos(8.5 * x));
+/** `ms` anında, `delay` sonra `duration` süren ilerleme (0–1). */
+export const progressAt = (ms: number, delay: number, duration: number) => clamp01((ms - delay) / duration);
 
 /**
  * GÖRSEL YÜKLEME TAKİBİ (yakalama): paylaşım karesi ekranda görünmeyen bir
@@ -87,10 +101,11 @@ export function SlideImage(props: ImageProps) {
   );
 }
 
-function useStill(): boolean {
-  const capture = useContext(StillContext);
+/** null → canlı; sayı → o milisaniyede donuk çizim ("hareketi azalt" → son hâl). */
+export function usePhase(): number | null {
+  const phase = useContext(StillContext);
   const reduce = useReduceMotion();
-  return capture || reduce;
+  return phase ?? (reduce ? FINAL_MS : null);
 }
 
 /** Binlik ayraçlı sayı (Hermes'te toLocaleString'e güvenmeden). */
@@ -101,8 +116,13 @@ export function n(value: number | null | undefined): string {
 
 /** Kademeli giriş: kare açılınca öğeler sırayla belirir. */
 export function In({ i = 0, children, style, zoom }: { i?: number; children: React.ReactNode; style?: StyleProp<ViewStyle>; zoom?: boolean }) {
-  const still = useStill();
-  const entering = still ? undefined : zoom ? ZoomIn.delay(120 + i * 130).duration(560) : FadeInDown.delay(120 + i * 130).duration(520);
+  const ms = usePhase();
+  if (ms != null) {
+    const p = easeOutCubic(progressAt(ms, 120 + i * 130, zoom ? 560 : 520));
+    const frozen: ViewStyle = zoom ? { opacity: p, transform: [{ scale: p }] } : { opacity: p, transform: [{ translateY: -25 * (1 - p) }] };
+    return <View style={[style, frozen]}>{children}</View>;
+  }
+  const entering = zoom ? ZoomIn.delay(120 + i * 130).duration(560) : FadeInDown.delay(120 + i * 130).duration(520);
   return (
     <Animated.View entering={entering} style={style}>
       {children}
@@ -132,7 +152,8 @@ export function Drop({ u, text, style, start = 0, center }: { u: Unit; text: str
 }
 
 function DropWord({ u, delay, style, children }: { u: Unit; delay: number; style: StyleProp<TextStyle>; children: string }) {
-  const still = useStill();
+  const ms = usePhase();
+  const still = ms != null;
   const t = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     if (still) {
@@ -148,6 +169,14 @@ function DropWord({ u, delay, style, children }: { u: Unit; delay: number; style
     opacity: Math.min(1, t.value * 1.6),
     transform: [{ translateY: -lift * (1 - t.value) }, { rotate: `${-6 * (1 - t.value)}deg` }],
   }));
+  if (ms != null) {
+    const v = springAt(progressAt(ms, delay, 700));
+    return (
+      <View style={{ opacity: Math.min(1, v * 1.6), transform: [{ translateY: -lift * (1 - v) }, { rotate: `${-6 * (1 - v)}deg` }] }}>
+        <Text style={style}>{children}</Text>
+      </View>
+    );
+  }
   return (
     <Animated.View style={anim}>
       <Text style={style}>{children}</Text>
@@ -157,7 +186,8 @@ function DropWord({ u, delay, style, children }: { u: Unit; delay: number; style
 
 /** Sayaç: rakam 0'dan hedefe ~1 sn'de sayar; biçimi korur ("%63", "8.1", "2.480"). */
 export function useCountUp(target: string, delay = 260): string {
-  const still = useStill();
+  const ms = usePhase();
+  const still = ms != null;
   const match = /^(\D*)([\d.]+)(\D*)$/.exec(target);
   const [shown, setShown] = useState(() => (match && !still ? target.replace(/\d/g, "0") : target));
   useEffect(() => {
@@ -180,12 +210,19 @@ export function useCountUp(target: string, delay = 260): string {
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, still]);
+  if (ms != null && match && ms < FINAL_MS) {
+    const [, pre, body, post] = match;
+    const decimals = /^\d+\.\d$/.test(body) ? 1 : 0;
+    const end = decimals ? Number(body) : Number(body.replace(/\./g, ""));
+    const v = end * easeOutCubic(progressAt(ms, delay, 1000));
+    return `${pre}${decimals ? v.toFixed(1) : n(v)}${post}`;
+  }
   return shown;
 }
 
 /** 0 → 1 ilerleme (grafik çizimi için): kare açılınca `duration`'da dolar. */
 export function useGrow(delay = 300, duration = 1100) {
-  const still = useStill();
+  const still = usePhase() != null;
   const t = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     if (still) {
@@ -199,7 +236,8 @@ export function useGrow(delay = 300, duration = 1100) {
 
 /** Süzülen ışık lekesi: kare süresince bir kez kayar ve büyür. */
 export function Blob({ u, color, opacity, x, y, size, dx, dy, delay = 0 }: { u: Unit; color: string; opacity: number; x: number; y: number; size: number; dx: number; dy: number; delay?: number }) {
-  const still = useStill();
+  const ms = usePhase();
+  const still = ms != null;
   const t = useSharedValue(still ? 0.5 : 0);
   useEffect(() => {
     if (still) return;
@@ -211,8 +249,10 @@ export function Blob({ u, color, opacity, x, y, size, dx, dy, delay = 0 }: { u: 
     transform: [{ translateX: DX * t.value }, { translateY: DY * t.value }, { scale: 1 + 0.18 * t.value }],
   }));
   const id = `b${Math.round(x)}x${Math.round(y)}`;
+  const tf = ms != null ? easeInOutQuad(progressAt(Math.min(ms, SLIDE_MS * 0.6), 0, SLIDE_MS + 2000 + delay)) : 0;
+  const frozen: ViewStyle | null = ms != null ? { transform: [{ translateX: DX * tf }, { translateY: DY * tf }, { scale: 1 + 0.18 * tf }] } : null;
   return (
-    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: u(x - size / 2), top: u(y - size / 2), width: u(size), height: u(size) }, style]}>
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: u(x - size / 2), top: u(y - size / 2), width: u(size), height: u(size) }, frozen ?? style]}>
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id={id} cx="50%" cy="50%" r="50%">
@@ -236,7 +276,8 @@ export function Blob({ u, color, opacity, x, y, size, dx, dy, delay = 0 }: { u: 
 export type MarkKind = "corner" | "giant" | "edge" | "low";
 
 export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: string }) {
-  const still = useStill();
+  const ms = usePhase();
+  const still = ms != null;
   const t = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     if (still) return;
@@ -255,10 +296,16 @@ export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: st
         ? { right: -u(150), bottom: u(60), width: u(330), height: u(330) }
         : { left: -u(70), bottom: -u(150), width: u(420), height: u(420), opacity: 0.08 };
   return (
-    <Animated.View pointerEvents="none" style={[{ position: "absolute" }, box, kind === "giant" ? giant : kind === "edge" ? edge : low]}>
+    <Animated.View pointerEvents="none" style={[{ position: "absolute" }, box, ms != null ? frozenMark(kind, easeOutCubic(progressAt(Math.min(ms, SLIDE_MS * 0.6), 0, SLIDE_MS + 1500)), slide, rise) : kind === "giant" ? giant : kind === "edge" ? edge : low]}>
       <SlideImage source={LOGO} style={{ width: "100%", height: "100%", tintColor: kind === "edge" ? tint : undefined }} resizeMode="contain" />
     </Animated.View>
   );
+}
+
+function frozenMark(kind: MarkKind, tv: number, slide: number, rise: number): ViewStyle {
+  if (kind === "giant") return { transform: [{ rotate: `${-14 + 8 * tv}deg` }, { scale: 1.04 - 0.06 * tv }] };
+  if (kind === "edge") return { transform: [{ translateX: slide * (1 - tv) }, { rotate: `${10 - 6 * tv}deg` }], opacity: 0.04 + 0.1 * Math.min(1, tv * 3) };
+  return { transform: [{ translateY: rise * (1 - tv) }, { rotate: `${-8 + 4 * tv}deg` }] };
 }
 
 /**
@@ -267,7 +314,8 @@ export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: st
  * Renkler donmuş koyu paletin ton çiftlerinden gelir.
  */
 export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]; flip?: boolean }) {
-  const still = useStill();
+  const ms = usePhase();
+  const still = ms != null;
   const t = useSharedValue(still ? 0.5 : 0);
   useEffect(() => {
     if (still) return;
@@ -290,7 +338,7 @@ export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]
   const band = (y: number, amp: number, h: number) =>
     `M -40 ${y} C 90 ${y - amp}, 190 ${y + amp}, 300 ${y} S 480 ${y - amp}, ${W} ${y} L ${W} ${y + h} C 480 ${y + h - amp}, 400 ${y + h + amp}, 300 ${y + h} S 90 ${y + h + amp}, -40 ${y + h} Z`;
   return (
-    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: flip ? -u(140) : -u(80), top: -u(118), width: u(W), height: u(220), opacity: 0.85 }, style]}>
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: flip ? -u(140) : -u(80), top: -u(118), width: u(W), height: u(220), opacity: 0.85 }, ms != null ? frozenRibbon(easeInOutQuad(progressAt(Math.min(ms, SLIDE_MS * 0.6), 0, SLIDE_MS + 1500)), X0, XD, Y0, YD, Boolean(flip)) : style]}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} 260`} preserveAspectRatio="none">
         <Defs>
           <SvgLinear id={id} x1="0" y1="0" x2="1" y2="0.3">
@@ -306,4 +354,8 @@ export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]
       </Svg>
     </Animated.View>
   );
+}
+
+function frozenRibbon(tv: number, X0: number, XD: number, Y0: number, YD: number, flip: boolean): ViewStyle {
+  return { transform: [{ translateX: X0 + XD * tv }, { translateY: Y0 + YD * tv }, { rotate: `${(flip ? 1 : -1) * (14 - 6 * tv)}deg` }, { scaleY: 0.92 + 0.12 * tv }] };
 }
