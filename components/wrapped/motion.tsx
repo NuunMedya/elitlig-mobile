@@ -80,9 +80,12 @@ function DropWord({ u, delay, style, children }: { u: Unit; delay: number; style
     }
     t.value = withDelay(delay, withSpring(1, { damping: 12, stiffness: 150, mass: 0.8 }));
   }, [still, t, delay]);
+  // u() bir JS kapanışıdır; animasyon iş parçacığında (worklet) çağrılamaz →
+  // ölçüler önceden sayıya çevrilir.
+  const lift = u(30);
   const anim = useAnimatedStyle(() => ({
     opacity: Math.min(1, t.value * 1.6),
-    transform: [{ translateY: -u(30) * (1 - t.value) }, { rotate: `${-6 * (1 - t.value)}deg` }],
+    transform: [{ translateY: -lift * (1 - t.value) }, { rotate: `${-6 * (1 - t.value)}deg` }],
   }));
   return (
     <Animated.View style={anim}>
@@ -141,8 +144,10 @@ export function Blob({ u, color, opacity, x, y, size, dx, dy, delay = 0 }: { u: 
     if (still) return;
     t.value = withTiming(1, { duration: SLIDE_MS + 2000 + delay, easing: Easing.inOut(Easing.quad) });
   }, [still, t, delay]);
+  const DX = u(dx);
+  const DY = u(dy);
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: u(dx) * t.value }, { translateY: u(dy) * t.value }, { scale: 1 + 0.18 * t.value }],
+    transform: [{ translateX: DX * t.value }, { translateY: DY * t.value }, { scale: 1 + 0.18 * t.value }],
   }));
   const id = `b${Math.round(x)}x${Math.round(y)}`;
   return (
@@ -177,8 +182,10 @@ export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: st
     t.value = withTiming(1, { duration: SLIDE_MS + 1500, easing: Easing.out(Easing.cubic) });
   }, [still, t]);
   const giant = useAnimatedStyle(() => ({ transform: [{ rotate: `${-14 + 8 * t.value}deg` }, { scale: 1.04 - 0.06 * t.value }] }));
-  const edge = useAnimatedStyle(() => ({ transform: [{ translateX: u(60) * (1 - t.value) }, { rotate: `${10 - 6 * t.value}deg` }], opacity: 0.04 + 0.1 * Math.min(1, t.value * 3) }));
-  const low = useAnimatedStyle(() => ({ transform: [{ translateY: u(40) * (1 - t.value) }, { rotate: `${-8 + 4 * t.value}deg` }] }));
+  const slide = u(60);
+  const rise = u(40);
+  const edge = useAnimatedStyle(() => ({ transform: [{ translateX: slide * (1 - t.value) }, { rotate: `${10 - 6 * t.value}deg` }], opacity: 0.04 + 0.1 * Math.min(1, t.value * 3) }));
+  const low = useAnimatedStyle(() => ({ transform: [{ translateY: rise * (1 - t.value) }, { rotate: `${-8 + 4 * t.value}deg` }] }));
   if (kind === "corner") return null;
   const box =
     kind === "giant"
@@ -205,10 +212,14 @@ export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]
     if (still) return;
     t.value = withTiming(1, { duration: SLIDE_MS + 1500, easing: Easing.inOut(Easing.quad) });
   }, [still, t]);
+  const X0 = u(-60) * (flip ? -1 : 1);
+  const XD = u(90) * (flip ? -1 : 1);
+  const Y0 = u(-6);
+  const YD = u(10);
   const style = useAnimatedStyle(() => ({
     transform: [
-      { translateX: u(-60 + 90 * t.value) * (flip ? -1 : 1) },
-      { translateY: u(-6 + 10 * t.value) },
+      { translateX: X0 + XD * t.value },
+      { translateY: Y0 + YD * t.value },
       { rotate: `${(flip ? 1 : -1) * (14 - 6 * t.value)}deg` },
       { scaleY: 0.92 + 0.12 * t.value },
     ],
