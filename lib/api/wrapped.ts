@@ -246,7 +246,8 @@ export function demoWrapped(kind: string | undefined): YearWrapped | null {
     // Yer tutucu klip yerel sunucudan (web önizleme); mutlak adres → mediaUrl dokunmaz.
     const origin = (globalThis as { location?: { origin?: string } }).location?.origin ?? "";
     const clips = DEMO_PLAYER.player?.clips?.map((c) => ({ ...c, url: origin + c.url, poster: c.poster ? origin + c.poster : null }));
-    return { ...DEMO_PLAYER, player: DEMO_PLAYER.player ? { ...DEMO_PLAYER.player, clips } : null };
+    const image = origin ? `${origin}/demo/portrait.jpg` : null; // yer tutucu çizim portre (public/demo, depoda yok)
+    return { ...DEMO_PLAYER, user: { ...DEMO_PLAYER.user, image }, player: DEMO_PLAYER.player ? { ...DEMO_PLAYER.player, image, clips } : null };
   }
   if (kind === "taraftar") return DEMO_FAN;
   return null;

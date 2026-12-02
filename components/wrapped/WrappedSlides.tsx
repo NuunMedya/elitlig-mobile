@@ -33,7 +33,7 @@ import { mediaUrl } from "@/lib/format";
 import { font, unitFor, type Unit } from "@/lib/share/canvas";
 import { dark as P, upperTR } from "@/theme";
 import { Donut, Gauge, MonthArea, SplitBar, WeekColumns } from "./charts";
-import { Blob, Drop, In, LOGO, n, StillContext, useCountUp, Watermark, type MarkKind } from "./motion";
+import { Blob, Drop, In, LOGO, n, Ribbon, StillContext, useCountUp, Watermark, type MarkKind } from "./motion";
 
 export { SLIDE_MS } from "./motion";
 
@@ -119,9 +119,11 @@ interface FrameProps {
   glow?: "top" | "bottom" | "split";
   mark?: MarkKind;
   media?: React.ReactNode;
+  /** Künyede logonun yanındaki kimlik çipi (foto + ad); kahraman karelerde gizli. */
+  who?: { name: string; image: string | null } | null;
 }
 
-function Frame({ u, tone, year, index, total, children, glow = "top", mark = "corner", media }: FrameProps) {
+function Frame({ u, tone, year, index, total, children, glow = "top", mark = "corner", media, who }: FrameProps) {
   const t = TONES[tone];
   const spots =
     glow === "top"
@@ -135,14 +137,30 @@ function Frame({ u, tone, year, index, total, children, glow = "top", mark = "co
       {media}
       {!media ? spots.map((s, i) => <Blob key={i} u={u} color={s.c} opacity={s.o} x={s.x} y={s.y} size={s.size} dx={s.dx} dy={s.dy} delay={i * 600} />) : null}
       {!media ? <Watermark u={u} kind={mark} tint={t.a} /> : null}
+      {!media ? <Ribbon u={u} colors={[P.tileTones.cyan[0], P.tileTones.mint[0], P.tileTones.gold[0], t.a, P.tileTones.violet[0]]} flip={index % 2 === 1} /> : null}
       <View style={[styles.mast, { top: u(12), left: u(20), right: u(22) }]}>
-        <Image source={LOGO} style={{ width: u(30), height: u(30) }} resizeMode="contain" accessibilityLabel="ElitLig" />
-        <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>{`${year} · ${String(index + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`}</Text>
+        <View style={[styles.row, { alignItems: "center", gap: u(10), flex: 1 }]}>
+          <Image source={LOGO} style={{ width: u(30), height: u(30) }} resizeMode="contain" accessibilityLabel="ElitLig" />
+          {who ? (
+            <View style={[styles.row, { alignItems: "center", gap: u(7), paddingLeft: u(3), paddingRight: u(11), paddingVertical: u(3), borderRadius: u(20), backgroundColor: withAlpha(P.onDark, 0.1), borderWidth: 1, borderColor: withAlpha(P.onDark, 0.16), flexShrink: 1 }]}>
+              <PlayerPhoto u={u} name={who.name} image={who.image} size={22} ring={1.5} />
+              <Text style={[font(u, "label", 1.05), { color: P.onDark, flexShrink: 1 }]} numberOfLines={1}>
+                {upperTR(who.name)}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={[font(u, "label"), { color: P.onDarkMuted, marginLeft: u(8) }]}>{`${year} · ${String(index + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`}</Text>
       </View>
-      <View style={{ flex: 1, paddingTop: u(60), paddingBottom: u(44), paddingHorizontal: u(22) }}>{children}</View>
-      <View style={[styles.foot, { bottom: u(14), gap: u(5) }]}>
-        <Image source={LOGO} style={{ width: u(14), height: u(14), opacity: 0.8 }} resizeMode="contain" />
-        <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>elitlig.com</Text>
+      <View style={{ flex: 1, paddingTop: u(60), paddingBottom: u(80), paddingHorizontal: u(22) }}>{children}</View>
+      {/* İmza: renkli logo rozeti + bağlantı (paylaşılan görselde her karede). */}
+      <View style={[styles.foot, { left: u(20), right: u(22), bottom: u(24) }]}>
+        <View style={{ width: u(42), height: u(42), borderRadius: u(21), backgroundColor: t.a, alignItems: "center", justifyContent: "center" }}>
+          <Image source={LOGO} style={{ width: u(30), height: u(30), tintColor: INK_DEEP }} resizeMode="contain" />
+        </View>
+        <Text style={[font(u, "title", 0.6), { color: t.a, letterSpacing: u(0.2) }]} numberOfLines={1}>
+          ELITLIG.COM/{year}
+        </Text>
       </View>
     </View>
   );
@@ -241,71 +259,85 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
   const p = data.player;
   const f = data.fan;
   const Y = data.year;
-  const add = (key: string, tone: ToneKey, body: (u: Unit, ctx: Ctx) => React.ReactNode, opts: { glow?: FrameProps["glow"]; mark?: MarkKind; media?: (u: Unit, ctx: Ctx) => React.ReactNode } = {}) =>
+  const who = { name: data.user.name, image: data.user.image };
+  const photo = data.user.image ? mediaUrl(data.user.image) : null;
+  const add = (key: string, tone: ToneKey, body: (u: Unit, ctx: Ctx) => React.ReactNode, opts: { glow?: FrameProps["glow"]; mark?: MarkKind; media?: (u: Unit, ctx: Ctx) => React.ReactNode; hero?: boolean } = {}) =>
     slides.push({
       key,
       tone,
       render: (u: Unit, ctx: Ctx) => (
-        <Frame u={u} tone={tone} year={Y} index={ctx.index} total={ctx.total} glow={opts.glow} mark={opts.mark} media={opts.media?.(u, ctx)}>
+        <Frame u={u} tone={tone} year={Y} index={ctx.index} total={ctx.total} glow={opts.glow} mark={opts.mark} media={opts.media?.(u, ctx)} who={opts.hero ? null : who}>
           {body(u, ctx)}
         </Frame>
       ),
     });
 
-  /* ── AÇILIŞ ── */
+  /* ── AÇILIŞ: kişinin kendisi kahraman ──
+     Fotoğraf varsa karenin üst yarısını kaplar (alta doğru mürekkebe erir);
+     yoksa baş harfli büyük rozet. Ad iki satır: ad renk geçişli, soyad beyaz. */
+  const [firstName, ...restName] = data.user.name.trim().split(/\s+/);
+  const lastName = restName.join(" ");
   add(
     "intro",
     "violet",
     (u) => (
-      <View style={{ flex: 1, justifyContent: "space-between" }}>
-        <In i={0}>
+      <View style={{ flex: 1 }}>
+        <In i={0} style={[styles.row, { justifyContent: "space-between", alignItems: "center" }]}>
           <Kicker u={u} color={TONES.violet.a}>Yılın özeti</Kicker>
+          <Svg width={u(96)} height={u(40)} style={{ marginTop: -u(10) }}>
+            <SvgText x={u(96)} y={u(34)} fontSize={u(42)} fontFamily={font(u, "mega").fontFamily} fill="none" stroke={P.onDark} strokeWidth={u(1.2)} textAnchor="end" letterSpacing={-u(1.5)}>
+              {String(Y)}
+            </SvgText>
+          </Svg>
         </In>
-        <In i={1} zoom style={{ alignItems: "flex-start", marginLeft: -u(6) }}>
-          <Svg width={u(330)} height={u(306)}>
+        {photo ? <View style={{ flex: 1 }} /> : (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <In i={1} zoom>
+              <PlayerPhoto u={u} name={data.user.name} image={null} size={170} ring={5} />
+            </In>
+          </View>
+        )}
+        <In i={2}>
+          <Svg width={u(316)} height={u(78)}>
             <Defs>
-              <SvgLinear id="yr" x1="0" y1="0" x2="1" y2="1">
+              <SvgLinear id="fn" x1="0" y1="0" x2="1" y2="0">
                 <Stop offset="0" stopColor={P.tileTones.cyan[0]} />
                 <Stop offset="0.55" stopColor={P.tileTones.violet[0]} />
                 <Stop offset="1" stopColor={P.tileTones.pink[0]} />
               </SvgLinear>
             </Defs>
-            <SvgText x={u(2)} y={u(142)} fontSize={u(176)} fontFamily={font(u, "mega").fontFamily} fill="url(#yr)" letterSpacing={-u(8)}>
-              {String(Y).slice(0, 2)}
-            </SvgText>
-            <SvgText x={u(2)} y={u(298)} fontSize={u(176)} fontFamily={font(u, "mega").fontFamily} fill="none" stroke={P.onDark} strokeWidth={u(2)} letterSpacing={-u(8)}>
-              {String(Y).slice(2)}
+            <SvgText x={0} y={u(68)} fontSize={Math.min(u(84), u(316) / Math.max(1, upperTR(firstName).length * 0.66))} fontFamily={font(u, "mega").fontFamily} fill="url(#fn)" letterSpacing={-u(2.5)}>
+              {upperTR(firstName)}
             </SvgText>
           </Svg>
         </In>
-        <View>
-          <In i={2} style={[styles.row, { alignItems: "center", gap: u(12), marginBottom: u(14) }]}>
-            <PlayerPhoto u={u} name={data.user.name} image={data.user.image} size={58} />
-            {p?.teams[0] ? (
-              <View style={{ flex: 1 }}>
-                <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>{upperTR(p.position ?? "Oyuncu")}</Text>
-                <Text style={[font(u, "row", 1.2), { color: P.onDark, marginTop: u(3) }]} numberOfLines={1}>
-                  {p.teams[0]}
-                </Text>
-              </View>
-            ) : null}
+        {lastName ? (
+          <In i={3}>
+            <Text style={[font(u, "poster", Math.min(1, 9 / Math.max(5, lastName.length))), { color: P.onDark, marginTop: -u(4) }]} numberOfLines={1}>
+              {upperTR(lastName)}
+            </Text>
           </In>
-          <Title u={u} scale={1.25} start={3}>{`Senin yılındı,\n${data.user.firstName}.`}</Title>
-          <In i={5}>
-            <Body u={u} style={{ marginTop: u(12) }}>
-              {p ? "Sahada ve tribünde geçen 365 günün hikâyesi. Hazırsan başlayalım." : "Tribünde, tahminlerde ve oyunlarda geçen 365 günün hikâyesi."}
-            </Body>
-            {asOfNote(data) ? (
-              <View style={[styles.row, { alignItems: "center", gap: u(6), marginTop: u(10) }]}>
-                <Ionicons name={data.frozen ? "lock-closed" : "time-outline"} size={u(11)} color={TONES.violet.a} />
-                <Text style={[font(u, "label"), { color: TONES.violet.a }]}>{upperTR(asOfNote(data) ?? "")}</Text>
-              </View>
-            ) : null}
-          </In>
-        </View>
+        ) : null}
+        <In i={4} style={[styles.row, { gap: u(8), marginTop: u(12), flexWrap: "wrap" }]}>
+          {p?.position ? <Pill u={u} color={TONES.violet.a} icon="person">{p.position}</Pill> : null}
+          {p?.team?.name ?? p?.teams[0] ? <Pill u={u} color={TONES.cyan.a} icon="shield">{(p?.team?.name ?? p?.teams[0]) as string}</Pill> : null}
+          {!p ? <Pill u={u} color={TONES.pink.a} icon="heart">ElitLig taraftarı</Pill> : null}
+        </In>
+        <Title u={u} scale={1.05} start={5} style={{ marginTop: u(14) }}>{`${Y} senin yılındı.`}</Title>
+        <In i={6}>
+          <Body u={u} style={{ marginTop: u(8) }}>
+            {p ? "Sahada ve tribünde geçen 365 günün hikâyesi. Hazırsan başlayalım." : "Tribünde, tahminlerde ve oyunlarda geçen 365 günün hikâyesi."}
+          </Body>
+          {asOfNote(data) ? (
+            <View style={[styles.row, { alignItems: "center", gap: u(6), marginTop: u(10) }]}>
+              <Ionicons name={data.frozen ? "lock-closed" : "time-outline"} size={u(11)} color={TONES.violet.a} />
+              <Text style={[font(u, "label"), { color: TONES.violet.a }]}>{upperTR(asOfNote(data) ?? "")}</Text>
+            </View>
+          ) : null}
+        </In>
       </View>
     ),
-    { mark: "giant" },
+    { mark: "giant", hero: true, media: photo ? (u) => <HeroPhoto u={u} uri={photo} height={400} tint={TONES.violet.b} /> : undefined },
   );
 
   if (p) {
@@ -317,7 +349,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
         <View style={{ flex: 1 }}>
           <In i={0}>
             <Kicker u={u} color={TONES.cyan.a}>Sahada</Kicker>
-            <Body u={u}>{`${Y}'da tam`}</Body>
+            <Body u={u}>{`${data.user.firstName}, ${Y}'da tam`}</Body>
           </In>
           <In i={1}>
             <Mega u={u} color={TONES.cyan.a}>{n(p.totals.matches)}</Mega>
@@ -860,7 +892,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
         <View style={{ flex: 1 }}>
           <In i={0}>
             <Kicker u={u} color={TONES.pink.a}>Tahmin Ligi</Kicker>
-            <Body u={u}>Maçlardan önce tam</Body>
+            <Body u={u}>{`${data.user.firstName}, maçlardan önce tam`}</Body>
           </In>
           <In i={1}>
             <Mega u={u} color={TONES.pink.a}>{n(pr.count)}</Mega>
@@ -962,10 +994,22 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
                 <Circle cx={u(90)} cy={u(90)} r={u(84)} stroke="url(#ring)" strokeWidth={u(5)} fill={withAlpha(P.onDark, 0.06)} />
                 <Circle cx={u(90)} cy={u(90)} r={u(68)} stroke={withAlpha(P.onDark, 0.16)} strokeWidth={1} fill="none" strokeDasharray={`${u(3)} ${u(6)}`} />
               </Svg>
-              <Ionicons name={PERSONA_ICONS[data.persona.key]} size={u(66)} color={P.onDark} />
+              {photo ? (
+                <>
+                  <View style={{ width: u(150), height: u(150), borderRadius: u(75), overflow: "hidden" }}>
+                    <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  </View>
+                  <View style={{ position: "absolute", right: u(8), bottom: u(8), width: u(52), height: u(52), borderRadius: u(26), backgroundColor: P.onDark, alignItems: "center", justifyContent: "center", borderWidth: 4, borderColor: INK_DEEP }}>
+                    <Ionicons name={PERSONA_ICONS[data.persona.key]} size={u(24)} color={INK_DEEP} />
+                  </View>
+                </>
+              ) : (
+                <Ionicons name={PERSONA_ICONS[data.persona.key]} size={u(66)} color={P.onDark} />
+              )}
             </View>
           </In>
           <In i={2} style={{ alignItems: "center", marginTop: u(22) }}>
+            <Text style={[font(u, "label", 1.2), { color: TONES.violet.a, marginBottom: u(6) }]}>{upperTR(`${data.user.firstName}, sen bir`)}</Text>
             <Text style={[font(u, "poster", data.persona.title.length > 10 ? 0.72 : 0.9), { color: P.onDark, textAlign: "center" }]} numberOfLines={1} adjustsFontSizeToFit>
               {upperTR(data.persona.title)}
             </Text>
@@ -976,7 +1020,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
         </Title>
       </View>
     ),
-    { mark: "giant" },
+    { mark: "giant", hero: true },
   );
 
   /* ── KAPANIŞ KARTI ── */
@@ -1010,13 +1054,22 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
             <View style={{ flex: 1, borderRadius: u(24), overflow: "hidden", borderWidth: 1, borderColor: withAlpha(P.onDark, 0.16) }}>
               <LinearGradient colors={[withAlpha(TONES.violet.b, 0.6), withAlpha(TONES.pink.b, 0.38)]} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} />
               <Image source={LOGO} style={{ position: "absolute", right: -u(60), bottom: -u(40), width: u(260), height: u(260), opacity: 0.1 }} resizeMode="contain" />
-              <View style={{ padding: u(20), flex: 1 }}>
-                <View style={[styles.row, { justifyContent: "space-between", alignItems: "flex-start", marginBottom: u(14) }]}>
-                  <PlayerPhoto u={u} name={data.user.name} image={data.user.image} size={64} />
-                  <Image source={LOGO} style={{ width: u(46), height: u(46) }} resizeMode="contain" />
+              {photo ? (
+                <View style={{ height: u(210) }}>
+                  <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  <LinearGradient colors={[withAlpha(INK_DEEP, 0.1), withAlpha(INK_DEEP, 0), withAlpha(INK_DEEP, 0.92)]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+                  <Image source={LOGO} style={{ position: "absolute", top: u(14), right: u(14), width: u(46), height: u(46) }} resizeMode="contain" />
                 </View>
+              ) : null}
+              <View style={{ padding: u(20), flex: 1, marginTop: photo ? -u(54) : 0 }}>
+                {!photo ? (
+                  <View style={[styles.row, { justifyContent: "space-between", alignItems: "flex-start", marginBottom: u(14) }]}>
+                    <PlayerPhoto u={u} name={data.user.name} image={null} size={64} />
+                    <Image source={LOGO} style={{ width: u(46), height: u(46) }} resizeMode="contain" />
+                  </View>
+                ) : null}
                 <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>{upperTR(p ? [p.position, p.team?.name ?? p.teams[0]].filter(Boolean).join(" · ") : "ElitLig üyesi")}</Text>
-                <Text style={[font(u, "hero", data.user.name.length > 14 ? 1.05 : 1.3), { color: P.onDark, marginTop: u(6) }]} numberOfLines={2}>
+                <Text style={[font(u, "hero", data.user.name.length > 14 ? 1.25 : 1.6), { color: P.onDark, marginTop: u(6) }]} numberOfLines={2}>
                   {data.user.name}
                 </Text>
                 <View style={[styles.row, { gap: u(8), marginTop: u(10), alignItems: "center" }]}>
@@ -1048,7 +1101,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
         </View>
       );
     },
-    { glow: "split", mark: "low" },
+    { glow: "split", mark: "low", hero: true },
   );
 
   return slides;
@@ -1122,14 +1175,28 @@ function Crest({ u, name, logo, size, champion }: { u: Unit; name: string | null
 }
 
 /** Oyuncu fotoğrafı ya da baş harfli rozet; degrade halka. */
-function PlayerPhoto({ u, name, image, size }: { u: Unit; name: string; image: string | null; size: number }) {
+function PlayerPhoto({ u, name, image, size, ring = 3 }: { u: Unit; name: string; image: string | null; size: number; ring?: number }) {
   const uri = image ? mediaUrl(image) : null;
   return (
-    <LinearGradient colors={[TONES.cyan.a, TONES.pink.a]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: u(size), height: u(size), borderRadius: u(size / 2), padding: u(3) }}>
+    <LinearGradient colors={[TONES.cyan.a, TONES.pink.a]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: u(size), height: u(size), borderRadius: u(size / 2), padding: u(ring) }}>
       <View style={{ flex: 1, borderRadius: u(size / 2), overflow: "hidden", backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={[font(u, "title", size / 70), { color: P.onDark }]}>{initials(name)}</Text>}
       </View>
     </LinearGradient>
+  );
+}
+
+/**
+ * Kahraman fotoğraf: karenin üstünü kaplar, alta doğru mürekkebe erir; üstte
+ * tonun ışığı. Künye okunsun diye tepe hafif koyulaştırılır.
+ */
+function HeroPhoto({ u, uri, height, tint }: { u: Unit; uri: string; height: number; tint: string }) {
+  return (
+    <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: u(height) }}>
+      <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <LinearGradient colors={[withAlpha(tint, 0.35), withAlpha(tint, 0)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.6 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[withAlpha(INK_DEEP, 0.55), withAlpha(INK_DEEP, 0), withAlpha(INK_DEEP, 0.35), INK_DEEP]} locations={[0, 0.25, 0.65, 1]} style={StyleSheet.absoluteFill} />
+    </View>
   );
 }
 
@@ -1167,5 +1234,5 @@ export function WrappedCanvas({ slide, width, index, total, capturing, still }: 
 const styles = StyleSheet.create({
   row: { flexDirection: "row" },
   mast: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center", zIndex: 2 },
-  foot: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center" },
+  foot: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });

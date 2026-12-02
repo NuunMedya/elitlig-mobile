@@ -12,7 +12,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Image, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgLinear, Path, RadialGradient, Stop } from "react-native-svg";
 
 import { useReduceMotion } from "@/components/ui";
 import type { Unit } from "@/lib/share/canvas";
@@ -189,6 +189,49 @@ export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: st
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute" }, box, kind === "giant" ? giant : kind === "edge" ? edge : low]}>
       <Image source={LOGO} style={{ width: "100%", height: "100%", tintColor: kind === "edge" ? tint : undefined }} resizeMode="contain" />
+    </Animated.View>
+  );
+}
+
+/**
+ * HOLOGRAFİK KURDELE — karenin tepesinden geçen, renk geçişli dalgalı ışık.
+ * Kare süresince bir kez akar (kayar, kıvrılır, büyür); döngü yok.
+ * Renkler donmuş koyu paletin ton çiftlerinden gelir.
+ */
+export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]; flip?: boolean }) {
+  const still = useStill();
+  const t = useSharedValue(still ? 0.5 : 0);
+  useEffect(() => {
+    if (still) return;
+    t.value = withTiming(1, { duration: SLIDE_MS + 1500, easing: Easing.inOut(Easing.quad) });
+  }, [still, t]);
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: u(-60 + 90 * t.value) * (flip ? -1 : 1) },
+      { translateY: u(-6 + 10 * t.value) },
+      { rotate: `${(flip ? 1 : -1) * (14 - 6 * t.value)}deg` },
+      { scaleY: 0.92 + 0.12 * t.value },
+    ],
+  }));
+  const id = flip ? "rbf" : "rb";
+  const W = 560;
+  const band = (y: number, amp: number, h: number) =>
+    `M -40 ${y} C 90 ${y - amp}, 190 ${y + amp}, 300 ${y} S 480 ${y - amp}, ${W} ${y} L ${W} ${y + h} C 480 ${y + h - amp}, 400 ${y + h + amp}, 300 ${y + h} S 90 ${y + h + amp}, -40 ${y + h} Z`;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: flip ? -u(140) : -u(80), top: -u(118), width: u(W), height: u(220), opacity: 0.85 }, style]}>
+      <Svg width="100%" height="100%" viewBox={`0 0 ${W} 260`} preserveAspectRatio="none">
+        <Defs>
+          <SvgLinear id={id} x1="0" y1="0" x2="1" y2="0.3">
+            {colors.map((c, i) => (
+              <Stop key={i} offset={String(i / Math.max(1, colors.length - 1))} stopColor={c} />
+            ))}
+          </SvgLinear>
+        </Defs>
+        <Path d={band(70, 46, 70)} fill={`url(#${id})`} opacity={0.32} />
+        <Path d={band(96, 38, 34)} fill={`url(#${id})`} opacity={0.6} />
+        <Path d={band(110, 30, 10)} fill={`url(#${id})`} opacity={0.95} />
+        <Path d={band(150, 52, 22)} fill={`url(#${id})`} opacity={0.35} />
+      </Svg>
     </Animated.View>
   );
 }
