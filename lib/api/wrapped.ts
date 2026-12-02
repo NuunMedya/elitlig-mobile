@@ -110,6 +110,13 @@ export interface YearWrapped {
   fan: WrappedFan;
   persona: { key: WrappedPersonaKey; title: string; line: string };
   empty: boolean;
+  /**
+   * Aralık boyunca özet canlıdır (`frozen: false`), `asOf` o günün tarihidir.
+   * Yıl bitince (İstanbul 1 Ocak 00:00) ilk açılışta dondurulur: `frozen: true`,
+   * `asOf: "<yıl>-12-31"`. Eski sunucu yanıtlarında alanlar olmayabilir.
+   */
+  frozen?: boolean;
+  asOf?: string;
 }
 
 export const getYearWrapped = (year: number) => get<YearWrapped>("/api/career/year-wrapped", { year }, { retry: false });
@@ -213,6 +220,8 @@ const DEMO_PLAYER: YearWrapped = {
   },
   persona: { key: "finisher", title: "Bitirici", line: "Topu ağlarla buluşturmak senin işin. Kaleciler seni rüyasında gördü." },
   empty: false,
+  frozen: false,
+  asOf: "2026-12-02",
 };
 
 const DEMO_FAN: YearWrapped = {
@@ -228,6 +237,8 @@ const DEMO_FAN: YearWrapped = {
   },
   persona: { key: "oracle", title: "Kâhin", line: "Skorları maçtan önce bildin. Bir sonraki maçı da sana soracağız." },
   empty: false,
+  frozen: false,
+  asOf: "2026-12-02",
 };
 
 export function demoWrapped(kind: string | undefined): YearWrapped | null {

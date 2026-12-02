@@ -84,6 +84,14 @@ const PERSONA_ICONS: Record<WrappedPersonaKey, keyof typeof Ionicons.glyphMap> =
   newcomer: "sparkles",
 };
 
+/** "2 Aralık itibarıyla" (canlı) ya da "2026'nın kesin özeti" (dondurulmuş). */
+function asOfNote(data: YearWrapped): string | null {
+  if (data.frozen) return `${data.year} sezonunun kesin özeti`;
+  if (!data.asOf) return null;
+  const [, m, d] = data.asOf.split("-").map(Number);
+  return `${d} ${MONTHS[(m || 1) - 1]} itibarıyla · yıl sonunda kesinleşir`;
+}
+
 function dateTR(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${d} ${MONTHS[(m || 1) - 1]} ${y}`;
@@ -287,6 +295,12 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
             <Body u={u} style={{ marginTop: u(12) }}>
               {p ? "Sahada ve tribünde geçen 365 günün hikâyesi. Hazırsan başlayalım." : "Tribünde, tahminlerde ve oyunlarda geçen 365 günün hikâyesi."}
             </Body>
+            {asOfNote(data) ? (
+              <View style={[styles.row, { alignItems: "center", gap: u(6), marginTop: u(10) }]}>
+                <Ionicons name={data.frozen ? "lock-closed" : "time-outline"} size={u(11)} color={TONES.violet.a} />
+                <Text style={[font(u, "label"), { color: TONES.violet.a }]}>{upperTR(asOfNote(data) ?? "")}</Text>
+              </View>
+            ) : null}
           </In>
         </View>
       </View>
@@ -1025,7 +1039,9 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
                 </View>
                 <View style={{ height: 1, backgroundColor: withAlpha(P.onDark, 0.16), marginVertical: u(16) }} />
                 <Text style={[font(u, "title", 0.9), { color: P.onDark }]}>{`#ElitLig${Y}`}</Text>
-                <Text style={[font(u, "body"), { color: P.onDarkMuted, marginTop: u(4) }]}>Kendi yılını ElitLig uygulamasında gör</Text>
+                <Text style={[font(u, "body"), { color: P.onDarkMuted, marginTop: u(4) }]}>
+                  {data.frozen ? "Kendi yılını ElitLig uygulamasında gör" : `${asOfNote(data)?.split(" · ")[0] ?? "Kendi yılını ElitLig uygulamasında gör"} · elitlig.com`}
+                </Text>
               </View>
             </View>
           </In>
