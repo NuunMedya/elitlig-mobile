@@ -89,6 +89,9 @@ export function SlideImage(props: ImageProps) {
   return (
     <Image
       {...props}
+      // Android görseli varsayılan 300 ms solarak gösterir; yakalama bu geçişe
+      // denk gelirse fotoğraf boş/silik çıkıyordu (açılış karesi). Solma yok.
+      fadeDuration={0}
       onLoadEnd={() => {
         done();
         props.onLoadEnd?.();

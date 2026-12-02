@@ -1,10 +1,10 @@
 /**
  * YILIN ÖZETİ — TÜM SERİYİ TEK VİDEO OLARAK PAYLAŞ.
  *
- * Akış: her kart animasyonun üç anında yakalanır (başlık düşerken, rakamlar
- * sayarken, son hâl — `PHASES`); bunlar uygulamadaki animasyonun gerçek ara
+ * Akış: her kart animasyonun sekiz anında yakalanır (250 ms arayla + son
+ * hâl — `PHASES`); bunlar uygulamadaki animasyonun gerçek ara
  * kareleridir (bkz. components/wrapped/motion · zamana göre çizim). Ara anlar
- * 540×960, son hâl 720×1280 JPEG → tek istekte sunucuya yüklenir (POST
+ * 432×768, son hâl 720×1280 JPEG → tek istekte sunucuya yüklenir (POST
  * /api/wrapped/video) → sunucu geçişli MP4 kurgular → hazır olana dek
  * yoklanır → MP4 önbelleğe indirilir → yerel paylaşım sayfası.
  *
@@ -28,15 +28,25 @@ import type { VideoState } from "@/components/wrapped/ShareSheet";
 
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 4 * 60_000;
-// v2: animasyonlu (kart başına 3 an) video; v1 animasyonsuzdu, yeniden kullanılmaz.
-const CACHE_KEY = "elitlig.wrapped.video.v2";
+// v3: akıcı (kart başına 8 eşit aralıklı an, sunucuda harmanlı); v1–v2 yeniden kullanılmaz.
+const CACHE_KEY = "elitlig.wrapped.video.v3";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Kart başına yakalanan anlar (ms); son değer "son hâl". */
+/**
+ * Kart başına yakalanan anlar (ms); son değer "son hâl".
+ *
+ * v3 (akıcı): anlar EŞİT aralıklıdır (250 ms; sunucuda GROUP_STEP_MS ile aynı
+ * olmalı — elitlig-server · services/wrappedVideo/buildArgs). Sunucu bu anları
+ * uygulamadaki hızında sıraya koyup aralarını 30 fps'e harmanlar; v1'deki
+ * 3 anlık sıçrama yerine sürekli akış olur. Animasyonlar ~1,7 sn'de biter
+ * (In: 120 + 7·130 + 520 ms; grafikler 300–500 + 1000–1400 ms), 7. adım son hâl.
+ * Ara anlar hareket içinde görüldüğünden küçük (432×768), son hâl 720p.
+ */
+const STEP_MS = 250;
+const MID = { width: 432, height: 768, quality: 0.62 };
 export const PHASES: { ms: number | null; size: { width: number; height: number; quality: number } }[] = [
-  { ms: 420, size: { width: 540, height: 960, quality: 0.7 } },
-  { ms: 950, size: { width: 540, height: 960, quality: 0.7 } },
+  ...Array.from({ length: 7 }, (_, k) => ({ ms: k * STEP_MS, size: MID })),
   { ms: null, size: { width: 720, height: 1280, quality: 0.82 } },
 ];
 
