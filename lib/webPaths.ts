@@ -42,7 +42,7 @@ const MIRRORED: RegExp[] = [
 /** Sitede `/yonetim/admin/<ad>`, uygulamada `/yonetim/<ad>` olan sayfalar. */
 const ADMIN_ALIAS = new Set([
   "cop-kutusu", "islem-kayitlari", "itirazlar", "personel", "savunmalar", "sehirler",
-  "sifre-talepleri", "transfer-onaylari", "yetkilendirme", "yonetim-kullanicilari", "ziyaretci-analizi",
+  "sifre-talepleri", "transfer-onaylari", "wrapped-analizi", "yetkilendirme", "yonetim-kullanicilari", "ziyaretci-analizi",
 ]);
 
 /** Sitedeki muhasebe bölümleri (`?bolum=`) → uygulamadaki ayrı ekranlar. */

@@ -1,4 +1,6 @@
-import { get } from "../http";
+import { Platform } from "react-native";
+
+import { get, post } from "../http";
 
 /**
  * YILIN ÖZETİ ("ElitLig 2026") — GET /api/career/year-wrapped?year=2026
@@ -47,6 +49,24 @@ export interface WrappedPlayer {
   goalRank: { rank: number; of: number; topPercent: number } | null;
   /** Canlı yayında kaydedilen gol klipleri (Kasım 2026'dan beri), en yeni önce. */
   clips?: WrappedClip[];
+  team?: WrappedTeam | null;
+  duo?: { id: number; name: string | null; image: string | null; matches: number; goals: number; assists: number; combinedGoals: number } | null;
+  /** weekdays: Pazartesi=0 … Pazar=6; venue: iç saha / deplasman G-B-M. */
+  calendar?: { weekdays: number[]; venue: { home: { w: number; d: number; l: number }; away: { w: number; d: number; l: number } } };
+  rival?: { team: string; matches: number; w: number; d: number; l: number; goals: number } | null;
+  milestones?: { firstGoal: { date: string; label: string } | null; braces: number; hatTricks: number; bestRating: number | null; cleanSheets: number };
+}
+
+export interface WrappedTeam {
+  id: number;
+  name: string | null;
+  logo: string | null;
+  record: { played: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number };
+  biggestWin: { margin: number; ours: number; theirs: number; opponent: string; date: string } | null;
+  seasons: { seasonId: number; league: string | null; season: string | null; rank: number; of: number; points: number; finished: boolean; champion: boolean }[];
+  champion: boolean;
+  topScorer: { id: number; name: string | null; goals: number; isMe: boolean } | null;
+  myShare: number | null;
 }
 
 export interface WrappedClip {
@@ -94,6 +114,38 @@ export interface YearWrapped {
 
 export const getYearWrapped = (year: number) => get<YearWrapped>("/api/career/year-wrapped", { year }, { retry: false });
 
+/* ───────────── Ölçüm (admin ▸ 2026 Wrapped Analizi) ───────────── */
+
+export type WrappedEventKind = "open" | "slide" | "complete" | "share_image" | "share_video" | "video_requested" | "video_ready";
+
+/** POST /api/wrapped/events — hata kullanıcıya hiç yansımaz. */
+export function sendWrappedEvents(year: number, isPlayer: boolean, events: { kind: WrappedEventKind; slide?: string }[]) {
+  if (!events.length) return Promise.resolve();
+  return post<void>("/api/wrapped/events", { year, isPlayer, platform: Platform.OS, events }, { retry: false }).catch(() => undefined);
+}
+
+/* ───────────── Tüm seriyi video yapma ───────────── */
+
+export interface WrappedVideoJob {
+  id: string;
+  status: "queued" | "rendering" | "ready" | "failed";
+  progress?: number;
+  url?: string;
+  error?: string;
+}
+
+/** Kareler (1080×1920 JPEG) sırayla yüklenir; sunucu videoyu arka planda hazırlar. */
+export function requestWrappedVideo(year: number, frames: string[]) {
+  const form = new FormData();
+  form.append("year", String(year));
+  frames.forEach((uri, i) => {
+    form.append("frames", { uri, name: `kare-${String(i + 1).padStart(2, "0")}.jpg`, type: "image/jpeg" } as unknown as Blob);
+  });
+  return post<WrappedVideoJob>("/api/wrapped/video", form, { retry: false, timeout: 120_000 });
+}
+
+export const getWrappedVideo = (id: string) => get<WrappedVideoJob>(`/api/wrapped/video/${encodeURIComponent(id)}`, undefined, { retry: false });
+
 /* ───────────── Önizleme verisi (yalnız geliştirme: ?demo=oyuncu|taraftar) ───────────── */
 
 const DEMO_PLAYER: YearWrapped = {
@@ -130,6 +182,21 @@ const DEMO_PLAYER: YearWrapped = {
     awards: { motm: 6, weekly: 3, total: 9 },
     fanVoteWins: 5,
     goalRank: { rank: 4, of: 186, topPercent: 3 },
+    team: {
+      id: 1,
+      name: "Kuzey Yıldızları",
+      logo: null,
+      record: { played: 29, wins: 19, draws: 4, losses: 6, goalsFor: 142, goalsAgainst: 71 },
+      biggestWin: { margin: 9, ours: 12, theirs: 3, opponent: "Kartal Gücü", date: "2026-10-11" },
+      seasons: [{ seasonId: 1, league: "FREELİG", season: "14. Sezon", rank: 1, of: 12, points: 47, finished: true, champion: true }],
+      champion: true,
+      topScorer: { id: 1, name: "Emre Kaya", goals: 31, isMe: true },
+      myShare: 22,
+    },
+    duo: { id: 2, name: "Burak Aydın", image: null, matches: 24, goals: 14, assists: 9, combinedGoals: 45 },
+    calendar: { weekdays: [3, 2, 9, 4, 2, 2, 5], venue: { home: { w: 10, d: 2, l: 2 }, away: { w: 7, d: 2, l: 4 } } },
+    rival: { team: "Liman Spor", matches: 4, w: 3, d: 0, l: 1, goals: 8 },
+    milestones: { firstGoal: { date: "2026-01-11", label: "Kuzey Yıldızları – Atlas Gençlik" }, braces: 6, hatTricks: 3, bestRating: 9.6, cleanSheets: 4 },
     // Önizleme klibi: geliştirmede public/demo altına konan yer tutucu (depoda yok; yoksa kare kapaksız açılır).
     clips: [
       { id: 1, matchId: 9, minute: 37, url: "/demo/clip.webm", poster: "/demo/poster.jpg", durationMs: 6000, portrait: true, label: "Kuzey Yıldızları – Atlas Gençlik", date: "2026-11-22" },
