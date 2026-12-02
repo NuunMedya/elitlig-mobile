@@ -38,6 +38,7 @@ import { mediaUrl } from "@/lib/format";
 import { captureAndShare, shareFileName } from "@/lib/share/capture";
 import { WRAPPED_SEEN_KEY, WRAPPED_YEAR } from "@/lib/wrapped/constants";
 import { prepareSeriesVideo, shareVideoFile } from "@/lib/wrapped/seriesVideo";
+import { useWrappedMusic } from "@/lib/wrapped/useWrappedMusic";
 import { useWrappedTracking } from "@/lib/wrapped/useWrappedTracking";
 import { useAuth } from "@/providers/AuthProvider";
 import { dark as P, radius, space, type } from "@/theme";
@@ -78,6 +79,8 @@ export default function YearWrappedScreen() {
   const data = demo ?? query.data;
   const slides = useMemo(() => (data ? buildSlides(data) : []), [data]);
   const track = useWrappedTracking(WRAPPED_YEAR, Boolean(data?.player), Boolean(data) && !demo);
+  // Ekran görüntüsü modunda (?kare=) müzik yok.
+  const music = useWrappedMusic(Boolean(data) && !(__DEV__ && params.kare != null));
 
   const [index, setIndex] = useState(() => Math.max(0, Number(params.kare) || 0));
   const [paused, setPaused] = useState(false);
@@ -316,6 +319,9 @@ export default function YearWrappedScreen() {
                 </View>
               ))}
             </View>
+            <Touchable onPress={music.toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={music.muted ? "Müziği aç" : "Müziği kapat"} style={styles.close}>
+              <Ionicons name={music.muted ? "volume-mute" : "volume-high"} size={20} color={P.onDark} />
+            </Touchable>
             <Touchable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kapat" style={styles.close}>
               <Ionicons name="close" size={22} color={P.onDark} />
             </Touchable>
