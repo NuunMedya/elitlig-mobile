@@ -340,6 +340,7 @@ export default function OyunlarScreen() {
           <View style={styles.list}>
             <LinkRow icon="flag" title="Haftalık görevler" sub="Oyun, şehir ve saha görevleriyle XP kazan" onPress={() => go("/gorevler", true)} />
             <LinkRow icon="ribbon" title="Elit Kariyer" sub="Seviye, Elit Kart ve rozetler" onPress={() => go("/kariyer")} />
+            <LinkRow icon="gift" title="2026 Özetim" sub="Yılının hikâyesi: gollerin, tahminlerin, tipin — paylaş" onPress={() => go("/yilin-ozeti")} />
             <LinkRow icon="sparkles" title="Sezon Özeti" sub="Sezonunun paylaşılabilir hikâyesi" onPress={() => go("/sezon-ozeti")} />
           </View>
         </View>

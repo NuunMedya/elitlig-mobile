@@ -181,6 +181,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "sehir-iletisim", title: "Şehir iletişim sayfaları", description: "İl iletişim bilgileri ve sosyal medya", icon: "mail-outline", route: "/yonetim/sehir-iletisim", permission: ["city_pages.contacts"] },
       { key: "ziyaretci-analizi", title: "Ziyaretçi analizi", description: "Site trafiği ve kaynaklar", icon: "analytics-outline", route: "/yonetim/ziyaretci-analizi", permission: ["analytics.view"] },
       { key: "uygulama-analizi", title: "Uygulama analizi", description: "Mobil uygulamada geçen süre, ekranlar ve oyunlar", icon: "phone-portrait-outline", route: "/yonetim/uygulama-analizi", permission: ["analytics.view"] },
+      { key: "wrapped-analizi", title: "2026 Wrapped analizi", description: "Yılın Özeti: gören, izleyen, paylaşan; kare hunisi", icon: "sparkles-outline", route: "/yonetim/wrapped-analizi", permission: ["analytics.view"], keywords: "wrapped yılın özeti hikaye paylaşım video kare huni tamamlama" },
       { key: "islem-kayitlari", title: "İşlem kayıtları", description: "Kim, ne zaman, ne yaptı", icon: "list-outline", route: "/yonetim/islem-kayitlari", permission: ["activity_logs.view"] },
       { key: "cop-kutusu", title: "Çöp kutusu", description: "Silinen kayıtları geri al", icon: "trash-outline", route: "/yonetim/cop-kutusu", permission: ["trash.view"] },
       { key: "hesabim", title: "Hesabım", description: "Yönetim profili, şifre ve yetkilerim", icon: "person-circle-outline", route: "/yonetim/hesabim" },

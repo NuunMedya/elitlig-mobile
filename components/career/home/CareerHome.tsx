@@ -414,6 +414,7 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
         { key: "ceza", icon: "shield-checkmark", label: "Ceza ve savunma", href: "/cezalarim", tone: "danger", count: counts.penaltiesOpen || undefined, urgent: true },
         { key: "sponsor", icon: "ribbon", label: "Sponsorluk", href: "/oyuncum/sponsorlar", tone: "warn" },
         { key: "kariyer", icon: "trophy", label: level ? `Elit Kariyer · Sv ${level.level}` : "Elit Kariyer", href: "/kariyer?tab=kariyer", tone: "warn" },
+        { key: "yil", icon: "gift", label: "2026 özetim", href: "/yilin-ozeti", tone: "accent" },
         { key: "ozet", icon: "sparkles", label: "Sezon özetim", href: "/sezon-ozeti", tone: "brand" },
         { key: "gecmis", icon: "time", label: "Geçmiş maçlar", href: "/oyuncum?tab=maclarim&durum=oynanan", tone: "neutral" },
         { key: "ara", icon: "search", label: "Futbolcu ara", href: "/takimim/oyuncu-ara", tone: "info" },

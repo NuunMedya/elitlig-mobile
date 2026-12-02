@@ -59,6 +59,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import { colors, elevate, fonts, hairline, isDark, layout, radius, space, textScale, type } from "@/theme";
+import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -511,6 +512,8 @@ export default function MenuTabScreen() {
             />
           </Reveal>
         )}
+
+        <WrappedBanner variant="card" />
 
         {/* Yönetici üye görünümünde: yönetim moduna tek dokunuşla dönüş. */}
         {adminMode.memberPreview ? (

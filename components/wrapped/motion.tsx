@@ -1,0 +1,237 @@
+/**
+ * YILIN ÖZETİ — HAREKET KATMANI.
+ *
+ * Kareler canlıdır: arka plan ışıkları kare süresince kayar, logo filigranı
+ * döner, başlıklar kelime kelime düşer, sayılar sayarak gelir. Hepsi SONLU
+ * (kare süresi kadar) ve "hareketi azalt" açıkken durur.
+ *
+ * YAKALAMA MODU (`StillContext`): paylaşım görseli ve "tüm seri video"
+ * kareleri çekilirken animasyon beklenmez — her öğe son hâliyle çizilir.
+ */
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { Image, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
+import Svg, { Circle, Defs, LinearGradient as SvgLinear, Path, RadialGradient, Stop } from "react-native-svg";
+
+import { useReduceMotion } from "@/components/ui";
+import type { Unit } from "@/lib/share/canvas";
+
+/** Karenin süresi (oynatıcıyla aynı): arka plan hareketi bu sürede bir kez akar. */
+export const SLIDE_MS = 6500;
+
+/** Beyaz, saydam zeminli ElitLig logosu (yıldız + oyuncu + yazı). */
+export const LOGO = require("../../assets/images/elitlig-beyaz.png");
+
+/** true → animasyonsuz, son hâl (yakalama). */
+export const StillContext = createContext(false);
+
+function useStill(): boolean {
+  const capture = useContext(StillContext);
+  const reduce = useReduceMotion();
+  return capture || reduce;
+}
+
+/** Binlik ayraçlı sayı (Hermes'te toLocaleString'e güvenmeden). */
+export function n(value: number | null | undefined): string {
+  const v = Math.round(Number(value) || 0);
+  return String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".").replace(/^/, v < 0 ? "-" : "");
+}
+
+/** Kademeli giriş: kare açılınca öğeler sırayla belirir. */
+export function In({ i = 0, children, style, zoom }: { i?: number; children: React.ReactNode; style?: StyleProp<ViewStyle>; zoom?: boolean }) {
+  const still = useStill();
+  const entering = still ? undefined : zoom ? ZoomIn.delay(120 + i * 130).duration(560) : FadeInDown.delay(120 + i * 130).duration(520);
+  return (
+    <Animated.View entering={entering} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Düşen yazı: kelimeler yukarıdan yaylanarak tek tek iner; "\n" satır kırar. */
+export function Drop({ u, text, style, start = 0, center }: { u: Unit; text: string; style: StyleProp<TextStyle>; start?: number; center?: boolean }) {
+  let k = 0;
+  return (
+    <View>
+      {text.split("\n").map((line, li) => {
+        const words = line.split(" ");
+        return (
+          <View key={li} style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: center ? "center" : "flex-start" }}>
+            {words.map((word, wi) => (
+              <DropWord key={wi} u={u} delay={140 + start * 130 + k++ * 70} style={style}>
+                {`${word}${wi < words.length - 1 ? " " : ""}`}
+              </DropWord>
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function DropWord({ u, delay, style, children }: { u: Unit; delay: number; style: StyleProp<TextStyle>; children: string }) {
+  const still = useStill();
+  const t = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      t.value = 1;
+      return;
+    }
+    t.value = withDelay(delay, withSpring(1, { damping: 12, stiffness: 150, mass: 0.8 }));
+  }, [still, t, delay]);
+  const anim = useAnimatedStyle(() => ({
+    opacity: Math.min(1, t.value * 1.6),
+    transform: [{ translateY: -u(30) * (1 - t.value) }, { rotate: `${-6 * (1 - t.value)}deg` }],
+  }));
+  return (
+    <Animated.View style={anim}>
+      <Text style={style}>{children}</Text>
+    </Animated.View>
+  );
+}
+
+/** Sayaç: rakam 0'dan hedefe ~1 sn'de sayar; biçimi korur ("%63", "8.1", "2.480"). */
+export function useCountUp(target: string, delay = 260): string {
+  const still = useStill();
+  const match = /^(\D*)([\d.]+)(\D*)$/.exec(target);
+  const [shown, setShown] = useState(() => (match && !still ? target.replace(/\d/g, "0") : target));
+  useEffect(() => {
+    if (!match || still) {
+      setShown(target);
+      return;
+    }
+    const [, pre, body, post] = match;
+    const decimals = /^\d+\.\d$/.test(body) ? 1 : 0; // "8.1" reyting; "2.480" binlik
+    const end = decimals ? Number(body) : Number(body.replace(/\./g, ""));
+    let raf = 0;
+    const began = Date.now() + delay;
+    const step = () => {
+      const p = Math.min(1, Math.max(0, (Date.now() - began) / 1000));
+      const v = end * (1 - (1 - p) ** 3);
+      setShown(`${pre}${decimals ? v.toFixed(1) : n(v)}${post}`);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, still]);
+  return shown;
+}
+
+/** 0 → 1 ilerleme (grafik çizimi için): kare açılınca `duration`'da dolar. */
+export function useGrow(delay = 300, duration = 1100) {
+  const still = useStill();
+  const t = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      t.value = 1;
+      return;
+    }
+    t.value = withDelay(delay, withTiming(1, { duration, easing: Easing.out(Easing.cubic) }));
+  }, [still, t, delay, duration]);
+  return t;
+}
+
+/** Süzülen ışık lekesi: kare süresince bir kez kayar ve büyür. */
+export function Blob({ u, color, opacity, x, y, size, dx, dy, delay = 0 }: { u: Unit; color: string; opacity: number; x: number; y: number; size: number; dx: number; dy: number; delay?: number }) {
+  const still = useStill();
+  const t = useSharedValue(still ? 0.5 : 0);
+  useEffect(() => {
+    if (still) return;
+    t.value = withTiming(1, { duration: SLIDE_MS + 2000 + delay, easing: Easing.inOut(Easing.quad) });
+  }, [still, t, delay]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: u(dx) * t.value }, { translateY: u(dy) * t.value }, { scale: 1 + 0.18 * t.value }],
+  }));
+  const id = `b${Math.round(x)}x${Math.round(y)}`;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: u(x - size / 2), top: u(y - size / 2), width: u(size), height: u(size) }, style]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={color} stopOpacity={opacity} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="50%" cy="50%" r="50%" fill={`url(#${id})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/**
+ * Logonun karedeki rolü — her karede logo VAR, yalnız yeri değişir:
+ *   corner  künyede küçük imza (tüm karelerde zaten var)
+ *   giant   arka planda dev, eğik, çok soluk filigran; yavaşça döner
+ *   edge    sağ kenardan taşan, tonla boyanmış yarım logo; kayarak girer
+ *   low     alt köşede yarım görünen dev logo (kapanış, takım kareleri)
+ */
+export type MarkKind = "corner" | "giant" | "edge" | "low";
+
+export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: string }) {
+  const still = useStill();
+  const t = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) return;
+    t.value = withTiming(1, { duration: SLIDE_MS + 1500, easing: Easing.out(Easing.cubic) });
+  }, [still, t]);
+  const giant = useAnimatedStyle(() => ({ transform: [{ rotate: `${-14 + 8 * t.value}deg` }, { scale: 1.04 - 0.06 * t.value }] }));
+  const edge = useAnimatedStyle(() => ({ transform: [{ translateX: u(60) * (1 - t.value) }, { rotate: `${10 - 6 * t.value}deg` }], opacity: 0.04 + 0.1 * Math.min(1, t.value * 3) }));
+  const low = useAnimatedStyle(() => ({ transform: [{ translateY: u(40) * (1 - t.value) }, { rotate: `${-8 + 4 * t.value}deg` }] }));
+  if (kind === "corner") return null;
+  const box =
+    kind === "giant"
+      ? { left: -u(110), top: u(120), width: u(560), height: u(560), opacity: 0.07 }
+      : kind === "edge"
+        ? { right: -u(150), bottom: u(60), width: u(330), height: u(330) }
+        : { left: -u(70), bottom: -u(150), width: u(420), height: u(420), opacity: 0.08 };
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute" }, box, kind === "giant" ? giant : kind === "edge" ? edge : low]}>
+      <Image source={LOGO} style={{ width: "100%", height: "100%", tintColor: kind === "edge" ? tint : undefined }} resizeMode="contain" />
+    </Animated.View>
+  );
+}
+
+/**
+ * HOLOGRAFİK KURDELE — karenin tepesinden geçen, renk geçişli dalgalı ışık.
+ * Kare süresince bir kez akar (kayar, kıvrılır, büyür); döngü yok.
+ * Renkler donmuş koyu paletin ton çiftlerinden gelir.
+ */
+export function Ribbon({ u, colors, flip }: { u: Unit; colors: readonly string[]; flip?: boolean }) {
+  const still = useStill();
+  const t = useSharedValue(still ? 0.5 : 0);
+  useEffect(() => {
+    if (still) return;
+    t.value = withTiming(1, { duration: SLIDE_MS + 1500, easing: Easing.inOut(Easing.quad) });
+  }, [still, t]);
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: u(-60 + 90 * t.value) * (flip ? -1 : 1) },
+      { translateY: u(-6 + 10 * t.value) },
+      { rotate: `${(flip ? 1 : -1) * (14 - 6 * t.value)}deg` },
+      { scaleY: 0.92 + 0.12 * t.value },
+    ],
+  }));
+  const id = flip ? "rbf" : "rb";
+  const W = 560;
+  const band = (y: number, amp: number, h: number) =>
+    `M -40 ${y} C 90 ${y - amp}, 190 ${y + amp}, 300 ${y} S 480 ${y - amp}, ${W} ${y} L ${W} ${y + h} C 480 ${y + h - amp}, 400 ${y + h + amp}, 300 ${y + h} S 90 ${y + h + amp}, -40 ${y + h} Z`;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: flip ? -u(140) : -u(80), top: -u(118), width: u(W), height: u(220), opacity: 0.85 }, style]}>
+      <Svg width="100%" height="100%" viewBox={`0 0 ${W} 260`} preserveAspectRatio="none">
+        <Defs>
+          <SvgLinear id={id} x1="0" y1="0" x2="1" y2="0.3">
+            {colors.map((c, i) => (
+              <Stop key={i} offset={String(i / Math.max(1, colors.length - 1))} stopColor={c} />
+            ))}
+          </SvgLinear>
+        </Defs>
+        <Path d={band(70, 46, 70)} fill={`url(#${id})`} opacity={0.32} />
+        <Path d={band(96, 38, 34)} fill={`url(#${id})`} opacity={0.6} />
+        <Path d={band(110, 30, 10)} fill={`url(#${id})`} opacity={0.95} />
+        <Path d={band(150, 52, 22)} fill={`url(#${id})`} opacity={0.35} />
+      </Svg>
+    </Animated.View>
+  );
+}

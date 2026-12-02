@@ -121,6 +121,7 @@ import { useFollowFlow } from "@/providers/FollowFlowProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import { animateNextLayout, colors, hairline, layout, radius, space } from "@/theme";
 import { AdBanner } from "@/components/ads/AdBanner";
+import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
 
 /* ═══════════════════════ SABİTLER VE KÜÇÜK YARDIMCILAR ═══════════════════════ */
 
@@ -989,6 +990,9 @@ export default function ScoresScreen() {
 
   const listHeader = (
     <View onLayout={onListHeaderLayout}>
+      <View style={styles.wrappedBanner}>
+        <WrappedBanner />
+      </View>
       <DaySummary
         dayLabel={matchDayLabel(date)}
         dateLong={dateLong}
@@ -1072,12 +1076,17 @@ export default function ScoresScreen() {
 
       <View style={styles.body}>
         {scopeMissing ? (
+          <>
+          <View style={styles.wrappedBanner}>
+            <WrappedBanner />
+          </View>
           <EmptyState
             icon="options-outline"
             title={view === "city" ? "İl seçilmedi" : "Lig seçilmedi"}
             body="Maçları görmek için il, lig ve sezon seç ya da Tüm Türkiye'ye bak."
             action={{ label: "Lig seç", onPress: openScope }}
           />
+          </>
         ) : loading ? (
           <View style={styles.skeletonWrap}>
             {/* İskelet sayfanın şeklini taklit eder: özet şeridi, sahne, lig grubu. */}
@@ -1275,6 +1284,7 @@ const ScoreSectionHeader = memo(function ScoreSectionHeader({
 /* ═══════════════════════════════ STİLLER ═══════════════════════════════ */
 
 const styles = StyleSheet.create({
+  wrappedBanner: { paddingHorizontal: layout.screenPadding, paddingTop: space.md },
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
