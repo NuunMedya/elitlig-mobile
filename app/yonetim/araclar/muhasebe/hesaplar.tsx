@@ -1,257 +1,290 @@
 /**
- * HESAPLAR VE VİRMAN — web Muhasebe → Hesaplar (tools/accounting/Accounts.js).
+ * HESAPLAR — alt çubuğun dördüncü sekmesi (web Muhasebe → Hesaplar).
  *
- * Kişisel (Ön Muhasebe), il (Maç Muhasebesi), Türkiye geneli ve ortak/proje
- * kasa-banka hesapları. Kart: bakiye, gelir/gider/virman kırılımı, bekleyen
- * tahmin, bağlı ödeme yöntemi, kısıtlı/paylaşılmış rozetleri.
- *
- * EYLEMLER yetki düzeyine göre (web AccountCard menüsü):
- *   kayıt girebilir → gelir / gider ekle
- *   herkes          → hareketler, ekstre (ayrıntı ekranı)
- *   yönetebilir     → virman, düzenle, yetkiler, arşivle, sil (hareketi varsa arşivlenir)
- * Hesap açma, bir kapsamda `manage` erişimi olanlara görünür.
- *
- * Son virmanlar alttadır; dokununca düzenle / sil menüsü açılır.
+ * Kişisel, il, Türkiye geneli ve ortak/proje kasa-banka hesapları:
+ *   · Üstte yatay kart destesi (parmakla kaydır, hesap değişir); kart hesabın
+ *     renginde degrade, bakiye Archivo. Kapsam anahtarı yalnız birden çok kapsam
+ *     görülebiliyorsa çıkar.
+ *   · Seçili kartın altında: bakiye çizgisi (ekstre), gelir/gider/virman/bekleyen
+ *     özeti, Gelir · Gider · Virman düğmeleri (hızlı ekle sayfasını o hesapla açar),
+ *     son 5 hareket ve tam sayfa Ekstre (CSV paylaşımlı).
+ *   · Düzenle, Yetkiler, Arşivle, Sil: "Hesap ayarları" sayfasında.
+ * "Hesap aç" yalnız bir kapsamda `manage` erişimi olanlara görünür.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-import { Lines, ToolStage } from "@/components/admin/tools/ToolKit";
 import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { AccountingNav } from "@/components/admin/accounting/AccountingNav";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
-import {
-  AccessSheet,
-  AccountSheet,
-  FinanceEntrySheet,
-  TransferCard,
-  TransferSheet,
-} from "@/components/admin/accounting/financeSheets";
-import { Muted, Note } from "@/components/admin/accounting/parts";
-import { Badge, Chip, ChipGroup, EmptyState, GradientBar, Reveal, SectionHeader, SkeletonCard, Touchable, withAlpha } from "@/components/ui";
+import { AccessSheet, AccountSheet } from "@/components/admin/accounting/financeSheets";
+import { Note } from "@/components/admin/accounting/parts";
+import { BalanceLine } from "@/components/admin/accounting/ozet/BalanceLine";
+import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
+import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
+import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
+import { Badge, EmptyState, Skeleton, SkeletonCard, Touchable, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
+import { formatDate } from "@/lib/admin/format";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
   KIND_ICON,
   LEVELS,
   SCOPES,
-  SCOPE_BOOK,
   SCOPE_LABEL,
+  STATEMENT_SOURCE,
   accountLevel,
+  accountStatement,
   canManageAccount,
   canPostAccount,
   compactMoney,
   createAccount,
-  createFinanceEntry,
-  createTransfer,
   listAccounts,
-  listTransfers,
   money,
   removeAccount,
-  removeTransfer,
   setAccountAccess,
-  statusLabel,
   updateAccount,
-  updateTransfer,
   type AccountScope,
-  type EntryType,
   type FinanceAccount,
-  type FinanceAccountsResponse,
-  type FinanceTransfer,
 } from "@/lib/api/admin/accounting";
-import { colors, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
+import { colors, hairline, haptics, layout, radius, space, textScale, type } from "@/theme";
 
+const APP = TOOL_APPS.muhasebe;
 const KEY = ["admin", "finance"] as const;
-/** Sahne sayaçlarının kısa kapsam adları (dört sütuna sığsın). */
-const SHORT_SCOPE: Record<AccountScope, string> = { personal: "Kişisel", city: "İl", national: "Ülke", shared: "Ortak" };
+const GAP = space.sm;
 
 export default function AccountsScreen() {
   const router = useRouter();
+  const quick = useQuickAdd();
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(360, width - layout.screenPadding * 2 - space.xxl);
   const [scope, setScope] = useState<"all" | AccountScope>("all");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [menu, setMenu] = useState<FinanceAccount | null>(null);
   const [editing, setEditing] = useState<FinanceAccount | "new" | null>(null);
-  const [transfer, setTransfer] = useState<{ transfer?: FinanceTransfer; from?: number } | null>(null);
-  const [transferMenu, setTransferMenu] = useState<FinanceTransfer | null>(null);
   const [access, setAccess] = useState<FinanceAccount | null>(null);
-  const [entry, setEntry] = useState<{ account: FinanceAccount; type: EntryType } | null>(null);
+  const deck = useRef<ScrollView>(null);
 
   const query = useQuery({ queryKey: [...KEY, "accounts"], queryFn: () => listAccounts() });
-  const transfers = useQuery({ queryKey: [...KEY, "transfers"], queryFn: () => listTransfers() });
   const data = query.data;
   const accounts = useMemo(() => (data?.items || []).filter((a) => !a.archived), [data]);
-  const postable = useMemo(() => accounts.filter(canPostAccount), [accounts]);
   const scopes = SCOPES.filter((s) => data?.access?.[s]?.view || accounts.some((a) => a.scope === s));
   const canCreate = SCOPES.some((s) => data?.access?.[s]?.manage);
-  const canTransfer = accounts.filter(canManageAccount).length >= 2;
-  const shown = accounts.filter((a) => scope === "all" || a.scope === scope);
-  const totalOf = (s: AccountScope) => accounts.filter((a) => a.scope === s).reduce((n, a) => n + (Number(a.balance) || 0), 0);
+  const shown = useMemo(() => accounts.filter((a) => scope === "all" || a.scope === scope), [accounts, scope]);
+  const selected = shown.find((a) => a.id === selectedId) || shown[0] || null;
+  const manageable = accounts.filter(canManageAccount).length;
 
-  const refresh = () => {
-    void query.refetch();
-    void transfers.refetch();
-  };
+  useEffect(() => {
+    if (shown.length && !shown.some((a) => a.id === selectedId)) setSelectedId(shown[0].id);
+  }, [shown, selectedId]);
+
+  const statement = useQuery({
+    queryKey: [...KEY, "statement", selected?.id, "deck"],
+    queryFn: () => accountStatement(selected!.id),
+    enabled: selected != null,
+    retry: false,
+  });
+  const lines = statement.data?.items || [];
+  const series = useMemo(() => (statement.data ? [statement.data.opening, ...lines.slice(-30).map((l) => l.balance)] : []), [statement.data, lines]);
+  const lastFive = useMemo(() => [...lines].slice(-5).reverse(), [lines]);
+
   const invalidate = [[...KEY]];
-
   const saveAccount = useAdminMutation(
     ({ body, id }: { body: Parameters<typeof createAccount>[0]; id?: number }) => (id ? updateAccount(id, body) : createAccount(body)),
     { success: (_r, v) => (v.id ? "Hesap güncellendi." : "Hesap açıldı."), invalidate, silentError: true }
-  );
-  const saveTransfer = useAdminMutation(
-    ({ body, id }: { body: Parameters<typeof createTransfer>[0]; id?: number; message: string }) => (id ? updateTransfer(id, body) : createTransfer(body)),
-    { success: (_r, v) => v.message, invalidate, silentError: true }
   );
   const saveAccess = useAdminMutation(({ id, body }: { id: number; body: Parameters<typeof setAccountAccess>[1] }) => setAccountAccess(id, body), {
     success: "Hesap yetkileri kaydedildi.",
     invalidate,
     silentError: true,
   });
-  const addEntry = useAdminMutation(createFinanceEntry, {
-    success: (res, body) =>
-      body.status === "paid"
-        ? `Hesaba işlendi: ${res?.item?.account_name || entry?.account.name || ""}`
-        : `${body.type === "income" ? "Gelir" : "Gider"} kaydı eklendi (${statusLabel(body.status, body.type).toLocaleLowerCase("tr-TR")}).`,
-    invalidate,
-    silentError: true,
-  });
-  const archive = useAdminMutation((a: FinanceAccount) => updateAccount(a.id, { archived: true } as never), {
-    success: (_r, a) => `"${a.name}" arşivlendi.`,
-    invalidate,
-  });
+  const archive = useAdminMutation((a: FinanceAccount) => updateAccount(a.id, { archived: true } as never), { success: (_r, a) => `"${a.name}" arşivlendi.`, invalidate });
   const remove = useAdminMutation((a: FinanceAccount) => removeAccount(a.id), {
     success: (res) => (res?.archived ? res.message || "Hesap arşivlendi." : "Hesap kaldırıldı."),
     invalidate,
   });
-  const dropTransfer = useAdminMutation((t: FinanceTransfer) => removeTransfer(t.id), { success: "Virman silindi.", invalidate });
 
-  const openDetail = (a: FinanceAccount, tab: "entries" | "statement" = "entries") =>
-    router.push({ pathname: "/yonetim/araclar/muhasebe/hesap/[id]", params: { id: String(a.id), tab } } as never);
-
-  const menuActions = (a: FinanceAccount): SheetAction[] => {
-    const post = canPostAccount(a);
-    const manage = canManageAccount(a);
-    return [
-      { label: "Gelir ekle", icon: "trending-up", onPress: () => setEntry({ account: a, type: "income" }), hidden: !post },
-      { label: "Gider ekle", icon: "trending-down", onPress: () => setEntry({ account: a, type: "expense" }), hidden: !post },
-      { label: "Hareketler", icon: "list-outline", onPress: () => openDetail(a, "entries") },
-      { label: "Ekstre", icon: "document-text-outline", onPress: () => openDetail(a, "statement") },
-      { label: "Virman", icon: "swap-horizontal", onPress: () => setTransfer({ from: a.id }), hidden: !manage },
-      { label: "Düzenle", icon: "create-outline", onPress: () => setEditing(a), hidden: !manage },
-      { label: "Yetkiler", icon: "shield-checkmark-outline", hint: a.shared_with ? `${a.shared_with} kişi / rol / ekip` : "Kimler görür, kimler kayıt girer", onPress: () => setAccess(a), hidden: !manage },
-      { label: "Arşivle", icon: "archive-outline", onPress: () => archive.mutate(a), hidden: !manage },
-      {
-        label: "Sil",
-        icon: "trash-outline",
-        danger: true,
-        hint: "Hareketi varsa arşivlenir",
-        hidden: !manage,
-        onPress: async () => {
-          if (await confirmAction({ title: "Hesap kaldırılsın mı?", message: `"${a.name}" kaldırılacak. Hareket ya da virman geçmişi varsa arşivlenir.`, confirmLabel: "Kaldır", destructive: true })) remove.mutate(a);
-        },
+  const settingsActions = (a: FinanceAccount): SheetAction[] => [
+    { label: "Düzenle", icon: "create-outline", onPress: () => setEditing(a) },
+    { label: "Yetkiler", icon: "shield-checkmark-outline", hint: a.shared_with ? `${a.shared_with} kişi / rol / ekip` : "Kimler görür, kimler kayıt girer", onPress: () => setAccess(a) },
+    { label: "Arşivle", icon: "archive-outline", onPress: () => archive.mutate(a) },
+    {
+      label: "Sil",
+      icon: "trash-outline",
+      danger: true,
+      hint: "Hareketi varsa arşivlenir",
+      onPress: async () => {
+        if (await confirmAction({ title: "Hesap kaldırılsın mı?", message: `"${a.name}" kaldırılacak. Hareket ya da virman geçmişi varsa arşivlenir.`, confirmLabel: "Kaldır", destructive: true })) remove.mutate(a);
       },
-    ];
-  };
+    },
+  ];
 
+  const pick = (index: number) => {
+    const a = shown[index];
+    if (a && a.id !== selected?.id) {
+      haptics.select();
+      setSelectedId(a.id);
+    }
+  };
   const loadError = query.error ? errorText(query.error) : null;
 
   return (
     <AdminScreen
       app="muhasebe"
-      appTabs={<AccountingNav current="hesaplar" />}
-      title="Hesaplar ve Virman"
-      subtitle="Kasa · banka · aktarma"
-      onRefresh={refresh}
+      title="Hesaplar"
+      subtitle={data ? `Toplam ${money(data.totals?.all || 0)}` : "Kasa · banka · kart"}
+      onRefresh={() => {
+        void query.refetch();
+        void statement.refetch();
+      }}
       refreshing={query.isRefetching}
-      actions={canTransfer ? [{ icon: "swap-horizontal", accessibilityLabel: "Virman yap", onPress: () => setTransfer({}) }] : undefined}
-      overlay={canCreate ? <ToolFab app="muhasebe" label="Hesap aç" onPress={() => setEditing("new")} accessibilityLabel="Yeni hesap aç" /> : null}
+      actions={canCreate ? [{ icon: "add", accessibilityLabel: "Hesap aç", onPress: () => setEditing("new") }] : undefined}
     >
       {query.isLoading ? (
         <>
-          <SkeletonCard />
+          <Skeleton height={160} radius="xl" />
           <SkeletonCard />
         </>
       ) : loadError ? (
-        <Note tone="danger" icon="alert-circle-outline" text={loadError} action={{ label: "Tekrar dene", onPress: refresh }} />
+        <Note tone="danger" icon="alert-circle-outline" text={loadError} action={{ label: "Tekrar dene", onPress: () => void query.refetch() }} />
+      ) : !accounts.length ? (
+        <EmptyState
+          icon="business-outline"
+          title="Henüz hesap yok"
+          body="Kasa, banka ya da kart hesabı açın. Hesabı bir ödeme yöntemine bağlarsanız o defterdeki ödenmiş kayıtlar bakiyeye kendiliğinden yansır."
+          action={canCreate ? { label: "Hesap aç", onPress: () => setEditing("new") } : undefined}
+          variant="inline"
+        />
       ) : (
         <>
-          <Reveal index={0}>
-            <ToolStage
-              icon="business"
-              tone="violet"
-              overline="Toplam bakiye"
-              value={money(data?.totals?.all || 0)}
-              valueTone={(data?.totals?.all || 0) < 0 ? "danger" : undefined}
-              caption={`${accounts.length} hesap · yalnız görebildikleriniz`}
-              stats={scopes.slice(0, 4).map((s) => {
-                const total = data?.totals?.[s] ?? totalOf(s);
-                return { label: SHORT_SCOPE[s], value: compactMoney(total), tone: total < 0 ? "danger" : undefined, onPress: () => setScope(s) };
-              })}
-            />
-          </Reveal>
+          {scopes.length > 1 ? (
+            <PillTabs scroll items={[{ key: "all", label: "Tümü", badge: undefined }, ...scopes.map((s) => ({ key: s, label: SCOPE_LABEL[s] }))]} value={scope} onChange={(k) => { setScope(k as "all" | AccountScope); deck.current?.scrollTo({ x: 0, animated: false }); }} />
+          ) : null}
 
-          <ChipGroup scrollable contentPadding={0}>
-            <Chip label="Tümü" count={accounts.length} selected={scope === "all"} onPress={() => setScope("all")} size="sm" />
-            {scopes.map((s) => (
-              <Chip key={s} label={SCOPE_LABEL[s]} count={accounts.filter((a) => a.scope === s).length} selected={scope === s} onPress={() => setScope(s)} size="sm" />
+          <ScrollView
+            ref={deck}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={cardW + GAP}
+            decelerationRate="fast"
+            style={styles.deck}
+            contentContainerStyle={styles.deckRow}
+            scrollEventThrottle={16}
+            onMomentumScrollEnd={(e) => pick(Math.round(e.nativeEvent.contentOffset.x / (cardW + GAP)))}
+            onScrollEndDrag={(e) => pick(Math.round(e.nativeEvent.contentOffset.x / (cardW + GAP)))}
+          >
+            {shown.map((a, i) => (
+              <DeckCard
+                key={a.id}
+                a={a}
+                width={cardW}
+                active={a.id === selected?.id}
+                onPress={() => {
+                  setSelectedId(a.id);
+                  deck.current?.scrollTo({ x: i * (cardW + GAP), animated: true });
+                }}
+              />
             ))}
-          </ChipGroup>
+            {canCreate ? (
+              <Touchable feedback="card" haptic="light" onPress={() => setEditing("new")} style={[styles.addCard, { width: cardW }]} accessibilityRole="button" accessibilityLabel="Hesap aç">
+                <Ionicons name="add-circle-outline" size={32} color={APP.accent} />
+                <Text style={styles.addText} {...textScale.dense}>
+                  Hesap aç
+                </Text>
+              </Touchable>
+            ) : null}
+          </ScrollView>
 
-          {shown.length ? (
-            shown.map((a, i) => (
-              <Reveal key={a.id} index={i}>
-                <AccountCard a={a} meta={data!} onPress={() => openDetail(a)} onMenu={() => setMenu(a)} />
-              </Reveal>
-            ))
-          ) : (
-            <EmptyState
-              icon="business-outline"
-              title="Henüz hesap yok"
-              body="Kasa, banka ya da kart hesabı açın. Hesabı bir ödeme yöntemine bağlarsanız o defterdeki ödenmiş kayıtlar bakiyeye kendiliğinden yansır."
-              action={canCreate ? { label: "Hesap aç", onPress: () => setEditing("new") } : undefined}
-              variant="inline"
-            />
-          )}
-
-          <SectionHeader title="Son virmanlar" meta={transfers.data?.items?.length ? String(transfers.data.items.length) : undefined} inset="flush" />
-          {transfers.data?.items?.length ? (
-            <Lines>
-              {transfers.data.items.slice(0, 50).map((t) => (
-                <TransferCard key={t.id} t={t} onPress={() => setTransferMenu(t)} />
+          {shown.length > 1 ? (
+            <View style={styles.dots} accessibilityElementsHidden>
+              {shown.map((a) => (
+                <View key={a.id} style={[styles.dot, a.id === selected?.id ? styles.dotOn : null]} />
               ))}
-            </Lines>
-          ) : (
-            <Muted>Henüz virman yok.</Muted>
-          )}
+            </View>
+          ) : null}
+
+          {selected ? (
+            <>
+              <View style={styles.selHead}>
+                <View style={styles.flex}>
+                  <Text style={styles.selName} numberOfLines={1} {...textScale.dense}>
+                    {selected.name}
+                  </Text>
+                  <Text style={styles.selSub} numberOfLines={1} {...textScale.dense}>
+                    {selected.linked_method ? "Defterdeki ödenmiş kayıtlar bakiyeye yansır" : "Açılış + virman + doğrudan hareketler"} · {LEVELS.find((l) => l.key === accountLevel(selected))?.label}
+                  </Text>
+                </View>
+                {canManageAccount(selected) ? (
+                  <Touchable feedback="icon" haptic="light" onPress={() => setMenu(selected)} style={styles.gear} accessibilityRole="button" accessibilityLabel={`${selected.name} hesap ayarları`}>
+                    <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
+                  </Touchable>
+                ) : null}
+              </View>
+
+              <View style={styles.card}>
+                {statement.isLoading ? <Skeleton height={96} radius="md" /> : series.length >= 2 ? <BalanceLine values={series} tint={selected.color || colors.brand} replayKey={String(selected.id)} /> : <Text style={styles.empty} {...textScale.dense}>Bakiye çizgisi için hareket gerekir.</Text>}
+                <View style={styles.stats}>
+                  <Stat label="Gelir" value={`+${compactMoney(selected.income ?? 0)}`} color={colors.win} />
+                  <Stat label="Gider" value={`−${compactMoney(selected.expense ?? 0)}`} color={colors.danger} />
+                  <Stat label="Virman" value={money((selected.transfersIn || 0) - (selected.transfersOut || 0), { signed: true })} />
+                  {selected.pending && (selected.pending.income || selected.pending.expense) ? <Stat label="Bekleyen" value={money(selected.pending.income - selected.pending.expense, { signed: true })} color={colors.warn} /> : null}
+                </View>
+              </View>
+
+              <View style={styles.actions}>
+                {canPostAccount(selected) ? (
+                  <>
+                    <Action icon="arrow-down" label="Gelir" tint={colors.win} dim={colors.winDim} onPress={() => quick.open({ kind: "income", accountId: selected.id })} />
+                    <Action icon="arrow-up" label="Gider" tint={colors.danger} dim={colors.dangerDim} onPress={() => quick.open({ kind: "expense", accountId: selected.id })} />
+                  </>
+                ) : null}
+                {canManageAccount(selected) && manageable >= 2 ? <Action icon="swap-horizontal" label="Virman" tint={colors.brand} dim={colors.brandDim} onPress={() => quick.open({ kind: "transfer", accountId: selected.id })} /> : null}
+              </View>
+
+              <View style={styles.listHead}>
+                <Text style={styles.listTitle} {...textScale.dense}>
+                  Son hareketler
+                </Text>
+                <Touchable feedback="row" onPress={() => router.push({ pathname: "/yonetim/araclar/muhasebe/hesap/[id]", params: { id: String(selected.id), tab: "statement" } } as never)} style={styles.link} accessibilityRole="button" accessibilityLabel="Ekstreyi aç">
+                  <Text style={styles.linkText} {...textScale.dense}>
+                    Ekstre
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={APP.accent} />
+                </Touchable>
+              </View>
+              {statement.isLoading ? (
+                <Skeleton height={120} radius="xl" />
+              ) : lastFive.length ? (
+                <Lines>
+                  {lastFive.map((m, i) => {
+                    const visual = m.source === "transfer" ? { icon: "swap-horizontal" as const, tone: "violet" as const } : categoryVisual(m.title, m.amount >= 0 ? "income" : "expense");
+                    return (
+                      <LineRow
+                        key={`${m.source}-${m.ref}-${i}`}
+                        icon={visual.icon}
+                        tone={visual.tone}
+                        title={m.title}
+                        sub={m.party || null}
+                        meta={`${formatDate(m.date)} · ${STATEMENT_SOURCE[m.source] || m.source}`}
+                        value={money(m.amount, { signed: true })}
+                        valueTone={m.amount >= 0 ? "win" : "danger"}
+                        valueSub={`Bakiye ${money(m.balance)}`}
+                      />
+                    );
+                  })}
+                </Lines>
+              ) : (
+                <EmptyState compact variant="inline" icon="receipt-outline" title="Hareket yok" body="Gelir, gider ya da virman ekleyin." />
+              )}
+            </>
+          ) : null}
         </>
       )}
 
-      <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.name} actions={menu ? menuActions(menu) : []} />
-      <ActionSheet
-        visible={transferMenu != null}
-        onClose={() => setTransferMenu(null)}
-        title={transferMenu ? `Virman · ${money(transferMenu.amount)}` : undefined}
-        actions={
-          transferMenu
-            ? [
-                { label: "Düzenle", icon: "create-outline", onPress: () => setTransfer({ transfer: transferMenu }) },
-                {
-                  label: "Sil",
-                  icon: "trash-outline",
-                  danger: true,
-                  onPress: async () => {
-                    const t = transferMenu;
-                    if (await confirmAction({ title: "Virman silinsin mi?", message: `${money(t.amount)} tutarındaki virman silinecek.`, confirmLabel: "Sil", destructive: true })) dropTransfer.mutate(t);
-                  },
-                },
-              ]
-            : []
-        }
-      />
-
+      <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu ? `${menu.name} · Hesap ayarları` : undefined} actions={menu ? settingsActions(menu) : []} />
       {data ? (
         <AccountSheet
           visible={editing != null}
@@ -261,119 +294,93 @@ export default function AccountsScreen() {
           onSubmit={(body) => saveAccount.mutateAsync({ body, id: editing && editing !== "new" ? editing.id : undefined })}
         />
       ) : null}
-      <TransferSheet
-        visible={transfer != null}
-        onClose={() => setTransfer(null)}
-        accounts={accounts}
-        transfer={transfer?.transfer}
-        defaults={{ from: transfer?.from }}
-        onSubmit={(body, message) => saveTransfer.mutateAsync({ body, id: transfer?.transfer?.id, message })}
-      />
       <AccessSheet visible={access != null} account={access} onClose={() => setAccess(null)} onSubmit={(body) => saveAccess.mutateAsync({ id: access!.id, body })} />
-      <FinanceEntrySheet
-        visible={entry != null}
-        onClose={() => setEntry(null)}
-        accounts={postable}
-        defaults={entry ? { type: entry.type, account_id: entry.account.id, status: "paid" } : undefined}
-        title={entry ? `${entry.account.name} — ${entry.type === "income" ? "gelir ekle" : "gider ekle"}` : undefined}
-        onSubmit={(body) => addEntry.mutateAsync(body)}
-      />
     </AdminScreen>
   );
 }
 
-/** Hesap kartı: hesabın renginde degrade "banka kartı" başı, bakiye Archivo,
-    altında gelir / gider / virman kırılımı ve gelir-gider oran çubuğu. */
-function AccountCard({ a, meta, onPress, onMenu }: { a: FinanceAccount; meta: FinanceAccountsResponse; onPress: () => void; onMenu: () => void }) {
-  const level = accountLevel(a);
-  const pending = a.pending || { income: 0, expense: 0 };
-  const restricted = a.visibility === "restricted" || a.scope === "shared";
-  const kindLabel = (meta.kinds || []).find((k) => k.key === a.kind)?.label || a.kind;
-  const method = (meta.methods?.[a.scope] || []).find((m) => m.key === a.linked_method)?.label;
-  const transfer = (a.transfersIn || 0) - (a.transfersOut || 0);
-  const income = a.income ?? Math.max(0, a.linked || 0);
-  const expense = a.expense ?? Math.max(0, -(a.linked || 0));
+function DeckCard({ a, width, active, onPress }: { a: FinanceAccount; width: number; active: boolean; onPress: () => void }) {
   const tint = a.color || colors.brand;
+  const restricted = a.visibility === "restricted" || a.scope === "shared";
   return (
-    <Touchable feedback="card" onPress={onPress} onLongPress={onMenu} style={styles.card} accessibilityRole="button" accessibilityLabel={`${a.name}, ${SCOPE_LABEL[a.scope]}, bakiye ${money(a.balance)}`}>
-      <LinearGradient colors={[withAlpha(tint, 0.42), withAlpha(tint, 0.08)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cardHead}>
-        <View style={styles.cardTop}>
-          <View style={[styles.cardIcon, { backgroundColor: tint }]}>
-            <Ionicons name={KIND_ICON[a.kind] || "wallet-outline"} size={18} color={colors.onDark} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.cardName} numberOfLines={1} {...textScale.dense}>
-              {a.name}
-            </Text>
-            <Text style={styles.cardSub} numberOfLines={1} {...textScale.dense}>
-              {`${SCOPE_LABEL[a.scope]}${a.city_name ? ` · ${a.city_name}` : ""} · ${kindLabel}`}
-            </Text>
-          </View>
-          <Touchable feedback="icon" onPress={onMenu} hitSlop={touchSlop(32)} style={styles.cardMenu} accessibilityRole="button" accessibilityLabel={`${a.name} işlemleri`}>
-            <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
-          </Touchable>
+    <Touchable feedback="card" onPress={onPress} style={[styles.deckCard, { width }, active ? { borderColor: tint } : null]} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${a.name}, ${SCOPE_LABEL[a.scope]}, bakiye ${money(a.balance)}`}>
+      <LinearGradient colors={[withAlpha(tint, 0.5), withAlpha(tint, 0.1)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.cardTop}>
+        <View style={[styles.cardIcon, { backgroundColor: tint }]}>
+          <Ionicons name={KIND_ICON[a.kind] || "wallet-outline"} size={18} color={colors.onDark} />
         </View>
-        <Text style={[styles.cardBalance, a.balance < 0 ? { color: colors.danger } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-          {money(a.balance)}
-        </Text>
-        <View style={styles.badges}>
-          {restricted ? <Badge label="Kısıtlı" icon="lock-closed-outline" tone="warn" size="xs" /> : null}
-          {a.shared_with ? <Badge label={`Paylaşıldı (${a.shared_with})`} icon="people-outline" tone="info" size="xs" /> : null}
-          {level !== "manage" ? <Badge label={level === "post" ? "Kayıt girebilirsiniz" : "Yalnız görüntüleme"} tone="neutral" size="xs" /> : null}
-        </View>
-      </LinearGradient>
-      <View style={styles.cardBody}>
-        <View style={styles.parts}>
-          <Part label="Gelir" value={`+${compactMoney(income)}`} color={colors.win} />
-          <Part label="Gider" value={`−${compactMoney(expense)}`} color={colors.danger} />
-          <Part label="Virman" value={money(transfer, { signed: true })} />
-        </View>
-        {income || expense ? <GradientBar value={income / Math.max(1, income + expense)} height={6} gradient={[colors.tileTones.mint[1], colors.tileTones.mint[0]]} track={colors.dangerDim} /> : null}
-        {pending.income > 0 || pending.expense > 0 ? (
-          <Text style={styles.pending} {...textScale.dense}>
-            Bekleyen / tahmin: {pending.income > 0 ? `+${money(pending.income)} ` : ""}
-            {pending.expense > 0 ? `−${money(pending.expense)}` : ""}
+        <View style={styles.flex}>
+          <Text style={styles.cardName} numberOfLines={1} {...textScale.dense}>
+            {a.name}
           </Text>
-        ) : null}
-        <Text style={styles.linked} {...textScale.dense}>
-          {a.linked_method ? `${method || a.linked_method} hareketleri bağlı` : "Açılış + virman + doğrudan hareketler"}
-          {` · ${LEVELS.find((l) => l.key === level)?.label}`}
-        </Text>
+          <Text style={styles.cardSub} numberOfLines={1} {...textScale.dense}>
+            {SCOPE_LABEL[a.scope]}
+            {a.city_name ? ` · ${a.city_name}` : ""}
+          </Text>
+        </View>
+        {restricted ? <Badge label="Kısıtlı" icon="lock-closed-outline" tone="warn" size="xs" /> : null}
       </View>
+      <Text style={[styles.cardBalance, a.balance < 0 ? { color: colors.danger } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+        {money(a.balance)}
+      </Text>
     </Touchable>
   );
 }
 
-function Part({ label, value, color }: { label: string; value: string; color?: string }) {
+function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <View style={styles.part}>
-      <Text style={styles.partLabel} {...textScale.badge}>
-        {label}
+    <View style={styles.stat}>
+      <Text style={styles.statLabel} {...textScale.badge}>
+        {label.toLocaleUpperCase("tr-TR")}
       </Text>
-      <Text style={[styles.partValue, color ? { color } : null]} numberOfLines={1} {...textScale.dense}>
+      <Text style={[styles.statValue, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
         {value}
       </Text>
     </View>
   );
 }
 
+function Action({ icon, label, tint, dim, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; tint: string; dim: string; onPress: () => void }) {
+  return (
+    <Touchable feedback="card" haptic="light" onPress={onPress} style={[styles.action, { backgroundColor: dim }]} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={22} color={tint} />
+      <Text style={[styles.actionText, { color: tint }]} {...textScale.dense}>
+        {label}
+      </Text>
+    </Touchable>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  list: { gap: space.sm },
-  card: { borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1, overflow: "hidden" },
-  cardHead: { padding: space.md, gap: space.sm },
+  deck: { marginHorizontal: -layout.screenPadding },
+  deckRow: { gap: GAP, paddingHorizontal: layout.screenPadding },
+  deckCard: { minHeight: 148, justifyContent: "space-between", gap: space.lg, padding: space.lg, borderRadius: radius.xxl, borderWidth: hairline * 2, borderColor: colors.border, backgroundColor: colors.surface1, overflow: "hidden" },
   cardTop: { flexDirection: "row", alignItems: "center", gap: space.md },
   cardIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   cardName: { ...type.h3, color: colors.textPrimary },
   cardSub: { ...type.caption, color: colors.textSecondary },
-  cardMenu: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
-  cardBalance: { ...type.scoreLg, color: colors.textPrimary },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
-  cardBody: { padding: space.md, gap: space.sm, borderTopWidth: hairline, borderTopColor: colors.separator },
-  parts: { flexDirection: "row", gap: space.md },
-  part: { flex: 1, gap: 2 },
-  partLabel: { ...type.micro, color: colors.textTertiary },
-  partValue: { ...type.tableNumStrong, color: colors.textPrimary },
-  pending: { ...type.caption, color: colors.warn },
-  linked: { ...type.caption, color: colors.textTertiary },
+  cardBalance: { ...type.scoreHero, color: colors.textPrimary },
+  addCard: { minHeight: 148, alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.xxl, borderWidth: hairline * 2, borderStyle: "dashed", borderColor: APP.accent },
+  addText: { ...type.h3, color: APP.accent },
+  dots: { flexDirection: "row", justifyContent: "center", gap: space.xs },
+  dot: { width: 6, height: 6, borderRadius: radius.pill, backgroundColor: colors.border },
+  dotOn: { width: 18, backgroundColor: APP.accent },
+  selHead: { flexDirection: "row", alignItems: "center", gap: space.md },
+  selName: { ...type.h2, color: colors.textPrimary },
+  selSub: { ...type.caption, color: colors.textSecondary },
+  gear: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  card: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  empty: { ...type.caption, color: colors.textTertiary },
+  stats: { flexDirection: "row", gap: space.md, paddingTop: space.sm, borderTopWidth: hairline, borderTopColor: colors.separator },
+  stat: { flex: 1, gap: space.xxs },
+  statLabel: { ...type.micro, color: colors.textTertiary },
+  statValue: { ...type.tableNumStrong, color: colors.textPrimary },
+  actions: { flexDirection: "row", gap: space.sm },
+  action: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: space.xs, borderRadius: radius.xl },
+  actionText: { ...type.label },
+  listHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.xs },
+  listTitle: { ...type.h2, color: colors.textPrimary },
+  link: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.xxs, paddingLeft: space.md },
+  linkText: { ...type.label, color: APP.accent },
 });

@@ -232,6 +232,7 @@ export function ToolFab({
   onLongPress,
   accessibilityLabel,
   offsetBottom = space.lg,
+  insetBottom = true,
 }: {
   app: ToolAppKey;
   icon?: keyof typeof Ionicons.glyphMap;
@@ -241,6 +242,8 @@ export function ToolFab({
   onLongPress?: () => void;
   accessibilityLabel: string;
   offsetBottom?: number;
+  /** false: ekranın altında zaten kendi güvenli alanını taşıyan bir çubuk var (Muhasebe alt çubuğu). */
+  insetBottom?: boolean;
 }) {
   const identity = TOOL_APPS[app];
   const insets = useSafeAreaInsets();
@@ -260,7 +263,7 @@ export function ToolFab({
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.fabWrap, { bottom: offsetBottom + insets.bottom }, { opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}
+      style={[styles.fabWrap, { bottom: offsetBottom + (insetBottom ? insets.bottom : 0) }, { opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}
     >
       <Touchable
         feedback="fab"
