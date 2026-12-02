@@ -32,6 +32,7 @@ import { captureRef } from "react-native-view-shot";
 import { ErrorState, Touchable, useToast } from "@/components/ui";
 import { ShareDock, ShareSheet, type VideoState } from "@/components/wrapped/ShareSheet";
 import { buildSlides, SLIDE_MS, WrappedCanvas } from "@/components/wrapped/WrappedSlides";
+import { ImageTracker } from "@/components/wrapped/motion";
 import { demoWrapped, getYearWrapped, type YearWrapped } from "@/lib/api/wrapped";
 import { mediaUrl } from "@/lib/format";
 import { captureAndShare, shareFileName } from "@/lib/share/capture";
@@ -85,6 +86,8 @@ export default function YearWrappedScreen() {
   const [video, setVideo] = useState<VideoState>(IDLE_VIDEO);
   /** Yakalama kabında çizilen kare (null → kap boş). */
   const [captureIndex, setCaptureIndex] = useState<number | null>(null);
+  /** Her yakalamada yeni takipçi + yeniden kurulum: kaptaki tüm görseller yeniden kaydolur. */
+  const [capture, setCapture] = useState<{ tracker: ImageTracker; nonce: number } | null>(null);
   const progress = useRef(new Animated.Value(0)).current;
   const hostRef = useRef<View>(null);
   const cancelled = useRef(false);
@@ -168,10 +171,14 @@ export default function YearWrappedScreen() {
           imagesReady.current = Promise.race([Promise.all(remoteImages(data).map((u) => Image.prefetch(u).catch(() => false))), new Promise((r) => setTimeout(r, 4000))]);
         }
         await imagesReady.current;
+        const tracker = new ImageTracker();
+        setCapture((prev) => ({ tracker, nonce: (prev?.nonce ?? 0) + 1 }));
         setCaptureIndex(i);
         await nextFrame();
-        await new Promise((r) => setTimeout(r, slides[i]?.key === "clip" ? 250 : 60));
+        // Fotoğraf, arma ve logoların hepsi gerçekten çizilene kadar (en çok 5 sn).
+        await tracker.idle(5000);
         await nextFrame();
+        await new Promise((r) => setTimeout(r, 80));
         return captureRef(hostRef, { format: "jpg", quality: size.quality, width: size.width, height: size.height, result: "tmpfile" });
       };
       const next = captureChain.current.then(run, run);
@@ -307,7 +314,7 @@ export default function YearWrappedScreen() {
             {hostSlide && captureIndex != null ? (
               <View style={styles.host} pointerEvents="none" importantForAccessibility="no-hide-descendants">
                 <View ref={hostRef} collapsable={false} style={{ width: canvasW, height: canvasH }}>
-                  <WrappedCanvas key={`cap-${hostSlide.key}`} slide={hostSlide} width={canvasW} index={captureIndex} total={slides.length} still />
+                  <WrappedCanvas key={`cap-${hostSlide.key}-${capture?.nonce ?? 0}`} slide={hostSlide} width={canvasW} index={captureIndex} total={slides.length} still tracker={capture?.tracker} />
                 </View>
               </View>
             ) : null}

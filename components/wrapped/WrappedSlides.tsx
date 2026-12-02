@@ -24,7 +24,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useVideoPlayer, VideoView } from "expo-video";
 import React from "react";
-import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, LinearGradient as SvgLinear, Path, Stop, Text as SvgText } from "react-native-svg";
 
 import { withAlpha } from "@/components/ui";
@@ -33,7 +33,7 @@ import { mediaUrl } from "@/lib/format";
 import { font, unitFor, type Unit } from "@/lib/share/canvas";
 import { dark as P, upperTR } from "@/theme";
 import { Donut, Gauge, MonthArea, SplitBar, WeekColumns } from "./charts";
-import { Blob, Drop, In, LOGO, n, Ribbon, StillContext, useCountUp, Watermark, type MarkKind } from "./motion";
+import { Blob, Drop, ImageTrackerContext, In, LOGO, n, Ribbon, SlideImage, StillContext, useCountUp, Watermark, type ImageTracker, type MarkKind } from "./motion";
 
 export { SLIDE_MS } from "./motion";
 
@@ -140,7 +140,7 @@ function Frame({ u, tone, year, index, total, children, glow = "top", mark = "co
       {!media ? <Ribbon u={u} colors={[P.tileTones.cyan[0], P.tileTones.mint[0], P.tileTones.gold[0], t.a, P.tileTones.violet[0]]} flip={index % 2 === 1} /> : null}
       <View style={[styles.mast, { top: u(12), left: u(20), right: u(22) }]}>
         <View style={[styles.row, { alignItems: "center", gap: u(10), flex: 1 }]}>
-          <Image source={LOGO} style={{ width: u(30), height: u(30) }} resizeMode="contain" accessibilityLabel="ElitLig" />
+          <SlideImage source={LOGO} style={{ width: u(30), height: u(30) }} resizeMode="contain" accessibilityLabel="ElitLig" />
           {who ? (
             <View style={[styles.row, { alignItems: "center", gap: u(7), paddingLeft: u(3), paddingRight: u(11), paddingVertical: u(3), borderRadius: u(20), backgroundColor: withAlpha(P.onDark, 0.1), borderWidth: 1, borderColor: withAlpha(P.onDark, 0.16), flexShrink: 1 }]}>
               <PlayerPhoto u={u} name={who.name} image={who.image} size={22} ring={1.5} />
@@ -156,7 +156,7 @@ function Frame({ u, tone, year, index, total, children, glow = "top", mark = "co
       {/* İmza: renkli logo rozeti + bağlantı (paylaşılan görselde her karede). */}
       <View style={[styles.foot, { left: u(20), right: u(22), bottom: u(24) }]}>
         <View style={{ width: u(42), height: u(42), borderRadius: u(21), backgroundColor: t.a, alignItems: "center", justifyContent: "center" }}>
-          <Image source={LOGO} style={{ width: u(30), height: u(30), tintColor: INK_DEEP }} resizeMode="contain" />
+          <SlideImage source={LOGO} style={{ width: u(30), height: u(30), tintColor: INK_DEEP }} resizeMode="contain" />
         </View>
         <Text style={[font(u, "title", 0.6), { color: t.a, letterSpacing: u(0.2) }]} numberOfLines={1}>
           ELITLIG.COM/{year}
@@ -440,7 +440,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
               <In i={4} style={[styles.row, { gap: u(8), marginTop: u(14) }]}>
                 {clips.slice(1, 4).map((c) => (
                   <View key={c.id} style={{ width: u(54), height: u(72), borderRadius: u(10), overflow: "hidden", borderWidth: 1, borderColor: withAlpha(P.onDark, 0.3), backgroundColor: withAlpha(P.onDark, 0.08) }}>
-                    {c.poster ? <Image source={{ uri: mediaUrl(c.poster) ?? c.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                    {c.poster ? <SlideImage source={{ uri: mediaUrl(c.poster) ?? c.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                     <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
                       <Ionicons name="play" size={u(16)} color={P.onDark} />
                     </View>
@@ -998,7 +998,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
               {photo ? (
                 <>
                   <View style={{ width: u(150), height: u(150), borderRadius: u(75), overflow: "hidden" }}>
-                    <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                    <SlideImage source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
                   </View>
                   <View style={{ position: "absolute", right: u(8), bottom: u(8), width: u(52), height: u(52), borderRadius: u(26), backgroundColor: P.onDark, alignItems: "center", justifyContent: "center", borderWidth: 4, borderColor: INK_DEEP }}>
                     <Ionicons name={PERSONA_ICONS[data.persona.key]} size={u(24)} color={INK_DEEP} />
@@ -1054,19 +1054,19 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
           <In i={1} zoom style={{ flex: 1 }}>
             <View style={{ flex: 1, borderRadius: u(24), overflow: "hidden", borderWidth: 1, borderColor: withAlpha(P.onDark, 0.16) }}>
               <LinearGradient colors={[withAlpha(TONES.violet.b, 0.6), withAlpha(TONES.pink.b, 0.38)]} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} />
-              <Image source={LOGO} style={{ position: "absolute", right: -u(60), bottom: -u(40), width: u(260), height: u(260), opacity: 0.1 }} resizeMode="contain" />
+              <SlideImage source={LOGO} style={{ position: "absolute", right: -u(60), bottom: -u(40), width: u(260), height: u(260), opacity: 0.1 }} resizeMode="contain" />
               {photo ? (
                 <View style={{ height: u(210) }}>
-                  <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  <SlideImage source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" />
                   <LinearGradient colors={[withAlpha(INK_DEEP, 0.1), withAlpha(INK_DEEP, 0), withAlpha(INK_DEEP, 0.92)]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
-                  <Image source={LOGO} style={{ position: "absolute", top: u(14), right: u(14), width: u(46), height: u(46) }} resizeMode="contain" />
+                  <SlideImage source={LOGO} style={{ position: "absolute", top: u(14), right: u(14), width: u(46), height: u(46) }} resizeMode="contain" />
                 </View>
               ) : null}
               <View style={{ padding: u(20), flex: 1, marginTop: photo ? -u(54) : 0 }}>
                 {!photo ? (
                   <View style={[styles.row, { justifyContent: "space-between", alignItems: "flex-start", marginBottom: u(14) }]}>
                     <PlayerPhoto u={u} name={data.user.name} image={null} size={64} />
-                    <Image source={LOGO} style={{ width: u(46), height: u(46) }} resizeMode="contain" />
+                    <SlideImage source={LOGO} style={{ width: u(46), height: u(46) }} resizeMode="contain" />
                   </View>
                 ) : null}
                 <Text style={[font(u, "label"), { color: P.onDarkMuted }]}>{upperTR(p ? [p.position, p.team?.name ?? p.teams[0]].filter(Boolean).join(" · ") : "ElitLig üyesi")}</Text>
@@ -1148,7 +1148,7 @@ function Crest({ u, name, logo, size, champion }: { u: Unit; name: string | null
       {uri ? (
         <LinearGradient colors={ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: S, height: S, borderRadius: S / 2, padding: u(size > 60 ? 3 : 2) }}>
           <View style={{ flex: 1, borderRadius: S / 2, overflow: "hidden", backgroundColor: P.onDark, alignItems: "center", justifyContent: "center" }}>
-            <Image source={{ uri }} style={{ width: "82%", height: "82%" }} resizeMode="contain" />
+            <SlideImage source={{ uri }} style={{ width: "82%", height: "82%" }} resizeMode="contain" />
           </View>
         </LinearGradient>
       ) : (
@@ -1181,7 +1181,7 @@ function PlayerPhoto({ u, name, image, size, ring = 3 }: { u: Unit; name: string
   return (
     <LinearGradient colors={[TONES.cyan.a, TONES.pink.a]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: u(size), height: u(size), borderRadius: u(size / 2), padding: u(ring) }}>
       <View style={{ flex: 1, borderRadius: u(size / 2), overflow: "hidden", backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
-        {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={[font(u, "title", size / 70), { color: P.onDark }]}>{initials(name)}</Text>}
+        {uri ? <SlideImage source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Text style={[font(u, "title", size / 70), { color: P.onDark }]}>{initials(name)}</Text>}
       </View>
     </LinearGradient>
   );
@@ -1194,7 +1194,7 @@ function PlayerPhoto({ u, name, image, size, ring = 3 }: { u: Unit; name: string
 function HeroPhoto({ u, uri, height, tint }: { u: Unit; uri: string; height: number; tint: string }) {
   return (
     <View style={{ position: "absolute", left: 0, right: 0, top: 0, height: u(height) }}>
-      <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <SlideImage source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       <LinearGradient colors={[withAlpha(tint, 0.35), withAlpha(tint, 0)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.6 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[withAlpha(INK_DEEP, 0.55), withAlpha(INK_DEEP, 0), withAlpha(INK_DEEP, 0.35), INK_DEEP]} locations={[0, 0.25, 0.65, 1]} style={StyleSheet.absoluteFill} />
     </View>
@@ -1206,7 +1206,7 @@ function ClipBackdrop({ u, clip, still }: { u: Unit; clip: WrappedClip; still: b
   const poster = clip.poster ? (mediaUrl(clip.poster) ?? clip.poster) : null;
   return (
     <View style={StyleSheet.absoluteFill}>
-      {still || !clip.url ? poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null : <ClipVideo url={mediaUrl(clip.url) ?? clip.url} />}
+      {still || !clip.url ? poster ? <SlideImage source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null : <ClipVideo url={mediaUrl(clip.url) ?? clip.url} />}
       <LinearGradient colors={[withAlpha(INK_DEEP, 0.55), withAlpha(INK_DEEP, 0), withAlpha(INK_DEEP, 0.2), withAlpha(INK_DEEP, 0.92)]} locations={[0, 0.22, 0.5, 0.86]} style={StyleSheet.absoluteFill} />
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: u(6), backgroundColor: TONES.pink.a }} />
     </View>
@@ -1223,12 +1223,14 @@ function ClipVideo({ url }: { url: string }) {
 }
 
 /** Tek kareyi verilen genişlikte çizer (9:16). `still`: animasyonsuz son hâl (yakalama). */
-export function WrappedCanvas({ slide, width, index, total, capturing, still }: { slide: SlideDef; width: number; index: number; total: number; capturing?: boolean; still?: boolean }) {
+export function WrappedCanvas({ slide, width, index, total, capturing, still, tracker }: { slide: SlideDef; width: number; index: number; total: number; capturing?: boolean; still?: boolean; tracker?: ImageTracker | null }) {
   const u = unitFor(width);
   return (
-    <StillContext.Provider value={Boolean(still)}>
-      <View style={{ width, height: (width * 16) / 9 }}>{slide.render(u, { index, total, capturing: capturing || still })}</View>
-    </StillContext.Provider>
+    <ImageTrackerContext.Provider value={tracker ?? null}>
+      <StillContext.Provider value={Boolean(still)}>
+        <View style={{ width, height: (width * 16) / 9 }}>{slide.render(u, { index, total, capturing: capturing || still })}</View>
+      </StillContext.Provider>
+    </ImageTrackerContext.Provider>
   );
 }
 

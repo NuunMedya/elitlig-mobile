@@ -9,8 +9,8 @@
  * kareleri çekilirken animasyon beklenmez — her öğe son hâliyle çizilir.
  */
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { Image, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Image, Text, View, type ImageProps, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
 import Svg, { Circle, Defs, LinearGradient as SvgLinear, Path, RadialGradient, Stop } from "react-native-svg";
 
@@ -25,6 +25,67 @@ export const LOGO = require("../../assets/images/elitlig-beyaz.png");
 
 /** true → animasyonsuz, son hâl (yakalama). */
 export const StillContext = createContext(false);
+
+/**
+ * GÖRSEL YÜKLEME TAKİBİ (yakalama): paylaşım karesi ekranda görünmeyen bir
+ * kapta yeniden çizilir; fotoğraf/arma/logo yüklenmeden çekilirse görselde
+ * boş daire kalır. Kaptaki her görsel ilk çiziminde kendini kaydeder,
+ * yüklenince (ya da hata verince) düşer; ekran `idle()` ile hepsini bekler.
+ */
+export class ImageTracker {
+  private pending = 0;
+  private waiters: (() => void)[] = [];
+
+  add(): () => void {
+    this.pending += 1;
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      this.pending -= 1;
+      if (this.pending <= 0) this.waiters.splice(0).forEach((w) => w());
+    };
+  }
+
+  idle(timeoutMs: number): Promise<void> {
+    if (this.pending <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, timeoutMs);
+      this.waiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+}
+
+export const ImageTrackerContext = createContext<ImageTracker | null>(null);
+
+/** Karelerdeki tüm görseller: yakalama kabında yüklenme durumunu bildirir. */
+export function SlideImage(props: ImageProps) {
+  const tracker = useContext(ImageTrackerContext);
+  const [settle] = useState(() => tracker?.add() ?? null);
+  const settled = useRef(false);
+  const done = () => {
+    if (settled.current) return;
+    settled.current = true;
+    settle?.();
+  };
+  useEffect(() => done, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Image
+      {...props}
+      onLoadEnd={() => {
+        done();
+        props.onLoadEnd?.();
+      }}
+      onError={(e) => {
+        done();
+        props.onError?.(e);
+      }}
+    />
+  );
+}
 
 function useStill(): boolean {
   const capture = useContext(StillContext);
@@ -195,7 +256,7 @@ export function Watermark({ u, kind, tint }: { u: Unit; kind: MarkKind; tint: st
         : { left: -u(70), bottom: -u(150), width: u(420), height: u(420), opacity: 0.08 };
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute" }, box, kind === "giant" ? giant : kind === "edge" ? edge : low]}>
-      <Image source={LOGO} style={{ width: "100%", height: "100%", tintColor: kind === "edge" ? tint : undefined }} resizeMode="contain" />
+      <SlideImage source={LOGO} style={{ width: "100%", height: "100%", tintColor: kind === "edge" ? tint : undefined }} resizeMode="contain" />
     </Animated.View>
   );
 }
