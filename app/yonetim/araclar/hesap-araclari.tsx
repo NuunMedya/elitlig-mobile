@@ -40,11 +40,11 @@ import { colors, hairline, layout, radius, space, textScale, type } from "@/them
 
 type Section = "calc" | "vat" | "split" | "percent" | "discount" | "installment" | "date";
 const SECTIONS: ToolTabItem<Section>[] = [
-  { key: "calc", label: "Hesap makinesi", icon: "calculator-outline" },
+  { key: "calc", label: "Hesap makinesi", short: "Makine", icon: "calculator-outline" },
   { key: "vat", label: "KDV", icon: "receipt-outline" },
   { key: "split", label: "Bölüştür", icon: "people-outline" },
   { key: "percent", label: "Yüzde", icon: "pie-chart-outline" },
-  { key: "discount", label: "İskonto / zam", icon: "pricetags-outline" },
+  { key: "discount", label: "İskonto / zam", short: "İskonto", icon: "pricetags-outline" },
   { key: "installment", label: "Taksit", icon: "card-outline" },
   { key: "date", label: "Tarih", icon: "calendar-outline" },
 ];

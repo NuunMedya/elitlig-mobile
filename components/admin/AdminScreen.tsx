@@ -58,6 +58,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { colors, layout, space, textScale, type } from "@/theme";
 
 import { ToolAppHeader } from "./tools/ToolApp";
+import { TOOL_BAR_HEIGHT, ToolBarInsetContext, ToolBarPlacementContext } from "./tools/ToolBottomBar";
 
 export interface AdminScreenProps {
   title: string;
@@ -125,8 +126,8 @@ export function AdminScreen({
 
   if (!allowed) {
     return (
-      <SafeAreaView style={styles.screen} edges={["top"]}>
-        {app ? <ToolAppHeader app={app} title={title} back={back} /> : <ScreenHeader title={title} back={back} />}
+      <SafeAreaView style={styles.screen} edges={app ? [] : ["top"]}>
+        {app ? <ToolAppHeader app={app} title={title} back={back} insetTop /> : <ScreenHeader title={title} back={back} />}
         <View style={styles.locked}>
           <IconTile icon="lock-closed" tone="gold" size={64} />
           <Text style={styles.lockedTitle} accessibilityRole="header" {...textScale.dense}>
@@ -143,10 +144,13 @@ export function AdminScreen({
     );
   }
 
+  // Araç ekranı: başlık durum çubuğunun altına uzanır; bölümler ekranın altındaki çubukta.
+  // Ana sekme çubuğunda kök sekme olarak açılan ekranda (alt çubuk zaten var) bölümler başlıkta kalır.
+  const toolBar = Boolean(app && appTabs && !tabRoot);
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={app ? [] : ["top"]}>
       {app ? (
-        <ToolAppHeader app={app} title={title} subtitle={subtitle} back={back} actions={actions} tabs={appTabs} bottom={bottom} />
+        <ToolAppHeader app={app} title={title} subtitle={subtitle} back={back} actions={actions} tabs={toolBar ? undefined : appTabs} bottom={bottom} insetTop />
       ) : (
         <ScreenHeader
           title={title}
@@ -157,25 +161,28 @@ export function AdminScreen({
           scrollY={scroll ? scrollY : undefined}
         />
       )}
-      {/* iOS'ta klavye form alanlarının (karar notu, tutar, açıklama) üstünü
-          örtüyordu; içerik klavye kadar yukarı itilir. Android pencereyi
-          zaten yeniden boyutlandırır. */}
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {scroll ? (
-          <ScrollView
-            {...scrollProps}
-            contentContainerStyle={[styles.content, contentStyle]}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            refreshControl={onRefresh ? refresh.control : undefined}
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View style={styles.fill}>{children}</View>
-        )}
-      </KeyboardAvoidingView>
-      {overlay}
+      <ToolBarInsetContext.Provider value={toolBar ? TOOL_BAR_HEIGHT : 0}>
+        {/* iOS'ta klavye form alanlarının (karar notu, tutar, açıklama) üstünü
+            örtüyordu; içerik klavye kadar yukarı itilir. Android pencereyi
+            zaten yeniden boyutlandırır. */}
+        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          {scroll ? (
+            <ScrollView
+              {...scrollProps}
+              contentContainerStyle={[styles.content, contentStyle, toolBar ? styles.contentOverBar : null]}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              refreshControl={onRefresh ? refresh.control : undefined}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={styles.fill}>{children}</View>
+          )}
+        </KeyboardAvoidingView>
+        {toolBar ? <ToolBarPlacementContext.Provider value="bottom">{appTabs}</ToolBarPlacementContext.Provider> : null}
+        {overlay}
+      </ToolBarInsetContext.Provider>
     </SafeAreaView>
   );
 }
@@ -201,4 +208,5 @@ const styles = StyleSheet.create({
     paddingBottom: space.giant * 2,
     gap: space.md,
   },
+  contentOverBar: { paddingBottom: space.giant * 2 },
 });

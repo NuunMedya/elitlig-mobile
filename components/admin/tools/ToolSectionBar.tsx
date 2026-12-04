@@ -1,11 +1,11 @@
 /**
  * ARAÇ BÖLÜM MENÜSÜ — her aracın KENDİ alt menüsü (web ToolApp `sections`).
  *
- *   ToolSectionBar   başlığın altında sabit duran, yatay kaydırılan bölüm
- *                    çubuğu (rol: tablist). Seçili bölüm aracın vurgu rengiyle
- *                    dolar; rozet sayısı ve uyarı tonu desteklenir. Çubuk
- *                    ekranın ÜSTÜNDEDİR; uygulamanın alt sekme çubuğuyla ve
- *                    yüzen düğmelerle çakışmaz.
+ *   ToolSectionBar   aracın bölüm menüsü (rol: tablist). AdminScreen'in
+ *                    `appTabs` yuvasında ekranın ALTINDAKİ araç çubuğu olarak
+ *                    çizilir (ToolBottomBar: 4 bölüm + "Diğer"); seçili bölüm
+ *                    aracın vurgu rengiyle dolar, rozet ve uyarı tonu
+ *                    desteklenir. Yüzen düğmeler çubuğun üstünde durur.
  *   useToolSection   seçili bölümü yönetir: önce `?bolum=` derin bağlantısı,
  *                    yoksa cihazda saklanan son seçim, yoksa varsayılan.
  *                    Gizli (hidden) ya da artık olmayan bölüm seçiliyse
@@ -29,6 +29,8 @@ import { ToolTabs } from "./ToolApp";
 export interface ToolSectionDef<K extends string = string> {
   key: K;
   label: string;
+  /** Alt çubukta kısa ad. */
+  short?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   /** Rozet sayısı (0 / boş: gösterilmez). */
   badge?: number;
@@ -53,7 +55,7 @@ export function ToolSectionBar<K extends string>({
     () =>
       sections
         .filter((s) => !s.hidden || s.key === value)
-        .map((s) => ({ key: s.key, label: s.label, icon: s.icon, count: s.badge || undefined, alert: s.alert })),
+        .map((s) => ({ key: s.key, label: s.label, short: s.short, icon: s.icon, count: s.badge || undefined, alert: s.alert })),
     [sections, value]
   );
   return <ToolTabs app={app} items={items} value={value} onChange={onChange} />;
