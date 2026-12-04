@@ -6,8 +6,9 @@
  * oluşturma, paylaşım (görüntüleyici / düzenleyici), CSV olarak paylaşma,
  * silme ve paylaşılanlardan ayrılma. Dosyaya dokununca düzenleyici açılır.
  *
- * İki bölüm: "Tablolarım" ve "Benimle paylaşılanlar". Uzun basma ya da
- * sağdaki menü düğmesi dosya işlemlerini açar.
+ * Aracın alt menüsü: Tablolarım · Yıldızlı · Paylaşılan · Şablonlar. Yıldızlı
+ * ve Paylaşılan istemci tarafında süzülür (sunucu tek liste döner). Uzun basma
+ * ya da sağdaki menü düğmesi dosya işlemlerini açar.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -15,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import {
   ActionSheet,
@@ -29,6 +30,7 @@ import {
   type BadgeSpec,
 } from "@/components/admin";
 import { ToolFab } from "@/components/admin/tools/ToolApp";
+import { ToolSectionBar, useToolSection, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
 import { ShareSheet } from "@/components/admin/sheets/ShareSheet";
 import { shareCsv } from "@/components/admin/sheets/shareFile";
 import { Badge, BottomSheet, Touchable, useToast } from "@/components/ui";
@@ -55,9 +57,11 @@ import {
   type SheetMeta,
   type SheetShare,
 } from "@/lib/api/admin/sheets";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Row = { kind: "header"; key: string; label: string } | { kind: "sheet"; key: string; item: SheetMeta };
+
+type Section = "mine" | "starred" | "shared" | "templates";
 
 const fileBase = (title: string) => title.replace(/[\\/:*?"<>|]/g, "").trim() || "tablo";
 
@@ -75,24 +79,31 @@ export default function SheetsScreen() {
   const query = useQuery({ queryKey: ["admin", "sheets", "list"], queryFn: listSheets });
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
 
-  const visible = useMemo(() => {
-    const needle = q.trim().toLocaleLowerCase("tr-TR");
-    return items.filter(
-      (i) => !needle || i.title.toLocaleLowerCase("tr-TR").includes(needle) || (i.owner?.name || "").toLocaleLowerCase("tr-TR").includes(needle)
-    );
-  }, [items, q]);
+  const isMine = (i: SheetMeta) => (i.access || "owner") === "owner";
+  const counts = useMemo(
+    () => ({
+      mine: items.filter(isMine).length,
+      starred: items.filter((i) => i.starred).length,
+      shared: items.filter((i) => !isMine(i)).length,
+    }),
+    [items]
+  );
+  const sections: ToolSectionDef<Section>[] = [
+    { key: "mine", label: "Tablolarım", icon: "grid-outline", badge: counts.mine },
+    { key: "starred", label: "Yıldızlı", icon: "star-outline", badge: counts.starred },
+    { key: "shared", label: "Paylaşılan", icon: "people-outline", badge: counts.shared },
+    { key: "templates", label: "Şablonlar", icon: "albums-outline" },
+  ];
+  const [section, setSection] = useToolSection(sections, { storageKey: "sheets.section", fallback: "mine" });
 
   const rows = useMemo<Row[]>(() => {
-    const mine = visible.filter((i) => (i.access || "owner") === "owner");
-    const shared = visible.filter((i) => i.access && i.access !== "owner");
-    if (!shared.length) return mine.map((item) => ({ kind: "sheet", key: `s${item.id}`, item }));
-    return [
-      ...(mine.length ? [{ kind: "header" as const, key: "h-mine", label: "TABLOLARIM" }] : []),
-      ...mine.map((item) => ({ kind: "sheet" as const, key: `s${item.id}`, item })),
-      { kind: "header" as const, key: "h-shared", label: "BENİMLE PAYLAŞILANLAR" },
-      ...shared.map((item) => ({ kind: "sheet" as const, key: `s${item.id}`, item })),
-    ];
-  }, [visible]);
+    const needle = q.trim().toLocaleLowerCase("tr-TR");
+    const inSection = items.filter((i) => (section === "starred" ? i.starred : section === "shared" ? !isMine(i) : isMine(i)));
+    const found = inSection.filter(
+      (i) => !needle || i.title.toLocaleLowerCase("tr-TR").includes(needle) || (i.owner?.name || "").toLocaleLowerCase("tr-TR").includes(needle)
+    );
+    return found.map((item) => ({ kind: "sheet" as const, key: `s${item.id}`, item }));
+  }, [items, q, section]);
 
   const invalidate = [["admin", "sheets"]];
 
@@ -191,6 +202,45 @@ export default function SheetsScreen() {
       leave.mutate(item);
   };
 
+
+  const templateList = (
+    <View style={styles.templates}>
+      <Text style={styles.intro} {...textScale.dense}>
+        Boş bir tabloyla ya da hazır formüllü bir şablonla başla.
+      </Text>
+      {TEMPLATES.map((tpl) => (
+        <Touchable key={tpl.key} onPress={() => fromTemplate(tpl)} disabled={busy} style={styles.template} accessibilityLabel={tpl.name}>
+          <View style={styles.tplIcon}>
+            <Ionicons name={tpl.icon} size={20} color={colors.brandAccent} />
+          </View>
+          <View style={styles.tplMain}>
+            <Text style={styles.tplName} {...textScale.dense}>
+              {tpl.name}
+            </Text>
+            <Text style={styles.tplDesc} {...textScale.dense}>
+              {tpl.description}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        </Touchable>
+      ))}
+      <Touchable onPress={() => void fromClipboard()} disabled={busy} style={styles.template} accessibilityLabel="Panodan içe aktar">
+        <View style={styles.tplIcon}>
+          <Ionicons name="clipboard-outline" size={20} color={colors.brandAccent} />
+        </View>
+        <View style={styles.tplMain}>
+          <Text style={styles.tplName} {...textScale.dense}>
+            Panodan içe aktar
+          </Text>
+          <Text style={styles.tplDesc} {...textScale.dense}>
+            Excel / Google E-Tablolar'dan kopyalanan hücreler ya da CSV metni.
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+      </Touchable>
+    </View>
+  );
+
   const own = menu ? (menu.access || "owner") === "owner" : false;
 
   return (
@@ -199,8 +249,17 @@ export default function SheetsScreen() {
       title="Tablolar"
       subtitle="Formüllü hesap tabloları"
       scroll={false}
-      overlay={<ToolFab app="tablolar" label="Yeni tablo" onPress={() => setPicker(true)} accessibilityLabel="Yeni tablo" />}
+      actions={[{ icon: "clipboard-outline", onPress: () => void fromClipboard(), accessibilityLabel: "Panodan içe aktar" }]}
+      appTabs={<ToolSectionBar app="tablolar" sections={sections} value={section} onChange={setSection} />}
+      overlay={
+        section === "templates" ? null : <ToolFab app="tablolar" label="Yeni tablo" onPress={() => setPicker(true)} accessibilityLabel="Yeni tablo" />
+      }
     >
+      {section === "templates" ? (
+        <ScrollView contentContainerStyle={styles.templatesPage} keyboardShouldPersistTaps="handled">
+          {templateList}
+        </ScrollView>
+      ) : (
       <AdminList<Row>
         data={rows}
         loading={query.isLoading}
@@ -211,11 +270,19 @@ export default function SheetsScreen() {
         search={q}
         onSearch={setQ}
         searchPlaceholder="Dosya ara"
-        summary={items.length ? `${items.length} dosya` : null}
-        emptyIcon="grid-outline"
-        emptyTitle={q ? "Aramaya uyan dosya yok" : "Henüz tablo yok"}
-        emptyBody={q ? undefined : "Aidat, bütçe, puan durumu, katılım… Hazır formüllü bir şablonla başla."}
-        emptyAction={q ? undefined : { label: "Yeni tablo", onPress: () => setPicker(true) }}
+        summary={rows.length ? `${rows.length} dosya` : null}
+        emptyIcon={section === "starred" ? "star-outline" : section === "shared" ? "people-outline" : "grid-outline"}
+        emptyTitle={q ? "Aramaya uyan dosya yok" : section === "starred" ? "Yıldızlı tablo yok" : section === "shared" ? "Paylaşılan tablo yok" : "Henüz tablo yok"}
+        emptyBody={
+          q
+            ? undefined
+            : section === "starred"
+              ? "Sık kullandığın tabloları yıldızla; burada hep elinin altında olsun."
+              : section === "shared"
+                ? "Ekip arkadaşların bir tabloyu seninle paylaştığında burada görünür."
+                : "Aidat, bütçe, puan durumu, katılım… Hazır formüllü bir şablonla başla."
+        }
+        emptyAction={q || section === "shared" ? undefined : section === "starred" ? { label: "Tablolarıma git", onPress: () => setSection("mine") } : { label: "Yeni tablo", onPress: () => setPicker(true) }}
         keyExtractor={(r) => r.key}
         renderItem={({ item }) =>
           item.kind === "header" ? (
@@ -232,43 +299,10 @@ export default function SheetsScreen() {
           )
         }
       />
+      )}
 
       <BottomSheet visible={picker} onClose={() => setPicker(false)} title="Yeni tablo">
-        <View style={styles.templates}>
-          <Text style={styles.intro} {...textScale.dense}>
-            Boş bir tabloyla ya da hazır formüllü bir şablonla başla.
-          </Text>
-          {TEMPLATES.map((tpl) => (
-            <Touchable key={tpl.key} onPress={() => fromTemplate(tpl)} disabled={busy} style={styles.template} accessibilityLabel={tpl.name}>
-              <View style={styles.tplIcon}>
-                <Ionicons name={tpl.icon} size={20} color={colors.brandAccent} />
-              </View>
-              <View style={styles.tplMain}>
-                <Text style={styles.tplName} {...textScale.dense}>
-                  {tpl.name}
-                </Text>
-                <Text style={styles.tplDesc} {...textScale.dense}>
-                  {tpl.description}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-            </Touchable>
-          ))}
-          <Touchable onPress={() => void fromClipboard()} disabled={busy} style={styles.template} accessibilityLabel="Panodan içe aktar">
-            <View style={styles.tplIcon}>
-              <Ionicons name="clipboard-outline" size={20} color={colors.brandAccent} />
-            </View>
-            <View style={styles.tplMain}>
-              <Text style={styles.tplName} {...textScale.dense}>
-                Panodan içe aktar
-              </Text>
-              <Text style={styles.tplDesc} {...textScale.dense}>
-                Excel / Google E-Tablolar'dan kopyalanan hücreler ya da CSV metni.
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-          </Touchable>
-        </View>
+        {templateList}
       </BottomSheet>
 
       <ActionSheet
@@ -409,6 +443,7 @@ const styles = StyleSheet.create({
   meta: { ...type.caption, color: colors.textTertiary, flex: 1 },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: 2 },
   templates: { gap: space.sm, paddingBottom: space.lg },
+  templatesPage: { padding: layout.screenPadding, paddingBottom: space.giant },
   intro: { ...type.bodySm, color: colors.textSecondary },
   template: {
     flexDirection: "row",

@@ -540,7 +540,7 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
           <Touchable feedback="row" onPress={() => go("/yonetim/tum")} accessibilityRole="button" style={styles.pinHint}>
             <Ionicons name="star-outline" size={16} color={colors.textTertiary} />
             <Text style={styles.pinHintText} numberOfLines={2} {...textScale.dense}>
-              Sık açtığın sayfaları Tüm sayfalar'da ☆ ile sabitle; burada dursun.
+              Sık açtığın sayfaları Tüm sayfalar'da yıldızla sabitle; burada dursun.
             </Text>
           </Touchable>
         )}

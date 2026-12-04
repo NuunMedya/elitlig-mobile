@@ -2,7 +2,7 @@
  * NOT DEFTERİ — kişisel renkli notlar (web: /yonetim/araclar/not-defteri).
  *
  * NE: serbest metin ya da işaretlenebilir liste notları. Aracın kendi alt
- * menüsü vardır: Tümü · Sabitlenen · Listeler · Etiketler · Paylaşılan ·
+ * menüsü vardır: Tümü · Sabitlenen · Son · Listeler · Etiketler · Paylaşılan ·
  * Arşiv · Çöp. Silinen not çöp kutusuna gider (30 gün sonra sunucu kalıcı
  * siler); çöpten geri alınır ya da kalıcı silinir, çöp tek dokunuşla boşalır.
  * Sabitlenenler "Tümü"nde üstte ayrı bölümde durur; arama ve sıralama vardır. Karta
@@ -23,7 +23,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, Share, StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { ToolFab, ToolTabs, type ToolTabItem } from "@/components/admin/tools/ToolApp";
+import { ToolFab } from "@/components/admin/tools/ToolApp";
+import { ToolSectionBar, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
 import { NoteCard } from "@/components/admin/tools/NoteParts";
 import { NoteEditorSheet, draftFromNote, emptyDraft, type NoteDraft } from "@/components/admin/tools/NoteEditorSheet";
 import {
@@ -71,11 +72,14 @@ type Row =
   | { type: "tag"; key: string; tag: string; count: number };
 
 /** Aracın alt menüsü (web Not Defteri'nin akıllı listeleriyle aynı adlar). */
-type Section = "all" | "pinned" | "lists" | "tags" | "shared" | "archive" | "trash";
+type Section = "all" | "pinned" | "recent" | "lists" | "tags" | "shared" | "archive" | "trash";
 const SECTION_KEY = "notes.section";
 
 const isList = (note: ToolNote) => note.kind === "checklist" || note.checklist.length > 0;
 const isShared = (note: ToolNote) => (note.access != null && note.access !== "owner") || (note.share_count ?? 0) > 0;
+/** "Son": son 7 günde düzenlenen notlar. */
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+const isRecent = (note: ToolNote) => Date.now() - Date.parse(note.updatedAt || "") < RECENT_MS;
 const isMine = (note: ToolNote) => !note.access || note.access === "owner";
 
 const matchesQuery = (note: ToolNote, query: string) => {
@@ -230,6 +234,7 @@ export default function NotebookScreen() {
         matchesQuery(note, query) &&
         (!tag || note.tags.includes(tag)) &&
         (section !== "pinned" || note.pinned) &&
+        (section !== "recent" || isRecent(note)) &&
         (section !== "lists" || isList(note)) &&
         (section !== "shared" || isShared(note))
     );
@@ -255,20 +260,22 @@ export default function NotebookScreen() {
     () => ({
       all: notes.length,
       pinned: notes.filter((n) => n.pinned).length,
+      recent: notes.filter(isRecent).length,
       lists: notes.filter(isList).length,
       tags: allTags.length,
       shared: notes.filter(isShared).length,
     }),
     [notes, allTags]
   );
-  const tabs: ToolTabItem<Section>[] = [
-    { key: "all", label: "Tümü", icon: "documents-outline", count: archived ? undefined : counts.all || undefined },
-    { key: "pinned", label: "Sabitlenen", icon: "pin-outline", count: archived ? undefined : counts.pinned || undefined },
-    { key: "lists", label: "Listeler", icon: "checkbox-outline", count: archived ? undefined : counts.lists || undefined },
-    { key: "tags", label: "Etiketler", icon: "pricetags-outline", count: archived ? undefined : counts.tags || undefined },
-    ...(counts.shared && !archived ? [{ key: "shared" as const, label: "Paylaşılan", icon: "people-outline" as const, count: counts.shared }] : []),
+  const tabs: ToolSectionDef<Section>[] = [
+    { key: "all", label: "Tümü", icon: "documents-outline", badge: archived ? undefined : counts.all },
+    { key: "pinned", label: "Sabitlenen", icon: "pin-outline", badge: archived ? undefined : counts.pinned },
+    { key: "recent", label: "Son", icon: "time-outline", badge: archived ? undefined : counts.recent },
+    { key: "lists", label: "Listeler", icon: "checkbox-outline", badge: archived ? undefined : counts.lists },
+    { key: "tags", label: "Etiketler", icon: "pricetags-outline", badge: archived ? undefined : counts.tags },
+    { key: "shared", label: "Paylaşılan", icon: "people-outline", badge: archived ? undefined : counts.shared },
     { key: "archive", label: "Arşiv", icon: "archive-outline" },
-    { key: "trash", label: "Çöp", icon: "trash-outline", count: trash.length || undefined },
+    { key: "trash", label: "Çöp", icon: "trash-outline", badge: trash.length },
   ];
 
   const askEmptyTrash = async () => {
@@ -351,8 +358,9 @@ export default function NotebookScreen() {
   const loadError = inTrash ? trashQuery.error : notesQuery.error;
   const emptyCopy: Record<Section, { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = {
     all: { icon: "bulb-outline", title: "İlk notunuzu yazın", body: "Yukarıdaki kutuya ya da + düğmesine dokunun." },
+    recent: { icon: "time-outline", title: "Son 7 günde not yok", body: "Yakın zamanda düzenlediğin notlar burada, en yenisi üstte." },
     pinned: { icon: "pin-outline", title: "Sabitlenen not yok", body: "Bir notu basılı tutup Sabitle'ye dokunun; burada ve listenin en üstünde durur." },
-    lists: { icon: "checkbox-outline", title: "Liste yok", body: "İşaretlenebilir liste için kutudaki ☑ simgesine dokunun." },
+    lists: { icon: "checkbox-outline", title: "Liste yok", body: "İşaretlenebilir liste için kutudaki onay kutusu simgesine dokunun." },
     tags: { icon: "pricetags-outline", title: "Etiket yok", body: "Notlara #etiket ekleyin; burada konularına göre gruplanır." },
     shared: { icon: "people-outline", title: "Paylaşılan not yok", body: "Web'deki Not defterinden bir notu ekip arkadaşlarınızla paylaşabilirsiniz." },
     archive: { icon: "archive-outline", title: "Arşiv boş", body: "Arşivlediğiniz notlar burada saklanır." },
@@ -375,7 +383,7 @@ export default function NotebookScreen() {
               { icon: "share-outline", onPress: exportAll, accessibilityLabel: "Notları dışa aktar" },
             ]
       }
-      appTabs={<ToolTabs app="not-defteri" items={tabs} value={section} onChange={setSection} />}
+      appTabs={<ToolSectionBar app="not-defteri" sections={tabs} value={section} onChange={setSection} />}
       overlay={
         archived || inTrash ? null : (
           <ToolFab
@@ -423,7 +431,7 @@ export default function NotebookScreen() {
                 ))}
               </ChipGroup>
             )}
-            {allTags.length && (section === "all" || section === "archive" || section === "lists" || section === "pinned") ? (
+            {allTags.length && (section === "all" || section === "archive" || section === "lists" || section === "pinned" || section === "recent") ? (
               <ChipGroup contentPadding={0}>
                 <Chip label="Tümü" size="sm" selected={!tag} onPress={() => setTag("")} />
                 {allTags.map(([name, count]) => (

@@ -17,7 +17,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -26,6 +26,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ActionSheet, AdminScreen, RecordCard, ToggleField, confirmAction, type SheetAction } from "@/components/admin";
 import { ToolStage } from "@/components/admin/tools/ToolKit";
 import { ToolFab } from "@/components/admin/tools/ToolApp";
+import { ToolSectionBar, useToolSection, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
 import { GlobalPortfolio } from "@/components/admin/projects/Portfolio";
 import { NewProjectSheet } from "@/components/admin/projects/NewProjectSheet";
 import { ContactActions, Pill, ProgressBar, SubHead } from "@/components/admin/projects/ui";
@@ -71,11 +72,6 @@ import {
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
 type View3 = "projeler" | "takip" | "portfoy";
-const VIEWS: { key: View3; label: string }[] = [
-  { key: "projeler", label: "Projeler" },
-  { key: "takip", label: "Takip" },
-  { key: "portfoy", label: "Portföy" },
-];
 const DAY_OPTIONS = [
   { key: "0", label: "Bugün" },
   { key: "7", label: "7 gün" },
@@ -86,8 +82,6 @@ export default function ProjectsHome() {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams<{ gorunum?: string }>();
-  const [view, setView] = useState<View3>(VIEWS.some((v) => v.key === params.gorunum) ? (params.gorunum as View3) : "projeler");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | ProjectStatus>("");
   const [archived, setArchived] = useState(false);
@@ -113,6 +107,19 @@ export default function ProjectsHome() {
     };
   }, [items]);
   const overdueCalls = (follow.data?.leads || []).filter((l) => isLeadOverdue(l)).length;
+  const followCount = (follow.data?.leads.length || 0) + (follow.data?.steps.length || 0);
+  const sections: ToolSectionDef<View3>[] = [
+    { key: "projeler", label: "Projeler", icon: "git-branch-outline", badge: items ? items.filter((p) => !p.archived).length : undefined },
+    { key: "takip", label: "Takip", icon: "notifications-outline", badge: followCount, alert: overdueCalls + totals.overdue > 0 },
+    { key: "portfoy", label: "Portföy", icon: "briefcase-outline" },
+  ];
+  // Eski derin bağlantı: ?gorunum=takip → ?bolum=takip ile aynı.
+  const legacy = useLocalSearchParams<{ gorunum?: string }>().gorunum;
+  const [view, setView] = useToolSection(sections, { storageKey: "projects.view", fallback: "projeler" });
+  useEffect(() => {
+    if (legacy === "takip" || legacy === "portfoy" || legacy === "projeler") setView(legacy);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacy]);
 
   const open = (id: number, extra: Record<string, string | number> = {}) =>
     router.push({ pathname: "/yonetim/araclar/projeler/[id]", params: { id: String(id), ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, String(v)])) } } as never);
@@ -197,7 +204,7 @@ export default function ProjectsHome() {
         void queryClient.invalidateQueries({ queryKey: projectKeys.portfolio });
       }}
       refreshing={refreshing}
-      bottom={<SegmentedControl items={VIEWS} value={view} onChange={setView} />}
+      appTabs={<ToolSectionBar app="projeler" sections={sections} value={view} onChange={setView} />}
       overlay={<ToolFab app="projeler" label="Yeni proje" onPress={() => setCreating(true)} accessibilityLabel="Yeni proje" />}
     >
       <Reveal index={0}>
