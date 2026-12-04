@@ -319,14 +319,9 @@ export function AwardSetEditor({ initial, onClose, onOpen }: { initial: AwardFor
             <Chip size="sm" icon="chevron-back" label="1 hafta geri" disabled={!editable} onPress={() => set({ start_date: shiftDay(f.start_date, -7), end_date: shiftDay(f.end_date, -7) })} />
             <Chip size="sm" icon="chevron-forward" label="1 hafta ileri" disabled={!editable} onPress={() => set({ start_date: shiftDay(f.start_date, 7), end_date: shiftDay(f.end_date, 7) })} />
           </ChipGroup>
-          <View style={styles.pair}>
-            <View style={styles.flex}>
-              <DateField label="Başlangıç" required value={f.start_date} onChange={(v) => v && set({ start_date: v })} />
-            </View>
-            <View style={styles.flex}>
-              <DateField label="Bitiş" required value={f.end_date} onChange={(v) => v && set({ end_date: v })} />
-            </View>
-          </View>
+          {/* Yan yana iki tarih kutusu dar ekranda "30 Ka…" diye kesiliyordu: alt alta. */}
+          <DateField label="Başlangıç" required value={f.start_date} onChange={(v) => v && set({ start_date: v })} />
+          <DateField label="Bitiş" required value={f.end_date} onChange={(v) => v && set({ end_date: v })} />
           <Text style={styles.hint} {...textScale.long}>
             Ad tarihten otomatik oluşur. Öneriler bu tarihlerdeki maçlardan gelir.
           </Text>
@@ -342,9 +337,9 @@ export function AwardSetEditor({ initial, onClose, onOpen }: { initial: AwardFor
             value={f.vis.mode}
             onChange={(m) => setVis(m === "until" ? { mode: m, until: f.vis.until || shiftDay(f.end_date || todayKey(), 7) } : { mode: m })}
             options={[
-              { key: "next", label: "Yeni hafta gelene kadar" },
+              { key: "next", label: "Yeni haftaya" },
               { key: "days", label: "Belirli süre" },
-              { key: "until", label: "Belirli güne kadar" },
+              { key: "until", label: "Belirli güne" },
             ]}
           />
           {f.vis.mode === "days" ? (
@@ -357,7 +352,7 @@ export function AwardSetEditor({ initial, onClose, onOpen }: { initial: AwardFor
           ) : null}
           {f.vis.mode === "until" ? <DateField label="Sitede kalacağı son gün" value={f.vis.until} onChange={(v) => setVis({ until: v ?? "" })} /> : null}
           {f.vis.mode !== "next" ? <ToggleField label="Yeni hafta yayınlanınca daha erken kalksın" value={f.vis.replace} onChange={(v) => setVis({ replace: v })} /> : null}
-          <DateField label="Görünmeye başlayacağı gün (boşsa hemen)" value={f.vis.from || null} clearable onChange={(v) => setVis({ from: v ?? "" })} />
+          <DateField label="Yayın başlangıcı" hint="Boş bırakılırsa yayınlayınca hemen görünür." placeholder="Hemen" value={f.vis.from || null} clearable onChange={(v) => setVis({ from: v ?? "" })} />
           <View style={styles.visline}>
             <Text style={styles.vistext} {...textScale.long}>
               {phase === "DRAFT" || dirty ? visText : liveLabel || visText}
@@ -463,7 +458,6 @@ export function AwardSetEditor({ initial, onClose, onOpen }: { initial: AwardFor
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
   flex: { flex: 1, minWidth: 0 },
-  pair: { flexDirection: "row", gap: space.sm },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   eyebrow: { ...type.overline, color: colors.textTertiary },
   name: { ...type.h2, color: colors.textPrimary },
