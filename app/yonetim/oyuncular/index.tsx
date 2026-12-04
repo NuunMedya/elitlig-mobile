@@ -24,6 +24,7 @@ import { pickImageFile } from "@/components/admin/team/ImageUpload";
 import { CountStrip, EntityCard, PickerChip, PositionAvatar } from "@/components/admin/team/ManageKit";
 import { Avatar, Button, Chip, ChipGroup, FAB } from "@/components/ui";
 import { hasPermission } from "@/lib/admin/access";
+import { exportAction, playersCsv } from "@/lib/admin/csvExports";
 import { formatDate } from "@/lib/admin/format";
 import type { UploadFile } from "@/lib/api/admin/leagues";
 import { isNationwide, loadCityOptions, teamOptionsLoader } from "@/lib/api/admin/lookups";
@@ -113,6 +114,7 @@ export default function PlayersScreen() {
       subtitle={counts ? `${counts.total.toLocaleString("tr-TR")} oyuncu · ${counts.passive} pasif` : undefined}
       permission={PERMS}
       scroll={false}
+      actions={rows.length ? [exportAction(() => playersCsv(rows, pages.length || 1))] : undefined}
       overlay={canCreate ? <FAB icon="add" label="Yeni oyuncu" extended onPress={() => setCreating(true)} accessibilityLabel="Yeni oyuncu" /> : null}
     >
       <AdminList

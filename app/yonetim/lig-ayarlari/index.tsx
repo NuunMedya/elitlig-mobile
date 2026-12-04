@@ -111,6 +111,21 @@ export default function LeagueSettingsScreen() {
             onPress={() => router.push("/yonetim/lig-ayarlari/statu")}
           />
         ) : null}
+        {showStructure ? (
+          <OpsRecord
+            title="Sezon özeti"
+            subtitle="Grupta kim kimle oynadı, hangi maç kaldı"
+            icon="layers"
+            tone="mint"
+            rail="win"
+            specs={[
+              { icon: "checkmark-done-outline", label: "Oynananlar" },
+              { icon: "hourglass-outline", label: "Kalan maçlar" },
+              { icon: "swap-horizontal-outline", label: "Grup dışı" },
+            ]}
+            onPress={() => router.push("/yonetim/lig-ayarlari/sezon-ozeti")}
+          />
+        ) : null}
         {showSeasons ? (
           <OpsRecord
             title="Sezonlar"

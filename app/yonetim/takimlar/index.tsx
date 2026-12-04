@@ -25,6 +25,7 @@ import { pickImageFile } from "@/components/admin/team/ImageUpload";
 import { CountStrip, EntityCard, PickerChip } from "@/components/admin/team/ManageKit";
 import { Button, Chip, ChipGroup, FAB, TeamLogo } from "@/components/ui";
 import { hasPermission } from "@/lib/admin/access";
+import { exportAction, teamsCsv } from "@/lib/admin/csvExports";
 import { relativeDay } from "@/lib/admin/format";
 import type { UploadFile } from "@/lib/api/admin/leagues";
 import {
@@ -194,6 +195,7 @@ export default function TeamsScreen() {
       subtitle={`${counts.active} aktif · ${counts.all} toplam`}
       permission={PERMS}
       scroll={false}
+      actions={rows.length ? [exportAction(() => teamsCsv(rows, (t) => stats.get(Number(t.id))))] : undefined}
       overlay={
         canCreate ? (
           <FAB icon="add" label="Yeni takım" extended onPress={() => setCreating(true)} accessibilityLabel="Yeni takım" />

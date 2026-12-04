@@ -11,18 +11,31 @@
  * için yüklenen sayfalardan süzülür.
  */
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { Share, StyleSheet, View } from "react-native";
+import { Alert, Share, StyleSheet, View } from "react-native";
 
 import { ActionSheet, AdminList, AdminScreen, confirmAction, useAdminMutation, type FilterOption } from "@/components/admin";
 import { NewsCard, newsCategoryTile, useNewsScope } from "@/components/admin/news/NewsParts";
+import {
+  EMPTY_NEWS_FILTERS,
+  NEWS_PERIODS,
+  NewsFilterSheet,
+  WeeklyDraftSheet,
+  activeNewsFilterCount,
+  applyNewsFilters,
+  type NewsListFilters,
+  type WeeklyForm,
+} from "@/components/admin/news/NewsFilterSheets";
 import { CountTiles } from "@/components/admin/system/SysKit";
-import { Chip, ChipGroup, FAB } from "@/components/ui";
+import { Chip, ChipGroup, FAB, useToast } from "@/components/ui";
+import { errorText } from "@/lib/admin/errors";
 import { hasAnyPermission } from "@/lib/admin/access";
 import {
+  createWeeklyDraft,
   deleteNews,
+  getScopeCatalog,
   listAdminNews,
   NEWS_CATEGORY_LABELS,
   updateNews,
@@ -52,6 +65,13 @@ export default function NewsListScreen() {
   const [category, setCategory] = useState<NewsCategory | "">("");
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState<AdminNews | null>(null);
+  const toast = useToast();
+  const [filters, setFilters] = useState<NewsListFilters>(EMPTY_NEWS_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [newMenu, setNewMenu] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
+  const catalog = useQuery({ queryKey: ["admin", "news", "scope-catalog"], queryFn: getScopeCatalog, staleTime: 10 * 60_000 });
 
   const canCreate = hasAnyPermission(auth.user, ["news.create"]);
   const canUpdate = hasAnyPermission(auth.user, ["news.update"]);
@@ -75,8 +95,9 @@ export default function NewsListScreen() {
 
   const items = useMemo(() => {
     const all = query.data?.pages.flatMap((p) => p.items) ?? [];
-    return status === "pinned" ? all.filter((n) => n.pinned) : all;
-  }, [query.data, status]);
+    return applyNewsFilters(status === "pinned" ? all.filter((n) => n.pinned) : all, filters);
+  }, [query.data, status, filters]);
+  const filterCount = activeNewsFilterCount(filters);
   const total = query.data?.pages[0]?.total;
 
   const quick = useAdminMutation(
@@ -97,6 +118,22 @@ export default function NewsListScreen() {
     if (ok) remove.mutate(item);
   };
 
+  const generateWeekly = async (form: WeeklyForm) => {
+    setWeeklyBusy(true);
+    try {
+      const data = await createWeeklyDraft({ city_id: form.cityId, league_id: form.leagueId, season_id: form.seasonId, days: form.days, tone: form.tone });
+      setWeeklyOpen(false);
+      void query.refetch();
+      toast.show({ message: data?.message || "Haftalık özet taslak olarak kaydedildi. Okuyup düzenledikten sonra yayına alın.", tone: "success" });
+      if (data?.item?.id) router.push(`/yonetim/haberler/${encodeURIComponent(data.item.id)}` as Href);
+    } catch (error) {
+      // Alt sayfa açıkken Toast Modal'ın altında kalır: hata Alert ile söylenir.
+      Alert.alert("Taslak oluşturulamadı", errorText(error));
+    } finally {
+      setWeeklyBusy(false);
+    }
+  };
+
   const editable = (item: AdminNews) => canUpdate && scope.canEditItem(item);
 
   return (
@@ -107,7 +144,7 @@ export default function NewsListScreen() {
       scroll={false}
       overlay={
         canCreate ? (
-          <FAB icon="add" label="Yeni haber" extended onPress={() => router.push("/yonetim/haberler/yeni" as Href)} accessibilityLabel="Yeni haber" />
+          <FAB icon="add" label="Yeni" extended onPress={() => setNewMenu(true)} accessibilityLabel="Yeni haber menüsü" />
         ) : null
       }
     >
@@ -141,11 +178,34 @@ export default function NewsListScreen() {
               />
             ) : null}
             <ChipGroup scrollable contentPadding={0}>
+              <Chip label={filterCount ? `Süzgeçler · ${filterCount}` : "Süzgeçler"} icon="options-outline" selected={filterCount > 0} onPress={() => setFilterOpen(true)} size="sm" />
               <Chip label="Tüm kategoriler" icon="apps-outline" selected={!category} onPress={() => setCategory("")} size="sm" />
               {(Object.keys(NEWS_CATEGORY_LABELS) as NewsCategory[]).map((key) => (
                 <Chip key={key} label={NEWS_CATEGORY_LABELS[key]} icon={newsCategoryTile(key).icon} selected={category === key} onPress={() => setCategory(key)} size="sm" />
               ))}
             </ChipGroup>
+            {filterCount ? (
+              <ChipGroup scrollable contentPadding={0}>
+                {filters.cityId != null ? (
+                  <Chip
+                    label={filters.cityId === 0 ? "Türkiye geneli" : catalog.data?.cities.find((c) => c.id === filters.cityId)?.city_name ?? "İl"}
+                    icon="location-outline"
+                    size="sm"
+                    selected
+                    onDismiss={() => setFilters((f) => ({ ...f, cityId: null, leagueId: null, seasonId: null }))}
+                  />
+                ) : null}
+                {filters.leagueId != null ? (
+                  <Chip label={catalog.data?.leagues.find((l) => l.id === filters.leagueId)?.league_name ?? "Lig"} icon="trophy-outline" size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, leagueId: null, seasonId: null }))} />
+                ) : null}
+                {filters.seasonId != null ? (
+                  <Chip label={catalog.data?.seasons.find((x) => x.id === filters.seasonId)?.season_name ?? "Sezon"} icon="calendar-outline" size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, seasonId: null }))} />
+                ) : null}
+                {filters.period ? <Chip label={NEWS_PERIODS.find((p) => p.value === filters.period)?.label ?? ""} icon="time-outline" size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, period: "" }))} /> : null}
+                {filters.noCover ? <Chip label="Kapaksız" icon="image-outline" size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, noCover: false }))} /> : null}
+                {filters.pinned ? <Chip label="Sabitlenenler" icon="pin" size="sm" selected onDismiss={() => setFilters((f) => ({ ...f, pinned: false }))} /> : null}
+              </ChipGroup>
+            ) : null}
           </View>
         }
         summary={total != null && status !== "pinned" ? `${total} haber` : status === "pinned" && query.data ? `${items.length} sabit haber` : null}
@@ -165,6 +225,17 @@ export default function NewsListScreen() {
         )}
       />
 
+      <NewsFilterSheet visible={filterOpen} value={filters} catalog={catalog.data} nationwide={scope.nationwide} onClose={() => setFilterOpen(false)} onApply={(next) => { setFilters(next); setFilterOpen(false); }} />
+      <WeeklyDraftSheet visible={weeklyOpen} catalog={catalog.data} nationwide={scope.nationwide} ownCityId={scope.ownCityId} busy={weeklyBusy} onClose={() => setWeeklyOpen(false)} onCreate={(form) => void generateWeekly(form)} />
+      <ActionSheet
+        visible={newMenu}
+        onClose={() => setNewMenu(false)}
+        title="Yeni"
+        actions={[
+          { label: "Yeni haber", hint: "Boş bir haber ya da yazı aç", icon: "create-outline", onPress: () => router.push("/yonetim/haberler/yeni" as Href) },
+          { label: "Yapay zekâ ile haftalık özet taslağı", hint: "Seçili kapsamdaki maçlardan taslak yazar", icon: "sparkles-outline", onPress: () => setWeeklyOpen(true) },
+        ]}
+      />
       <ActionSheet
         visible={menu != null}
         onClose={() => setMenu(null)}

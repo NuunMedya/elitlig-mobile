@@ -68,6 +68,14 @@ export interface AdminPlayerRow {
   value: number | null;
   last_match_date?: string | null;
   createdAt?: string | null;
+  /** Liste ucunun ek alanları (web CSV sütunları). */
+  team_count?: number | null;
+  wins?: number | null;
+  draws?: number | null;
+  losses?: number | null;
+  total_yellow_cards?: number | null;
+  total_red_cards?: number | null;
+  linked_user?: { username?: string | null; name?: string | null } | null;
 }
 
 export interface AdminPlayerPage {

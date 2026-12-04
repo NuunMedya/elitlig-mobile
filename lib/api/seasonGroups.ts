@@ -155,3 +155,50 @@ export const seasonGroupKeys = {
   overview: (seasonId?: number | null) => ["season-groups", "overview", seasonId ?? null] as const,
   standings: (groupId?: number | null) => ["season-groups", "standings", groupId ?? null] as const,
 };
+
+/* ─────────────── Sezon özeti: grupta kim kimle oynadı ───────────────
+ * GET /api/season-groups/season/:id/meetings  (web: editor_pages/groups/SeasonMeetings.js)
+ */
+
+export type MeetingState = "played" | "scheduled" | "none";
+
+export interface MeetingOpponent {
+  team_id: number;
+  team_name: string;
+  state: MeetingState;
+  played: number;
+  last_score?: string | null;
+  last_date?: string | null;
+}
+
+export interface MeetingOutside {
+  team_id: number;
+  team_name: string;
+  groups?: string[];
+  played: number;
+  scheduled: number;
+  last_score?: string | null;
+}
+
+export interface MeetingTeam {
+  team_id: number;
+  team_name: string;
+  logo?: string | null;
+  counts: { played: number; group_size: number; scheduled: number; missing: number; outside: number };
+  in_group: MeetingOpponent[];
+  outside: MeetingOutside[];
+}
+
+export interface MeetingGroup {
+  group_id: number;
+  group_name: string;
+  totals: { teams: number; pairs: number; played: number; scheduled: number; missing: number };
+  teams: MeetingTeam[];
+}
+
+export interface SeasonMeetings {
+  groups: MeetingGroup[];
+}
+
+export const getSeasonMeetings = (seasonId: number | string) =>
+  get<SeasonMeetings>(`/api/season-groups/season/${encodeURIComponent(String(seasonId))}/meetings`, undefined, { retry: false });

@@ -55,6 +55,7 @@ export const TOOL_MODULES: AdminModule[] = [
   { key: "mesajlar", title: "Mesajlar", description: "Yöneticiler, takım başkanları, oyuncular ve üyelerle yazışma", icon: "chatbubbles-outline", route: "/mesajlar", keywords: "sohbet chat whatsapp üye mesajları" },
   { key: "rehber", title: "Rehber", description: "Takımlar, üyeler ve kişiler: tek dokunuşla ara, yaz, mesaj gönder", icon: "call-outline", route: "/yonetim/araclar/rehber", keywords: "telefon kişi başkan iletişim" },
   { key: "hesap-araclari", title: "Hesap araçları", description: "KDV, yüzde, iskonto, aidat bölüştürme, taksit ve tarih", icon: "calculator-outline", route: "/yonetim/araclar/hesap-araclari", keywords: "kdv yüzde iskonto aidat" },
+  { key: "ekipman", title: "Ekipman", description: "Envanter, zimmet, rezervasyon ve bakım", icon: "cube-outline", route: "/yonetim/araclar/ekipman", permission: ["equipment.view", "equipment.manage", "equipment.assign"], keywords: "ekipman demirbaş envanter zimmet" },
   { key: "odak-sayaci", title: "Odak sayacı", description: "Pomodoro, geri sayım ve kronometre; maç süresi için de", icon: "timer-outline", route: "/yonetim/araclar/odak-sayaci", keywords: "pomodoro kronometre geri sayım" },
 ];
 
@@ -75,7 +76,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "mesajlar", title: "Mesajlar", description: "WhatsApp gibi doğrudan yazışma; üyelerin Elitlig Yönetimi mesajları", icon: "chatbubbles-outline", route: "/mesajlar", keywords: "sohbet chat üye mesajları" },
       { key: "bildirimler", title: "Bildirimler", description: "Transfer, disiplin, maç, istek ve hesap bildirimleri", icon: "notifications-outline", route: "/bildirimler", keywords: "bildirim zil uyarı" },
       { key: "gorevler", title: "Yapılacaklar", description: "Görevlerin, hatırlatmaların ve maç görevlerin", icon: "checkbox-outline", route: "/yonetim/gorevler" },
-      { key: "kayitlar", title: "Arama kayıtları", description: "Yönetimle yapılan sesli aramaların kayıtları", icon: "recording-outline", route: "/yonetim/kayitlar", permission: ["messages.calls_view"] },
+      { key: "kayitlar", title: "Arama kayıtları", description: "Yönetimle yapılan sesli aramaların kayıtları", icon: "recording-outline", route: "/yonetim/kayitlar", permission: ["messages.calls_view"], keywords: "arama kayıt çağrı ses kayıtları" },
     ],
   },
   {
@@ -104,6 +105,9 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "ligler", title: "Ligler", description: "Lig oluştur, düzenle, arşivle", icon: "trophy-outline", route: "/yonetim/ligler", permission: ["leagues.create", "leagues.update", "leagues.delete", "leagues.archive"] },
       { key: "sezonlar", title: "Sezonlar", description: "Sezon oluştur, düzenle, arşivle", icon: "calendar-outline", route: "/yonetim/sezonlar", permission: ["seasons.create", "seasons.update", "seasons.delete", "seasons.archive", "seasons.rule_set"] },
       { key: "lig-ayarlari", title: "Lig ayarları ve kurallar", description: "Gruplar, lig statüsü, kural kitapçıkları, puanlama ve kadro kuralları", icon: "book-outline", route: "/yonetim/lig-ayarlari", permission: LEAGUE_SETTINGS_PERMS },
+      { key: "sezon-ozeti", title: "Sezon özeti", description: "Grupta kim kimle oynadı, hangi maç kaldı", icon: "layers-outline", route: "/yonetim/lig-ayarlari/sezon-ozeti", permission: ["groups.view"], keywords: "grup karşılaşma kim kimle oynadı maç kaldı fikstür eşleşme" },
+      { key: "lig-statu", title: "Lig statüsü ve gruplar", description: "Gruplar, lig statüsü ve kademeler", icon: "layers-outline", route: "/yonetim/lig-ayarlari/statu", permission: ["groups.view", "groups.create", "groups.update", "groups.delete"], keywords: "statü statu grup kademe lig yapısı" },
+      { key: "kural-kitapciklari", title: "Kural kitapçıkları", description: "Lig kural kitapçıklarını oluştur ve düzenle", icon: "book-outline", route: "/yonetim/lig-ayarlari/kural-kitapciklari", permission: ["rule_books.create", "rule_books.update"], keywords: "kural kitapçık talimat yönetmelik" },
       { key: "puan-durumu", title: "Puan durumu", description: "Puan tablosu düzeltmeleri ve yeniden hesaplama", icon: "podium-outline", route: "/yonetim/puan-durumu", permission: ["standings.update"] },
       { key: "kura", title: "Kura çekimi", description: "Torbalar, grup ve eleme kuraları", icon: "shuffle-outline", route: "/yonetim/kura", permission: ["draws.view", "draws.run"] },
       { key: "junior-cup", title: "Junior Cup", description: "Lig portalları ve turnuva sayfaları", icon: "star-outline", route: "/yonetim/junior-cup", permission: ["league_portals.view", "league_portals.manage"] },
@@ -131,6 +135,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "oyuncular", title: "Oyuncular", description: "Oyuncu kayıtları ve profilleri", icon: "people-outline", route: "/yonetim/oyuncular", permission: ["players.create", "players.update", "players.delete"] },
       { key: "transfer-onaylari", title: "Transfer onayları", description: "Yönetim onayı bekleyen transferler", icon: "swap-horizontal-outline", route: "/yonetim/transfer-onaylari", permission: ["transfers.view", "transfers.review"] },
       { key: "piyasa-degeri", title: "Piyasa değeri", description: "Değer formülü, yeniden hesaplama ve sıralama", icon: "trending-up-outline", route: "/yonetim/piyasa-degeri", permission: ["market_value.view", "market_value.recalculate", "market_value.settings"] },
+      { key: "piyasa-degeri-siralama", title: "Piyasa değeri sıralaması", description: "En değerli oyuncular; değere göre sıralı liste", icon: "podium-outline", route: "/yonetim/piyasa-degeri?sekme=siralama", permission: ["market_value.view", "market_value.recalculate", "market_value.settings"], keywords: "değer sıralama en değerli oyuncu liste" },
       { key: "oyuncu-birlestirme", title: "Oyuncu birleştirme", description: "Mükerrer oyuncu kayıtlarını birleştir", icon: "git-merge-outline", route: "/yonetim/oyuncu-birlestirme", permission: ["players.merge"] },
     ],
   },
@@ -173,8 +178,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
   },
   {
     key: "yonetim",
-    title: "Yönetim ve ayarlar",
-    description: "Yönetim hesapları, yetkiler, şehirler ve sistem kayıtları",
+    title: "Yönetim ve raporlar",
+    description: "Yönetim hesapları, yetkiler, şehirler, analizler ve sistem kayıtları",
     icon: "key-outline",
     modules: [
       { key: "yonetim-kullanicilari", title: "Yönetim kullanıcıları", description: "Yönetim hesapları ve roller", icon: "id-card-outline", route: "/yonetim/yonetim-kullanicilari", permission: ["management_users.view"] },
@@ -185,6 +190,11 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "uygulama-analizi", title: "Uygulama analizi", description: "Mobil uygulamada geçen süre, ekranlar ve oyunlar", icon: "phone-portrait-outline", route: "/yonetim/uygulama-analizi", permission: ["analytics.view"] },
       { key: "wrapped-analizi", title: "2026 Wrapped analizi", description: "Yılın Özeti: gören, izleyen, paylaşan; kare hunisi", icon: "sparkles-outline", route: "/yonetim/wrapped-analizi", permission: ["analytics.view"], keywords: "wrapped yılın özeti hikaye paylaşım video kare huni tamamlama" },
       { key: "islem-kayitlari", title: "İşlem kayıtları", description: "Kim, ne zaman, ne yaptı", icon: "list-outline", route: "/yonetim/islem-kayitlari", permission: ["activity_logs.view"] },
+      { key: "rapor-merkezi", title: "Rapor merkezi", description: "Tüm raporlar tek yerde: kullanım, denetim, oyun ve ekonomi", icon: "bar-chart-outline", route: "/yonetim/raporlar", permission: ["analytics.view", "activity_logs.view", "career.view"], keywords: "rapor raporlar istatistik" },
+      { key: "gorev-raporu", title: "Görev ve XP raporu", description: "Görev tamamlama, XP ve görev tanımlama", icon: "trophy-outline", route: "/yonetim/gorev-raporu", permission: ["career.view"], keywords: "görev xp kariyer seviye" },
+      { key: "elit-lira", title: "Elit Lira raporları", description: "Kampanya, ekonomi, akademi, şüpheli hareketler, bakiye düzeltme", icon: "cash-outline", route: "/yonetim/elit-lira", permission: ["career.view"], keywords: "elit lira el bakiye ekonomi kampanya" },
+      { key: "panel-hareketleri", title: "Panel hareketleri", description: "Yönetimde kim hangi sayfada ne yaptı (yalnız admin)", icon: "trending-up-outline", route: "/yonetim/panel-hareketleri", permission: ["__admin_only"], keywords: "panel hareket kullanım admin" },
+      { key: "acik-oturumlar", title: "Açık oturumlar", description: "Yönetim cihazları; uzaktan çıkış yaptır (yalnız admin)", icon: "laptop-outline", route: "/yonetim/acik-oturumlar", permission: ["__admin_only"], keywords: "oturum cihaz çıkış güvenlik" },
       { key: "cop-kutusu", title: "Çöp kutusu", description: "Silinen kayıtları geri al", icon: "trash-outline", route: "/yonetim/cop-kutusu", permission: ["trash.view"] },
       { key: "hesabim", title: "Hesabım", description: "Yönetim profili, şifre ve yetkilerim", icon: "person-circle-outline", route: "/yonetim/hesabim" },
     ],
@@ -197,6 +207,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
     modules: [
       { key: "araclar", title: "Araçlar merkezi", description: "Tüm araçlar ve bugünün özeti", icon: "construct-outline", route: "/yonetim/araclar" },
       ...TOOL_MODULES.filter((m) => m.key !== "gorevler" && m.key !== "mesajlar"),
+      { key: "muhasebe-turkiye", title: "Muhasebe: Türkiye geneli", description: "İl borçları, tahsilat ve ülke geneli muhasebe özeti", icon: "earth-outline", route: "/yonetim/araclar/muhasebe/turkiye", permission: ["national_accounting.view", "national_accounting.manage"], keywords: "türkiye muhasebe il borçları borç tahsilat türkiye geneli ülke geneli" },
+      { key: "sesli-not", title: "Sesli not", description: "Siri ile hızlı not ve maç talebi kaydı kurulumu", icon: "mic-outline", route: "/yonetim/araclar/sesli-not", keywords: "sesli hızlı not siri kestirme maç talebi anahtar" },
     ],
   },
 ];

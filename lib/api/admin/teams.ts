@@ -41,6 +41,8 @@ export interface TeamOverviewRow {
   player_count: number;
   played_matches: number;
   last_match_date: string | null;
+  next_match_date?: string | null;
+  manager?: { name?: string | null } | null;
 }
 
 export const getTeamsOverview = () =>

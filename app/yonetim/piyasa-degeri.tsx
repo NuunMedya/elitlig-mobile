@@ -20,7 +20,7 @@
  */
 
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -77,7 +77,9 @@ export default function MarketValueScreen() {
   const user = auth.user;
   const canRecalc = hasPermission(user, "market_value.recalculate");
   const canSettings = hasPermission(user, "market_value.settings");
-  const [tab, setTab] = useState<Tab>("overview");
+  /* Derin bağlantı: /yonetim/piyasa-degeri?sekme=siralama (Sıralama sekmesi). */
+  const params = useLocalSearchParams<{ sekme?: string }>();
+  const [tab, setTab] = useState<Tab>(params.sekme === "siralama" ? "ranking" : "overview");
 
   const tabs = [
     { key: "overview" as Tab, label: "Genel" },

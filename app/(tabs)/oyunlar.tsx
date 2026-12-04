@@ -124,6 +124,7 @@ const GAMES: GameRow[] = [
   // LİG YARIŞMALARI — gerçek maçlarla, haftalık tavanlı yıldız
   { key: "fantezi", category: "league", title: "Fantezi Elitlig", blurb: "Liginin oyuncularıyla haftalık 5 kişilik kadro", icon: "people-circle", route: "/fantezi" },
   { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", icon: "podium", route: "/tahmin-ligi" },
+  { key: "finalTahmin", category: "league", title: "Final tahmini", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", icon: "ticket", route: "/final-tahmin" },
   { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", icon: "shield-half", route: "/kulup-arenasi" },
 ];
 
@@ -140,6 +141,7 @@ const LEAGUE_LINE: Record<string, string> = {
   fantezi: "Haftalık puanına göre yıldız (haftalık tavan)",
   tahminLigi: "Tahmin puanına göre yıldız (haftalık tavan)",
   kulupArenasi: "Takımının haftalık yarışı · yıldız vermez",
+  finalTahmin: "Kupon kur ve paylaş · yıldız vermez",
 };
 
 /** Rekoru gösterilen oyunlar (kişisel rekor: hesabın oyun kaydı `bests`, oyun adıyla). */

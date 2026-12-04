@@ -34,7 +34,8 @@ export type ToolAppKey =
   | "rehber"
   | "hesap-araclari"
   | "odak-sayaci"
-  | "talepler";
+  | "talepler"
+  | "ekipman";
 
 export interface ToolApp {
   key: ToolAppKey;
@@ -53,6 +54,8 @@ export interface ToolApp {
   onAccent: string;
   /** Tek cümlelik tanım (başlatıcı ve erişilebilirlik etiketi). */
   tagline: string;
+  /** Başlatıcıda yalnız bu yetkilerden birine sahip olanlara görünür (boşsa herkese). */
+  permission?: string[];
 }
 
 interface Swatch {
@@ -158,6 +161,17 @@ const DEFS: ToolAppDef[] = [
     tagline: "Takımlar, üyeler ve kişiler: ara, yaz, mesaj gönder",
     light: { accent: "#C2410C", accentSoft: "#FFEDD5" },
     dark: { accent: "#FDBA74", accentSoft: "#4F230B" },
+  },
+  {
+    key: "ekipman",
+    title: "Ekipman",
+    shortTitle: "Ekipman",
+    icon: "cube-outline",
+    route: "/yonetim/araclar/ekipman",
+    tagline: "Demirbaş envanteri, zimmet, rezervasyon ve bakım takibi",
+    permission: ["equipment.view"],
+    light: { accent: "#0F766E", accentSoft: "#CCFBF1" },
+    dark: { accent: "#5EEAD4", accentSoft: "#0B3B36" },
   },
   {
     key: "hesap-araclari",

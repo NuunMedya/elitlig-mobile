@@ -830,6 +830,7 @@ export default function TeamDetailScreen() {
           seasonLabel={seasonLabel}
           onOpenPlayer={openPlayer}
           squadValue={squadValueQuery.data ?? null}
+          onOpenValueRanking={() => router.push({ pathname: "/piyasa-degeri", params: { teamId: String(teamId), teamName: teamLabel } })}
         />
       ) : tab === "istatistik" ? (
         <StatsTab

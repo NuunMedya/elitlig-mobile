@@ -59,7 +59,7 @@ import {
   type SegmentedItem,
   type Tone,
 } from "@/components/ui";
-import { FormSheet, SelectField, confirmAction, type FieldDef, type FormValues, type Option } from "@/components/admin";
+import { ActionSheet, FormSheet, SelectField, confirmAction, type FieldDef, type FormValues, type Option, type SheetAction } from "@/components/admin";
 import { InfoPill, StatusTiles, toneColor, upperTR } from "@/components/admin/matches/opsKit";
 import { LinearGradient } from "expo-linear-gradient";
 import { hasAnyPermission } from "@/lib/admin/access";
@@ -90,6 +90,10 @@ import {
 } from "@/lib/api/admin";
 import { formatDateShort, mediaUrl, timeAgo } from "@/lib/format";
 import { ConversationsTab } from "@/components/admin/callCenter/ConversationsTab";
+import { TeamListsTab } from "@/components/admin/callCenter/TeamListsTab";
+import { ActivityTab } from "@/components/admin/callCenter/ActivityTab";
+import { WorkspaceTab, type WorkspaceTarget } from "@/components/admin/callCenter/WorkspaceTab";
+import { SuggestionStrip } from "@/components/admin/callCenter/SuggestionStrip";
 import { useContactActions } from "@/components/admin/contacts/useContactActions";
 import { callCenterKeys, getTeamContact } from "@/lib/api/admin/callCenter";
 import { fold } from "@/components/admin/callCenter/ccUtils";
@@ -98,13 +102,20 @@ import { colors, elevate, fonts, hairline, layout, radius, space, textScale, typ
 
 /* ═══════════════════════════ SABİTLER VE YARDIMCILAR ═══════════════════════ */
 
-type VenueTab = "gorusmeler" | "talepler" | "sahalar";
+type VenueTab = "gorusmeler" | "talepler" | "takimlar" | "sahalar" | "kayitlar" | "calisma";
 
 /** "sahalar" adresi eski bağlantılar için korunur; ekranda "Program" yazar. */
 const TAB_ITEMS: SegmentedItem<VenueTab>[] = [
   { key: "gorusmeler", label: "Görüşmeler" },
   { key: "talepler", label: "Talepler" },
+  { key: "takimlar", label: "Takımlar" },
   { key: "sahalar", label: "Program" },
+];
+
+/** Kayıtlar ve Çalışma alanım taşma menüsünden açılır; açıkken bu çipler görünür. */
+const MORE_TABS: { key: VenueTab; label: string; icon: "time-outline" | "apps-outline" }[] = [
+  { key: "kayitlar", label: "Kayıtlar", icon: "time-outline" },
+  { key: "calisma", label: "Çalışma alanım", icon: "apps-outline" },
 ];
 
 const REQUEST_FILTERS: RequestStatus[] = ["pending", "approved", "rejected", "cancelled"];
@@ -159,7 +170,9 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 function resolveTab(raw: string | string[] | undefined): VenueTab {
   const value = firstParam(raw);
   // Açılış: çağrı merkezinin günlük işi görüşme listesidir.
-  return value === "sahalar" || value === "program" ? "sahalar" : value === "talepler" ? "talepler" : "gorusmeler";
+  if (value === "sahalar" || value === "program") return "sahalar";
+  if (value === "talepler" || value === "takimlar" || value === "kayitlar" || value === "calisma") return value;
+  return "gorusmeler";
 }
 
 function resolveRequestStatus(raw: unknown): RequestStatus | null {
@@ -203,6 +216,27 @@ export default function AdminVenuesScreen() {
   const [adminNote, setAdminNote] = useState("");
   const [requestSearch, setRequestSearch] = useState("");
 
+  /* ── Toplu işlem: çoklu seçim (yalnız bekleyen talepler) ── */
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [bulk, setBulk] = useState<"approve" | "reject" | null>(null);
+  const [bulkNote, setBulkNote] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const togglePick = useCallback((id: string) => {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const stopSelecting = useCallback(() => {
+    setSelecting(false);
+    setPicked(new Set());
+  }, []);
+
   const requestsQuery = useQuery({
     queryKey: ["admin", "match-requests", "list", requestFilter],
     queryFn: () => getAdminRequests({ status: requestFilter ?? "all" }),
@@ -232,6 +266,38 @@ export default function AdminVenuesScreen() {
   }, []);
 
   const closeReview = useCallback(() => setReview(null), []);
+
+  /** Seçilen bekleyen talepleri sırayla onaylar / reddeder (aynı saate çakışan onaylar sunucuda reddedilebilir). */
+  const runBulk = useCallback(async () => {
+    if (!bulk || picked.size === 0) return;
+    setBulkBusy(true);
+    const ids = Array.from(picked);
+    const failed: string[] = [];
+    let ok = 0;
+    for (const publicId of ids) {
+      try {
+        await reviewMatchRequest(publicId, { decision: bulk, adminNote: bulkNote.trim() || undefined });
+        ok += 1;
+      } catch (error) {
+        failed.push(errorText(error));
+      }
+    }
+    setBulkBusy(false);
+    void queryClient.invalidateQueries({ queryKey: ["admin", "match-requests"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "venue-board"] });
+    setBulk(null);
+    setBulkNote("");
+    setPicked(new Set());
+    if (failed.length) {
+      Alert.alert(
+        `${ok} talep ${bulk === "approve" ? "onaylandı" : "reddedildi"}`,
+        `${failed.length} talepte işlem yapılamadı:\n${Array.from(new Set(failed)).slice(0, 3).join("\n")}`,
+      );
+    } else {
+      setSelecting(false);
+      toast.show({ message: `${ok} talep ${bulk === "approve" ? "onaylandı" : "reddedildi"}.`, tone: "success" });
+    }
+  }, [bulk, bulkNote, picked, queryClient, toast]);
 
   /** Talep sahibi takımı ara / yaz: iletişim takım kartından bir kez okunur. */
   const contactActions = useContactActions();
@@ -605,10 +671,32 @@ export default function AdminVenuesScreen() {
   /* ───────────────────────────── ÇİZİM ───────────────────────────── */
 
   const renderRequest = useCallback(
-    ({ item }: { item: AdminMatchRequest }) => (
-      <RequestCard request={item} onReview={openReview} onReach={reachTeam} busy={reviewMutation.isPending || !canManage} />
-    ),
-    [canManage, openReview, reachTeam, reviewMutation.isPending],
+    ({ item }: { item: AdminMatchRequest }) => {
+      const card = <RequestCard request={item} onReview={openReview} onReach={reachTeam} busy={reviewMutation.isPending || !canManage} />;
+      if (!selecting) return card;
+      const selectable = item.status === "pending";
+      const on = picked.has(item.public_id);
+      return (
+        <Touchable
+          feedback="card"
+          haptic="selection"
+          disabled={!selectable}
+          onPress={() => togglePick(item.public_id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: on, disabled: !selectable }}
+          accessibilityLabel={`${item.team_name}, ${item.venue_name}`}
+          style={[styles.pickWrap, on ? styles.pickWrapOn : null, !selectable ? styles.pickDisabled : null]}
+        >
+          <View pointerEvents="none">{card}</View>
+          {selectable ? (
+            <View style={[styles.pickMark, on ? styles.pickMarkOn : null]}>
+              {on ? <Ionicons name="checkmark" size={16} color={colors.textOnBrand} /> : null}
+            </View>
+          ) : null}
+        </Touchable>
+      );
+    },
+    [canManage, openReview, picked, reachTeam, reviewMutation.isPending, selecting, togglePick],
   );
 
   const renderVenue = useCallback(
@@ -641,12 +729,36 @@ export default function AdminVenuesScreen() {
     );
   }
 
-  const headerActions =
+  const venueAction =
     tab === "sahalar" && canManage
       ? venue
         ? [{ icon: "create-outline" as const, accessibilityLabel: "Sahayı düzenle", onPress: () => setVenueForm({ venue }) }]
         : [{ icon: "add-circle-outline" as const, accessibilityLabel: "Yeni saha", onPress: () => setVenueForm({ venue: null }) }]
-      : undefined;
+      : [];
+  /** Taşma menüsü: Kayıtlar ve Çalışma alanım her sekmeden açılır. */
+  const headerActions = [
+    ...venueAction,
+    { icon: "ellipsis-horizontal" as const, accessibilityLabel: "Diğer bölümler", onPress: () => setMoreOpen(true) },
+  ];
+  const moreActions: SheetAction[] = [
+    { label: "Kayıtlar", hint: "Görüşmeler ve kart hareketleri zaman çizelgesi", icon: "time-outline", onPress: () => changeTab("kayitlar") },
+    { label: "Çalışma alanım", hint: "Web'deki düzenin kısayolları", icon: "apps-outline", onPress: () => changeTab("calisma") },
+    {
+      label: "Talepleri toplu işle",
+      hint: "Çoklu seçim: seçilenleri onayla ya da reddet",
+      icon: "checkbox-outline",
+      hidden: !canManage,
+      onPress: () => {
+        scrollY.setValue(0);
+        router.setParams({ tab: "talepler", durum: "pending" });
+        setSelecting(true);
+      },
+    },
+  ];
+  const openWorkspaceTarget = (target: WorkspaceTarget) => {
+    if ("route" in target) router.push(target.route as never);
+    else changeTab(target.tab);
+  };
 
   const allRequests = requestsQuery.data?.items ?? [];
   const requestNeedle = fold(requestSearch).trim();
@@ -667,7 +779,13 @@ export default function AdminVenuesScreen() {
               ? "Görüşmeler, geri aramalar ve adaylar"
               : tab === "talepler"
                 ? "Takımların maç alma talepleri"
-                : "Sahaların haftalık programı"
+                : tab === "takimlar"
+                  ? "Hazır takım listeleri: kimi arayalım?"
+                  : tab === "kayitlar"
+                    ? "Görüşmeler ve kart hareketleri"
+                    : tab === "calisma"
+                      ? "Web'deki çalışma alanının kısayolları"
+                      : "Sahaların haftalık programı"
         }
         back
         actions={headerActions}
@@ -675,7 +793,16 @@ export default function AdminVenuesScreen() {
         bottom={
           <View style={styles.controls}>
             <View style={styles.segmentWrap}>
-              <SegmentedControl<VenueTab> items={TAB_ITEMS} value={tab} onChange={changeTab} />
+              {tab === "kayitlar" || tab === "calisma" ? (
+                <ChipGroup contentPadding={0}>
+                  <Chip label="Sekmeler" icon="chevron-back" onPress={() => changeTab("gorusmeler")} />
+                  {MORE_TABS.map((item) => (
+                    <Chip key={item.key} label={item.label} icon={item.icon} selected={tab === item.key} onPress={() => changeTab(item.key)} />
+                  ))}
+                </ChipGroup>
+              ) : (
+                <SegmentedControl<VenueTab> items={TAB_ITEMS} value={tab} onChange={changeTab} />
+              )}
             </View>
 
             {tab === "talepler" ? (
@@ -704,6 +831,12 @@ export default function AdminVenuesScreen() {
       {/* ──────────────────────── GÖRÜŞMELER ──────────────────────── */}
       {tab === "gorusmeler" ? (
         <ConversationsTab enabled={canQuery} canManage={canManage} scrollProps={scrollProps} />
+      ) : tab === "takimlar" ? (
+        <TeamListsTab enabled={canQuery} canManage={canManage} scrollProps={scrollProps} onOpenTeam={(id) => router.push(`/yonetim/takimlar/${id}` as never)} />
+      ) : tab === "kayitlar" ? (
+        <ActivityTab enabled={canQuery} scrollProps={scrollProps} />
+      ) : tab === "calisma" ? (
+        <WorkspaceTab enabled={canQuery} onOpen={openWorkspaceTarget} scrollProps={scrollProps} />
       ) : /* ───────────────────────── TALEPLER ───────────────────────── */
       tab === "talepler" ? (
         requestsQuery.isLoading ? (
@@ -725,6 +858,30 @@ export default function AdminVenuesScreen() {
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
               <View style={styles.requestHead}>
+              <SuggestionStrip enabled={canQuery && tab === "talepler"} canManage={canManage} />
+              {canManage && pendingCount > 1 ? (
+                <View style={styles.selectRow}>
+                  <Button
+                    label={selecting ? "Seçimi bitir" : "Çoklu seçim"}
+                    variant="secondary"
+                    size="md"
+                    icon={selecting ? "close" : "checkbox-outline"}
+                    onPress={() => (selecting ? stopSelecting() : setSelecting(true))}
+                    style={styles.selectButton}
+                  />
+                  {selecting ? (
+                    <Button
+                      label={picked.size >= pendingCount ? "Seçimi kaldır" : `Bekleyenlerin tümü (${pendingCount})`}
+                      variant="ghost"
+                      size="md"
+                      onPress={() =>
+                        setPicked(picked.size >= pendingCount ? new Set() : new Set(allRequests.filter((r) => r.status === "pending").map((r) => r.public_id)))
+                      }
+                      style={styles.selectButton}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
               {allRequests.length > 3 || requestSearch ? (
                 <Input variant="search" value={requestSearch} onChangeText={setRequestSearch} placeholder="Takım, saha ya da not ara" leadingIcon="search" returnKeyType="search" />
               ) : null}
@@ -906,6 +1063,48 @@ export default function AdminVenuesScreen() {
           }
         />
       )}
+
+      {/* Toplu işlem çubuğu */}
+      {tab === "talepler" && selecting ? (
+        <View style={styles.bulkBar}>
+          <Text style={styles.bulkCount} {...textScale.dense}>
+            {picked.size} seçili
+          </Text>
+          <Button label="Reddet" variant="secondary" icon="close" size="md" disabled={picked.size === 0} onPress={() => setBulk("reject")} style={styles.bulkButton} />
+          <Button label="Onayla" icon="checkmark" size="md" disabled={picked.size === 0} onPress={() => setBulk("approve")} style={styles.bulkButton} />
+        </View>
+      ) : null}
+
+      <BottomSheet visible={bulk !== null} onClose={() => !bulkBusy && setBulk(null)} title={bulk === "approve" ? `${picked.size} talebi onayla` : `${picked.size} talebi reddet`} snap="content">
+        <View style={styles.sheet}>
+          <Input
+            label="Yönetici notu (isteğe bağlı)"
+            value={bulkNote}
+            onChangeText={setBulkNote}
+            placeholder={bulk === "approve" ? "Takımlara iletilecek not…" : "Ret gerekçesi takımlara iletilir…"}
+            multiline
+          />
+          <Text style={styles.sheetNote} {...textScale.long}>
+            {bulk === "approve"
+              ? "Seçilen taleplerin saatleri sırayla takımlara yazılır; aynı saate çakışan talepler onaylanamayabilir."
+              : "Seçilen talepler aynı gerekçeyle reddedilir; takımlar panelinde görür."}
+          </Text>
+          <View style={styles.sheetActions}>
+            <Button label="Vazgeç" variant="ghost" disabled={bulkBusy} onPress={() => setBulk(null)} style={styles.sheetButton} />
+            <Button
+              label={bulk === "approve" ? "Onayla" : "Reddet"}
+              variant={bulk === "approve" ? "primary" : "danger"}
+              icon={bulk === "approve" ? "checkmark" : "close"}
+              loading={bulkBusy}
+              haptic="medium"
+              onPress={() => void runBulk()}
+              style={styles.sheetButton}
+            />
+          </View>
+        </View>
+      </BottomSheet>
+
+      <ActionSheet visible={moreOpen} onClose={() => setMoreOpen(false)} title="Çağrı merkezi" actions={moreActions} />
 
       {/* Onay / ret alt sayfası */}
       <BottomSheet
@@ -1444,6 +1643,40 @@ const styles = StyleSheet.create({
 
   summaryTiles: { marginBottom: space.xs },
   requestHead: { gap: space.md, marginBottom: space.xs },
+  selectRow: { flexDirection: "row", gap: space.sm },
+  selectButton: { flexGrow: 1 },
+  pickWrap: { borderRadius: radius.xl, borderWidth: hairline, borderColor: "transparent" },
+  pickWrapOn: { borderColor: colors.brand },
+  pickDisabled: { opacity: 0.55 },
+  pickMark: {
+    position: "absolute",
+    top: space.md,
+    right: space.md,
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.surface1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickMarkOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  bulkBar: {
+    ...elevate(3),
+    position: "absolute",
+    left: layout.screenPadding,
+    right: layout.screenPadding,
+    bottom: space.xxl,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface1,
+  },
+  bulkCount: { ...type.label, color: colors.textPrimary, flex: 1, paddingLeft: space.sm },
+  bulkButton: { minWidth: 104 },
   summaryTilesGap: { marginBottom: space.md },
   boardScroll: {
     paddingHorizontal: layout.screenPadding,

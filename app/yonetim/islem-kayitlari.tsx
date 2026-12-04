@@ -19,6 +19,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { AdminList, AdminScreen, DateField, InfoLine, Panel } from "@/components/admin";
 import { CountTiles, toneBg, toneFg, toneTile } from "@/components/admin/system/SysKit";
 import { Avatar, Badge, BottomSheet, Button, Chip, ChipGroup, IconTile, Tabs, Toggle, Touchable } from "@/components/ui";
+import { activityLogsCsv, exportAction } from "@/lib/admin/csvExports";
 import { formatDateTime, formatLongDay, formatTime, isoDay } from "@/lib/admin/format";
 import { ROLE_LABELS } from "@/lib/api/admin";
 import {
@@ -76,6 +77,7 @@ export default function ActivityLogsScreen() {
       title="İşlem kayıtları"
       permission={PERMS}
       scroll={false}
+      actions={items.length ? [exportAction(() => activityLogsCsv(items, audience))] : undefined}
       bottom={
         <Tabs
           items={LOG_AUDIENCES.map((a) => ({ key: a.key, label: a.label, badge: summary.data?.[a.key]?.count || undefined }))}

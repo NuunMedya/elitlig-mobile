@@ -44,6 +44,7 @@ import { LeagueShare } from "@/components/share/LeagueShare";
 import { ShareButton } from "@/components/share/ShareButton";
 import { FixturesPane } from "@/components/league/FixturesPane";
 import { NewsPane } from "@/components/league/NewsPane";
+import { PortalStrip } from "@/components/league/PortalStrip";
 import { PlayersPane } from "@/components/league/PlayersPane";
 import { StandingsPane } from "@/components/league/StandingsPane";
 import { StatsPane } from "@/components/league/StatsPane";
@@ -272,22 +273,25 @@ export default function LeaguesScreen() {
         actions={actions}
         tabs={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} distribute="scroll" sticky />}
         bottom={
-          shareTab ? (
-            <View style={styles.pickerRow}>
-              <View style={styles.flex}>
-                <LeaguePicker />
+          <>
+            {shareTab ? (
+              <View style={styles.pickerRow}>
+                <View style={styles.flex}>
+                  <LeaguePicker />
+                </View>
+                <ShareButton
+                  onPress={() => setShareOpen(true)}
+                  accessibilityLabel={
+                    shareTab === "puan" ? "Puan durumunu görsel olarak paylaş" : shareTab === "fikstur" ? "Fikstürü görsel olarak paylaş" : "Sıralamayı görsel olarak paylaş"
+                  }
+                  style={styles.share}
+                />
               </View>
-              <ShareButton
-                onPress={() => setShareOpen(true)}
-                accessibilityLabel={
-                  shareTab === "puan" ? "Puan durumunu görsel olarak paylaş" : shareTab === "fikstur" ? "Fikstürü görsel olarak paylaş" : "Sıralamayı görsel olarak paylaş"
-                }
-                style={styles.share}
-              />
-            </View>
-          ) : (
-            <LeaguePicker />
-          )
+            ) : (
+              <LeaguePicker />
+            )}
+            <PortalStrip />
+          </>
         }
       />
 

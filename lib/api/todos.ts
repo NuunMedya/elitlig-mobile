@@ -19,7 +19,9 @@ export type TodoKind =
   | "award_coordination"
   | "match_duty"
   | "match_moment"
-  | "sheet_share";
+  | "sheet_share"
+  | "project_step"
+  | "project_followup";
 export type TodoPriority = "low" | "normal" | "high";
 export type TodoView = "mine" | "assigned" | "board";
 

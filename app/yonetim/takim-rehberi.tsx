@@ -25,6 +25,7 @@ import { TeamNotesSheet } from "@/components/admin/contacts/TeamNotesSheet";
 import { useContactActions, type ContactActions } from "@/components/admin/contacts/useContactActions";
 import { Avatar, Badge, Chip, ChipGroup, TeamLogo, Touchable, type Tone } from "@/components/ui";
 import { hasAnyPermission } from "@/lib/admin/access";
+import { exportAction, teamDirectoryCsv } from "@/lib/admin/csvExports";
 import { formatDate } from "@/lib/admin/format";
 import {
   effectiveTeamContact,
@@ -122,7 +123,13 @@ export default function TeamsDirectoryScreen() {
   const canRehber = hasAnyPermission(auth.user, ["users.view"]);
 
   return (
-    <AdminScreen title="Takım rehberi" subtitle="Takım yetkilileri ve iletişim" permission={PERMS} scroll={false}>
+    <AdminScreen
+      title="Takım rehberi"
+      subtitle="Takım yetkilileri ve iletişim"
+      permission={PERMS}
+      scroll={false}
+      actions={items.length ? [exportAction(() => teamDirectoryCsv(items))] : undefined}
+    >
       <AdminList<Row>
         data={rows}
         loading={query.isLoading}

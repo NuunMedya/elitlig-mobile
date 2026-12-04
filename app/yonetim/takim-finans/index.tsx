@@ -23,6 +23,7 @@ import { ToolStage } from "@/components/admin/tools/ToolKit";
 import { Badge, GradientBar, TeamLogo, Touchable } from "@/components/ui";
 import { FfpSettingsSheet } from "@/components/admin/accounting/TeamFinanceSheets";
 import { hasAnyPermission } from "@/lib/admin/access";
+import { teamFinanceCsv, exportAction } from "@/lib/admin/csvExports";
 import { listCities } from "@/lib/api/admin/accounting";
 import {
   FFP_STATUS_LABELS,
@@ -77,7 +78,10 @@ export default function TeamFinanceScreen() {
       subtitle="Kadro değeri, transfer gelir/gider, FFP"
       permission={TEAM_FINANCE_PERMISSIONS}
       scroll={false}
-      actions={canManage ? [{ icon: "options-outline", accessibilityLabel: "FFP sınırları", onPress: () => setSettingsOpen(true) }] : undefined}
+      actions={[
+        ...(shown.length ? [exportAction(() => teamFinanceCsv(shown))] : []),
+        ...(canManage ? [{ icon: "options-outline" as const, accessibilityLabel: "FFP sınırları", onPress: () => setSettingsOpen(true) }] : []),
+      ]}
     >
       <AdminList<TeamFinanceRow>
         data={shown}
