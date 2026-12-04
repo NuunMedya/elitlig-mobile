@@ -19,6 +19,7 @@
  * - Üstte mevki çipleri (sayılarıyla) filtre olarak kalır.
  */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useMemo, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import {
@@ -33,6 +34,7 @@ import {
   Skeleton,
   Touchable,
 } from "@/components/ui";
+import { formatTl, formatTlCompact, type TeamMarketValue } from "@/lib/api/marketValue";
 import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 import {
   cleanPosition,
@@ -65,13 +67,15 @@ export interface SquadTabProps extends TabShell {
   loading: boolean;
   seasonLabel: string;
   onOpenPlayer: (playerId: number) => void;
+  /** Kadro toplam piyasa değeri (GET /api/teams/:id/market-value); yoksa çizilmez. */
+  squadValue?: TeamMarketValue | null;
 }
 
 type LineFilter = PosLine | "ALL";
 
 const AVATAR = 56;
 
-export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLabel, onOpenPlayer }: SquadTabProps) {
+export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLabel, onOpenPlayer, squadValue }: SquadTabProps) {
   const collapsible = useInCollapsibleScreen();
   const [filter, setFilter] = useState<LineFilter>("ALL");
 
@@ -152,6 +156,37 @@ export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLa
             />
           ))}
         </ChipGroup>
+        {squadValue && squadValue.players > 0 ? (
+          <View
+            style={styles.value}
+            accessible
+            accessibilityLabel={`Kadro piyasa değeri ${formatTl(squadValue.totalValue)}, oyuncu başına ortalama ${formatTl(squadValue.averageValue)}`}
+          >
+            <Ionicons name="diamond-outline" size={16} color={colors.brandAccent} />
+            <View style={styles.valueMain}>
+              <Text style={styles.valueLabel} {...textScale.badge}>
+                KADRO DEĞERİ
+              </Text>
+              <Text style={styles.valueAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} {...textScale.dense}>
+                {formatTlCompact(squadValue.totalValue)}
+              </Text>
+            </View>
+            <View style={styles.valueSide}>
+              <Text style={styles.valueSub} numberOfLines={1} {...textScale.dense}>
+                ort. {formatTlCompact(squadValue.averageValue)}
+              </Text>
+              {squadValue.changeAmount ? (
+                <Text
+                  style={[styles.valueSub, { color: squadValue.changeAmount > 0 ? colors.win : colors.loss }]}
+                  numberOfLines={1}
+                  {...textScale.dense}
+                >
+                  {squadValue.changeAmount > 0 ? "▲" : "▼"} {formatTlCompact(Math.abs(squadValue.changeAmount))}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         {seasonLabel ? (
           <Text style={styles.hint} {...textScale.dense}>
             Maç, gol ve asist {seasonLabel} kaydından; puan son maç kadrolarının ortalaması.
@@ -309,6 +344,23 @@ const styles = StyleSheet.create({
     color: colors.textTertiary,
     paddingHorizontal: layout.screenPadding,
   },
+  value: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    marginHorizontal: layout.screenPadding,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface1,
+    borderWidth: hairline,
+    borderColor: colors.border,
+  },
+  valueMain: { flex: 1, minWidth: 0 },
+  valueLabel: { ...type.overline, color: colors.textTertiary },
+  valueAmount: { ...type.scoreSm, color: colors.textPrimary },
+  valueSide: { alignItems: "flex-end", gap: 2 },
+  valueSub: { ...type.caption, color: colors.textSecondary },
 
   /* — Mevki başlığı (yapışkan): opak kâğıt zemin — */
   lineHeader: {
