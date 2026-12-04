@@ -8,7 +8,8 @@ import { get, post } from "../http";
  * ve sonucu SUNUCU hesaplar. Gerçek-zaman: sohbet soketinde `duel:update`
  * { duel } ve davet edilene `duel:invite` { duel } (lib/duel/useDuel.ts).
  *
- * DAVET YOLLARI: chat (sohbete kart), push (seçilen üyeye bildirim), code
+ * DAVET YOLLARI: chat (sohbete kart), push (kullanıcı adıyla bulunan herhangi
+ * bir üyeye bildirim), code
  * (6 haneli kod; elitlig://duello/KOD bağlantısı uygulamayı açar).
  */
 
@@ -78,6 +79,8 @@ export interface Duel {
 }
 
 export interface DuelCandidate extends DuelPerson {
+  /** Kullanıcı adı (aramada @ad olarak gösterilir). */
+  username: string | null;
   recent: boolean;
   teammate: boolean;
 }

@@ -4,15 +4,16 @@
  * Arkadaşla karşılıklı seri penaltı: bir atış, bir kurtarış. Üç davet yolu:
  *   1. Kod      — 6 haneli kod oluşturulur, paylaşılır (WhatsApp vb.);
  *                 arkadaş "Kodla katıl"a yazar ya da elitlig://duello/KOD açar.
- *   2. Bildirim — takım arkadaşı / eski rakip seçilir, ona push + uygulama içi
- *                 davet gider.
+ *   2. Bildirim — kullanıcı adı ya da isimle herhangi bir üye aranır (aramasız
+ *                 liste: takım arkadaşları + eski rakipler); ona push +
+ *                 uygulama içi davet gider.
  *   3. Sohbet   — sohbet odasında + ▸ "Penaltı düellosu" (kart sohbete düşer).
  * Altta gelen davetler, süren ve son düellolar.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -45,11 +46,17 @@ export default function DuelHubScreen() {
   const [code, setCode] = useState("");
   const [pickOpen, setPickOpen] = useState(false);
   const [search, setSearch] = useState("");
+  /* Arama her tuşta değil, yazma durunca gider. */
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(search.trim().replace(/^@/, "")), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const list = useQuery({ queryKey: queryKeys.duels(), queryFn: listDuels, enabled: signedIn, refetchInterval: 30_000 });
   const candidates = useQuery({
-    queryKey: queryKeys.duelCandidates(search.trim()),
-    queryFn: () => getDuelCandidates(search.trim() || undefined),
+    queryKey: queryKeys.duelCandidates(term),
+    queryFn: () => getDuelCandidates(term || undefined),
     enabled: signedIn && pickOpen,
     staleTime: 60_000,
   });
@@ -140,7 +147,7 @@ export default function DuelHubScreen() {
           <ListRow
             leading={{ icon: "notifications", tone: "accent" }}
             title="Arkadaşına bildirim gönder"
-            subtitle="Takım arkadaşların ve eski rakiplerin"
+            subtitle="Kullanıcı adıyla istediğin üyeyi çağır"
             chevron
             onPress={() => setPickOpen(true)}
             position="middle"
@@ -220,7 +227,7 @@ export default function DuelHubScreen() {
       </ScrollView>
 
       <BottomSheet visible={pickOpen} onClose={() => setPickOpen(false)} title="Kimi çağıralım?" snap="half">
-        <Input value={search} onChangeText={setSearch} placeholder="İsim ara" variant="search" leadingIcon="search" containerStyle={styles.search} />
+        <Input value={search} onChangeText={setSearch} placeholder="Kullanıcı adı ya da isim" autoCapitalize="none" autoCorrect={false} variant="search" leadingIcon="search" containerStyle={styles.search} />
         {candidates.isLoading ? (
           <SkeletonListRow count={4} />
         ) : candidates.data?.items.length ? (
@@ -230,7 +237,7 @@ export default function DuelHubScreen() {
               <View style={styles.inviteBody}>
                 <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>{person.name}</Text>
                 <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
-                  {[person.teammate ? "Takım arkadaşın" : person.recent ? "Eski rakibin" : null, person.team_name].filter(Boolean).join(" · ")}
+                  {[person.username ? `@${person.username}` : null, person.teammate ? "Takım arkadaşın" : person.recent ? "Eski rakibin" : null, person.team_name].filter(Boolean).join(" · ")}
                 </Text>
               </View>
               <Button
@@ -245,9 +252,9 @@ export default function DuelHubScreen() {
           ))
         ) : (
           <Text style={styles.empty} {...textScale.long}>
-            {search.trim()
-              ? "Bu isimde takım arkadaşın ya da eski rakibin yok."
-              : "Bildirimle yalnız takım arkadaşlarını ve daha önce oynadığın rakipleri çağırabilirsin. Başkaları için davet kodu oluşturup paylaş."}
+            {term.length >= 2
+              ? "Bu kullanıcı adıyla ya da isimle üye bulunamadı."
+              : "Çağırmak istediğin üyenin kullanıcı adını ya da adını yaz. Takım arkadaşların ve eski rakiplerin burada hazır görünür."}
           </Text>
         )}
       </BottomSheet>
