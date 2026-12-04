@@ -167,7 +167,7 @@ function OverviewTab({ canRecalculateAll, onOpenModel, onOpenRanking }: { canRec
         items={[
           { key: "players", label: "Oyuncu", value: d.players.toLocaleString("tr-TR"), icon: "people", hint: cal?.activePlayers != null ? `${cal.activePlayers} aktif` : null, onPress: onOpenRanking },
           { key: "avg", label: "Ortalama", value: formatTlCompact(d.averageValue), tone: Math.abs(gap) <= 10 ? "win" : "warn", icon: "analytics", hint: `hedef ${formatTlCompact(target)}` },
-          { key: "top", label: "En yüksek", value: formatTlCompact(d.topValue), tone: "accent", icon: "trophy", hint: `en düşük ${formatTlCompact(d.bottomValue)}` },
+          { key: "top", label: "En yüksek", value: formatTlCompact(d.topValue), tone: "accent", icon: "trophy", hint: `en düşük ${formatTlCompact(d.bottomValue).replace(/ /g, "\u00a0")}` },
         ]}
       />
 
@@ -541,7 +541,7 @@ function ModelTab() {
       <CountStrip
         items={[
           { key: "target", label: "Hedef ort.", value: formatTlCompact(parseNumberStrict(form.targetAverage, { money: true })), tone: "accent", icon: "locate" },
-          { key: "real", label: "Gerçekleşen", value: cal?.achievedAverage ? formatTlCompact(cal.achievedAverage) : "—", icon: "analytics" },
+          { key: "real", label: "Gerçek ort.", value: cal?.achievedAverage ? formatTlCompact(cal.achievedAverage) : "—", icon: "analytics" },
           { key: "model", label: "Model", value: settings.data?.modelVersion ?? "tl-v2", icon: "git-branch" },
         ]}
       />
