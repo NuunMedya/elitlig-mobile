@@ -8,7 +8,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Delta, STAGE_TONE, ToolStage } from "@/components/admin/tools/ToolKit";
-import { CountMoney } from "@/components/admin/accounting/charts/CountText";
+import { CountMoney } from "@/components/admin/tools/charts/CountText";
 import { Skeleton, Touchable } from "@/components/ui";
 import { money } from "@/lib/api/admin/accounting";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";

@@ -6,8 +6,8 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { CountMoney } from "@/components/admin/accounting/charts/CountText";
-import { useDraw } from "@/components/admin/accounting/charts/motion";
+import { CountMoney } from "@/components/admin/tools/charts/CountText";
+import { useDraw } from "@/components/admin/tools/charts/motion";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
 export function TotalsStrip({ income, expense, net, replayKey }: { income: number; expense: number; net: number; replayKey: string }) {

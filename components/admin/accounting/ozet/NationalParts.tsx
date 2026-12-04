@@ -16,8 +16,8 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { CountMoney } from "@/components/admin/accounting/charts/CountText";
-import { GrowBar } from "@/components/admin/accounting/charts/MiniTrend";
+import { CountMoney } from "@/components/admin/tools/charts/CountText";
+import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { Note } from "@/components/admin/accounting/parts";
 import { useNationalStatement } from "@/components/admin/accounting/useNational";
 import { STAGE_TONE, StageChip, ToolStage } from "@/components/admin/tools/ToolKit";

@@ -18,7 +18,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen } from "@/components/admin";
 import { useAccountSettings } from "@/components/admin/accounting/AccountSettings";
-import { GrowBar } from "@/components/admin/accounting/charts/MiniTrend";
+import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { AccountCard, accountTint } from "@/components/admin/accounting/ozet/AccountCard";
 import { Note } from "@/components/admin/accounting/parts";
 import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";

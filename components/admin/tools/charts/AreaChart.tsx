@@ -29,7 +29,7 @@ export interface AreaSeries {
 
 const TOP = 10;
 const BOTTOM = 24;
-const LEFT = 56;
+const DEFAULT_LEFT = 56;
 const RIGHT = 10;
 const TIP_H = 46;
 const AXIS_FONT = type.micro.fontSize;
@@ -73,6 +73,10 @@ export function AreaChart({
   height = 190,
   tipTitles,
   accessibilityLabel,
+  format = money,
+  axisFormat = axisMoney,
+  integerAxis = false,
+  leftPad = DEFAULT_LEFT,
 }: {
   labels: string[];
   series: AreaSeries[];
@@ -85,7 +89,16 @@ export function AreaChart({
   /** Etiketin başlığı ("Aralık 2026"); verilmezse `labels[i]`. */
   tipTitles?: string[];
   accessibilityLabel?: string;
+  /** Etiketteki değerin yazımı (varsayılan: para). Sayı grafiklerinde `(v) => String(v)`. */
+  format?: (value: number) => string;
+  /** Eksen etiketi yazımı (varsayılan: kısaltmalı para). */
+  axisFormat?: (value: number) => string;
+  /** Adet grafiği: eksen üst sınırı çift tam sayıdır (0 · 2 · 4 gibi), para yuvarlaması yapılmaz. */
+  integerAxis?: boolean;
+  /** Sol eksen etiketi için ayrılan genişlik (adet grafiğinde dar tutulur). */
+  leftPad?: number;
 }) {
+  const LEFT = leftPad;
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [width, setWidth] = useState(0);
   const p = useDraw(replayKey, 120, 1100);
@@ -97,11 +110,12 @@ export function AreaChart({
     const all = series.flatMap((s) => s.values);
     const hi = Math.max(0, ...all);
     const lo = Math.min(0, ...all);
+    if (integerAxis) return { min: 0, max: Math.max(4, Math.ceil(hi / 2) * 2) };
     const max = hi > 0 ? niceCeil(hi) : 0;
     const min = lo < 0 ? -niceCeil(-lo) : 0;
     if (max === min) return { min: 0, max: 1000 };
     return { min, max };
-  }, [series]);
+  }, [series, integerAxis]);
 
   const x = (i: number) => LEFT + (n > 1 ? (plotW * i) / (n - 1) : plotW / 2);
   const yOf = (v: number) => TOP + plotH * (1 - (v - domain.min) / (domain.max - domain.min));
@@ -152,7 +166,7 @@ export function AreaChart({
                 <View key={s.key} style={styles.tipItem}>
                   <View style={[styles.tipDot, { backgroundColor: s.color }]} />
                   <Text style={styles.tipValue} numberOfLines={1} {...textScale.badge}>
-                    {money(s.values[selected] ?? 0)}
+                    {format(s.values[selected] ?? 0)}
                   </Text>
                 </View>
               ))}
@@ -194,7 +208,7 @@ export function AreaChart({
                 <G key={t}>
                   <Line x1={LEFT} x2={width - RIGHT} y1={y} y2={y} stroke={t === 0 ? colors.border : colors.separator} strokeWidth={1} strokeDasharray={t === 0 ? undefined : "3 5"} />
                   <SvgText x={LEFT - 8} y={y + 3.5} fontSize={AXIS_FONT} fontFamily={fonts.medium} fill={colors.textTertiary} textAnchor="end">
-                    {axisMoney(t)}
+                    {axisFormat(t)}
                   </SvgText>
                 </G>
               );

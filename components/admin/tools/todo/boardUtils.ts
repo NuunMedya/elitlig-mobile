@@ -52,7 +52,7 @@ export const KIND_FILTERS: { key: string; label: string }[] = [
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
-const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+export const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 /** Bugünden `offset` gün sonranın gün sonu (23:59). */
 export const endOfDay = (offset = 0, from = new Date()) => {

@@ -1,23 +1,28 @@
 /**
- * YAPILACAKLAR PANOSU — web /yonetim/yapilacaklar sayfasının yerel karşılığı.
+ * YAPILACAKLAR — web /yonetim/yapilacaklar sayfasının yerel karşılığı.
  *
- * LİSTELER (üstte kayan şerit): Bugün, Yaklaşan, Tüm işler · Bana atananlar,
- * Atadıklarım, Maç görevleri · Ekip takibi (todos.oversee) · her etiket ·
- * Tamamlanan. Listeler aynı verinin (GET /api/todos?view=board) farklı
- * açılarıdır; sayaçlar bitmemiş işleri sayar.
+ * Tek arayüz: menüden (/yonetim/gorevler) ve alt menüdeki "İşler" sekmesinden
+ * AYNI ekran açılır (kendi alt çubuğu: Bugün · Liste · (+) · Plan · Menü).
  *
- * GÖRÜNÜM: Liste (zaman / durum / gün / kişi gruplu, katlanır gruplar) ya da
- * Pano (Yapılacak · Sürüyor · Tamamlandı sütunları yatay kaydırılır). Web'deki
- * sürükle-bırak yerine kartın "Taşı" menüsü: önceki/sonraki sütun, sütunda
- * yukarı/aşağı, en üste (POST /api/todos/reorder). Seçimler cihazda hatırlanır.
+ *   BUGÜN  ilerleme halkası (bugün tamamlanan / toplam), sayarak gelen sayılar,
+ *          son 14 günün tamamlama trendi, dikkat şeridi, bugünün işleri.
+ *   LİSTE  akıllı listeler (çip şeridi ya da Menü): Bugün, Bu hafta, Gecikmiş,
+ *          Yaklaşan, Kendime, Tüm işler · Bana atananlar, Atadıklarım, Maç
+ *          görevleri · Görüşme takipleri · Ekip takibi · her etiket · Tamamlanan.
+ *          Görünüm: Liste (zaman / durum / gün / kişi gruplu, katlanır) ya da Pano
+ *          (Yapılacak · Sürüyor · Tamamlandı; kartın "Taşı" menüsüyle).
+ *   PLAN   14 günlük iş yükü şeridi + seçilen günün işleri.
+ *   (+)    hızlı ekle sayfası: başlık + doğal dil + tek dokunuşluk çipler.
+ *   MENÜ   bütün listeler, etiketler, görünüm, süzgeç, ekibe görev ata, maç
+ *          görevlendir (staff.assign), tamamlananları arşivle.
  *
- * EYLEMLER: hızlı ekleme (listeye uygun gün ve etiketle), ayrıntılı ekleme
- * ve ekibe görev atama (todos.assign), kart ayrıntısı (durum, etiket, aşama,
- * cevap, maç masası), sabitleme, arşivleme, silme, tamamlananları arşivleme,
- * bitirmeyi geri alma. Maç personeli görevlendirme "Toplu personel atama"
- * ekranına gider (staff.assign).
+ * SATIR: halkaya dokun = tamamla (onay animasyonu, haptic, satır kayarak solar),
+ * sağa kaydır = tamamla, sola kaydır = yarına ertele, "⋯" = hızlı eylemler,
+ * basılı tut = çoklu seçim (toplu tamamla / ertele / önemli / sabitle / arşivle / sil).
+ * Veri: GET /api/todos?view=board; özetler ondan türetilir (yeni uç yok).
  *
- * Bildirimden ya da ajandadan `?id=` ile gelinirse kart açık başlar.
+ * Bildirimden ya da ajandadan `?id=` ile gelinirse kart açık başlar; `?list=`
+ * ve eski `?tab=` doğrudan Liste bölümünü açar.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -27,12 +32,20 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { ActionSheet, AdminScreen, SegmentField, confirmAction, type SheetAction } from "@/components/admin";
-import { ToolFab, ToolSummary, ToolTabs } from "@/components/admin/tools/ToolApp";
-import { QuickAddBar, type QuickAddPayload } from "@/components/admin/tools/todo/QuickAddBar";
+import { PillTabBar } from "@/components/admin/tools/PillTabBar";
+import { ToolTabs } from "@/components/admin/tools/ToolApp";
+import { AttentionStrip } from "@/components/admin/tools/todo/ozet/AttentionStrip";
+import { TodayHero } from "@/components/admin/tools/todo/ozet/TodayHero";
+import { TrendCard } from "@/components/admin/tools/todo/ozet/TrendCard";
+import { QuickAddSheet, type QuickAddPayload } from "@/components/admin/tools/todo/QuickAddSheet";
+import { SelectionBar } from "@/components/admin/tools/todo/SelectionBar";
 import { TeamOverview } from "@/components/admin/tools/todo/TeamOverview";
 import { TodoComposerSheet, type ComposerState } from "@/components/admin/tools/todo/TodoComposerSheet";
 import { BoardCard, PersonDot, ProgressBar, TodoRow } from "@/components/admin/tools/todo/TodoCards";
 import { TodoDetailSheet } from "@/components/admin/tools/todo/TodoDetailSheet";
+import { TodoMenu } from "@/components/admin/tools/todo/TodoMenu";
+import { TodoPlan } from "@/components/admin/tools/todo/TodoPlan";
+import { completionTrend, newAssigned, todayStats } from "@/components/admin/tools/todo/stats";
 import {
   COLUMNS,
   FIXED_GROUPING,
@@ -53,6 +66,7 @@ import {
   openCount,
   orderAfterDrop,
   sortColumn,
+  sortRows,
   viewLabel,
   type GroupBy,
   type RowGroup,
@@ -65,6 +79,9 @@ import {
   GradientBar,
   IconTile,
   Input,
+  Reveal,
+  SectionHeader,
+  SkeletonCard,
   SkeletonListRow,
   Touchable,
   refreshControlProps,
@@ -75,6 +92,7 @@ import { useAppActive } from "@/hooks/useLiveFavoriteCount";
 import { errorText } from "@/lib/admin/errors";
 import {
   archiveDoneTodos,
+  bulkTodos,
   createTodo,
   deleteTodo,
   getBoardTodos,
@@ -83,19 +101,24 @@ import {
   reorderTodos,
   todoKeys,
   updateTodoFull,
+  type TodoBulkAction,
   type TodoCreateInput,
   type TodoPatch,
   type TodoStatus,
   type TodoTask,
 } from "@/lib/api/todos";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, haptics, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
+const APP = TOOL_APPS.gorevler;
 const MODE_KEY = "todo:view";
 const LIST_KEY = "todo:list";
 const GROUP_KEY = "todo:groupBy";
 const COLLAPSE_KEY = "todo:collapsed";
+
+type Section = "ozet" | "liste" | "plan";
 
 const EMPTY: Record<string, { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }> = {
   today: { icon: "sunny-outline", title: "Bugün için planlı iş yok", text: "Yukarıya yazdığın iş bugüne eklenir. İleriye dönük işler Yaklaşan listesinde." },
@@ -124,6 +147,12 @@ export default function TodoBoardScreen() {
   // Eski "Görevlerim" bağlantıları (?tab=assigned|done) ilgili listeye açılır.
   const paramList = params.list || (params.tab === "assigned" ? "assigned_by_me" : params.tab === "done" ? "done" : "");
 
+  const [section, setSection] = useState<Section>(paramList ? "liste" : "ozet");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [quick, setQuick] = useState<{ open: boolean; nonce: number }>({ open: false, nonce: 0 });
+  const [selection, setSelection] = useState<Set<number> | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMore, setBulkMore] = useState(false);
   const [mode, setMode] = useState<"list" | "board">("list");
   const [list, setList] = useState<string>(paramList || "all");
   const [groupBy, setGroupBy] = useState<"date" | "status">("date");
@@ -157,6 +186,12 @@ export default function TodoBoardScreen() {
   useEffect(() => {
     if (params.id) setOpenId(Number(params.id));
   }, [params.id]);
+  useEffect(() => {
+    if (paramList) {
+      setList(paramList);
+      setSection("liste");
+    }
+  }, [paramList]);
 
   const remember = (key: string, value: string) => void AsyncStorage.setItem(key, value).catch(() => undefined);
 
@@ -455,6 +490,7 @@ export default function TodoBoardScreen() {
     return [
       { label: "Tamamla", icon: "checkmark-circle-outline", hidden: !canStatus || done, onPress: () => void handleStatus(task, "done") },
       { label: "Başladım (sürüyor)", icon: "play-outline", hidden: !canStatus || task.status !== "open", onPress: () => void handleStatus(task, "in_progress") },
+      { label: "Duraklat", icon: "pause-outline", hidden: !canStatus || task.status !== "in_progress", onPress: () => void handleStatus(task, "open") },
       { label: "Yeniden aç", icon: "refresh-outline", hidden: !canStatus || !done, onPress: () => void handleStatus(task, "open") },
       { label: "Bugüne al", icon: "sunny-outline", hidden: !canEdit || done, onPress: () => quickPatch(task, { due_at: endOfDay(0).toISOString() }, "Bugüne alındı.") },
       { label: "Yarına ertele", icon: "arrow-redo-outline", hidden: !canEdit || done, onPress: () => quickPatch(task, { due_at: endOfDay(1).toISOString() }, "Yarına ertelendi.") },
@@ -476,6 +512,123 @@ export default function TodoBoardScreen() {
     ];
   })();
 
+
+  const boardAddAllowed = !["assigned_to_me", "assigned_by_me", "system", "done", "team", "late"].includes(current);
+  const visibleTaskIds = visible.map((item) => item.id);
+  const changeMode = (next: "list" | "board") => {
+    setMode(next);
+    remember(MODE_KEY, next);
+  };
+
+  /* ───────────── bölüm, hızlı ekle, çoklu seçim ───────────── */
+
+  /** Bir akıllı listeyi Liste bölümünde açar. */
+  const openList = (key: string) => {
+    chooseList(key);
+    setSection("liste");
+    setMenuOpen(false);
+    setSelection(null);
+  };
+
+  const openQuick = () => setQuick({ open: true, nonce: Date.now() });
+
+  const quickDefaults = {
+    defaultWhen: (current === "today" || section === "ozet" ? "today" : current === "upcoming" ? "tomorrow" : "") as "" | "today" | "tomorrow",
+    placeholder: section === "ozet" || current === "today" ? "Bugün ne yapacaksın? Örn. 14:00 sahayı ara !" : undefined,
+    hint: currentLabelEntry && section === "liste" ? `“${currentLabelEntry.text}” etiketiyle eklenir` : undefined,
+  };
+
+  const startSelect = (task: TodoTask) => {
+    haptics.medium();
+    setSelection(new Set([task.id]));
+  };
+  const toggleSelect = useCallback((task: TodoTask) => {
+    setSelection((prev) => {
+      if (!prev) return prev;
+      const next = new Set(prev);
+      if (next.has(task.id)) next.delete(task.id);
+      else next.add(task.id);
+      return next;
+    });
+  }, []);
+
+  const runBulk = async (action: TodoBulkAction, value: unknown, message: string) => {
+    if (!selection?.size || bulkBusy) return;
+    const ids = [...selection];
+    setBulkBusy(true);
+    try {
+      const result = await bulkTodos({ ids, action, value });
+      if (result.items?.length) upsert(result.items);
+      if (result.deleted?.length) {
+        setLocal((prev) => prev.filter((row) => !result.deleted.includes(row.id)));
+        void queryClient.invalidateQueries({ queryKey: todoKeys.summary() });
+      }
+      const failed = result.failed?.length ?? 0;
+      haptics.success();
+      toast.show({ message: failed ? `${ids.length - failed} kart güncellendi, ${failed} kartta yetki yok.` : message, tone: failed ? "warn" : "success" });
+      setSelection(null);
+    } catch (error) {
+      fail(error, "Toplu işlem yapılamadı.");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const bulkMoreActions: SheetAction[] = [
+    { label: "Üste sabitle", icon: "pin-outline", onPress: () => void runBulk("pin", true, "Üste sabitlendi.") },
+    { label: "Sabitlemeyi kaldır", icon: "pin", onPress: () => void runBulk("pin", false, "Sabitleme kaldırıldı.") },
+    { label: "Haftaya ertele", icon: "calendar-outline", onPress: () => void runBulk("due", endOfDay(7).toISOString(), "Bir hafta ertelendi.") },
+    { label: "Yeniden aç", icon: "refresh-outline", onPress: () => void runBulk("status", "open", "Yeniden açıldı.") },
+    { label: "Arşivle", icon: "archive-outline", onPress: () => void runBulk("archive", null, "Arşivlendi.") },
+    {
+      label: "Sil",
+      icon: "trash-outline",
+      danger: true,
+      onPress: () =>
+        void confirmAction({ title: "Seçilen kartlar silinsin mi?", message: `${selection?.size ?? 0} kart kalıcı olarak silinir.`, confirmLabel: "Sil", destructive: true }).then((ok) => {
+          if (ok) void runBulk("delete", null, "Silindi.");
+        }),
+    },
+  ];
+
+  const snooze = (task: TodoTask) => quickPatch(task, { due_at: endOfDay(1).toISOString() }, "Yarına ertelendi.");
+
+  /** Ortak satır: tamamla / kaydır / ⋯ / çoklu seçim. */
+  const renderTask = (task: TodoTask, index: number, hidePerson = false) => (
+    <Reveal key={task.id} index={index} limit={8} distance={14}>
+      <TodoRow
+        task={task}
+        hidePerson={hidePerson}
+        onOpen={(t) => setOpenId(t.id)}
+        onStatus={handleStatus}
+        onMenu={setMenu}
+        onSnooze={snooze}
+        selecting={selection != null}
+        selected={selection?.has(task.id)}
+        onToggleSelect={toggleSelect}
+        onStartSelect={startSelect}
+      />
+    </Reveal>
+  );
+
+  /* ───────────── Bugün (özet) ───────────── */
+
+  const stats = useMemo(() => todayStats(items), [items]);
+  const trend = useMemo(() => completionTrend(items), [items]);
+  const fresh = useMemo(() => newAssigned(items), [items]);
+  const todayRows = useMemo(() => sortRows(items.filter((item) => inView(item, "today") && item.status !== "done"), "today"), [items]);
+  const dateText = useMemo(() => new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }), []);
+  const loadingFirst = boardQuery.isLoading && !items.length;
+
+  const menuKeys = [
+    ...PERSONAL_VIEWS.map((key) => key as string),
+    "assigned_to_me",
+    "assigned_by_me",
+    ...(showSystem ? ["system"] : []),
+    ...(counts.followups > 0 || current === "followups" ? ["followups"] : []),
+    ...(canOversee ? ["team"] : []),
+    "done",
+  ];
   /* ───────────── liste satırları ───────────── */
 
   const rows = useMemo<Row[]>(() => {
@@ -496,34 +649,17 @@ export default function TodoBoardScreen() {
       return next;
     });
 
-  const quickAdd =
-    current === "assigned_to_me" || current === "system" || current === "done" || current === "team" || current === "late"
-      ? null
-      : current === "assigned_by_me"
-        ? "assign"
-        : {
-            defaultWhen: (current === "today" ? "today" : current === "upcoming" ? "tomorrow" : "") as "" | "today" | "tomorrow",
-            placeholder: current === "today" ? "Bugün ne yapacaksın? Örn. 14:00 sahayı ara !" : undefined,
-            hint: currentLabelEntry ? `“${currentLabelEntry.text}” etiketiyle eklenir` : undefined,
-          };
 
   const empty = EMPTY[currentLabel ? "label" : current] ?? EMPTY.all;
   const meta = currentLabel ? { title: currentLabel, icon: "pricetag-outline" as const, hint: "Bu etiketi taşıyan kartlar" } : VIEWS[current];
   const openCard = openId ? items.find((item) => item.id === openId) ?? null : null;
+  const clearFilters = () => {
+    setSearch("");
+    setKind("");
+  };
 
   const listHeader = (
     <View style={styles.header}>
-      {items.length ? (
-        <ToolSummary
-          app="gorevler"
-          stats={[
-            { label: "AÇIK", value: counts.open, tone: "accent", onPress: () => chooseList("all") },
-            { label: "GECİKMİŞ", value: counts.overdue, tone: counts.overdue ? "danger" : undefined, onPress: () => chooseList("today") },
-            { label: "BUGÜN", value: counts.dueToday, onPress: () => chooseList("today") },
-            { label: "BANA ATANAN", value: counts.assigned_to_me ?? 0, onPress: () => chooseList("assigned_to_me") },
-          ]}
-        />
-      ) : null}
       <View style={styles.titleRow}>
         <IconTile icon={meta.icon} tone={current === "done" ? "mint" : current === "today" ? "gold" : currentLabel ? "pink" : "violet"} size={40} glow={false} />
         <View style={styles.flex}>
@@ -547,38 +683,26 @@ export default function TodoBoardScreen() {
             {visible.length} / {inList.length} kart gösteriliyor
           </Text>
           {kind ? <Chip label={KIND_FILTERS.find((k) => k.key === kind)?.label ?? kind} size="sm" selected onDismiss={() => setKind("")} /> : null}
-          <Touchable feedback="none" onPress={() => { setSearch(""); setKind(""); }} accessibilityRole="button">
+          <Touchable feedback="none" onPress={clearFilters} accessibilityRole="button">
             <Text style={styles.link} {...textScale.dense}>
               Temizle
             </Text>
           </Touchable>
         </View>
       ) : null}
-      {quickAdd === "assign" ? (
-        canAssign ? (
-          <Touchable feedback="card" onPress={() => openComposer({ audience: "team" })} style={styles.assignCta} accessibilityRole="button">
-            <IconTile icon="paper-plane" tone="violet" size={40} />
-            <View style={styles.flex}>
-              <Text style={styles.h4} {...textScale.dense}>
-                Ekibe yeni görev ver
-              </Text>
-              <Text style={styles.muted} {...textScale.dense}>
-                Bir ya da birden fazla kişiye aynı anda atayabilirsin
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-          </Touchable>
-        ) : null
-      ) : quickAdd ? (
-        <QuickAddBar
-          onAdd={handleQuickAdd}
-          onDetailed={(title) => openComposer({ title })}
-          detailedLabel={canAssign ? "Ayrıntılı / ata" : "Ayrıntılı"}
-          defaultWhen={quickAdd.defaultWhen}
-          placeholder={quickAdd.placeholder}
-          hint={quickAdd.hint}
-          people={canAssign ? people : undefined}
-        />
+      {current === "assigned_by_me" && canAssign ? (
+        <Touchable feedback="card" onPress={() => openComposer({ audience: "team" })} style={styles.assignCta} accessibilityRole="button">
+          <IconTile icon="paper-plane" tone="violet" size={40} />
+          <View style={styles.flex}>
+            <Text style={styles.h4} {...textScale.dense}>
+              Ekibe yeni görev ver
+            </Text>
+            <Text style={styles.muted} {...textScale.dense}>
+              Bir ya da birden fazla kişiye aynı anda atayabilirsin
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+        </Touchable>
       ) : null}
     </View>
   );
@@ -588,21 +712,31 @@ export default function TodoBoardScreen() {
   ) : boardQuery.error ? (
     <ErrorState error={boardQuery.error} onRetry={boardQuery.refetch} />
   ) : filtered && !visible.length ? (
-    <EmptyState variant="inline" icon="search-outline" title="Süzgece uyan kart yok" action={{ label: "Süzgeçleri temizle", onPress: () => { setSearch(""); setKind(""); } }} />
+    <EmptyState variant="inline" icon="search-outline" title="Süzgece uyan kart yok" action={{ label: "Süzgeçleri temizle", onPress: clearFilters }} />
   ) : (
     <EmptyState
       variant="inline"
       icon={empty.icon}
       title={empty.title}
       body={empty.text}
-      action={current === "today" && counts.upcoming > 0 ? { label: `Yaklaşan ${counts.upcoming} işe bak`, onPress: () => chooseList("upcoming") } : undefined}
+      action={
+        current === "today" && counts.upcoming > 0
+          ? { label: `Yaklaşan ${counts.upcoming} işe bak`, onPress: () => chooseList("upcoming") }
+          : current !== "done" && current !== "team" && current !== "system" && current !== "assigned_to_me"
+            ? { label: "İş ekle", onPress: openQuick }
+            : undefined
+      }
     />
   );
 
   const refreshControl = <RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} />;
 
   let body: ReactNode;
-  if (current === "team") {
+  if (section === "ozet") {
+    body = null;
+  } else if (section === "plan") {
+    body = null;
+  } else if (current === "team") {
     body = (
       <ScrollView contentContainerStyle={[styles.list, styles.gapMd]} refreshControl={refreshControl}>
         <View style={styles.titleRow}>
@@ -625,13 +759,7 @@ export default function TodoBoardScreen() {
       <ScrollView contentContainerStyle={styles.boardWrap} refreshControl={refreshControl} keyboardShouldPersistTaps="handled">
         <View style={styles.boardHead}>{listHeader}</View>
         {visible.length ? (
-          <ScrollView
-            horizontal
-            snapToInterval={colWidth + space.md}
-            decelerationRate="fast"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.columns}
-          >
+          <ScrollView horizontal snapToInterval={colWidth + space.md} decelerationRate="fast" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.columns}>
             {columns.map((column) => {
               const late = column.cards.filter((c) => c.overdue && c.status !== "done").length;
               return (
@@ -660,15 +788,17 @@ export default function TodoBoardScreen() {
                   <Text style={styles.muted} {...textScale.dense}>
                     {column.hint}
                   </Text>
-                  {column.cards.map((task) => (
-                    <BoardCard key={task.id} task={task} onOpen={(t) => setOpenId(t.id)} onMove={setMoving} />
+                  {column.cards.map((task, index) => (
+                    <Reveal key={task.id} index={index} limit={6} distance={12}>
+                      <BoardCard task={task} onOpen={(t) => setOpenId(t.id)} onMove={setMoving} />
+                    </Reveal>
                   ))}
                   {!column.cards.length ? (
                     <Text style={styles.colEmpty} {...textScale.long}>
                       {column.key === "done" ? "Bitirdiğin kartlar burada toplanır." : "Kart yok. Buraya taşıyabilir ya da ekleyebilirsin."}
                     </Text>
                   ) : null}
-                  {quickAdd && quickAdd !== "assign" ? <ColumnAdd onAdd={(title) => handleColumnAdd(column.key, title)} /> : null}
+                  {boardAddAllowed ? <ColumnAdd onAdd={(title) => handleColumnAdd(column.key, title)} /> : null}
                 </View>
               );
             })}
@@ -688,11 +818,11 @@ export default function TodoBoardScreen() {
         refreshControl={refreshControl}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={emptyNode}
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item.type === "group" ? (
             <GroupHeader group={item.group} closed={item.closed} onToggle={() => toggleGroup(item.group)} onArchive={item.group.archive ? handleArchiveDone : undefined} />
           ) : (
-            <TodoRow task={item.task} hidePerson={item.hidePerson} onOpen={(t) => setOpenId(t.id)} onStatus={handleStatus} onMenu={setMenu} />
+            renderTask(item.task, index, item.hidePerson)
           )
         }
         ItemSeparatorComponent={() => <View style={styles.sep} />}
@@ -709,127 +839,237 @@ export default function TodoBoardScreen() {
     { key: "done", label: VIEWS.done.title, icon: VIEWS.done.icon, count: counts.done, alert: false },
   ];
 
-  return (
-    <AdminScreen
-      app="gorevler"
-      title="Yapılacaklar"
-      subtitle={headline}
-      scroll={false}
-      actions={[
-        ...(boardAllowed
-          ? [
-              {
-                icon: (mode === "board" ? "list-outline" : "albums-outline") as keyof typeof Ionicons.glyphMap,
-                onPress: () => {
-                  const next = mode === "board" ? "list" : "board";
-                  setMode(next);
-                  remember(MODE_KEY, next);
+  const actions =
+    section === "liste"
+      ? [
+          ...(boardAllowed
+            ? [
+                {
+                  icon: (mode === "board" ? "list-outline" : "albums-outline") as keyof typeof Ionicons.glyphMap,
+                  onPress: () => changeMode(mode === "board" ? "list" : "board"),
+                  accessibilityLabel: mode === "board" ? "Liste görünümü" : "Pano görünümü",
                 },
-                accessibilityLabel: mode === "board" ? "Liste görünümü" : "Pano görünümü",
-              },
-            ]
-          : []),
-        { icon: "options-outline", onPress: () => setFiltersOpen(true), accessibilityLabel: "Süzgeç ve gruplama", badge: kind ? ("dot" as const) : undefined },
-      ]}
-      appTabs={
-        <ToolTabs
-          app="gorevler"
-          items={listChips.map((chip) => ({ key: chip.key, label: chip.label, icon: chip.icon, count: chip.count || undefined, alert: chip.alert }))}
-          value={current}
-          onChange={chooseList}
+              ]
+            : []),
+          { icon: "options-outline" as const, onPress: () => setFiltersOpen(true), accessibilityLabel: "Süzgeç ve gruplama", badge: kind ? ("dot" as const) : undefined },
+        ]
+      : canOversee
+        ? [{ icon: "people-outline" as const, onPress: () => openList("team"), accessibilityLabel: "Ekip takibi" }]
+        : [];
+
+  const sectionTabs = {
+    left: [
+      { key: "ozet" as const, label: "Bugün", icon: "sunny-outline" as const, iconOn: "sunny" as const, badge: counts.overdue || undefined },
+      { key: "liste" as const, label: "Liste", icon: "list-outline" as const, iconOn: "list" as const },
+    ],
+    right: [
+      { key: "plan" as const, label: "Plan", icon: "calendar-outline" as const, iconOn: "calendar" as const },
+      { key: "menu" as const, label: "Menü", icon: "grid-outline" as const, iconOn: "grid" as const },
+    ],
+  };
+
+  const loadError = boardQuery.error && !items.length;
+
+  return (
+    <View style={styles.root}>
+      <AdminScreen
+        app="gorevler"
+        title="Yapılacaklar"
+        subtitle={headline}
+        scroll={section !== "liste"}
+        onRefresh={section !== "liste" ? () => void queryClient.invalidateQueries({ queryKey: todoKeys.all }) : undefined}
+        refreshing={boardQuery.isRefetching}
+        actions={actions}
+        bottom={section === "liste" ? <ToolTabs app="gorevler" items={listChips.map((chip) => ({ key: chip.key, label: chip.label, icon: chip.icon, count: chip.count || undefined, alert: chip.alert }))} value={current} onChange={chooseList} /> : undefined}
+      >
+        {section === "ozet" ? (
+          loadingFirst ? (
+            <>
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </>
+          ) : loadError ? (
+            <ErrorState error={boardQuery.error} onRetry={boardQuery.refetch} />
+          ) : (
+            <>
+              <Reveal index={0}>
+                <TodayHero stats={stats} dateText={dateText} onList={openList} />
+              </Reveal>
+              <Reveal index={1}>
+                <AttentionStrip stats={stats} items={items} fresh={fresh} onList={openList} />
+              </Reveal>
+              <Reveal index={2}>
+                <TrendCard days={trend.days} total={trend.total} previous={trend.previous} />
+              </Reveal>
+              <View style={styles.section}>
+                <SectionHeader title="Bugünün işleri" meta={todayRows.length ? `${todayRows.length}` : undefined} inset="flush" action={todayRows.length ? { label: "Tümü", onPress: () => openList("today") } : undefined} />
+                {todayRows.length ? (
+                  <View style={styles.rowsGap}>{todayRows.slice(0, 5).map((task, index) => renderTask(task, index + 3))}</View>
+                ) : (
+                  <EmptyState
+                    variant="inline"
+                    icon={stats.total && stats.done === stats.total ? "checkmark-done-outline" : "sunny-outline"}
+                    title={stats.total && stats.done === stats.total ? "Bugünün hepsi bitti" : "Bugün için planlı iş yok"}
+                    body={stats.total && stats.done === stats.total ? "Yarının işlerine Plan'dan bakabilirsin." : "İlk işini (+) ile saniyeler içinde ekle."}
+                    action={{ label: "İş ekle", onPress: openQuick }}
+                  />
+                )}
+              </View>
+            </>
+          )
+        ) : section === "plan" ? (
+          loadingFirst ? (
+            <SkeletonListRow count={5} avatar={false} />
+          ) : loadError ? (
+            <ErrorState error={boardQuery.error} onRetry={boardQuery.refetch} />
+          ) : (
+            <TodoPlan items={items} renderRow={(task, index) => renderTask(task, index)} onAdd={openQuick} />
+          )
+        ) : (
+          body
+        )}
+
+        <TodoDetailSheet
+          task={openCard}
+          catalog={catalog}
+          knownLabels={knownLabels}
+          onClose={() => setOpenId(null)}
+          onPatch={patchTask}
+          onChange={upsert}
+          onEdit={(task) => openComposer({ task })}
+          onRemove={handleRemove}
         />
-      }
-      overlay={
-        current === "team" ? null : (
-          <ToolFab
+
+        <TodoComposerSheet
+          state={composer}
+          canAssign={canAssign}
+          onClose={() => setComposer(null)}
+          onCreate={async (input) => {
+            const created = await create(input);
+            const others = created.filter((item) => item.owner?.id !== auth.user?.id);
+            toast.show({
+              message: others.length ? `${others.length} kişiye görev atandı; “Atadıklarım” listesinden izleyebilirsin.` : "Listene eklendi.",
+              tone: "success",
+            });
+          }}
+          onUpdate={async (task, payload) => {
+            await patchTask(task, payload);
+            toast.show({ message: "Kart güncellendi.", tone: "success" });
+          }}
+        />
+
+        <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.title} actions={menuActions} />
+        <ActionSheet visible={moving != null} onClose={() => setMoving(null)} title={moving ? `Taşı: ${moving.title}` : "Taşı"} actions={moveActions} />
+        <ActionSheet visible={bulkMore} onClose={() => setBulkMore(false)} title={`${selection?.size ?? 0} kart`} actions={bulkMoreActions} />
+
+        <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Süzgeç ve gruplama" snap="content">
+          <View style={styles.filterBody}>
+            <Text style={styles.label} {...textScale.dense}>
+              Kart türü
+            </Text>
+            <View style={styles.wrapChips}>
+              {KIND_FILTERS.map((k) => (
+                <Chip key={k.key || "all"} label={k.label} size="sm" selected={kind === k.key} onPress={() => setKind(k.key)} />
+              ))}
+            </View>
+            {shownMode === "list" && !fixedGrouping ? (
+              <SegmentField
+                label="Gruplama"
+                value={groupBy}
+                onChange={(v) => {
+                  setGroupBy(v);
+                  remember(GROUP_KEY, v);
+                }}
+                options={[
+                  { key: "date", label: "Tarihe göre" },
+                  { key: "status", label: "Duruma göre" },
+                ]}
+              />
+            ) : null}
+          </View>
+        </BottomSheet>
+      </AdminScreen>
+
+      {auth.user ? (
+        selection ? (
+          <SelectionBar
+            count={selection.size}
+            busy={bulkBusy}
+            onClose={() => setSelection(null)}
+            onAll={() => setSelection(new Set(visibleTaskIds))}
+            onComplete={() => void runBulk("status", "done", "Tamamlandı.")}
+            onToday={() => void runBulk("due", endOfDay(0).toISOString(), "Bugüne alındı.")}
+            onTomorrow={() => void runBulk("due", endOfDay(1).toISOString(), "Yarına ertelendi.")}
+            onImportant={() => void runBulk("priority", "high", "Önemli olarak işaretlendi.")}
+            onMore={() => setBulkMore(true)}
+          />
+        ) : (
+          <PillTabBar
             app="gorevler"
-            label={current === "assigned_by_me" && canAssign ? "Görev ata" : "Yeni iş"}
-            onPress={() => openComposer({ audience: current === "assigned_by_me" ? "team" : "me" })}
-            accessibilityLabel={current === "assigned_by_me" && canAssign ? "Ekibe görev ata" : "Yeni iş ekle"}
+            left={sectionTabs.left}
+            right={sectionTabs.right}
+            value={menuOpen ? "menu" : section}
+            onSelect={(key) => {
+              if (key === "menu") setMenuOpen(true);
+              else setSection(key);
+            }}
+            onAdd={openQuick}
+            addLabel="Yeni iş ekle"
           />
         )
-      }
-    >
-      {body}
+      ) : null}
 
-      <TodoDetailSheet
-        task={openCard}
-        catalog={catalog}
-        knownLabels={knownLabels}
-        onClose={() => setOpenId(null)}
-        onPatch={patchTask}
-        onChange={upsert}
-        onEdit={(task) => openComposer({ task })}
-        onRemove={handleRemove}
-      />
-
-      <TodoComposerSheet
-        state={composer}
+      <QuickAddSheet
+        visible={quick.open}
+        nonce={quick.nonce}
+        onClose={() => setQuick((q) => ({ ...q, open: false }))}
+        onAdd={handleQuickAdd}
+        onDetailed={(title, ids) => openComposer({ title, audience: ids.length ? "team" : "me", assigneeIds: ids })}
+        defaultWhen={quickDefaults.defaultWhen}
+        placeholder={quickDefaults.placeholder}
+        hint={quickDefaults.hint}
+        people={canAssign ? people : undefined}
         canAssign={canAssign}
-        onClose={() => setComposer(null)}
-        onCreate={async (input) => {
-          const created = await create(input);
-          const others = created.filter((item) => item.owner?.id !== auth.user?.id);
-          toast.show({
-            message: others.length ? `${others.length} kişiye görev atandı; “Atadıklarım” listesinden izleyebilirsin.` : "Listene eklendi.",
-            tone: "success",
-          });
-        }}
-        onUpdate={async (task, payload) => {
-          await patchTask(task, payload);
-          toast.show({ message: "Kart güncellendi.", tone: "success" });
-        }}
       />
 
-      <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.title} actions={menuActions} />
-
-      <ActionSheet visible={moving != null} onClose={() => setMoving(null)} title={moving ? `Taşı: ${moving.title}` : "Taşı"} actions={moveActions} />
-
-      <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Süzgeç ve gruplama" snap="content">
-        <View style={styles.filterBody}>
-          <Text style={styles.label} {...textScale.dense}>
-            Kart türü
-          </Text>
-          <View style={styles.wrapChips}>
-            {KIND_FILTERS.map((k) => (
-              <Chip key={k.key || "all"} label={k.label} size="sm" selected={kind === k.key} onPress={() => setKind(k.key)} />
-            ))}
-          </View>
-          {shownMode === "list" && !fixedGrouping ? (
-            <SegmentField
-              label="Gruplama"
-              value={groupBy}
-              onChange={(v) => {
-                setGroupBy(v);
-                remember(GROUP_KEY, v);
-              }}
-              options={[
-                { key: "date", label: "Tarihe göre" },
-                { key: "status", label: "Duruma göre" },
-              ]}
-            />
-          ) : null}
-          {canAssignCrew ? (
-            <Touchable feedback="row" onPress={() => { setFiltersOpen(false); router.push("/yonetim/toplu-atama" as never); }} style={styles.crewRow} accessibilityRole="button">
-              <Ionicons name="mic-outline" size={20} color={colors.brandAccent} />
-              <Text style={[styles.h4, styles.flex]} {...textScale.dense}>
-                Maç görevlendir (personel atama)
-              </Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-            </Touchable>
-          ) : null}
-          {canAssign ? (
-            <Touchable feedback="row" onPress={() => { setFiltersOpen(false); openComposer({ audience: "team" }); }} style={styles.crewRow} accessibilityRole="button">
-              <Ionicons name="paper-plane-outline" size={20} color={colors.brandAccent} />
-              <Text style={[styles.h4, styles.flex]} {...textScale.dense}>
-                Ekibe görev ata
-              </Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-            </Touchable>
-          ) : null}
-        </View>
-      </BottomSheet>
-    </AdminScreen>
+      <TodoMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        current={section === "liste" ? current : ""}
+        counts={counts}
+        keys={menuKeys}
+        labels={knownLabels.map((label) => ({ text: label.text, count: label.count }))}
+        mode={mode}
+        boardAllowed={boardAllowed || section !== "liste"}
+        canAssign={canAssign}
+        canAssignCrew={canAssignCrew}
+        hasDone={counts.done > 0}
+        onList={openList}
+        onMode={(next) => {
+          changeMode(next);
+          setSection("liste");
+          setMenuOpen(false);
+        }}
+        onFilters={() => {
+          setMenuOpen(false);
+          setSection("liste");
+          setFiltersOpen(true);
+        }}
+        onAssign={() => {
+          setMenuOpen(false);
+          openComposer({ audience: "team" });
+        }}
+        onCrew={() => {
+          setMenuOpen(false);
+          router.push("/yonetim/toplu-atama" as never);
+        }}
+        onArchiveDone={() => {
+          setMenuOpen(false);
+          void handleArchiveDone();
+        }}
+      />
+    </View>
   );
 }
 
@@ -917,8 +1157,11 @@ function ColumnAdd({ onAdd }: { onAdd: (title: string) => Promise<boolean> }) {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  list: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, flexGrow: 1 },
+  section: { gap: space.sm },
+  rowsGap: { gap: space.sm },
+  list: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, flexGrow: 1 },
   gapMd: { gap: space.md },
   sep: { height: space.sm },
   header: { gap: space.md, marginBottom: space.md },
@@ -928,7 +1171,7 @@ const styles = StyleSheet.create({
   muted: { ...type.caption, color: colors.textTertiary },
   h4: { ...type.h4, color: colors.textPrimary },
   label: { ...type.label, color: colors.textSecondary },
-  link: { ...type.labelSm, color: colors.brandAccent },
+  link: { ...type.labelSm, color: APP.accent },
   activeRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   assignCta: {
     flexDirection: "row",
@@ -952,7 +1195,7 @@ const styles = StyleSheet.create({
   groupBar: { height: 3, borderRadius: radius.pill, backgroundColor: colors.surface3, overflow: "hidden" },
   groupBarFill: { height: 3, backgroundColor: colors.win },
   colCount: { ...type.numSmStrong, color: colors.textTertiary },
-  boardWrap: { paddingTop: space.md, paddingBottom: space.giant * 2 },
+  boardWrap: { paddingTop: space.md, paddingBottom: space.giant },
   boardHead: { paddingHorizontal: layout.screenPadding },
   columns: { paddingHorizontal: layout.screenPadding, gap: space.md },
   column: {

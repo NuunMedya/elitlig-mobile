@@ -13,9 +13,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { CountMoney } from "@/components/admin/accounting/charts/CountText";
-import { sliceColor } from "@/components/admin/accounting/charts/Donut";
-import { GrowBar, MiniTrend } from "@/components/admin/accounting/charts/MiniTrend";
+import { CountMoney } from "@/components/admin/tools/charts/CountText";
+import { sliceColor } from "@/components/admin/tools/charts/Donut";
+import { GrowBar, MiniTrend } from "@/components/admin/tools/charts/MiniTrend";
 import { Badge, Touchable, withAlpha } from "@/components/ui";
 import { KIND_ICON, SCOPE_LABEL, accountStatement, compactMoney, money, type FinanceAccount } from "@/lib/api/admin/accounting";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
