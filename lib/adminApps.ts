@@ -150,6 +150,7 @@ export const MANAGEMENT_ADMIN_APPS: AdminApp[] = [
   makeApp(MANAGEMENT_PALETTE, "sehirler", "Şehirler", "Şehirler", "map-outline", "/yonetim/sehirler", "Sisteme il ekle, il sayfaları", ["city_pages.manage"]),
   makeApp(MANAGEMENT_PALETTE, "sehir-iletisim", "Şehir iletişim", "İl iletişim", "mail-outline", "/yonetim/sehir-iletisim", "İl iletişim bilgileri ve sosyal medya", ["city_pages.contacts"]),
   makeApp(MANAGEMENT_PALETTE, "cop-kutusu", "Çöp kutusu", "Çöp kutusu", "trash-outline", "/yonetim/cop-kutusu", "Silinen kayıtları geri al", ["trash.view"]),
+  makeApp(MANAGEMENT_PALETTE, "acik-oturumlar", "Açık oturumlar", "Oturumlar", "laptop-outline", "/yonetim/acik-oturumlar", "Cihazlar ve uzaktan çıkış (admin)", ["__admin_only"]),
   makeApp(MANAGEMENT_PALETTE, "kayitlar", "Kayıtlar", "Kayıtlar", "recording-outline", "/yonetim/kayitlar", "Yönetimle yapılan sesli aramaların kayıtları", ["messages.calls_view"]),
 ];
 
@@ -161,9 +162,13 @@ export const MANAGEMENT_ADMIN_APPS: AdminApp[] = [
  *   /yonetim/panel-hareketleri · /yonetim/acik-oturumlar
  */
 export const REPORT_ADMIN_APPS: AdminApp[] = [
+  makeApp(REPORT_PALETTE, "rapor-merkezi", "Rapor merkezi", "Raporlar", "bar-chart-outline", "/yonetim/raporlar", "Tüm raporlar tek yerde", ["analytics.view", "activity_logs.view", "career.view"]),
   makeApp(REPORT_PALETTE, "ziyaretci-analizi", "Ziyaretçi analizi", "Ziyaretçi", "analytics-outline", "/yonetim/ziyaretci-analizi", "Site trafiği ve kaynaklar", ["analytics.view"]),
   makeApp(REPORT_PALETTE, "uygulama-analizi", "Uygulama analizi", "Uygulama", "phone-portrait-outline", "/yonetim/uygulama-analizi", "Mobilde geçen süre, ekranlar ve oyunlar", ["analytics.view"]),
   makeApp(REPORT_PALETTE, "wrapped-analizi", "Wrapped analizi", "Wrapped", "sparkles-outline", "/yonetim/wrapped-analizi", "Yılın Özeti: gören, izleyen, paylaşan", ["analytics.view"]),
+  makeApp(REPORT_PALETTE, "gorev-raporu", "Görev ve XP raporu", "Görevler", "trophy-outline", "/yonetim/gorev-raporu", "Görev tamamlama ve XP", ["career.view"]),
+  makeApp(REPORT_PALETTE, "elit-lira", "Elit Lira raporları", "Elit Lira", "cash-outline", "/yonetim/elit-lira", "Ekonomi, kampanya, şüpheli hareketler", ["career.view"]),
+  makeApp(REPORT_PALETTE, "panel-hareketleri", "Panel hareketleri", "Panel", "trending-up-outline", "/yonetim/panel-hareketleri", "Yönetim kullanımı (admin)", ["__admin_only"]),
   makeApp(REPORT_PALETTE, "islem-kayitlari", "İşlem kayıtları", "İşlemler", "list-outline", "/yonetim/islem-kayitlari", "Kim, ne zaman, ne yaptı", ["activity_logs.view"]),
 ];
 

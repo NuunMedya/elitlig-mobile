@@ -55,6 +55,7 @@ export const TOOL_MODULES: AdminModule[] = [
   { key: "mesajlar", title: "Mesajlar", description: "Yöneticiler, takım başkanları, oyuncular ve üyelerle yazışma", icon: "chatbubbles-outline", route: "/mesajlar", keywords: "sohbet chat whatsapp üye mesajları" },
   { key: "rehber", title: "Rehber", description: "Takımlar, üyeler ve kişiler: tek dokunuşla ara, yaz, mesaj gönder", icon: "call-outline", route: "/yonetim/araclar/rehber", keywords: "telefon kişi başkan iletişim" },
   { key: "hesap-araclari", title: "Hesap araçları", description: "KDV, yüzde, iskonto, aidat bölüştürme, taksit ve tarih", icon: "calculator-outline", route: "/yonetim/araclar/hesap-araclari", keywords: "kdv yüzde iskonto aidat" },
+  { key: "ekipman", title: "Ekipman", description: "Envanter, zimmet, rezervasyon ve bakım", icon: "cube-outline", route: "/yonetim/araclar/ekipman", permission: ["equipment.view", "equipment.manage", "equipment.assign"], keywords: "ekipman demirbaş envanter zimmet" },
   { key: "odak-sayaci", title: "Odak sayacı", description: "Pomodoro, geri sayım ve kronometre; maç süresi için de", icon: "timer-outline", route: "/yonetim/araclar/odak-sayaci", keywords: "pomodoro kronometre geri sayım" },
 ];
 
@@ -188,6 +189,11 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "uygulama-analizi", title: "Uygulama analizi", description: "Mobil uygulamada geçen süre, ekranlar ve oyunlar", icon: "phone-portrait-outline", route: "/yonetim/uygulama-analizi", permission: ["analytics.view"] },
       { key: "wrapped-analizi", title: "2026 Wrapped analizi", description: "Yılın Özeti: gören, izleyen, paylaşan; kare hunisi", icon: "sparkles-outline", route: "/yonetim/wrapped-analizi", permission: ["analytics.view"], keywords: "wrapped yılın özeti hikaye paylaşım video kare huni tamamlama" },
       { key: "islem-kayitlari", title: "İşlem kayıtları", description: "Kim, ne zaman, ne yaptı", icon: "list-outline", route: "/yonetim/islem-kayitlari", permission: ["activity_logs.view"] },
+      { key: "rapor-merkezi", title: "Rapor merkezi", description: "Tüm raporlar tek yerde: kullanım, denetim, oyun ve ekonomi", icon: "bar-chart-outline", route: "/yonetim/raporlar", permission: ["analytics.view", "activity_logs.view", "career.view"], keywords: "rapor raporlar istatistik" },
+      { key: "gorev-raporu", title: "Görev ve XP raporu", description: "Görev tamamlama, XP ve görev tanımlama", icon: "trophy-outline", route: "/yonetim/gorev-raporu", permission: ["career.view"], keywords: "görev xp kariyer seviye" },
+      { key: "elit-lira", title: "Elit Lira raporları", description: "Kampanya, ekonomi, akademi, şüpheli hareketler, bakiye düzeltme", icon: "cash-outline", route: "/yonetim/elit-lira", permission: ["career.view"], keywords: "elit lira el bakiye ekonomi kampanya" },
+      { key: "panel-hareketleri", title: "Panel hareketleri", description: "Yönetimde kim hangi sayfada ne yaptı (yalnız admin)", icon: "trending-up-outline", route: "/yonetim/panel-hareketleri", permission: ["__admin_only"], keywords: "panel hareket kullanım admin" },
+      { key: "acik-oturumlar", title: "Açık oturumlar", description: "Yönetim cihazları; uzaktan çıkış yaptır (yalnız admin)", icon: "laptop-outline", route: "/yonetim/acik-oturumlar", permission: ["__admin_only"], keywords: "oturum cihaz çıkış güvenlik" },
       { key: "cop-kutusu", title: "Çöp kutusu", description: "Silinen kayıtları geri al", icon: "trash-outline", route: "/yonetim/cop-kutusu", permission: ["trash.view"] },
       { key: "hesabim", title: "Hesabım", description: "Yönetim profili, şifre ve yetkilerim", icon: "person-circle-outline", route: "/yonetim/hesabim" },
     ],
