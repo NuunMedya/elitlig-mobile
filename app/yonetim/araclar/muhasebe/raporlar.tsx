@@ -22,7 +22,8 @@ import { RecurringTab } from "@/components/admin/accounting/RecurringTab";
 import { MatchAccounting } from "@/components/admin/accounting/match/MatchAccounting";
 import { Note } from "@/components/admin/accounting/parts";
 import { shareCsv } from "@/components/admin/accounting/share";
-import { DonutChart, sliceColor } from "@/components/admin/accounting/ozet/DonutChart";
+import { Donut, sliceColor } from "@/components/admin/accounting/charts/Donut";
+import { GrowBar } from "@/components/admin/accounting/charts/MiniTrend";
 import { MonthBar, PeriodBar, useLedgerPeriod } from "@/components/admin/accounting/shell/period";
 import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
 import { LineRow, Lines } from "@/components/admin/tools/ToolKit";
@@ -138,7 +139,7 @@ function Categories({ summary, period, range }: { summary: LedgerSummary | null;
       {rows.length ? (
         <>
           <View style={styles.card}>
-            <DonutChart
+            <Donut
               slices={rows.map((r) => ({ name: r.name, value: r.total }))}
               selected={sel}
               onSelect={(i) => setSelected((cur) => (cur === i ? null : i))}
@@ -160,16 +161,19 @@ function Categories({ summary, period, range }: { summary: LedgerSummary | null;
               >
                 <View style={[styles.dot, { backgroundColor: sliceColor(i) }]} />
                 <View style={styles.flex}>
-                  <Text style={styles.catName} numberOfLines={1} {...textScale.dense}>
-                    {c.name}
-                  </Text>
+                  <View style={styles.catTop}>
+                    <Text style={styles.catName} numberOfLines={1} {...textScale.dense}>
+                      {c.name}
+                    </Text>
+                    <Text style={styles.catAmount} numberOfLines={1} {...textScale.badge}>
+                      {money(c.total)}
+                    </Text>
+                  </View>
+                  <GrowBar ratio={c.total / (rows[0]?.total || 1)} color={sliceColor(i)} height={6} delay={200 + i * 90} replayKey={`${kind}-${range.from}-${range.to}`} />
                   <Text style={styles.catSub} {...textScale.dense}>
                     {c.count} kayıt · %{Math.round((c.total / total) * 100)}
                   </Text>
                 </View>
-                <Text style={styles.catAmount} numberOfLines={1} {...textScale.badge}>
-                  {money(c.total)}
-                </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
               </Touchable>
             ))}
@@ -266,9 +270,10 @@ function TurkiyeCard() {
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   card: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
-  catRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  catRow: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   dot: { width: 12, height: 12, borderRadius: radius.pill },
-  catName: { ...type.h4, color: colors.textPrimary },
+  catTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  catName: { ...type.h4, color: colors.textPrimary, flexShrink: 1 },
   catSub: { ...type.caption, color: colors.textSecondary },
   catAmount: { ...type.tableNumStrong, color: colors.textPrimary },
   trHead: { flexDirection: "row", alignItems: "center", gap: space.md },

@@ -280,7 +280,10 @@ function QuickAddBody({ open, options, onClose }: { open: boolean; options: Quic
       <ScrollView ref={scrollRef} style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <KindSwitch kind={kind} onChange={switchKind} />
 
-        <Animated.View style={[styles.amountBox, { transform: [{ translateX: shake }] }]}>
+        <Animated.View style={[styles.amountBox, { backgroundColor: tone.dim, transform: [{ translateX: shake }] }]}>
+          <Text style={[styles.amountLabel, { color: tone.text }]} {...textScale.badge}>
+            {kind === "income" ? "GELİR TUTARI" : kind === "expense" ? "GİDER TUTARI" : "VİRMAN TUTARI"}
+          </Text>
           <Animated.View style={[styles.amountRow, { transform: [{ scale: bump }] }]}>
             <Text
               style={[styles.amount, { color: raw ? tone.text : colors.textTertiary }]}
@@ -575,7 +578,8 @@ const styles = StyleSheet.create({
   thumb: { position: "absolute", top: SWITCH_PAD, bottom: SWITCH_PAD, left: SWITCH_PAD, borderRadius: radius.pill },
   switchItem: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs },
   switchText: { ...type.h4 },
-  amountBox: { alignItems: "center", gap: space.xxs },
+  amountBox: { alignItems: "center", gap: space.xxs, paddingVertical: space.lg, paddingHorizontal: space.lg, borderRadius: radius.xxl },
+  amountLabel: { ...type.micro },
   amountRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: space.sm, maxWidth: "100%" },
   amount: { ...type.scoreHero, flexShrink: 1 },
   currency: { ...type.metric },
@@ -605,8 +609,8 @@ const styles = StyleSheet.create({
   dueRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: colors.surface2, borderWidth: hairline, borderColor: colors.border },
   dueText: { ...type.body, color: colors.textPrimary },
   footer: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.sm, borderTopWidth: hairline, borderTopColor: colors.separator, backgroundColor: colors.surface1 },
-  keypad: { flexDirection: "row", flexWrap: "wrap" },
-  key: { width: "33.3333%", height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.md },
+  keypad: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, paddingBottom: space.xs },
+  key: { flexBasis: "30%", flexGrow: 1, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: colors.surface2 },
   keyText: { ...type.metric, color: colors.textPrimary },
   save: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill },
   saveOff: { opacity: 0.4 },

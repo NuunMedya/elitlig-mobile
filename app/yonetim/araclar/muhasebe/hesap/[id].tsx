@@ -9,16 +9,21 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen, DateField, StatRow, confirmAction, useAdminMutation } from "@/components/admin";
 import { LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
+import { useAccountSettings } from "@/components/admin/accounting/AccountSettings";
+import { AreaChart } from "@/components/admin/accounting/charts/AreaChart";
+import { accountTint } from "@/components/admin/accounting/ozet/AccountCard";
+import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { FinanceEntryCard, FinanceEntrySheet } from "@/components/admin/accounting/financeSheets";
 import { Muted, Note } from "@/components/admin/accounting/parts";
 import { shareCsv } from "@/components/admin/accounting/share";
-import { Button, Chip, ChipGroup, EmptyState, Reveal, SectionHeader, SegmentedControl, SkeletonListRow } from "@/components/ui";
+import { Button, Chip, ChipGroup, EmptyState, Reveal, SectionHeader, SegmentedControl, Skeleton, SkeletonListRow, Touchable } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
 import {
@@ -29,6 +34,7 @@ import {
   STATEMENT_SOURCE,
   accountLevel,
   accountStatement,
+  canManageAccount,
   canPostAccount,
   compactMoney,
   createFinanceEntry,
@@ -36,6 +42,7 @@ import {
   listFinanceEntries,
   money,
   removeFinanceEntry,
+  shortDay,
   toCsv,
   updateFinanceEntry,
   type EntryStatus,
@@ -43,17 +50,22 @@ import {
   type FinanceAccount,
   type FinanceEntry,
 } from "@/lib/api/admin/accounting";
-import { colors, space, textScale, type } from "@/theme";
+import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
 type Tab = "entries" | "statement";
 
 export default function AccountDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
+  const router = useRouter();
+  const quick = useQuickAdd();
   const id = Number(params.id);
   const [tab, setTab] = useState<Tab>(params.tab === "statement" ? "statement" : "entries");
   const accounts = useQuery({ queryKey: ["admin", "finance", "accounts"], queryFn: () => listAccounts() });
   const account = accounts.data?.items.find((a) => a.id === id) || null;
   const postable = useMemo(() => (accounts.data?.items || []).filter((a) => !a.archived && canPostAccount(a)), [accounts.data]);
+  const manageable = useMemo(() => (accounts.data?.items || []).filter((a) => !a.archived && canManageAccount(a)).length, [accounts.data]);
+  const settings = useAccountSettings(accounts.data, { onGone: () => router.back() });
+  const tint = account ? accountTint(account, (accounts.data?.items || []).filter((a) => !a.archived)) : colors.brand;
 
   return (
     <AdminScreen
@@ -62,6 +74,7 @@ export default function AccountDetailScreen() {
       subtitle={account ? `${SCOPE_LABEL[account.scope]}${account.city_name ? ` · ${account.city_name}` : ""}` : undefined}
       onRefresh={accounts.refetch}
       refreshing={accounts.isRefetching}
+      actions={account && canManageAccount(account) ? [{ icon: "settings-outline", accessibilityLabel: `${account.name} hesap ayarları`, onPress: () => settings.openMenu(account) }] : undefined}
     >
       {accounts.isLoading ? (
         <SkeletonListRow count={4} />
@@ -92,6 +105,25 @@ export default function AccountDetailScreen() {
               ]}
             />
           </Reveal>
+
+          <Reveal index={1}>
+            <BalanceCard accountId={account.id} tint={tint} />
+          </Reveal>
+
+          {canPostAccount(account) || (canManageAccount(account) && manageable >= 2) ? (
+            <Reveal index={2}>
+              <View style={styles.quick}>
+                {canPostAccount(account) ? (
+                  <>
+                    <QuickAction icon="arrow-down" label="Gelir" tint={colors.win} dim={colors.winDim} onPress={() => quick.open({ kind: "income", accountId: account.id })} />
+                    <QuickAction icon="arrow-up" label="Gider" tint={colors.danger} dim={colors.dangerDim} onPress={() => quick.open({ kind: "expense", accountId: account.id })} />
+                  </>
+                ) : null}
+                {canManageAccount(account) && manageable >= 2 ? <QuickAction icon="swap-horizontal" label="Virman" tint={colors.brandAccent} dim={colors.brandDim} onPress={() => quick.open({ kind: "transfer", accountId: account.id })} /> : null}
+              </View>
+            </Reveal>
+          ) : null}
+
           <SegmentedControl
             items={[
               { key: "entries", label: "Hareketler", icon: "list-outline" },
@@ -104,7 +136,52 @@ export default function AccountDetailScreen() {
           {tab === "entries" ? <EntriesTab accountId={account.id} accountName={account.name} canPost={canPostAccount(account)} postable={postable} /> : <StatementTab accountId={account.id} accountName={account.name} />}
         </>
       )}
+      {settings.element}
     </AdminScreen>
+  );
+}
+
+/** Bakiye çizgisi: ekstredeki yürüyen bakiye, soldan çizilen alan grafiği; dokununca o günün bakiyesi. */
+function BalanceCard({ accountId, tint }: { accountId: number; tint: string }) {
+  const q = useQuery({ queryKey: ["admin", "finance", "statement", accountId, "deck"], queryFn: () => accountStatement(accountId), retry: false });
+  const [sel, setSel] = useState<number | null>(null);
+  const points = useMemo(() => {
+    const d = q.data;
+    if (!d) return [];
+    return [{ label: "Açılış", title: "Açılış bakiyesi", value: d.opening }, ...d.items.slice(-30).map((l) => ({ label: shortDay(l.date), title: `${formatDate(l.date)} · ${l.title}`, value: l.balance }))];
+  }, [q.data]);
+  return (
+    <View style={styles.balanceCard}>
+      <Text style={styles.cardTitle} {...textScale.dense}>
+        Bakiye çizgisi
+      </Text>
+      {q.isLoading ? (
+        <Skeleton height={236} radius="md" />
+      ) : points.length >= 3 ? (
+        <AreaChart
+          labels={points.map((p) => p.label)}
+          tipTitles={points.map((p) => p.title)}
+          series={[{ key: "bakiye", label: "Bakiye", color: tint, values: points.map((p) => p.value) }]}
+          selected={sel ?? points.length - 1}
+          onSelect={setSel}
+          replayKey={accountId}
+          accessibilityLabel="Hesap bakiyesi grafiği; bir noktaya dokunarak bakiyeyi görün"
+        />
+      ) : (
+        <EmptyState compact variant="inline" icon="trending-up-outline" title="Çizgi için hareket gerekir" body="Gelir, gider ya da virman ekledikçe bakiye çizgisi burada belirir." />
+      )}
+    </View>
+  );
+}
+
+function QuickAction({ icon, label, tint, dim, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; tint: string; dim: string; onPress: () => void }) {
+  return (
+    <Touchable feedback="card" haptic="light" onPress={onPress} style={[styles.quickBtn, { backgroundColor: dim }]} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={22} color={tint} />
+      <Text style={[styles.quickText, { color: tint }]} {...textScale.dense}>
+        {label}
+      </Text>
+    </Touchable>
   );
 }
 
@@ -281,4 +358,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space.sm },
   balance: { ...type.caption, color: colors.textSecondary },
+  balanceCard: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  cardTitle: { ...type.h3, color: colors.textPrimary },
+  quick: { flexDirection: "row", gap: space.sm },
+  quickBtn: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: space.xs, borderRadius: radius.xl },
+  quickText: { ...type.label },
 });

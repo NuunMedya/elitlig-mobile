@@ -30,6 +30,7 @@ import { Note } from "@/components/admin/accounting/parts";
 import { shareCsv } from "@/components/admin/accounting/share";
 import { PeriodBar, useLedgerPeriod } from "@/components/admin/accounting/shell/period";
 import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
+import { TotalsStrip } from "@/components/admin/accounting/shell/TotalsStrip";
 import { SwipeRow } from "@/components/admin/accounting/shell/SwipeRow";
 import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
 import { BottomSheet, Button, Chip, EmptyState, Input, SkeletonListRow, Touchable, useRefresh, useToast } from "@/components/ui";
@@ -217,13 +218,7 @@ export default function LedgerScreen() {
         {/* Yapışkan: ay gezgini + dönem toplamları */}
         <View style={styles.sticky}>
           <PeriodBar period={period} />
-          <View style={styles.totals} accessible accessibilityLabel={`Gelir ${money(sums.income)}, gider ${money(sums.expense)}, net ${money(sums.net)}`}>
-            <Total label="Gelir" value={money(sums.income)} color={colors.win} />
-            <View style={styles.divider} />
-            <Total label="Gider" value={money(sums.expense)} color={colors.danger} />
-            <View style={styles.divider} />
-            <Total label={sums.net >= 0 ? "Net kâr" : "Net zarar"} value={money(sums.net)} color={sums.net >= 0 ? colors.win : colors.danger} />
-          </View>
+          <TotalsStrip income={sums.income} expense={sums.expense} net={sums.net} replayKey={`${range.from}-${range.to}-${filters.type}-${filters.status}-${filters.category}`} />
         </View>
 
         <View style={styles.body}>
@@ -274,7 +269,7 @@ export default function LedgerScreen() {
                   <View key={group.day} style={styles.dayGroup}>
                     <View style={styles.dayHead}>
                       <Text style={styles.dayTitle} {...textScale.dense}>
-                        {upperTR(formatDate(group.day, false))}
+                        {upperTR(dayName(group.day))}
                       </Text>
                       <Text style={[styles.dayNet, { color: group.net >= 0 ? colors.win : colors.danger }]} {...textScale.badge}>
                         {money(group.net, { signed: true })}
@@ -374,19 +369,6 @@ export default function LedgerScreen() {
       </SwipeRow>
     );
   }
-}
-
-function Total({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <View style={styles.total}>
-      <Text style={styles.totalLabel} {...textScale.badge}>
-        {upperTR(label)}
-      </Text>
-      <Text style={[styles.totalValue, { color }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-        {value}
-      </Text>
-    </View>
-  );
 }
 
 /* ------------------------------- süzgeç sayfası ------------------------------- */
@@ -535,6 +517,16 @@ function LedgerCard({ entry: e, accountName, onPress, onLongPress }: { entry: Le
   );
 }
 
+/** Gün başlığı: Bugün / Dün, diğer günler "3 Ara". */
+function dayName(day: string): string {
+  const today = new Date();
+  const key = (d: Date) => todayKey(d);
+  if (day === key(today)) return "Bugün";
+  const y = new Date(today);
+  y.setDate(y.getDate() - 1);
+  return day === key(y) ? "Dün" : formatDate(day, false);
+}
+
 /** Kayıtları gün gün toplar (sıra korunur); her günün net toplamıyla. */
 function groupByDay(entries: LedgerEntry[]) {
   const map = new Map<string, { day: string; items: LedgerEntry[]; net: number }>();
@@ -554,11 +546,6 @@ const styles = StyleSheet.create({
   flexWide: { flex: 2 },
   content: { paddingBottom: space.giant * 2 },
   sticky: { gap: space.sm, paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.sm, backgroundColor: colors.bg },
-  totals: { flexDirection: "row", alignItems: "center", paddingVertical: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
-  total: { flex: 1, alignItems: "center", gap: space.xxs, paddingHorizontal: space.xs },
-  totalLabel: { ...type.micro, color: colors.textTertiary },
-  totalValue: { ...type.metricSm },
-  divider: { width: hairline, alignSelf: "stretch", backgroundColor: colors.separator },
   body: { gap: space.md, paddingHorizontal: layout.screenPadding, paddingTop: space.xs },
   searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   filterBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
