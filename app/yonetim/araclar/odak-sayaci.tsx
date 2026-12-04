@@ -23,7 +23,7 @@ import { AppState, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 
-import { AdminScreen, ToggleField } from "@/components/admin";
+import { AdminScreen, ToggleField, confirmAction } from "@/components/admin";
 import { isoDate } from "@/components/admin/tools/agendaUtils";
 import { FOCUS_STATS_KEY, formatClock as clockOf, type FocusStats } from "@/components/admin/tools/focusUtils";
 import { Aurora, Button, Chip, ChipGroup, IconTile, Odometer, SegmentedControl, Stepper, Touchable } from "@/components/ui";
@@ -252,7 +252,23 @@ export default function FocusTimerScreen() {
     });
   };
 
+  // Süren (ya da yarıda duraklatılmış) sayaç sessizce sıfırlanmaz: önce sorulur.
+  const inProgress =
+    state.running || (state.mode === "stopwatch" ? state.elapsed > 0 : state.remaining > 0 && state.remaining < state.duration);
+  const guard = (run: () => void) => {
+    if (!inProgress) return run();
+    void confirmAction({
+      title: "Sayaç sıfırlansın mı?",
+      message: "Süren sayaç durdurulup baştan başlatılacak.",
+      confirmLabel: "Sıfırla",
+      destructive: true,
+    }).then((ok) => {
+      if (ok) run();
+    });
+  };
+
   const switchMode = (mode: Mode) => {
+    if (mode === state.mode) return;
     void cancelEnd();
     if (mode === "stopwatch") setState({ ...initialState(settings), mode, remaining: 0, duration: 0 });
     else if (mode === "countdown") setState({ ...initialState(settings), mode, remaining: settings.countdown * 60000, duration: settings.countdown * 60000 });
@@ -320,21 +336,21 @@ export default function FocusTimerScreen() {
       title="Odak sayacı"
       bottom={
         <View style={styles.segment}>
-          <SegmentedControl items={MODES} value={state.mode} onChange={switchMode} />
+          <SegmentedControl items={MODES} value={state.mode} onChange={(mode) => guard(() => switchMode(mode))} />
         </View>
       }
     >
       {state.mode === "pomodoro" ? (
         <ChipGroup contentPadding={0}>
           {(Object.keys(PHASE_LABELS) as Phase[]).map((key) => (
-            <Chip key={key} label={PHASE_LABELS[key]} selected={state.phase === key} onPress={() => setPhase(key)} />
+            <Chip key={key} label={PHASE_LABELS[key]} selected={state.phase === key} onPress={() => key !== state.phase && guard(() => setPhase(key))} />
           ))}
         </ChipGroup>
       ) : null}
       {state.mode === "countdown" ? (
         <ChipGroup contentPadding={0}>
           {PRESETS.map((p) => (
-            <Chip key={p.label} label={p.label} selected={settings.countdown === p.min} onPress={() => setCountdown(p.min)} />
+            <Chip key={p.label} label={p.label} selected={settings.countdown === p.min} onPress={() => settings.countdown !== p.min && guard(() => setCountdown(p.min))} />
           ))}
         </ChipGroup>
       ) : null}

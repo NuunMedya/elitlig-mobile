@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { AdminScreen, DateField, SegmentField } from "@/components/admin";
+import { ToolTabs, type ToolTabItem } from "@/components/admin/tools/ToolApp";
 import { isoDate } from "@/components/admin/tools/agendaUtils";
 import {
   addDaysIso,
@@ -33,12 +34,12 @@ import {
   splitCost,
   vat,
 } from "@/components/admin/tools/calcUtils";
-import { Chip, ChipGroup, Input, Touchable, useToast } from "@/components/ui";
+import { Chip, Input, Touchable, useToast } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/admin/format";
 import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Section = "calc" | "vat" | "split" | "percent" | "discount" | "installment" | "date";
-const SECTIONS: { key: Section; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const SECTIONS: ToolTabItem<Section>[] = [
   { key: "calc", label: "Hesap makinesi", icon: "calculator-outline" },
   { key: "vat", label: "KDV", icon: "receipt-outline" },
   { key: "split", label: "Bölüştür", icon: "people-outline" },
@@ -106,12 +107,8 @@ export default function CalculatorsScreen() {
       app="hesap-araclari"
       title="Hesap araçları"
       subtitle="Anında, kayıt gerektirmeden"
+      appTabs={<ToolTabs app="hesap-araclari" items={SECTIONS} value={section} onChange={choose} />}
     >
-      <ChipGroup contentPadding={0}>
-        {SECTIONS.map((s) => (
-          <Chip key={s.key} label={s.label} icon={s.icon} size="sm" selected={section === s.key} onPress={() => choose(s.key)} />
-        ))}
-      </ChipGroup>
       {section === "calc" ? <Calculator /> : null}
 
       {section === "vat" ? (

@@ -101,7 +101,8 @@ export function itemsOnDay(items: AgendaOccurrence[], day: Date): AgendaOccurren
   const dayStart = startOfDay(day);
   const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
   return items
-    .filter((item) => startOf(item) <= dayEnd && endOf(item) >= dayStart)
+    // Tam gece yarısında biten etkinlik ertesi güne taşmaz.
+    .filter((item) => startOf(item) <= dayEnd && (endOf(item) > dayStart || startOf(item) >= dayStart))
     .sort(
       (a, b) =>
         Number(Boolean(b.all_day)) - Number(Boolean(a.all_day)) || startOf(a).getTime() - startOf(b).getTime()
