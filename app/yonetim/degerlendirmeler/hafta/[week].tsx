@@ -53,6 +53,7 @@ export default function WeekEvaluationScreen() {
     await query.refetch();
     void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "weeks"] });
     void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "analysis"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "tables"] });
   };
 
   const save = async (payload: SavePayload) => {
