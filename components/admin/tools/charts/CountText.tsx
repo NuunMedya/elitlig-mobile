@@ -21,3 +21,15 @@ export function CountMoney({ value, style, signed, replayKey, delay }: { value: 
     </Text>
   );
 }
+
+/** Sayarak gelen adet ("12"); `suffix` ile "12 iş" gibi. Ekran okuyucuya ham değer yazılır. */
+export function CountNumber({ value, style, suffix = "", delay, replayKey }: { value: number; style?: StyleProp<TextStyle>; suffix?: string; delay?: number; replayKey?: string | number }) {
+  const shown = useCountTo(value, { delay });
+  void replayKey;
+  return (
+    <Text style={style} numberOfLines={1} accessibilityLabel={`${value}${suffix}`} {...textScale.badge}>
+      {Math.abs(shown - value) < 1 ? value : Math.round(shown)}
+      {suffix}
+    </Text>
+  );
+}

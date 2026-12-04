@@ -1,6 +1,8 @@
 /**
- * KAYDIRMALI SATIR — sağa kaydır: tamamlandı (Ödendi / Tahsil edildi),
- * sola kaydır: Sil. RN Animated + PanResponder (gesture-handler yok).
+ * KAYDIRMALI SATIR — sağa kaydır: tamamlandı (Ödendi / Tahsil edildi / Tamamla),
+ * sola kaydır: Sil / Ertele. RN Animated + PanResponder (gesture-handler yok).
+ * Muhasebe ve Yapılacaklar ortak kullanır; eylemin zemin rengi `color` ile
+ * verilir (varsayılan: sağ yeşil, sol kırmızı).
  *
  * Eşik aşılıp bırakılırsa eylem tetiklenir ve satır yerine yaylanır; eşik
  * altında satır geri döner. Yatay hareket baskınsa jest satırın olur, dikey
@@ -13,10 +15,9 @@ import React, { useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, StyleSheet, Text, View } from "react-native";
 
 import { useReduceMotion } from "@/components/ui";
-import { TOOL_APPS } from "@/lib/admin/toolApps";
-import { colors, haptics, space, spring, textScale, type } from "@/theme";
+import { colors, haptics, radius, space, spring, textScale, type } from "@/theme";
 
-const APP = TOOL_APPS.muhasebe;
+const ON_ACTION = colors.onDark;
 const THRESHOLD = 64;
 const MAX = 132;
 
@@ -24,9 +25,11 @@ export interface SwipeAction {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   onTrigger: () => void;
+  /** Eylemin zemin rengi (verilmezse sağda yeşil, solda kırmızı). */
+  color?: string;
 }
 
-export function SwipeRow({ children, right, left }: { children: React.ReactNode; /** sağa kaydırınca */ right?: SwipeAction; /** sola kaydırınca */ left?: SwipeAction }) {
+export function SwipeRow({ children, right, left, rounded }: { children: React.ReactNode; /** Kart satırı: köşeler yuvarlak, ön yüz saydam. */ rounded?: boolean; /** sağa kaydırınca */ right?: SwipeAction; /** sola kaydırınca */ left?: SwipeAction }) {
   const reduce = useReduceMotion();
   const x = useRef(new Animated.Value(0)).current;
   const armed = useRef(false);
@@ -72,20 +75,20 @@ export function SwipeRow({ children, right, left }: { children: React.ReactNode;
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, rounded ? styles.wrapRound : null]}>
       {right ? (
-        <Animated.View style={[styles.under, styles.underRight, { opacity: x.interpolate({ inputRange: [0, 24], outputRange: [0, 1], extrapolate: "clamp" }) }]} pointerEvents="none">
-          <Ionicons name={right.icon} size={20} color={APP.onAccent} />
+        <Animated.View style={[styles.under, styles.underRight, right.color ? { backgroundColor: right.color } : null, { opacity: x.interpolate({ inputRange: [0, 24], outputRange: [0, 1], extrapolate: "clamp" }) }]} pointerEvents="none">
+          <Ionicons name={right.icon} size={20} color={ON_ACTION} />
           <Text style={styles.label} {...textScale.badge}>{right.label}</Text>
         </Animated.View>
       ) : null}
       {left ? (
-        <Animated.View style={[styles.under, styles.underLeft, { opacity: x.interpolate({ inputRange: [-24, 0], outputRange: [1, 0], extrapolate: "clamp" }) }]} pointerEvents="none">
+        <Animated.View style={[styles.under, styles.underLeft, left.color ? { backgroundColor: left.color } : null, { opacity: x.interpolate({ inputRange: [-24, 0], outputRange: [1, 0], extrapolate: "clamp" }) }]} pointerEvents="none">
           <Text style={styles.label} {...textScale.badge}>{left.label}</Text>
-          <Ionicons name={left.icon} size={20} color={APP.onAccent} />
+          <Ionicons name={left.icon} size={20} color={ON_ACTION} />
         </Animated.View>
       ) : null}
-      <Animated.View style={[styles.front, { transform: [{ translateX: x }] }]} {...responder.panHandlers}>
+      <Animated.View style={[styles.front, rounded ? styles.frontRound : null, { transform: [{ translateX: x }] }]} {...responder.panHandlers}>
         <View pointerEvents={lock ? "none" : "auto"}>{children}</View>
       </Animated.View>
     </View>
@@ -94,9 +97,11 @@ export function SwipeRow({ children, right, left }: { children: React.ReactNode;
 
 const styles = StyleSheet.create({
   wrap: { overflow: "hidden" },
+  wrapRound: { borderRadius: radius.xl },
   front: { backgroundColor: colors.surface1 },
+  frontRound: { backgroundColor: "transparent" },
   under: { ...StyleSheet.absoluteFillObject, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xl },
   underRight: { backgroundColor: colors.win, justifyContent: "flex-start" },
   underLeft: { backgroundColor: colors.danger, justifyContent: "flex-end" },
-  label: { ...type.labelXs, color: APP.onAccent },
+  label: { ...type.labelXs, color: ON_ACTION },
 });

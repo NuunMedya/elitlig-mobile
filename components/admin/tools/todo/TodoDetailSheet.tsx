@@ -87,7 +87,19 @@ export function TodoDetailSheet({
       title={task.dutyLabel ? `${task.dutyLabel} görevi` : task.kindLabel}
       snap="full"
       footer={
-        <View style={styles.footer}>
+        <View style={styles.footerCol}>
+          {permissions.canChangeStatus ? (
+            <Button
+              label={task.status === "done" ? "Yeniden aç" : "Tamamla"}
+              icon={task.status === "done" ? "refresh" : "checkmark-circle"}
+              variant={task.status === "done" ? "secondary" : "primary"}
+              haptic="success"
+              fullWidth
+              disabled={busy}
+              onPress={() => void patch({ status: task.status === "done" ? "open" : "done" })}
+            />
+          ) : null}
+          <View style={styles.footer}>
           {permissions.canEdit ? <FootBtn icon="create-outline" label="Düzenle" onPress={() => onEdit(task)} /> : null}
           {permissions.isOwner ? (
             <FootBtn icon={task.pinned ? "pin" : "pin-outline"} label={task.pinned ? "Sabit" : "Sabitle"} active={task.pinned} onPress={() => void patch({ pinned: !task.pinned })} disabled={busy} />
@@ -104,11 +116,13 @@ export function TodoDetailSheet({
             />
           ) : null}
           {permissions.canDelete ? <FootBtn icon="trash-outline" label="Sil" danger onPress={() => onRemove(task)} disabled={busy} /> : null}
+          </View>
         </View>
       }
     >
       <View style={styles.wrap}>
         <View style={styles.head}>
+          <View style={[styles.headMark, { backgroundColor: task.status === "done" ? colors.win : late ? colors.danger : task.priority === "high" ? colors.warn : task.status === "in_progress" ? colors.info : colors.border }]} />
           <Ionicons name={KIND_ICONS[task.kind] ?? "ellipse-outline"} size={20} color={colors.brandAccent} />
           <Text style={styles.title} {...textScale.dense}>
             {task.title}
@@ -451,6 +465,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   wrap: { gap: space.lg },
   head: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  headMark: { width: 4, alignSelf: "stretch", borderRadius: radius.pill },
   title: { flex: 1, ...type.h1, color: colors.textPrimary },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, alignItems: "center" },
   body: { ...type.body, color: colors.textPrimary },
@@ -465,7 +480,8 @@ const styles = StyleSheet.create({
   award: { gap: space.xs, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   start: { alignSelf: "flex-start" },
   /* Gece teması: her bölüm cam grup kartında (FormSheet grup kartlarıyla aynı dil). */
-  block: { gap: space.sm, padding: space.md, borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
+  /* Yeni dil: iç içe kart yok; bölümler ince ayraçla ayrılır. */
+  block: { gap: space.sm, paddingTop: space.md, borderTopWidth: hairline, borderTopColor: colors.separator },
   reply: { gap: space.xs, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface2 },
   labelChip: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.xs, borderWidth: hairline },
   labelText: { ...type.labelSm, color: colors.textPrimary },
@@ -486,6 +502,7 @@ const styles = StyleSheet.create({
   swatchOn: { borderWidth: 2, borderColor: colors.textPrimary },
   checkRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   checkMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xxs },
+  footerCol: { gap: space.sm },
   footer: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   foot: { flex: 1, alignItems: "center", gap: 2, paddingHorizontal: space.sm, paddingVertical: space.sm, borderRadius: radius.lg, backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
   footText: { ...type.caption, color: colors.textSecondary },

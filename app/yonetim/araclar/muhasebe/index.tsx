@@ -22,7 +22,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen } from "@/components/admin";
-import { AreaChart } from "@/components/admin/accounting/charts/AreaChart";
+import { AreaChart } from "@/components/admin/tools/charts/AreaChart";
 import { AccountCard, accountTint } from "@/components/admin/accounting/ozet/AccountCard";
 import { AttentionCard } from "@/components/admin/accounting/ozet/Attention";
 import { Hero } from "@/components/admin/accounting/ozet/Hero";

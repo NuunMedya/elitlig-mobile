@@ -1,18 +1,15 @@
 /**
- * YÖNETİM MODU ▸ İŞLER — Yapılacaklar uygulaması alt menüde sekme olarak.
+ * YÖNETİM MODU ▸ İŞLER — alt menüdeki "İşler" sekmesi.
  *
- * Ekranın kendisi app/yonetim/gorevler.tsx'tir (yığında `/yonetim/gorevler`
- * olarak da açılır); burada yalnız "sekme kökü" bağlamı verilir ki geri
- * düğmesi çizilmesin.
+ * Yapılacaklar tek bir arayüzdür (app/yonetim/gorevler.tsx: kendi başlığı, alt
+ * çubuğu, hızlı ekle). Sekmeye dokunmak o ekranı tam ekran açar (_layout'taki
+ * `tabPress`); bu rota yalnız doğrudan açılışta aynı ekrana yönlendirir.
+ * Bildirim ve derin bağlantı parametreleri (?id=, ?list=, ?tab=) korunur.
  */
 
-import TodosScreen from "@/app/yonetim/gorevler";
-import { AdminTabRootContext } from "@/providers/AdminModeProvider";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 export default function AdminTodosTab() {
-  return (
-    <AdminTabRootContext.Provider value>
-      <TodosScreen />
-    </AdminTabRootContext.Provider>
-  );
+  const params = useLocalSearchParams<Record<string, string>>();
+  return <Redirect href={{ pathname: "/yonetim/gorevler", params } as never} />;
 }

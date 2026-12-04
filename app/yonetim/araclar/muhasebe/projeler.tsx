@@ -15,7 +15,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen } from "@/components/admin";
 import { Note } from "@/components/admin/accounting/parts";
-import { GrowBar } from "@/components/admin/accounting/charts/MiniTrend";
+import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { shareCsv } from "@/components/admin/accounting/share";
 import { ToolStage } from "@/components/admin/tools/ToolKit";
 import { Chip, ChipGroup, EmptyState, Reveal, Skeleton, SkeletonCard, Touchable } from "@/components/ui";

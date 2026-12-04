@@ -31,7 +31,7 @@ import { shareCsv } from "@/components/admin/accounting/share";
 import { PeriodBar, useLedgerPeriod } from "@/components/admin/accounting/shell/period";
 import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
 import { TotalsStrip } from "@/components/admin/accounting/shell/TotalsStrip";
-import { SwipeRow } from "@/components/admin/accounting/shell/SwipeRow";
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
 import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
 import { BottomSheet, Button, Chip, EmptyState, Input, SkeletonListRow, Touchable, useRefresh, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";

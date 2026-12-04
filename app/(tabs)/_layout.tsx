@@ -178,7 +178,18 @@ export default function TabsLayout() {
 
         {/* — Yönetim modunun sekmeleri — */}
         <Tabs.Screen name="yonetim-panel" options={{ title: "Panel" }} />
-        <Tabs.Screen name="yonetim-isler" options={{ title: "İşler" }} />
+        {/* İşler: Yapılacaklar kendi alt çubuğuyla (Bugün · Liste · + · Plan · Menü) tam ekran
+            açılır; menüden açılan ekranla BİREBİR aynıdır (iki alt çubuk üst üste binmez). */}
+        <Tabs.Screen
+          name="yonetim-isler"
+          options={{ title: "İşler" }}
+          listeners={{
+            tabPress: (e) => {
+              e.preventDefault();
+              router.push("/yonetim/gorevler" as never);
+            },
+          }}
+        />
         <Tabs.Screen name="yonetim-lig" options={{ title: "Lig yönetimi" }} />
 
         {/* — Çubukta yuvası olmayan, ama bu gruba ait ekranlar —

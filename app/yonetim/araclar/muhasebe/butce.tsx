@@ -15,7 +15,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { AdminScreen, confirmAction, useAdminMutation, type FormValues } from "@/components/admin";
 import { EditorSheet } from "@/components/admin/accounting/EditorSheet";
 import { Note, SuggestChips } from "@/components/admin/accounting/parts";
-import { GrowBar } from "@/components/admin/accounting/charts/MiniTrend";
+import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { MonthBar } from "@/components/admin/accounting/shell/period";
 import { ToolStage } from "@/components/admin/tools/ToolKit";
 import { Badge, Button, EmptyState, Reveal, SectionHeader, Skeleton, SkeletonCard, Touchable } from "@/components/ui";

@@ -79,6 +79,8 @@ export interface ComposerState {
   task?: TodoTask | null;
   title?: string;
   audience?: "me" | "team";
+  /** Hızlı ekle sayfasında önceden seçilen kişiler (ekibe atama). */
+  assigneeIds?: number[];
 }
 
 export function TodoComposerSheet({
@@ -122,7 +124,7 @@ export function TodoComposerSheet({
     setSteps("");
     setLink(linkFromTask(t));
     setExtras({ body: Boolean(t?.body), steps: false, link: Boolean(linkFromTask(t)) });
-    setAssigneeIds([]);
+    setAssigneeIds(canAssign && !t ? state.assigneeIds ?? [] : []);
     setAssigneeSearch("");
     setError(null);
   }, [state, canAssign]);
@@ -212,6 +214,7 @@ export function TodoComposerSheet({
           />
         ) : null}
 
+        <Input label="Başlık *" value={title} onChangeText={setTitle} maxLength={200} placeholder={team ? "Ekip ne yapacak?" : "Ne yapılacak?"} autoFocus={!editing} />
         {!editing ? (
           <View style={styles.field}>
             <FieldLabel label="Tür" />
@@ -228,7 +231,6 @@ export function TodoComposerSheet({
           </View>
         ) : null}
 
-        <Input label="Başlık *" value={title} onChangeText={setTitle} maxLength={200} placeholder={team ? "Ekip ne yapacak?" : "Ne yapılacak?"} autoFocus={!editing} />
 
         {assignable ? (
           <View style={styles.field}>
@@ -404,7 +406,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   fields: { gap: space.lg },
   /* Gece teması: alan grupları cam kartlarda (FormSheet dili). */
-  field: { gap: space.sm, padding: space.md, borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
+  field: { gap: space.sm },
   hint: { ...type.caption, color: colors.textTertiary },
   error: { ...type.bodySm, color: colors.danger },
   people: { borderRadius: radius.lg, borderWidth: hairline, borderColor: colors.border, overflow: "hidden", backgroundColor: colors.surface2 },

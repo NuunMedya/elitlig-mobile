@@ -17,7 +17,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { AdminScreen, DateField, StatRow, confirmAction, useAdminMutation } from "@/components/admin";
 import { LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
 import { useAccountSettings } from "@/components/admin/accounting/AccountSettings";
-import { AreaChart } from "@/components/admin/accounting/charts/AreaChart";
+import { AreaChart } from "@/components/admin/tools/charts/AreaChart";
 import { accountTint } from "@/components/admin/accounting/ozet/AccountCard";
 import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { FinanceEntryCard, FinanceEntrySheet } from "@/components/admin/accounting/financeSheets";
