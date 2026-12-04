@@ -137,3 +137,142 @@ export async function getTeamContact(teamId: number): Promise<LeadContact | null
   if (!phone && !whatsapp && !name) return null;
   return { name, phone, whatsapp, logo: team.team_logo || "" };
 }
+
+/* ───────────── Takım listeleri · öneriler · kayıtlar · çalışma alanı ─────────────
+ * Web: editor_pages/venues/{TeamLists,SuggestionFeed,ActivityLog,Workspace}.js
+ *   GET  /admin/planning/team-lists?leagueId=&seasonId=
+ *   GET  /admin/planning/insights                 → { tasks, teams, horizon }
+ *   POST /admin/tasks            (öneriyi karta çevir)
+ *   POST /admin/tasks/dismiss    (öneriyi gizle)
+ *   POST /admin/venues/:publicId/pool (öneriyi saate ekle)
+ *   GET  /admin/tasks/events     (kart hareketleri)
+ *   GET  /admin/plan-list/layout (çalışma alanı düzeni)
+ */
+
+export interface MatchBrief {
+  date: string;
+  time?: string;
+  match_id?: number | null;
+  opponent_name?: string;
+}
+
+export interface TeamListRow {
+  team_id: number;
+  team_name: string;
+  team_logo?: string;
+  metric?: string;
+  summary?: string;
+  played?: number;
+  days_since?: number | null;
+  next_date?: string | null;
+  last_contact_at: string | null;
+  last_contact_label?: string;
+  created_at?: string | null;
+  inactive?: boolean;
+  last_match?: MatchBrief | null;
+  last_taken?: MatchBrief | null;
+  city?: string | null;
+  registered_city?: string | null;
+  top_season?: { name: string; league?: string; played: number } | null;
+  total_matches?: number;
+  season_count?: number;
+}
+
+export type TeamListKey = "all" | "new_teams" | "recent_contacts" | "last_taken" | "declining" | "by_day" | "flexible" | "idle";
+
+export interface TeamListsResponse {
+  lists: Partial<Record<Exclude<TeamListKey, "by_day">, TeamListRow[]>> & { by_day?: Record<string, TeamListRow[]> };
+  teams?: Record<string, { phone?: string; whatsapp?: string; account_manager?: { name?: string; phone?: string } | null } | undefined>;
+  today?: string;
+}
+
+export const getTeamLists = (params: { leagueId?: string; seasonId?: string } = {}) =>
+  get<TeamListsResponse>(`${BASE}/planning/team-lists`, params, { retry: false });
+
+export interface SuggestionPerson {
+  team_id: number;
+  team_name: string;
+  level?: "high" | "medium" | "low";
+  reasons?: string[];
+  warnings?: string[];
+}
+
+export type SuggestionType = "awaiting" | "ready_to_pair" | "stranded" | "find_opponent" | "idle_team" | "open_slot";
+
+export interface SuggestionItem {
+  id: string;
+  type: SuggestionType | string;
+  title: string;
+  subtitle?: string;
+  label?: string;
+  venue_name?: string;
+  venue_public_id?: string;
+  date?: string;
+  hour?: number;
+  minute?: number;
+  days_until?: number;
+  team_id?: number | null;
+  holder?: { team_id?: number } | null;
+  pool?: SuggestionPerson[];
+  suggestions?: SuggestionPerson[];
+  reasons?: string[];
+}
+
+export interface InsightsResponse {
+  tasks: SuggestionItem[];
+  teams?: TeamListsResponse["teams"];
+  horizon?: { days?: number };
+}
+
+export const getInsights = () => get<InsightsResponse>(`${BASE}/planning/insights`, undefined, { retry: false });
+
+export interface TaskInput {
+  kind: "match_request" | "contact" | "personal";
+  title?: string;
+  note?: string | null;
+  teamId?: number | null;
+  priority?: "high" | "normal";
+  sourceKey?: string;
+  options?: { venueId: string; date: string; hour: number; minute: number }[];
+  venueId?: string;
+  date?: string;
+  hour?: number;
+  minute?: number;
+}
+
+export const createTask = (body: TaskInput) => post<{ item?: unknown; message?: string }>(`${BASE}/tasks`, body);
+export const dismissSuggestion = (body: { sourceKey: string; title?: string }) =>
+  post<{ message?: string }>(`${BASE}/tasks/dismiss`, body);
+export const addToPool = (venuePublicId: string, body: { date: string; hour: number; minute: number; teamId: number }) =>
+  post<{ message?: string }>(`${BASE}/venues/${encodeURIComponent(venuePublicId)}/pool`, body);
+
+export interface TaskEvent {
+  id: number | string;
+  task_id?: string;
+  task_title?: string;
+  task_kind?: string;
+  type: string;
+  text?: string;
+  from_label?: string;
+  to_label?: string;
+  author?: string;
+  team_id?: number | null;
+  team_name?: string;
+  created_at: string | null;
+}
+
+export const getTaskEvents = (limit = 200) => get<{ items: TaskEvent[] }>(`${BASE}/tasks/events`, { limit }, { retry: false });
+
+export interface LayoutWidget {
+  id?: string;
+  type: string;
+  [key: string]: unknown;
+}
+export const getPlanLayout = () => get<{ layout?: { widgets?: LayoutWidget[] } | LayoutWidget[] | null }>(`${BASE}/plan-list/layout`, undefined, { retry: false });
+
+export const callCenterExtraKeys = {
+  teamLists: (scope: string) => ["admin", "call-center", "team-lists", scope] as const,
+  insights: () => ["admin", "call-center", "insights"] as const,
+  events: () => ["admin", "call-center", "events"] as const,
+  layout: () => ["admin", "call-center", "layout"] as const,
+};

@@ -33,6 +33,7 @@ import { dutyIcon, StaffCard } from "@/components/admin/staff/StaffParts";
 import { SysStage, TaskCard, trNum } from "@/components/admin/system/SysKit";
 import { Chip, ChipGroup, FAB, IconTile, Touchable } from "@/components/ui";
 import { hasAnyPermission } from "@/lib/admin/access";
+import { staffCsv, exportAction } from "@/lib/admin/csvExports";
 import {
   createStaff,
   FALLBACK_DUTIES,
@@ -262,6 +263,7 @@ export default function StaffListScreen() {
       subtitle="Spiker, reji, hakem, fotoğrafçı, sağlıkçı"
       permission={PERMS}
       scroll={false}
+      actions={visible.length ? [exportAction(() => staffCsv(visible))] : undefined}
       overlay={canCreate ? <FAB icon="add" label="Yeni personel" extended onPress={() => setCreating(true)} accessibilityLabel="Yeni personel" /> : null}
     >
       <AdminList

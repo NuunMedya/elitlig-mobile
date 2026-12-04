@@ -1,4 +1,4 @@
-import { del, get, patch, post } from "../../http";
+import { del, get, patch, post, put } from "../../http";
 
 /**
  * YAYIN — Elitlig Panorama reji uçları ve Sponsorlar.
@@ -213,6 +213,8 @@ export interface SponsorCatalog {
   placements: { key: string; group: "broadcast" | "led" | "web" | "app"; label: string; image: string; fallback: string | null }[];
   tiers: { key: string; label: string }[];
   scope: { nationwide: boolean; cityId: number | null };
+  /** Reklam alanı kataloğu (sunucu constants/adZones.js). */
+  adZones?: AdZoneDef[];
 }
 
 export interface Sponsor {
@@ -263,4 +265,71 @@ export const PLACEMENT_GROUPS: { key: "broadcast" | "led" | "web" | "app"; label
   { key: "led", label: "Saha LED ekranı" },
   { key: "web", label: "Web sitesi" },
   { key: "app", label: "Mobil uygulama" },
+];
+
+/* ─────────────── Reklam alanları · Google reklamları · İstatistikler ───────────────
+ * Web: pages/management/sponsors/AdZonesAdmin.js
+ *   GET/PUT /api/admin/sponsors/ads-config  → { config, editable, readOnlyReason }
+ *   GET     /api/admin/sponsors/stats?days= → { from, to, sponsors: { id: { views, clicks, zones } } }
+ * Katalog (adZones / adModes) /catalog yanıtında gelir.
+ */
+
+export type AdMode = "auto" | "sponsor" | "google" | "off";
+
+export interface AdZoneDef {
+  key: string;
+  surface: "web" | "app";
+  kind: string;
+  google: string | null;
+  label: string;
+  where: string;
+  size: string;
+}
+
+export interface AdZoneConfig {
+  mode: AdMode;
+  googleSlot?: string;
+  admobAndroid?: string;
+  admobIos?: string;
+  rotateSeconds?: number | string;
+  delaySeconds?: number | string;
+  frequencyHours?: number | string;
+}
+
+export interface GoogleAdsConfig {
+  enabled: boolean;
+  publisherId: string;
+  autoAds: boolean;
+  nonPersonalized: boolean;
+  admobAndroidAppId: string;
+  admobIosAppId: string;
+}
+
+export interface AdsConfig {
+  google: GoogleAdsConfig;
+  zones: Record<string, AdZoneConfig>;
+}
+
+export interface AdsConfigResponse {
+  config: AdsConfig;
+  editable: boolean;
+  readOnlyReason?: string | null;
+}
+
+export interface SponsorStatsResponse {
+  from?: string;
+  to?: string;
+  sponsors: Record<string, { views: number; clicks: number; zones: Record<string, { views: number; clicks: number }> }>;
+}
+
+export const getAdsConfig = () => get<AdsConfigResponse>(`${SPON}/ads-config`);
+export const saveAdsConfig = (patch: Partial<AdsConfig>) => put<{ message?: string; config: AdsConfig }>(`${SPON}/ads-config`, patch);
+export const getSponsorStats = (days = 30) => get<SponsorStatsResponse>(`${SPON}/stats`, { days });
+
+/** Web AD_MODES ile aynı adlar. */
+export const AD_MODES: { key: AdMode; label: string; short: string }[] = [
+  { key: "auto", label: "Sponsor öncelikli, boşsa Google", short: "Sponsor → Google" },
+  { key: "sponsor", label: "Yalnızca sponsor", short: "Sponsor" },
+  { key: "google", label: "Yalnızca Google reklamı", short: "Google" },
+  { key: "off", label: "Kapalı", short: "Kapalı" },
 ];

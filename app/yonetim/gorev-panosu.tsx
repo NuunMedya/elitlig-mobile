@@ -287,7 +287,7 @@ export default function TodoBoardScreen() {
 
   const counts = useMemo(() => {
     const result: Record<string, number> = { open: 0, overdue: 0, dueToday: 0 };
-    [...PERSONAL_VIEWS, ...TEAM_VIEWS, "done"].forEach((key) => {
+    [...PERSONAL_VIEWS, ...TEAM_VIEWS, "followups", "done"].forEach((key) => {
       result[key] = openCount(items, key);
     });
     items.forEach((item) => {
@@ -702,6 +702,7 @@ export default function TodoBoardScreen() {
 
   const listChips = [
     ...PERSONAL_VIEWS.map((key) => ({ key: key as string, label: VIEWS[key].title, icon: VIEWS[key].icon, count: counts[key], alert: (key === "today" || key === "late") && counts.overdue > 0 })),
+    ...(counts.followups > 0 || current === "followups" ? [{ key: "followups", label: VIEWS.followups.title, icon: VIEWS.followups.icon, count: counts.followups, alert: false }] : []),
     ...TEAM_VIEWS.filter((key) => key !== "system" || showSystem).map((key) => ({ key: key as string, label: VIEWS[key].title, icon: VIEWS[key].icon, count: counts[key], alert: false })),
     ...(canOversee ? [{ key: "team", label: VIEWS.team.title, icon: VIEWS.team.icon, count: 0, alert: false }] : []),
     ...knownLabels.map((label) => ({ key: labelView(label.text) as string, label: label.text, icon: "pricetag" as const, count: label.count, alert: false })),

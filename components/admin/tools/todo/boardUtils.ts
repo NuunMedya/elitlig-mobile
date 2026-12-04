@@ -33,6 +33,8 @@ export const KIND_ICONS: Record<TodoKind, keyof typeof Ionicons.glyphMap> = {
   match_duty: "mic-outline",
   match_moment: "flash-outline",
   sheet_share: "grid-outline",
+  project_step: "git-branch-outline",
+  project_followup: "call-outline",
 };
 
 export const KIND_FILTERS: { key: string; label: string }[] = [
@@ -45,6 +47,8 @@ export const KIND_FILTERS: { key: string; label: string }[] = [
   { key: "award_nomination", label: "Aday önerileri" },
   { key: "award_coordination", label: "Haftanın enleri" },
   { key: "sheet_share", label: "Paylaşılan tablolar" },
+  { key: "project_step", label: "Proje adımları" },
+  { key: "project_followup", label: "Görüşme takipleri" },
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -181,7 +185,7 @@ export function progressOf(task: TodoTask): { done: number; total: number } | nu
 
 /* ═══════════════════════════ AKILLI LİSTELER ═══════════════════════════ */
 
-export type ListKey = "today" | "week" | "late" | "self" | "upcoming" | "all" | "assigned_to_me" | "assigned_by_me" | "system" | "done" | "team" | `label:${string}`;
+export type ListKey = "followups" | "today" | "week" | "late" | "self" | "upcoming" | "all" | "assigned_to_me" | "assigned_by_me" | "system" | "done" | "team" | `label:${string}`;
 
 export const VIEWS: Record<string, { title: string; icon: keyof typeof Ionicons.glyphMap; hint: string }> = {
   today: { title: "Bugün", icon: "sunny-outline", hint: "Gecikenler ve bugün bitmesi gerekenler" },
@@ -192,6 +196,7 @@ export const VIEWS: Record<string, { title: string; icon: keyof typeof Ionicons.
   assigned_to_me: { title: "Bana atananlar", icon: "file-tray-outline", hint: "Ekipten sana gelen görevler" },
   assigned_by_me: { title: "Atadıklarım", icon: "paper-plane-outline", hint: "Ekibe verdiğin görevler, kişi kişi" },
   self: { title: "Kendime", icon: "person-outline", hint: "Kendi eklediğin işler" },
+  followups: { title: "Görüşme takipleri", icon: "call-outline", hint: "Proje görüşmelerinden doğan geri arama ve takip kartları" },
   system: { title: "Maç görevleri", icon: "mic-outline", hint: "Sistemin açtığı maç, ödül ve an kartları" },
   done: { title: "Tamamlanan", icon: "checkmark-done-outline", hint: "Son 30 günde bitenler" },
   team: { title: "Ekip takibi", icon: "people-outline", hint: "Kim neyi yaptı, ne kaldı" },
@@ -244,6 +249,9 @@ export function inView(task: TodoTask, view: string, now = new Date()): boolean 
     case "assigned_by_me":
     case "system":
       return task.source === view;
+    case "followups":
+      // Akıllı liste: bitmemiş görüşme takipleri (web: kart türü "Görüşme takipleri").
+      return task.kind === "project_followup" && task.status !== "done" && !isDelegated(task);
     case "done":
       return task.status === "done";
     default:

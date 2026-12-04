@@ -17,7 +17,8 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import { ActionSheet, AdminList, AdminScreen, confirmAction, useAdminMutation } from "@/components/admin";
 import { SysStage } from "@/components/admin/system/SysKit";
 import { SponsorEditor } from "@/components/admin/broadcast/SponsorEditor";
-import { FAB, Touchable, withAlpha } from "@/components/ui";
+import { AdZonesPanel, GooglePanel, StatsPanel } from "@/components/admin/broadcast/AdsPanels";
+import { FAB, Tabs, Touchable, withAlpha } from "@/components/ui";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { formatDate } from "@/lib/admin/format";
 import {
@@ -45,12 +46,21 @@ const FILTERS = [
   { key: "app", label: "Uygulama alanı" },
 ];
 
+type PageTab = "sponsors" | "zones" | "google" | "stats";
+const PAGE_TABS: { key: PageTab; label: string }[] = [
+  { key: "sponsors", label: "Sponsorlar" },
+  { key: "zones", label: "Reklam alanları" },
+  { key: "google", label: "Google" },
+  { key: "stats", label: "İstatistik" },
+];
+
 const onAirGroup = (group?: string) => group === "broadcast" || group === "led";
 
 export default function SponsorsScreen() {
   const auth = useAuth();
   const canManage = hasAnyPermission(auth.user, ["sponsors.manage"]);
   const canDelete = hasAnyPermission(auth.user, ["sponsors.delete"]);
+  const [tab, setTab] = useState<PageTab>("sponsors");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState<Sponsor | "new" | null>(null);
@@ -119,8 +129,10 @@ export default function SponsorsScreen() {
       subtitle="Sponsor bantları ve yerleşimler"
       permission={PERMS}
       scroll={false}
-      overlay={canManage ? <FAB icon="add" label="Yeni sponsor" extended onPress={() => setEditing("new")} accessibilityLabel="Yeni sponsor" /> : null}
+      bottom={<Tabs items={PAGE_TABS} value={tab} onChange={setTab} distribute="equal" />}
+      overlay={canManage && tab === "sponsors" ? <FAB icon="add" label="Yeni sponsor" extended onPress={() => setEditing("new")} accessibilityLabel="Yeni sponsor" /> : null}
     >
+      {tab === "sponsors" ? (
       <AdminList<Sponsor[]>
         data={pairs}
         loading={list.isLoading || catalog.isLoading}
@@ -172,6 +184,13 @@ export default function SponsorsScreen() {
           </View>
         )}
       />
+      ) : tab === "zones" ? (
+        <AdZonesPanel enabled zones={catalog.data?.adZones ?? []} sponsors={items} />
+      ) : tab === "google" ? (
+        <GooglePanel enabled />
+      ) : (
+        <StatsPanel enabled sponsors={items} zones={catalog.data?.adZones ?? []} />
+      )}
 
       <SponsorEditor
         visible={editing != null}

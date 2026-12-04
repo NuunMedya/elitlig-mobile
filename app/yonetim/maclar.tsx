@@ -43,6 +43,8 @@ import {
   Badge,
   BottomSheet,
   Button,
+  Chip,
+  ChipGroup,
   EmptyState,
   ErrorState,
   IconTile,
@@ -71,6 +73,19 @@ import {
   toneColor,
   upperTR,
 } from "@/components/admin/matches/opsKit";
+import {
+  DATE_PRESETS,
+  DEFAULT_MATCH_FILTERS,
+  SORT_OPTIONS,
+  activeFilterCount,
+  filterMatchList,
+  isDateSort,
+  scoreMissing,
+  sortMatchList,
+  statsMissing,
+  type MatchFilters,
+} from "@/components/admin/matches/matchFilters";
+import { MatchFilterSheet } from "@/components/admin/matches/MatchFilterSheet";
 import { useAppActive } from "@/hooks/useLiveFavoriteCount";
 import { useTeamLogos } from "@/hooks/useTeamLogos";
 import {
@@ -145,6 +160,7 @@ function todayKey(): string {
 const SCREEN_PERMS = ["matches.view", "matches.create", "matches.update", "matches.lineup", "matches.live", "matches.stats"];
 
 /** Canlı bölüm varken hızlı, yokken sakin yoklama. */
+const PAGE_SIZE = 50;
 const LIVE_POLL_MS = 20_000;
 const IDLE_POLL_MS = 60_000;
 
@@ -189,6 +205,23 @@ interface MatchSectionMeta {
 
 type MatchSection = MatchSectionMeta & { data: ApiMatch[] };
 
+/** Gösterilen toplam maç sayısını `limit` ile sınırlar (canlı bölüm hep tam kalır). */
+function capSections(sections: MatchSection[], limit: number): MatchSection[] {
+  let left = limit;
+  const out: MatchSection[] = [];
+  for (const section of sections) {
+    if (section.key === "canli") {
+      out.push(section);
+      continue;
+    }
+    if (left <= 0) break;
+    const data = section.data.slice(0, left);
+    left -= data.length;
+    out.push(data.length === section.data.length ? section : { ...section, data, meta: `${section.meta} · ${data.length} gösteriliyor` });
+  }
+  return out;
+}
+
 /* ══════════════════════════════════ EKRAN ═════════════════════════════════ */
 
 export default function AdminMatchesScreen() {
@@ -219,6 +252,10 @@ export default function AdminMatchesScreen() {
   );
 
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<MatchFilters>(DEFAULT_MATCH_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  /** Sonsuz kaydırma: liste 50'şer maç büyür (veri tek sorguda gelir). */
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [homeScore, setHomeScore] = useState(0);
   const [awayScore, setAwayScore] = useState(0);
@@ -258,13 +295,25 @@ export default function AdminMatchesScreen() {
   /** Arama tüm listeye uygulanır; çip sayaçları da bu süzülmüş kümeden okunur. */
   const searched = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("tr-TR");
-    if (!term) return matches;
-    return matches.filter(
-      (match) =>
-        match.first_team_name.toLocaleLowerCase("tr-TR").includes(term) ||
-        match.second_team_name.toLocaleLowerCase("tr-TR").includes(term),
-    );
-  }, [matches, search]);
+    const byName = term
+      ? matches.filter(
+          (match) =>
+            match.first_team_name.toLocaleLowerCase("tr-TR").includes(term) ||
+            match.second_team_name.toLocaleLowerCase("tr-TR").includes(term),
+        )
+      : matches;
+    return filterMatchList(byName, filters);
+  }, [filters, matches, search]);
+
+  const venueOptions = useMemo(
+    () => Array.from(new Set(matches.map((m) => String(m.match_field || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr")),
+    [matches],
+  );
+  const missingCounts = useMemo(
+    () => ({ noStats: matches.filter(statsMissing).length, noScore: matches.filter((m) => scoreMissing(m)).length }),
+    [matches],
+  );
+  const filterCount = activeFilterCount(filters);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -304,6 +353,27 @@ export default function AdminMatchesScreen() {
       });
     }
 
+    // Web'deki sıralamalar: tarih sıralarında gün başlıklı, diğerlerinde tek bölüm.
+    if (filters.sort !== "default") {
+      const sorted = sortMatchList(rest, filters.sort);
+      const sortLabel = SORT_OPTIONS.find((o) => o.key === filters.sort)?.label ?? "";
+      if (isDateSort(filters.sort) && filters.sort !== "nearest") {
+        const byDay = new Map<string, ApiMatch[]>();
+        sorted.forEach((match) => {
+          const day = matchDay(match);
+          const list = byDay.get(day);
+          if (list) list.push(match);
+          else byDay.set(day, [match]);
+        });
+        byDay.forEach((data, day) =>
+          result.push({ key: `sort|${day}`, status: "sirali", day: day || undefined, title: day ? formatDayHeading(day) : "Tarihi girilmemiş", meta: `${data.length} maç`, data }),
+        );
+      } else if (sorted.length) {
+        result.push({ key: "sort|all", status: "sirali", title: sortLabel, meta: `${sorted.length} maç`, data: sorted });
+      }
+      return capSections(result, limit);
+    }
+
     // (durum, gün) çiftine göre kovalama — anahtar sıralaması aşağıda kurulur.
     const buckets = new Map<string, ApiMatch[]>();
     rest.forEach((match) => {
@@ -340,8 +410,17 @@ export default function AdminMatchesScreen() {
       });
     });
 
-    return result;
-  }, [visible]);
+    return capSections(result, limit);
+  }, [filters.sort, limit, visible]);
+
+  const totalVisible = visible.length;
+  const shownCount = sections.reduce((sum, section) => sum + section.data.length, 0);
+  const loadMore = useCallback(() => setLimit((v) => v + PAGE_SIZE), []);
+  const applyFilters = useCallback((next: MatchFilters) => {
+    setFilters(next);
+    setLimit(PAGE_SIZE);
+    setFilterOpen(false);
+  }, []);
 
   /* ──────────────────────────── EYLEMLER ──────────────────────────── */
 
@@ -512,7 +591,7 @@ export default function AdminMatchesScreen() {
           <DayHeader
             day={section.day}
             title={section.title}
-            statusLabel={section.key === "canli" ? "Otomatik yenileniyor" : statusLabel(known)}
+            statusLabel={section.key === "canli" ? "Otomatik yenileniyor" : section.status === "sirali" ? "Süzgeçli sıralama" : statusLabel(known)}
             tone={known ? STATUS_TONE[known] : "neutral"}
             count={section.data.length}
             live={section.key === "canli"}
@@ -620,6 +699,28 @@ export default function AdminMatchesScreen() {
           </Touchable>
         ) : null}
       </View>
+      {filterCount ? (
+        <ChipGroup contentPadding={0}>
+          {filters.venue ? <Chip label={filters.venue} icon="location-outline" selected onDismiss={() => applyFilters({ ...filters, venue: null })} /> : null}
+          {filters.date ? (
+            <Chip
+              label={
+                filters.date === "custom"
+                  ? `${filters.from ? formatDayHeading(filters.from) : "…"} – ${filters.to ? formatDayHeading(filters.to) : "…"}`
+                  : DATE_PRESETS.find((p) => p.key === filters.date)?.label ?? ""
+              }
+              icon="calendar-outline"
+              selected
+              onDismiss={() => applyFilters({ ...filters, date: "", from: null, to: null })}
+            />
+          ) : null}
+          {filters.noScore ? <Chip label="Sonucu eksik" icon="alert-circle-outline" tone="danger" selected onDismiss={() => applyFilters({ ...filters, noScore: false })} /> : null}
+          {filters.noStats ? <Chip label="İstatistiği eksik" icon="stats-chart-outline" tone="warn" selected onDismiss={() => applyFilters({ ...filters, noStats: false })} /> : null}
+          {filters.sort !== "default" ? (
+            <Chip label={SORT_OPTIONS.find((o) => o.key === filters.sort)?.label ?? ""} icon="swap-vertical-outline" selected onDismiss={() => applyFilters({ ...filters, sort: "default" })} />
+          ) : null}
+        </ChipGroup>
+      ) : null}
       {matchesQuery.isError ? (
         <ErrorState error={matchesQuery.error} onRetry={refetch} variant="banner" style={styles.banner} />
       ) : null}
@@ -649,16 +750,38 @@ export default function AdminMatchesScreen() {
         scrollY={scrollY}
         bottom={
           <View style={styles.controls}>
-            <Input
-              variant="search"
-              size="sm"
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Takım adı ara…"
-              autoCorrect={false}
-              containerStyle={styles.search}
-              accessibilityLabel="Takım adına göre ara"
-            />
+            <View style={styles.searchRow}>
+              <Input
+                variant="search"
+                size="sm"
+                value={search}
+                onChangeText={(v) => {
+                  setSearch(v);
+                  setLimit(PAGE_SIZE);
+                }}
+                placeholder="Takım adı ara…"
+                autoCorrect={false}
+                containerStyle={styles.searchInput}
+                accessibilityLabel="Takım adına göre ara"
+              />
+              <Touchable
+                feedback="icon"
+                haptic="selection"
+                onPress={() => setFilterOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Süzgeçler${filterCount ? `, ${filterCount} etkin` : ""}`}
+                style={styles.filterButton}
+              >
+                <Ionicons name="options-outline" size={20} color={filterCount ? colors.brand : colors.textPrimary} />
+                {filterCount ? (
+                  <View style={styles.filterBadge}>
+                    <Text style={styles.filterBadgeText} {...textScale.badge}>
+                      {filterCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </Touchable>
+            </View>
           </View>
         }
       />
@@ -702,6 +825,18 @@ export default function AdminMatchesScreen() {
           removeClippedSubviews
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={listHeader}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => shownCount < totalVisible && loadMore()}
+          ListFooterComponent={
+            totalVisible > shownCount ? (
+              <View style={styles.more}>
+                <Text style={styles.summaryText} {...textScale.dense}>
+                  {shownCount} / {totalVisible} maç gösteriliyor
+                </Text>
+                <Button label={`${Math.min(PAGE_SIZE, totalVisible - shownCount)} maç daha`} variant="secondary" icon="chevron-down" onPress={loadMore} />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <EmptyState
               icon="football-outline"
@@ -712,11 +847,12 @@ export default function AdminMatchesScreen() {
                   : "Bu kapsam ve durumda maç yok. Durum karosunu değiştirmeyi deneyin."
               }
               action={
-                status || search
+                status || search || filterCount
                   ? {
                       label: "Süzgeci temizle",
                       onPress: () => {
                         setSearch("");
+                        setFilters(DEFAULT_MATCH_FILTERS);
                         selectStatus(null);
                       },
                     }
@@ -726,6 +862,8 @@ export default function AdminMatchesScreen() {
           }
         />
       )}
+
+      <MatchFilterSheet visible={filterOpen} value={filters} venues={venueOptions} counts={missingCounts} onClose={() => setFilterOpen(false)} onApply={applyFilters} />
 
       {/* Eylem alt sayfası: maç sahnesi · iş akışı · skor · durum · maç sayfası */}
       <BottomSheet
@@ -986,6 +1124,32 @@ const styles = StyleSheet.create({
   search: {
     paddingHorizontal: layout.screenPadding,
   },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: layout.screenPadding },
+  searchInput: { flex: 1 },
+  filterButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.lg,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.surface2,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.xs,
+  },
+  filterBadgeText: { ...type.micro, color: colors.textOnBrand },
+  more: { alignItems: "center", gap: space.sm, paddingTop: space.md },
   skeleton: {
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,

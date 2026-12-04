@@ -188,3 +188,60 @@ export function textToHtml(text: string): string {
 
 /** Liste satırı ve gövde denetimi için düz metin. */
 export const plainText = (html: string) => decode(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+
+/* ===================== yapay zekâ ile haftalık özet taslağı ===================== */
+
+/** Web NewsManager "Haftalık özet (yapay zekâ)": ton değerleri webdekiyle aynıdır. */
+export const WEEKLY_TONES = [
+  { value: "", label: "Standart" },
+  { value: "coşkulu, heyecanlı", label: "Coşkulu" },
+  { value: "sakin, resmî", label: "Resmî" },
+] as const;
+
+export const WEEKLY_PERIODS = [
+  { value: "3", label: "Son 3 gün" },
+  { value: "7", label: "Son 7 gün" },
+  { value: "14", label: "Son 14 gün" },
+] as const;
+
+export interface WeeklyDraftInput {
+  city_id?: number | null;
+  league_id?: number | null;
+  season_id?: number | null;
+  days: string;
+  tone: string;
+}
+
+export interface WeeklyDraftResult {
+  message?: string;
+  item?: AdminNews;
+  source?: string;
+  fallback_reason?: { message?: string } | null;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * POST /api/news/admin/ai/weekly → 202 { job_id }; iş bitene kadar
+ * GET /api/ai-jobs/:id sorulur (web services/aiJobsApi.runAiJob ile aynı).
+ * Sonuç TASLAK haberdir; yayına alma editörde yapılır.
+ */
+export async function createWeeklyDraft(input: WeeklyDraftInput): Promise<WeeklyDraftResult> {
+  const body = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== "" && v != null));
+  const started = await post<{ job_id?: string } & WeeklyDraftResult>("/api/news/admin/ai/weekly", body, { timeout: 120_000 });
+  if (!started?.job_id) return started;
+  const deadline = Date.now() + 150_000;
+  while (Date.now() < deadline) {
+    await sleep(2500);
+    let job: { status?: string; result?: WeeklyDraftResult; error?: { message?: string } };
+    try {
+      job = await get(`/api/ai-jobs/${enc(started.job_id)}`);
+    } catch (error) {
+      if ((error as { status?: number })?.status === 404) throw error;
+      continue;
+    }
+    if (job?.status === "done") return job.result ?? {};
+    if (job?.status === "failed") throw new Error(job.error?.message || "İş tamamlanamadı.");
+  }
+  throw new Error("Yapay zekâ işi uzun sürdü. Biraz sonra Haberler'de taslağı kontrol edin ya da tekrar deneyin.");
+}
