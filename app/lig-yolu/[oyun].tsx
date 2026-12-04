@@ -177,6 +177,11 @@ export default function PuzzleHomeScreen() {
         onShop={() => setShop("all")}
         streak={streak ?? null}
         adBoosters
+        extraRight={
+          module.key === "penalti"
+            ? [{ key: "duel", icon: "people", label: "Düello", sub: "Arkadaşınla", onPress: () => router.push("/duello") }]
+            : undefined
+        }
       />
 
       {level != null && me ? (

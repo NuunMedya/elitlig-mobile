@@ -403,6 +403,74 @@ export const AwardPollCard = memo(function AwardPollCard({ message, showSender, 
   );
 });
 
+/* ═══════════════════════════ PENALTI DÜELLOSU ═══════════════════════════ */
+
+const DUEL_STATUS: Record<string, string> = {
+  pending: "Rakip bekleniyor",
+  accepted: "Sahaya çıkılıyor",
+  active: "Oynanıyor",
+  finished: "Bitti",
+  cancelled: "İptal edildi",
+  declined: "Reddedildi",
+  expired: "Süresi doldu",
+};
+
+/**
+ * Sohbetteki penaltı düellosu daveti. Bekleyen davette ilk kabul eden rakip
+ * olur ("Kabul et"); başlamış düellonun tarafları "Oyuna dön" ile girer.
+ * Durum ve skor sunucudan `chat:message:updated` ile canlı güncellenir.
+ */
+export const DuelCard = memo(function DuelCard({
+  message,
+  showSender,
+  viewerId,
+  onOpen,
+}: {
+  message: ChatMessage;
+  showSender?: boolean;
+  viewerId: number | null | undefined;
+  /** Düello ekranını açar (bekleyen davette orada kabul edilir). */
+  onOpen: (duelId: number) => void;
+}) {
+  const duel = message.meta?.duel;
+  if (!duel) return null;
+  const me = Number(viewerId);
+  const party = duel.host_user_id === me || duel.guest_user_id === me;
+  const hostMine = duel.host_user_id === me;
+  const open = duel.status === "pending" || duel.status === "accepted" || duel.status === "active";
+  const score = duel.status === "active" || duel.status === "finished";
+  const winner = duel.winner_user_id === duel.host_user_id ? duel.host_name : duel.winner_user_id === duel.guest_user_id ? duel.guest_name : null;
+  let cta: string | null = null;
+  if (duel.status === "pending") cta = hostMine ? "Daveti gör" : "Kabul et";
+  else if (open && party) cta = "Oyuna dön";
+  else if (duel.status === "finished" && party) cta = "Sonucu gör";
+  return (
+    <Frame message={message} showSender={showSender} icon="football" label="Penaltı düellosu">
+      <Text style={styles.title} {...textScale.dense}>
+        {duel.host_name ?? "Üye"}
+        {duel.guest_name ? ` – ${duel.guest_name}` : ""}
+      </Text>
+      <Text style={styles.body} {...textScale.dense}>
+        {score ? `${duel.score.host} – ${duel.score.guest} · ` : ""}
+        {duel.status === "finished" ? (winner ? `${winner} kazandı` : "Berabere") : DUEL_STATUS[duel.status] ?? ""}
+      </Text>
+      {duel.status === "pending" ? (
+        <Text style={styles.muted} {...textScale.dense}>
+          Seri penaltı: bir atış, bir kurtarış.{duel.code ? ` Kod: ${duel.code}` : ""}
+        </Text>
+      ) : null}
+      {cta ? (
+        <Touchable feedback="chip" haptic="selection" onPress={() => onOpen(duel.id)} style={[styles.slotBtn, duel.status === "pending" && !hostMine ? styles.slotBtnOn : null]} accessibilityRole="button" accessibilityLabel={cta}>
+          <Ionicons name={duel.status === "pending" && !hostMine ? "football" : "arrow-forward"} size={14} color={duel.status === "pending" && !hostMine ? colors.textOnBrand : ACCENT} />
+          <Text style={[styles.slotBtnText, duel.status === "pending" && !hostMine ? styles.slotBtnTextOn : null]} {...textScale.badge}>
+            {cta}
+          </Text>
+        </Touchable>
+      ) : null}
+    </Frame>
+  );
+});
+
 const styles = StyleSheet.create({
   slotIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   progressBox: { gap: space.xs },

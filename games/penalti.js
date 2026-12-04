@@ -83,6 +83,21 @@
  * Güçlendiriciler: `nisan` (bu bölümde yeşil bölge %25 geniş, rüzgârlı gerçek
  * yol ve iniş noktası görünür, gece/sis perdesi kalkar, kaygan top yarıya
  * iner), `ek_sut` (+1 şut; seri penaltıda kaçan ilk atışı tekrar atarsın).
+ * ONLINE DÜELLO (arkadaşla karşılıklı, sunucu: /api/duels): RN
+ * {type:"config", duelMode:true, duelMe:{id,name}, duelOp:{id,name}} gönderip
+ * "start" deyince oyun düello moduna girer: bir atış, bir kurtarış. Sunucu
+ * durumunu her değişiklikte {type:"duelState", duel} ile verir. Sıra bendeyse
+ * ve atıcıysam olağan nişan + güç akışı oynar ama atış OYNATILMAZ:
+ * {type:"duelMove", kick, shot:{type,x,y,power}} gider; kaleciysem kalede
+ * uçacağım yeri sürükleyip bırakırım → {type:"duelMove", kick, keep:{x,y}}.
+ * Sonucu sunucu hesaplar (services/duel/penaltyRules.js; rüzgârsız, eşit
+ * atıcı özellikleri 80/80/78); oyun yalnız sunucunun verdiği topu (ball: çizgiyi
+ * kestiği nokta, hız, falso) ve kalecinin uçuşunu oynatır, sonucu (outcome)
+ * zorlar: "save" ise top kaleciye değer, değilse değmez; "goal" değilse ağlara
+ * giremez. Gönderim başarısızsa RN {type:"duelMoveFailed", code, message}
+ * döner. Maç bitince sonuç kartı ve {type:"duelEnd", result, winner}.
+ * Düelloda puan, joker, rüzgâr, Elit Kart avantajı ve gol tekrarı yoktur.
+ *
  * Canlı güçlendirici düğmesine dokununca oyun {type:"useBooster", key} sorar;
  * RN stoktan düşerse {type:"booster", key} döner; düşemezse (stok yok,
  * mağaza kapalı) {type:"boosterDeclined", key} döner ve düğme yeniden açılır.
@@ -423,6 +438,10 @@
   var clockT = 0; // atış saati (nişan evresi)
   // Bölüm modunda oyun içi rastgelelik tohumludur: aynı bölüm, aynı atış sırası → aynı koşullar.
   var lvRand = null;
+
+  // Online düello: RN config'i ve sunucu durumu (bkz. dosya başı)
+  var duelCfg = { on: false, me: null, op: null };
+  var DL = null; // { data, shown, turnIdx, offset, deadline, kick, me, op, keepT, endSent, sentAt }
   function rnd() {
     return lvRand ? lvRand() : Math.random();
   }
@@ -504,7 +523,7 @@
   function zoneOf(type) {
     var z = TYPES[type].zone, mid = (z[0] + z[1]) / 2, half = (z[1] - z[0]) / 2;
     var acc = norm(attr(shooter, "accuracy", 78));
-    var perk = A.perks && A.perks.penalti ? A.clamp(Number(A.perks.penalti.aimBonus) || 0, 0, 0.1) : 0;
+    var perk = !DL && A.perks && A.perks.penalti ? A.clamp(Number(A.perks.penalti.aimBonus) || 0, 0, 0.1) : 0;
     half *= cond.zoneK * (1 + 0.12 * acc) * (1 + perk * 2) * (lvl && lvl.aimHelp ? 1.25 : 1);
     return [mid - half, mid + half];
   }
@@ -837,7 +856,8 @@
         b.curl = 0;
       }
       // direkler ve üst direk (kale çizgisi z = 0)
-      if (Math.abs(b.z) < BALL_R + POST_R + 0.05) {
+      var DK = DL && DL.kick;
+      if (Math.abs(b.z) < BALL_R + POST_R + 0.05 && !(DK && DK.outcome === "goal")) {
         [-1, 1].forEach(function (s) {
           var px = s * (HALF + POST_R);
           if (b.y > GOAL_H + POST_R) return;
@@ -873,7 +893,7 @@
       }
       // kaleci (kaleci düzlemini geçerken)
       if (!b.goal && b.vz < 0 && Math.abs(b.z - KEEPER_Z) < BALL_R + 0.28 && simTime - lastContact > 0.15) {
-        var c = keeperContact(gk, simTime, b.x, b.y);
+        var c = DK ? duelContact(b) : keeperContact(gk, simTime, b.x, b.y);
         if (c.hit) {
           lastContact = simTime;
           b.touched = true;
@@ -900,7 +920,7 @@
       if (LV && LV.hoops.length && b.hoop == null && pz >= 0 && b.z < 0) b.hoop = hoopAt(b.x, b.y);
       // kale çizgisini tamamen geçti mi?
       if (!b.goal && !b.out && pz >= -BALL_R && b.z < -BALL_R) {
-        if (Math.abs(b.x) < HALF - 0.01 && b.y < GOAL_H - 0.01) {
+        if (Math.abs(b.x) < HALF - 0.01 && b.y < GOAL_H - 0.01 && !(DK && DK.outcome !== "goal")) {
           b.goal = true;
           onGoal();
         } else b.out = true;
@@ -937,6 +957,11 @@
   /* ─────────────── akış ─────────────── */
 
   function start() {
+    if (duelCfg.on) {
+      startDuel();
+      return;
+    }
+    DL = null;
     if (levelCfg.on) {
       startLevel(levelCfg.level);
       return;
@@ -984,6 +1009,9 @@
     if (cmd.level != null) levelCfg.level = Math.max(1, Math.floor(Number(cmd.level)) || 1);
     if (Array.isArray(cmd.boosters)) levelCfg.boosters = cmd.boosters.map(String);
     if (cmd.boosterStock && typeof cmd.boosterStock === "object") levelCfg.stock = cmd.boosterStock;
+    if (cmd.duelMode != null) duelCfg.on = !!cmd.duelMode;
+    if (cmd.duelMe && typeof cmd.duelMe === "object") duelCfg.me = cmd.duelMe;
+    if (cmd.duelOp && typeof cmd.duelOp === "object") duelCfg.op = cmd.duelOp;
   }
 
   function isDuel() {
@@ -1177,7 +1205,9 @@
   /** Oyuna özgü RN komutları (core.js varsayılan dalı buraya iletir). */
   function command(cmd) {
     if (!cmd) return;
-    if (cmd.type === "config") levelConfig(cmd);
+    if (cmd.type === "duelState") duelState(cmd.duel);
+    else if (cmd.type === "duelMoveFailed") duelMoveFailed(cmd);
+    else if (cmd.type === "config") levelConfig(cmd);
     else if (cmd.type === "booster") {
       if (LV && state !== "over") applyBooster(String(cmd.key), false);
       if (lvl) lvl.asked = false;
@@ -1213,6 +1243,10 @@
 
   /** Sıradaki atış: kim atacak, maç bitti mi? */
   function nextKick() {
+    if (DL) {
+      duelAfterKick();
+      return;
+    }
     if (LV) {
       nextKickLevel();
       return;
@@ -1390,6 +1424,14 @@
       q: armed.rocket ? 1 : powerQuality(shotType, v), v: v, over: m.over, under: m.under,
       aimX: ae.x, aimY: ae.y, rocket: armed.rocket, big: armed.big, eye: armed.eye, slipped: slipped,
     };
+    if (DL) {
+      // Düello: atış sunucuya gider; kalecinin seçimiyle birlikte sonuç gelince oynatılır.
+      DL.sentAt = A.time;
+      A.send("duelMove", { kick: DL.turnIdx, shot: { type: shotType, x: Math.round(ae.x * 1000) / 1000, y: Math.round(ae.y * 1000) / 1000, power: Math.round(v * 1000) / 1000 } });
+      A.haptic("medium");
+      setState("duelSent");
+      return;
+    }
     tally.shots += 1;
     history.push(ae.x < -1 ? -1 : ae.x > 1 ? 1 : 0);
     setState("runup");
@@ -1424,6 +1466,10 @@
   }
   /** Vuruş anında kararı uygula. */
   function keeperDecides() {
+    if (DL && DL.kick) {
+      duelKeeper();
+      return;
+    }
     var k = gk, p = kplan || planKeeper();
     if (p.mode === "stay") {
       k.stay = true;
@@ -1447,7 +1493,298 @@
     } else diveTo(k, simTime, p.tx, p.ty);
   }
 
-  /* ─────────────── kalecilik (sen) ─────────────── */
+  /* ─────────────── online düello (sen: atıcı ya da kaleci) ─────────────── */
+
+  var DUEL_RESULT = { goal: "gol", save: "kurtaris", post: "direk", miss: "aut" };
+  var DUEL_IDLE = { duelWait: 1, duelSent: 1, keepAim: 1, duelTimeout: 1 };
+  var DUEL_BUSY = { runup: 1, flight: 1, result: 1, duelTimeout: 1, matchEnd: 1, over: 1, turn: 0 };
+  var DUEL_KITS = [
+    { primary: "#5B3DF5", secondary: "#FFFFFF" },
+    { primary: "#F97316", secondary: "#111827" },
+  ];
+
+  /** Düello oyuncusu: iki tarafın atıcı/kaleci özellikleri eşittir (sunucuyla aynı). */
+  function duelPerson(raw, idx) {
+    var name = String((raw && raw.name) || (idx ? "Rakip" : "Sen")).trim() || "Oyuncu";
+    var team = { id: 800 + idx, name: name, kit: DUEL_KITS[idx] };
+    var p = makePerson(raw && raw.id ? Number(raw.id) : -50 - idx, name, team, {
+      shirt: idx ? 7 : 10,
+      attrs: { power: 80, accuracy: 80, curve: 78, reflex: 80 },
+    });
+    if (name.indexOf(" ") < 0) {
+      p.short = name;
+      p.back = upperTR(name);
+    }
+    return p;
+  }
+
+  function startDuel() {
+    LV = null;
+    lvl = null;
+    lvRand = null;
+    points = 0;
+    matchIdx = 0;
+    champion = false;
+    history = [];
+    jokers = { eye: 0, rocket: 0, big: 0 };
+    armed = { eye: false, rocket: false, big: false };
+    A.particles.length = 0;
+    A.floaters.length = 0;
+    A.banner = null;
+    line = null;
+    var prev = DL && DL.data;
+    DL = { data: null, shown: 0, turnIdx: -1, offset: 0, deadline: 0, kick: null, keepT: { x: 0, y: 1.0 }, endSent: false, autoSent: false, sudden: false };
+    DL.me = duelPerson(duelCfg.me, 0);
+    DL.op = duelPerson(duelCfg.op, 1);
+    shooter = DL.me;
+    opp = Object.assign({}, opponentOf(0), { keeper: DL.op, diff: 0.35 });
+    match = { me: [], op: [], opDirs: [], sudden: false, turn: "shoot" };
+    endResult = null;
+    resetKick();
+    calmConditions();
+    setState("duelWait");
+    if (prev) duelState(prev);
+  }
+
+  /** Düelloda hava hep sakin: sunucunun atış modeli rüzgârsızdır. */
+  function calmConditions() {
+    cond = { wind: 0, wind0: 0, windZ: 0, rain: false, zoneK: 1, period: 1.3, sway: 0, slip: 0 };
+    matchRain = false;
+    kplan = null;
+  }
+
+  /** Bu atışta atıcı / kaleci kim: çizim ve spiker bu kişileri kullanır. */
+  function duelSides(iShoot) {
+    shooter = iShoot ? DL.me : DL.op;
+    opp.keeper = iShoot ? DL.op : DL.me;
+  }
+
+  function duelState(d) {
+    if (!d || typeof d !== "object") return;
+    if (!DL || DL.pending) {
+      // oyun henüz başlamadıysa (start gelmeden durum geldiyse) sakla
+      DL = { data: d, shown: 0, turnIdx: -1, offset: 0, pending: true };
+      return;
+    }
+    var first = !DL.data;
+    DL.data = d;
+    var st = Date.parse(d.server_time);
+    if (Number.isFinite(st)) DL.offset = st - Date.now();
+    var myId = d.me === "host" ? d.host && d.host.user_id : d.guest && d.guest.user_id;
+    if (myId) DL.myId = Number(myId);
+    if (first) duelCatchUp(d);
+    duelSync();
+  }
+
+  /**
+   * Maça sonradan girildiyse (uygulama yeniden açıldı) geçmiş atışlar yeniden
+   * oynatılmaz: tabloya yazılır. Yalnız sonuç kartı süresi dolmamış son atış
+   * oynatılır; böylece ekran sunucunun saatine hemen yetişir.
+   */
+  function duelCatchUp(d) {
+    var kicks = d.kicks || [];
+    var skip = kicks.length;
+    var last = kicks[skip - 1];
+    var st = Date.parse(d.server_time);
+    var at = last && last.at ? Date.parse(last.at) : NaN;
+    var resultMs = (d.rules && d.rules.result_ms) || 6500;
+    if (last && Number.isFinite(st) && Number.isFinite(at) && st - at < resultMs) skip -= 1;
+    for (var i = 0; i < skip; i++) {
+      var k = kicks[i];
+      (Number(k.shooter_id) === DL.myId ? match.me : match.op).push(k.outcome === "goal" ? "g" : "x");
+    }
+    DL.shown = skip;
+    if (kicks.length >= 10) match.sudden = true;
+  }
+
+  /** Görünür kalan süre (ms): sunucu süresinden 4 sn ağ payı düşülür. */
+  function duelLeft() {
+    if (!DL || !DL.deadline) return 99999;
+    return DL.deadline - Date.now() - 4000;
+  }
+
+  /** Sunucu durumu ile ekranı eşitle: oynanmamış atış varsa oynat, yoksa sıradaki atışa geç. */
+  function duelSync() {
+    if (!DL || !DL.data || DUEL_BUSY[state]) return;
+    var d = DL.data;
+    var kicks = d.kicks || [];
+    if (kicks.length > DL.shown) {
+      playKick(kicks[DL.shown]);
+      return;
+    }
+    if (d.status === "finished") {
+      duelEnd();
+      return;
+    }
+    var t = d.turn;
+    if (d.status !== "active" || !t) {
+      if (state !== "duelWait") setState("duelWait");
+      return;
+    }
+    var mineDone = t.my_role === "shoot" ? t.submitted && t.submitted.shooter : t.submitted && t.submitted.keeper;
+    if (DL.turnIdx === t.index) {
+      if (state === "duelWait") beginTurn(t);
+      else if (mineDone && state !== "duelSent" && state !== "power") setState("duelSent");
+      return;
+    }
+    beginTurn(t);
+  }
+
+  function beginTurn(t) {
+    DL.turnIdx = t.index;
+    DL.autoSent = false;
+    var dl = Date.parse(t.deadline);
+    DL.deadline = Number.isFinite(dl) ? dl - DL.offset : 0;
+    var iShoot = t.my_role === "shoot";
+    duelSides(iShoot);
+    resetKick();
+    calmConditions();
+    gk.reflex = 80;
+    if (t.sudden && !match.sudden) {
+      match.sudden = true;
+      A.announce("ANİ ÖLÜM", "İlk kaçıran kaybeder", P.bad);
+    }
+    var mineDone = iShoot ? t.submitted && t.submitted.shooter : t.submitted && t.submitted.keeper;
+    if (mineDone) {
+      setState("duelSent");
+      return;
+    }
+    if (iShoot) {
+      aim.x = 0;
+      aim.y = 1.1;
+      setState("turn");
+    } else {
+      DL.keepT = { x: 0, y: 1.0 };
+      setState("keepAim");
+      A.sound("whistle");
+      A.haptic("light");
+    }
+  }
+
+  function submitKeep() {
+    if (!DL || state !== "keepAim") return;
+    var k = DL.keepT;
+    DL.sentAt = A.time;
+    A.send("duelMove", { kick: DL.turnIdx, keep: { x: Math.round(k.x * 1000) / 1000, y: Math.round(k.y * 1000) / 1000 } });
+    A.haptic("medium");
+    setState("duelSent");
+  }
+
+  function duelMoveFailed(cmd) {
+    if (!DL || state !== "duelSent") return;
+    var code = String((cmd && cmd.code) || "");
+    if (code === "DUEL_ALREADY_MOVED" || code === "DUEL_STALE_TURN" || code === "DUEL_NOT_ACTIVE") return; // sunucu durumu gelince düzelir
+    var t = DL.data && DL.data.turn;
+    line = { text: (cmd && cmd.message) || "Bağlantı sorunu: tekrar dene.", good: false };
+    lineT = 0;
+    DL.autoSent = false;
+    if (t && t.my_role === "keep") setState("keepAim");
+    else setState("aim");
+  }
+
+  /** Sunucunun çözdüğü bir atışı oynat (kendi atışım ya da rakibinki). */
+  function playKick(k) {
+    DL.shown += 1;
+    var mine = Number(k.shooter_id) === DL.myId;
+    duelSides(mine);
+    resetKick();
+    calmConditions();
+    gk.reflex = 80;
+    DL.kick = k;
+    if (k.outcome === "timeout" || !k.ball || !k.shot) {
+      (mine ? match.me : match.op).push("x");
+      lastKick = { who: mine ? "me" : "op", result: "sure", tags: ["SÜRE DOLDU"], gain: 0, good: !mine };
+      A.sound(mine ? "groan" : "tap");
+      setState("duelTimeout");
+      return;
+    }
+    shotType = k.shot.type || "plase";
+    var z = zoneOf(shotType);
+    var v = Number(k.shot.power) || 0;
+    shot = {
+      type: shotType, tx: k.ball.x, ty: k.ball.y, speed: k.ball.speed, curl: k.ball.curl || 0, lob: !!k.ball.lob, windK: 0,
+      q: powerQuality(shotType, v), v: v, over: Math.max(0, v - z[1]), under: Math.max(0, z[0] - v),
+      aimX: k.shot.x, aimY: k.shot.y, rocket: false, big: false, eye: false, slipped: 0,
+    };
+    setState("runup");
+  }
+
+  /** Kaleci: kurtarışta topa, değilse rakibin seçtiği noktaya uçar (sunucunun dive'ı). */
+  function duelKeeper() {
+    var k = DL.kick, g = gk;
+    var save = k.outcome === "save";
+    var tx = save ? k.ball.x : k.dive ? k.dive.x : 0;
+    var ty = save ? k.ball.y : k.dive ? k.dive.y : 0.98;
+    if (Math.abs(tx) < 0.35 && Math.abs(ty - 0.98) < 0.55) {
+      g.stay = true;
+      g.set = 1;
+      return;
+    }
+    g.plan = { at: kickAt + 0.04, tx: tx, ty: A.clamp(ty, 0.2, 2.3) };
+  }
+
+  /** Sunucu sonucuna göre kaleci teması: kurtarışta mutlaka değer, değilse asla. */
+  function duelContact(b) {
+    if (DL.kick.outcome !== "save") return { hit: false };
+    var c = keeperContact(gk, simTime, b.x, b.y);
+    if (c.hit) return c;
+    if (b.z > KEEPER_Z + 0.02) return { hit: false };
+    var kb = keeperBody(gk, simTime);
+    var dx = b.x - kb.cx, dy = b.y - kb.cy, d = Math.hypot(dx, dy) || 1;
+    return { hit: true, nx: dx / d, ny: Math.max(0.2, dy / d), part: "hand" };
+  }
+
+  function settleDuel(result) {
+    var k = DL.kick;
+    var mine = k && Number(k.shooter_id) === DL.myId;
+    var scored = result === "gol";
+    (mine ? match.me : match.op).push(scored ? "g" : "x");
+    var tags = (k && k.tags ? k.tags : []).filter(function (t) {
+      return t !== "KURTARIŞ";
+    });
+    if (!scored && shot && mine) {
+      if (shot.over > 0.015) tags.push("FAZLA GÜÇ");
+      else if (shot.under > 0.015) tags.push("ZAYIF VURUŞ");
+    }
+    var good = mine ? scored : !scored;
+    lastKick = { who: mine ? "me" : "op", result: result, tags: tags, gain: 0, good: good };
+    if (good) {
+      excite = 1;
+      A.sound("cheer");
+      A.haptic("success");
+      if (scored) confetti(kitOf(shooter));
+      A.shake(scored ? 6 : 4);
+      scoreBump = 1;
+    } else {
+      A.sound("groan");
+      A.haptic("warning");
+    }
+    say(result);
+    resultLen = 2.1;
+    replay = null;
+    recording = [];
+    setState("result");
+  }
+
+  function duelAfterKick() {
+    DL.kick = null;
+    setState("duelWait");
+    duelSync();
+  }
+
+  function duelEnd() {
+    var d = DL.data || {};
+    var w = d.winner_user_id ? Number(d.winner_user_id) : null;
+    endResult = !w ? "draw" : w === DL.myId ? "won" : "lost";
+    duelSides(true);
+    if (endResult === "won") {
+      A.sound("cheer");
+      A.haptic("success");
+      confetti(kitOf(DL.me));
+    } else A.sound(endResult === "draw" ? "whistle" : "groan");
+    setState("matchEnd");
+  }
+
 
 
 
@@ -1484,6 +1821,10 @@
   var resultLen = 1.7;
   /** Senin atışının sonucu: skorbord, puan, spiker, golde tekrar. */
   function settle(result) {
+    if (DL) {
+      settleDuel(result);
+      return;
+    }
     var scored = result === "gol";
     var tags = [];
     var gain = 0;
@@ -1647,6 +1988,13 @@
         return;
       case "aim":
         gk.crouch = 0.75 + 0.06 * Math.sin(A.time * 2.6);
+        if (DL && duelLeft() <= 0 && !DL.autoSent) {
+          // süre bitiyor: o anki nişanla güç evresine (güç çubuğu kısa sürede vurur)
+          DL.autoSent = true;
+          dragFrom = null;
+          lockAim();
+          powerT = 3.6;
+        }
         // çizgide yan adımlar: zor kaleciler daha hareketli (HİLEBAZ dans eder)
         gk.x = (Math.sin(A.time * 1.25) * 0.7 + Math.sin(A.time * 2.9) * 0.3) * (0.08 + 0.22 * opp.diff) * (bossIs("hilebaz") ? 3 : 1);
         if (LV && LV.clock) {
@@ -1676,8 +2024,25 @@
         var res = judge();
         if (res) {
           slow = 1;
-          settle(res);
+          settle(DL && DL.kick ? DUEL_RESULT[DL.kick.outcome] || res : res);
         }
+        return;
+      case "duelWait":
+        gk.crouch = 0.6 + 0.08 * Math.sin(A.time * 2);
+        return;
+      case "duelSent":
+        gk.crouch = 0.78 + 0.05 * Math.sin(A.time * 2.6);
+        return;
+      case "keepAim":
+        gk.crouch = 0.8 + 0.05 * Math.sin(A.time * 3);
+        // süre bitiyor: o anki seçimle kilitle (hiç seçmezsen ortada beklersin)
+        if (duelLeft() <= 0 && !DL.autoSent) {
+          DL.autoSent = true;
+          submitKeep();
+        }
+        return;
+      case "duelTimeout":
+        if (stateT >= 1.9) nextKick();
         return;
       case "result":
         stepBall(dt);
@@ -1698,6 +2063,14 @@
         if (stateT >= OPP_KICK) nextKick();
         return;
       case "matchEnd":
+        if (DL) {
+          if (stateT >= MATCH_END && !DL.endSent) {
+            DL.endSent = true;
+            var dd = DL.data || {};
+            A.send("duelEnd", { result: endResult, winner: dd.winner_user_id || null, reason: dd.end_reason || null });
+          }
+          return;
+        }
         if (LV) {
           if (stateT >= MATCH_END) finishLevel(endResult === "won");
           return;
@@ -1810,8 +2183,12 @@
           return;
         }
     }
+    if (state === "keepAim") {
+      dragFrom = { x: p.x, y: p.y, ax: DL.keepT.x, ay: DL.keepT.y, moved: 0 };
+      return;
+    }
     if (state === "aim") {
-      var jb = LV ? [] : jokerButtons();
+      var jb = LV || DL ? [] : jokerButtons();
       for (var j = 0; j < jb.length; j++)
         if (Math.hypot(p.x - jb[j].x, p.y - jb[j].y) < jb[j].r + 8) {
           useJoker(jb[j].key);
@@ -1836,6 +2213,13 @@
     }
   }
   function move(p) {
+    if (state === "keepAim" && dragFrom) {
+      var kx = p.x - dragFrom.x, ky = p.y - dragFrom.y;
+      dragFrom.moved = Math.max(dragFrom.moved, Math.hypot(kx, ky));
+      DL.keepT.x = A.clamp(dragFrom.ax + (kx / W) * AIM_SENS_X, -HALF, HALF);
+      DL.keepT.y = A.clamp(dragFrom.ay - (ky / H) * AIM_SENS_Y, 0.1, GOAL_H);
+      return;
+    }
     if (state === "aim" && dragFrom) {
       var dx = p.x - dragFrom.x, dy = p.y - dragFrom.y;
       dragFrom.moved = Math.max(dragFrom.moved, Math.hypot(dx, dy));
@@ -1845,6 +2229,12 @@
     }
   }
   function up(p) {
+    if (state === "keepAim" && dragFrom) {
+      var km = dragFrom.moved;
+      dragFrom = null;
+      if (km > 10) submitKeep();
+      return;
+    }
     if (state === "aim" && dragFrom) {
       var moved = dragFrom.moved;
       dragFrom = null;
@@ -3154,7 +3544,7 @@
       keepExtra = { caught: ball.caught, cheer: lastKick && lastKick.result !== "gol" && !gk.dive && !ball.caught ? Math.min(1, stateT * 2) : 0 };
     }
     if (kstate.dive) keepExtra.land = A.smooth(A.clamp((know - kstate.dive.t0 - kstate.dive.dur) / 0.28, 0, 1));
-    var idle = state === "aim" || state === "power" || state === "turn" || state === "oppKick" || state === "intro" || state === "runup" || state === "attract" || state === "over";
+    var idle = state === "aim" || state === "power" || state === "turn" || state === "oppKick" || state === "intro" || state === "runup" || state === "attract" || state === "over" || DUEL_IDLE[state];
     if (idle) {
       bx = 0;
       by = BALL_R;
@@ -3168,7 +3558,7 @@
     }
     if (replayOn) {
       /* tekrar: kayıttaki kaleci */
-    } else if (state === "aim" || state === "power" || state === "turn" || state === "attract" || state === "intro" || state === "oppKick" || state === "over") {
+    } else if (state === "aim" || state === "power" || state === "turn" || state === "attract" || state === "intro" || state === "oppKick" || state === "over" || DUEL_IDLE[state]) {
       var dz2 = opp.diff;
       keepExtra.bob = Math.sin(A.time * (5 + 2 * dz2)) * 0.015;
       keepExtra.lean = Math.sin(A.time * 1.3) * 0.06;
@@ -3219,7 +3609,7 @@
     }
     // atıcı
     var po;
-    if (state === "attract" || state === "intro" || state === "turn" || state === "aim" || state === "power" || state === "oppKick" || state === "over") po = shooterPose("wait");
+    if (state === "attract" || state === "intro" || state === "turn" || state === "aim" || state === "power" || state === "oppKick" || state === "over" || DUEL_IDLE[state]) po = shooterPose("wait");
     else if (state === "runup") po = shooterPose("run", Math.min(stateT, RUNUP));
     else if (replayOn) po = shooterPose("kick", Math.max(0, know - kickAt));
     else if (state === "flight") po = shooterPose("kick", simTime - kickAt);
@@ -3547,6 +3937,10 @@
   /* ── skorbord ── */
 
   function drawScoreboard(c) {
+    if (DL) {
+      drawDuelBoard(c);
+      return;
+    }
     if (LV && !isDuel()) {
       drawLevelBoard(c);
       return;
@@ -4676,6 +5070,215 @@
     c.restore();
   }
 
+  /* ── online düello HUD'u ── */
+
+  /** Skorbord: solda sen, sağda rakip (atıcı/kaleci rolünden bağımsız). */
+  function drawDuelBoard(c) {
+    var slot = A.hudSlot(10);
+    var w = Math.min(slot.w, 384), h = 58, y = 10;
+    var cx = A.clamp(W / 2, slot.x0 + w / 2, slot.x1 - w / 2), x = cx - w / 2;
+    var tight = w < 340;
+    c.save();
+    navyPill(c, x, y, w, h, null, 20);
+    var gm = goalsOf(match.me), go = goalsOf(match.op);
+    var sw = tight ? 70 : 78, sx = cx - sw / 2;
+    A.roundRect(c, sx, y + 6, sw, 30, 12);
+    c.fillStyle = INK;
+    c.fill();
+    var bump = 1 + 0.2 * scoreBump;
+    c.save();
+    c.translate(cx, y + 21.5);
+    c.scale(bump, bump);
+    label(c, gm + " – " + go, 0, 0, tight ? 20 : 22, scoreBump > 0.1 ? "#FFE58A" : "#FFFFFF");
+    c.restore();
+    var bi = tight ? 21 : 24, ti = tight ? 38 : 43;
+    badge(c, x + bi, y + 22, tight ? 21 : 24, DL.me);
+    badge(c, x + w - bi, y + 22, tight ? 21 : 24, DL.op);
+    var half = w / 2 - sw / 2 - (tight ? 42 : 50);
+    c.font = A.font(tight ? 11 : 12, 900);
+    c.fillStyle = "#FFFFFF";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText(fit(c, upperTR(DL.me.name), half), x + ti, y + 20);
+    c.textAlign = "right";
+    c.fillText(fit(c, upperTR(DL.op.name), half), x + w - ti, y + 20);
+    var gap = tight ? 14 : 16;
+    var live = state === "aim" || state === "power" || state === "turn" || state === "keepAim" || state === "duelSent";
+    var t = DL.data && DL.data.turn;
+    var meNext = live && t && t.my_role === "shoot";
+    dots(c, x + ti, y + 41, match.me, meNext, 1, gap);
+    dots(c, x + w - ti, y + 41, match.op, live && t && t.my_role === "keep", -1, gap);
+    c.font = A.font(9.5, 900);
+    c.fillStyle = match.sudden ? BAD : GOLD;
+    c.textAlign = "center";
+    if ("letterSpacing" in c) c.letterSpacing = "1px";
+    c.fillText(match.sudden ? "ANİ ÖLÜM" : "ONLINE DÜELLO", cx, y + 46);
+    if ("letterSpacing" in c) c.letterSpacing = "0px";
+    c.restore();
+  }
+
+  /** Süre halkası: sol üstte, skorbordun altında. */
+  function drawDuelClock(c, role) {
+    var left = duelLeft();
+    if (left > 60000) return;
+    var secs = Math.max(0, Math.ceil(left / 1000));
+    var x = 10, y = 76, h = 34, w = 132;
+    var urgent = secs <= 5;
+    c.save();
+    navyPill(c, x, y, w, h, urgent ? "#C81E45" : null, 16);
+    var total = Math.max(1, ((DL.data && DL.data.rules && DL.data.rules.turn_ms) || 20000) - 4000);
+    var f = A.clamp(left / total, 0, 1);
+    c.lineWidth = 3;
+    c.strokeStyle = "rgba(255,255,255,0.2)";
+    c.beginPath();
+    c.arc(x + 17, y + h / 2, 10, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = urgent ? "#FFFFFF" : GOLD;
+    c.beginPath();
+    c.arc(x + 17, y + h / 2, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
+    c.stroke();
+    label(c, String(secs), x + 17, y + h / 2 + 0.5, 11, "#FFFFFF", "center", false);
+    label(c, role === "keep" ? "KALEDESİN" : "ATIŞ SENDE", x + 34, y + h / 2 + 0.5, 12, "#FFFFFF", "left", false);
+    c.restore();
+  }
+
+  /** Kaleci: uçacağın noktayı gösteren eldiven hedefi. */
+  function drawKeepAim(c) {
+    var k = DL.keepT;
+    var p = proj(k.x, k.y, KEEPER_Z);
+    var r = Math.max(14, 0.55 * p.s);
+    var pulse = 0.5 + 0.5 * Math.sin(A.time * 5);
+    c.save();
+    // kalecinin çıkış noktasından hedefe kesik çizgi
+    var o = proj(0, 0.98, KEEPER_Z);
+    c.setLineDash([6, 6]);
+    c.lineWidth = 2;
+    c.strokeStyle = "rgba(255,255,255,0.55)";
+    c.beginPath();
+    c.moveTo(o.x, o.y);
+    c.lineTo(p.x, p.y);
+    c.stroke();
+    c.setLineDash([]);
+    c.beginPath();
+    c.arc(p.x, p.y, r, 0, Math.PI * 2);
+    c.fillStyle = "rgba(56,189,248," + (0.16 + 0.1 * pulse) + ")";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = "#38BDF8";
+    c.stroke();
+    // eldiven: iki yuvarlak avuç
+    for (var s = -1; s <= 1; s += 2) {
+      c.beginPath();
+      c.arc(p.x + s * r * 0.32, p.y, r * 0.3, 0, Math.PI * 2);
+      c.fillStyle = "#FFFFFF";
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = NAVY;
+      c.stroke();
+    }
+    c.restore();
+    var center = Math.abs(k.x) < 0.35 && Math.abs(k.y - 0.98) < 0.55;
+    var hint = dragFrom ? (center ? "Ortada bekle" : "Bırakınca kilitlenir") : "Sürükle: uçacağın yeri seç, bırak";
+    drawHint(c, hint, H - 92);
+  }
+
+  /** Ortada bekleme kartı (rakip bekleniyor, sonuç bekleniyor…). */
+  function drawDuelCard(c, title, sub) {
+    var y = Math.min(H * 0.62, proj(0, 0, SPOT_Z * 0.55).y);
+    var bw = Math.min(W - 40, 300), bh = 66;
+    c.save();
+    navyPill(c, W / 2 - bw / 2, y - bh / 2, bw, bh, null, 22);
+    A.bigText(c, title, W / 2, y - 10, 20, GOLD, { stroke: NAVY });
+    c.font = A.font(12, 800);
+    c.fillStyle = "rgba(255,255,255,0.9)";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(fit(c, sub, bw - 60), W / 2 - 10, y + 16);
+    for (var i = 0; i < 3; i++) {
+      var a = 0.3 + 0.7 * Math.max(0, Math.sin(A.time * 8 - i));
+      disc(c, W / 2 + Math.min(bw / 2 - 40, c.measureText(sub).width / 2 + 14) + i * 9, y + 16, 3, rgba("#FFFFFF", a), 0);
+    }
+    c.restore();
+  }
+
+  function drawDuelEnd(c) {
+    var t = stateT;
+    var inT = A.easeOutBack(Math.min(1, t / 0.5));
+    var d = DL.data || {};
+    var won = endResult === "won", draw = endResult === "draw";
+    var gm = goalsOf(match.me), go = goalsOf(match.op);
+    var cw = Math.min(W - 28, 340), ch = 168;
+    var x = W / 2 - cw / 2, y = H * 0.36 - ch / 2;
+    c.save();
+    popIn(c, W / 2, y + ch / 2, 0.8 + 0.2 * inT);
+    whiteCard(c, x, y, cw, ch, 24);
+    c.save();
+    c.translate(W / 2, y + 2);
+    c.rotate(-0.03);
+    A.bigText(c, won ? "KAZANDIN!" : draw ? "BERABERE" : "KAYBETTİN", 0, 0, 34, won ? GOLD : draw ? "#FFFFFF" : "#FF8FA3", { stroke: NAVY });
+    c.restore();
+    badge(c, x + 58, y + 72, 38, DL.me);
+    badge(c, x + cw - 58, y + 72, 38, DL.op);
+    label(c, gm + " – " + go, W / 2, y + 72, 36, NAVY, "center", false);
+    var reason = d.end_reason;
+    var sub =
+      reason === "resign" ? (won ? "Rakibin pes etti" : "Pes ettin")
+      : reason === "forfeit" ? (won ? "Rakibin süreyi doldurdu (hükmen)" : "Süreyi doldurdun (hükmen)")
+      : reason === "abandoned" ? "İki taraf da ayrıldı"
+      : match.sudden ? "ani ölümde" : "seri penaltılarda";
+    c.font = A.font(11.5, 800);
+    c.fillStyle = "#6B6894";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(fit(c, sub, cw - 40), W / 2, y + 104);
+    c.font = A.font(12, 900);
+    c.fillStyle = NAVY;
+    c.fillText(fit(c, DL.me.short + "  ·  " + DL.op.short, cw - 40), W / 2, y + 130);
+    c.restore();
+  }
+
+  function drawDuelTimeout(c) {
+    var mine = lastKick && lastKick.who === "me";
+    var pop = A.easeOutBack(Math.min(1, stateT / 0.35));
+    var fade = A.clamp((1.9 - stateT) / 0.3, 0, 1);
+    var y = Math.max(L.wide ? 96 : 168, proj(0, gTop, 0).y - 44);
+    c.save();
+    c.globalAlpha = fade;
+    A.bigText(c, "SÜRE DOLDU", W / 2, y, 40 * (0.5 + 0.5 * pop), mine ? "#FFFFFF" : GOLD, { stroke: mine ? "#7A0F2B" : NAVY });
+    yellowBadge(c, mine ? "Atışını yapmadın" : DL.op.short + " atış yapmadı", W / 2, y + 46, 12);
+    c.restore();
+  }
+
+  function drawDuelHUD(c) {
+    var t = DL.data && DL.data.turn;
+    if (state === "duelWait") {
+      var d = DL.data;
+      var waiting = !d || d.status === "accepted" ? "Rakibin sahaya geliyor" : d.status === "pending" ? "Davet bekleniyor" : "Sıradaki atış hazırlanıyor";
+      drawDuelCard(c, "ONLINE DÜELLO", waiting);
+    } else if (state === "turn") drawTurn(c);
+    else if (state === "aim") {
+      drawAim(c, false);
+      drawTypeChips(c, false);
+      if (!dragFrom) drawDragHint(c);
+      drawDuelClock(c, "shoot");
+    } else if (state === "power") {
+      drawAim(c, true);
+      drawPower(c);
+      drawTypeChips(c, true);
+      drawDuelClock(c, "shoot");
+    } else if (state === "keepAim") {
+      drawKeepAim(c);
+      drawDuelClock(c, "keep");
+      if (stateT < 1.6) drawDuelCard(c, "KALEDESİN", DL.op.short + " atacak · yerini seç");
+    } else if (state === "duelSent") {
+      var iShoot = t && t.my_role === "shoot";
+      if (iShoot) drawAim(c, true);
+      drawDuelCard(c, iShoot ? "ATIŞ HAZIR" : "YERİNİ SEÇTİN", (iShoot ? DL.op.short + " kalede karar veriyor" : DL.op.short + " nişan alıyor"));
+    } else if (state === "duelTimeout") drawDuelTimeout(c);
+    else if (state === "result") drawResult(c);
+    else if (state === "matchEnd") drawDuelEnd(c);
+  }
+
   function drawHUD(c, dt) {
     A.drawParticles(c);
     A.drawFloaters(c, dt);
@@ -4686,6 +5289,12 @@
       return;
     }
     drawScoreboard(c);
+    if (DL) {
+      drawDuelHUD(c);
+      if (state !== "matchEnd") drawLine(c);
+      A.drawBanner(c, W, H * 0.34, dt);
+      return;
+    }
     if (state !== "intro") drawPoints(c, dt);
     if (state === "intro") {
       if (LV) drawLevelIntro(c);
@@ -4754,6 +5363,8 @@
       oppShot: oppShot,
       lastKick: lastKick,
       decide: decide,
+      duel: DL,
+      duelState: duelState,
       levelSpec: levelSpec,
       goalText: goalText,
       LEVEL_COUNT: LEVEL_COUNT,

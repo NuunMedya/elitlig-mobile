@@ -42,7 +42,7 @@ import { ImageViewer, type ViewerImage } from "@/components/chat/ImageViewer";
 import { DayDivider, MessageBubble, ReactionChips, RowShell, UnreadDivider, beginRiseSession, type BubbleActions } from "@/components/chat/MessageBubble";
 import { ActionMenu, ForwardSheet, MessageInfoSheet, MessageMenu, ReactionsSheet, VotersSheet, type MessageMenuItem } from "@/components/chat/MessageSheets";
 import { ReportSheet, type ReportTarget } from "@/components/chat/ReportSheet";
-import { AwardPollCard, MatchesCard, PollBubble, SignupCard } from "@/components/chat/RichBubbles";
+import { AwardPollCard, DuelCard, MatchesCard, PollBubble, SignupCard } from "@/components/chat/RichBubbles";
 import { useConversationActions } from "@/components/chat/useConversationActions";
 import { BottomSheet, Button, ChatStatusBar, EmptyState, ErrorState, SkeletonListRow, Touchable, errorMessage } from "@/components/chat/kit";
 import { useToast } from "@/components/ui";
@@ -110,6 +110,7 @@ import {
   type ChatRow,
 } from "@/lib/chatUtils";
 import { LIVE_SOCKET_ENABLED } from "@/lib/config";
+import { createDuel } from "@/lib/api/duels";
 import { ApiError } from "@/lib/http";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
@@ -530,6 +531,15 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
     [afterSent, api, conversationId, scrollToBottom],
   );
   const onSendLocation = useCallback((location: Partial<ChatLocationMeta>) => sendRich({ kind: "location", meta: { location } }), [sendRich]);
+  /* Penaltı düellosu daveti: kart sohbete düşer, gönderen lobiye geçer (ilk kabul eden rakip olur). */
+  const startDuel = useCallback(() => {
+    createDuel({ via: "chat", conversation_id: conversationId })
+      .then(({ duel }) => {
+        queryClient.setQueryData(queryKeys.duel(duel.id), { duel });
+        router.push(`/duello/${duel.id}`);
+      })
+      .catch((error: unknown) => toast.show({ message: errorMessage(error), tone: "danger" }));
+  }, [conversationId, queryClient, router, toast]);
   const onSendPoll = useCallback((poll: { question: string; multiple: boolean; options: string[] }) => sendRich({ kind: "poll", body: poll.question, meta: { poll } }), [sendRich]);
 
   const retry = useCallback(
@@ -1111,6 +1121,9 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
                 onCloseToggle={admin ? undefined : toggleSignupClosed}
               />,
             );
+          case "duel":
+            if (!message.meta?.duel) break;
+            return shell(<DuelCard message={message} showSender={showSender} viewerId={viewerId} onOpen={(duelId) => router.push(`/duello/${duelId}`)} />);
           case "award_poll":
             return shell(<AwardPollCard message={message} showSender={showSender} onOpenTodos={auth.isManagement ? () => router.push("/yonetim/gorevler") : undefined} />);
           default:
@@ -1421,6 +1434,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
         admin={admin}
         onSendLocation={onSendLocation}
         onSendPoll={canWrite && !admin ? onSendPoll : undefined}
+        onDuel={canWrite && !admin && (conversation.type === "direct" || conversation.type === "group" || conversation.type === "team") ? startDuel : undefined}
         onPick={onPick}
         contentKeys={contentKeys}
         onContent={(key) => setTimeout(() => setContent(key), SHEET_SWAP_MS)}

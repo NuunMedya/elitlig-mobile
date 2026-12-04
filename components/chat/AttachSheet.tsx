@@ -43,6 +43,8 @@ export interface AttachSheetProps {
   onSendLocation: (location: Partial<ChatLocationMeta>) => Promise<void>;
   /** Verilirse menüde "Anket" görünür (web/masaüstü Mesajlar ile aynı anket). */
   onSendPoll?: (poll: { question: string; multiple: boolean; options: string[] }) => Promise<void>;
+  /** Verilirse menüde "Penaltı düellosu" görünür (birebir, grup, takım sohbeti). */
+  onDuel?: () => void;
   /** Fotoğraf / kamera / video seçildi. */
   onPick?: (kind: AttachPick) => void;
   /** Yönetimin hazır içerikleri; boşsa bölüm çizilmez. */
@@ -91,7 +93,7 @@ function TileGrid({ tiles }: { tiles: Tile[] }) {
   );
 }
 
-export function AttachSheet({ mode, onChangeMode, onSendLocation, onSendPoll, onPick, contentKeys, onContent }: AttachSheetProps) {
+export function AttachSheet({ mode, onChangeMode, onSendLocation, onSendPoll, onDuel, onPick, contentKeys, onContent }: AttachSheetProps) {
   const toast = useToast();
   const close = useCallback(() => onChangeMode(null), [onChangeMode]);
   const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -124,6 +126,9 @@ export function AttachSheet({ mode, onChangeMode, onSendLocation, onSendPoll, on
       : []),
     { key: "location", label: "Konum", icon: "location", tone: attachTones.location, onPress: () => openSub("location") },
     ...(onSendPoll ? [{ key: "poll", label: "Anket", icon: "stats-chart" as const, tone: attachTones.poll, onPress: () => openSub("poll") }] : []),
+    ...(onDuel
+      ? [{ key: "duel", label: "Penaltı düellosu", icon: "football" as const, tone: attachTones.duel, onPress: () => { close(); onDuel(); } }]
+      : []),
   ];
   const contentTiles: Tile[] = (contentKeys ?? []).map((key) => ({
     key,
