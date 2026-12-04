@@ -2,14 +2,23 @@ import { WEB_BASE_URL } from "../../config";
 import { del, get, patch, post } from "../../http";
 
 /**
- * İçerik havuzu — şablon kataloğu + yöneticilerin ortak klasörleri.
+ * İçerik havuzu = Tasarım Stüdyosu — içerik türü kataloğu, stüdyo projeleri ve
+ * eski hazır içerik klasörleri.
  *
- * KATALOG: web'de içerik türleri sunucudan gelmez; istemcideki Template
- * Registry'de (elitlig-client src/pages/content-pool/registry/templates.js)
- * tanımlıdır ve tasarımlar tarayıcıda çizilip PNG'ye dönüştürülür. Burada o
- * listenin kullanıma açık kayıtlarının künyesi (kimlik, ad, kategori, boyut)
- * tutulur; mobil bir türü seçince web oluşturucusunu açar ya da bağlantısını
- * paylaşır. Kimlikler registry ile birebir aynıdır.
+ * KATALOG: web'deki eski İçerik Havuzu (her türün ayrı düzenleme panelli
+ * oluşturucusu) kaldırıldı; bütün türler artık web'de tek ortak editörde
+ * (İçerik Stüdyosu, /icerik-havuzu/studyo/tasarim) üretilir. Şablonlar
+ * istemcidedir (elitlig-client src/pages/content-pool/studio/core/templates.js);
+ * burada o galerinin künyesi tutulur. Kimlikler stüdyo şablon kimlikleridir.
+ *
+ * `native` alanı olan türler mobilde de ÜRETİLİR: uygulamanın kendi paylaşım
+ * stüdyosu (components/share/*) aynı veriyle 1080 px PNG çizer ve paylaşır.
+ * Diğerleri web stüdyosunda açılır.
+ *
+ * ESKİ KİMLİKLER: klasörlerdeki eski hazır içerikler eski şablon kimliğiyle
+ * kayıtlıdır (standings, fixtures-results, player-of-week…). `templateById`
+ * bunları stüdyodaki karşılığına çözer; web de eski adresleri
+ * (/icerik-havuzu/<eski-kimlik>?hazir=) stüdyoya yönlendirir.
  *
  * KLASÖRLER: elitlig-server routes/adminContentPool.js
  *   GET    /api/admin/content-pool/library               klasörler + içerikleri
@@ -22,27 +31,50 @@ import { del, get, patch, post } from "../../http";
  *   DELETE /api/admin/content-pool/presets/:id
  * Görme: content.library.view | content.library.manage; yazma: content.library.manage.
  * Klasörü yalnız sahibi (ya da admin) değiştirir (`canEdit`).
+ *
+ * PROJELER: elitlig-server routes/adminStudio.js
+ *   GET    /api/admin/studio/projects[?mine=1]           ekibin stüdyo projeleri (sahnesiz özet)
+ * Yetki: content.pool.
  */
 
-export type TemplateCategory = "match" | "rankings" | "weekly" | "comparison" | "entity" | "announcement";
+/** "comparison" ve "entity" eski katalogdandır; eski sürümlerle tür uyumu için duruyor. */
+export type TemplateCategory = "match" | "rankings" | "player" | "team" | "weekly" | "announcement" | "comparison" | "entity";
 export type TemplateSize = "portrait" | "story" | "square" | "youtube" | "youtube-hd";
 
+/** Kategori sırası stüdyodaki (TEMPLATE_CATEGORIES) ile aynı. */
 export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
-  match: "Maç İçerikleri",
-  rankings: "Sıralamalar ve Liderler",
-  weekly: "Haftanın ve Ayın Enleri",
-  comparison: "Karşılaştırmalar",
-  entity: "Takım ve Oyuncu İçerikleri",
+  match: "Maç",
+  rankings: "Sıralama ve listeler",
+  player: "Oyuncu",
+  team: "Takım",
+  weekly: "Haftanın Enleri",
   announcement: "Duyuru ve Etkileşim",
+  comparison: "Karşılaştırmalar",
+  entity: "Takım ve Oyuncu",
 };
+
+/** Katalogda gösterilen kategoriler (eskiler boş kaldığı için listelenmez). */
+export const TEMPLATE_CATEGORY_ORDER: TemplateCategory[] = ["match", "rankings", "player", "team", "weekly", "announcement"];
 
 export const TEMPLATE_SIZE_LABELS: Record<TemplateSize, string> = {
   portrait: "Gönderi",
   story: "Hikâye",
   square: "Kare",
-  youtube: "YouTube",
+  youtube: "Yatay",
   "youtube-hd": "YouTube HD",
 };
+
+/**
+ * Mobilde üretim yolu:
+ *   match           maç seç → maç günü / maç sonucu tasarımları (MatchShare)
+ *   standings       puan durumu (LeagueShare "puan")
+ *   players         oyuncu sıralamaları (LeagueShare "oyuncular")
+ *   fixtures        sonuçlar / fikstür (LeagueShare "fikstur")
+ *   weekly          Haftanın Enleri ekranının paylaşım stüdyosu
+ *   player-compare  Oyuncu karşılaştırma ekranının paylaşım stüdyosu
+ *   team-compare    Takım H2H ekranının paylaşım stüdyosu
+ */
+export type NativeKind = "match" | "standings" | "players" | "fixtures" | "weekly" | "player-compare" | "team-compare";
 
 export interface ContentTemplate {
   id: string;
@@ -51,73 +83,149 @@ export interface ContentTemplate {
   description: string;
   sizes: TemplateSize[];
   featured?: boolean;
-  /** Özel sayfası olan şablon (Maçın Haberi). */
+  /** Mobilde de üretilebiliyorsa yolu; yoksa web stüdyosunda açılır. */
+  native?: NativeKind;
+  /** Eski katalogdan; artık kullanılmıyor (tür uyumu için). */
   route?: string;
 }
 
 const SOCIAL: TemplateSize[] = ["portrait", "story", "square"];
-const VIDEO: TemplateSize[] = ["youtube", "youtube-hd"];
+const VIDEO: TemplateSize[] = ["youtube"];
 
-/** registry/templates.js — kullanıma açık (isEnabled) kayıtlar. */
+/** Tasarım Stüdyosu galerisi (templates.js GALLERY_TEMPLATES, "Boş tuval" hariç). */
 export const CONTENT_TEMPLATES: ContentTemplate[] = [
-  { id: "match-news", name: "Maçın Haberi", category: "match", description: "Bir maçı seç, 5 sayfalık profesyonel Instagram haber serisini hazırla.", sizes: SOCIAL, featured: true, route: "/icerik-havuzu/macin-haberi" },
-  { id: "fixtures-results", name: "Sonuçlar / Fikstür", category: "match", description: "Sonuçları, fikstürü ya da ikisini birden tek gün veya tarih aralığı için hazırla. Sayfalar otomatik oluşur.", sizes: SOCIAL },
-  { id: "youtube-cover", name: "YouTube Kapağı", category: "match", description: "Maçı seç; renk geçişli panel ve kapak fotoğrafıyla 16:9 YouTube kapağı.", sizes: VIDEO, featured: true },
-  { id: "match-day", name: "Maç Günü", category: "match", description: "Maçı seç; Arena, Blok ve Çarpışma tasarımları. Renkler paletten veya takımların kendi renklerinden.", sizes: SOCIAL, featured: true },
-  { id: "match-report", name: "Maç Raporu", category: "match", description: "Biten maçın skor bandı, istatistik şeridi ve dakika dakika olay listesi tek gönderide.", sizes: SOCIAL, featured: true },
-  { id: "single-match-preview", name: "Tek Maç Ön İzleme", category: "match", description: "İki takımın karşılaşma öncesi ön izleme kartı.", sizes: SOCIAL },
-  { id: "standings", name: "Puan Durumu", category: "rankings", description: "Güncel sıralama; play-off ve düşme bölgeleri işaretli.", sizes: SOCIAL },
-  { id: "top-scorers", name: "Gol Krallığı", category: "rankings", description: "Ligin en golcü oyuncuları; maç başına gol dahil.", sizes: SOCIAL },
-  { id: "most-valuable", name: "En Değerli Oyuncular", category: "rankings", description: "Piyasa değeri, puan veya gole göre sıralanabilir liderler.", sizes: SOCIAL },
-  { id: "assist-kings-auto", name: "Asist Krallığı", category: "rankings", description: "Ligin en çok asist yapan oyuncuları.", sizes: SOCIAL },
-  { id: "rating-leaders", name: "Rating Liderleri", category: "rankings", description: "En yüksek ortalama ratingli oyuncular.", sizes: SOCIAL },
-  { id: "statistics-leaders", name: "İstatistik Liderleri", category: "rankings", description: "Sezonun istatistik liderleri tek tabloda.", sizes: SOCIAL },
-  { id: "best-performances", name: "En İyi Performanslar", category: "rankings", description: "Ratinge göre en iyi beş performans.", sizes: SOCIAL },
-  { id: "team-of-the-week", name: "Haftanın Karması", category: "weekly", description: "Diziliş bazlı en iyi XI; otomatik seç veya elle düzenle.", sizes: ["portrait", "story"] },
-  { id: "weekly-awards", name: "Haftanın Enleri", category: "weekly", description: "Yönetim panelindeki setten 5 sayfalık kaydırmalı ödül serisi; 13 hazır tasarım.", sizes: SOCIAL, featured: true },
-  { id: "player-of-week", name: "Haftanın Oyuncusu", category: "weekly", description: "Seçilen tarih aralığının öne çıkan oyuncusu.", sizes: SOCIAL },
-  { id: "player-of-month", name: "Ayın Oyuncusu", category: "weekly", description: "Ayın oyuncusu editoryal kartı.", sizes: SOCIAL },
-  { id: "team-of-week-card", name: "Haftanın Takımı", category: "weekly", description: "Seçilen tarih aralığının öne çıkan takımı.", sizes: SOCIAL },
-  { id: "team-of-month", name: "Ayın Takımı", category: "weekly", description: "Ayın takımı editoryal kartı.", sizes: SOCIAL },
-  { id: "player-head-to-head", name: "Oyuncu Head to Head", category: "comparison", description: "İki oyuncuyu seçili istatistiklerde lig sırası ve ortalamasıyla karşılaştır.", sizes: SOCIAL },
-  { id: "team-head-to-head", name: "Takım Head to Head", category: "comparison", description: "İki takımı sezon performansında karşılaştır; form, seriler, iç saha/deplasman.", sizes: SOCIAL },
-  { id: "key-matchup", name: "Kilit Eşleşme", category: "comparison", description: "İki oyuncunun kilit eşleşme kartı.", sizes: SOCIAL },
-  { id: "team-statistics", name: "Takım İstatistikleri", category: "entity", description: "Tek takım; seçilebilir istatistik alanları ve son 5 form.", sizes: SOCIAL },
-  { id: "player-statistics", name: "Oyuncu İstatistikleri", category: "entity", description: "Tek oyuncu kartı; foto, mevki, değer ve seçilebilir istatistikler.", sizes: SOCIAL },
-  { id: "player-performance", name: "Öne Çıkan Oyuncu Performansı", category: "entity", description: "Oyuncunun son 5 veya 10 maçı: sonuç, gol, asist; form şeridi ve grafik.", sizes: SOCIAL },
-  { id: "team-performance", name: "Öne Çıkan Takım Performansı", category: "entity", description: "Takımın son 5 veya 10 maçı: seri, puan, atılan-yenilen gol.", sizes: SOCIAL },
-  { id: "welcome", name: "Hoş Geldiniz", category: "entity", description: "Bir takım seç; Stadyum, Prestij ve Neon karşılama tasarımları.", sizes: SOCIAL },
-  { id: "record-broken", name: "Rekor Kırdı", category: "entity", description: "Oyuncunun kırdığı rekoru duyur.", sizes: SOCIAL },
-  { id: "career-milestone", name: "Kariyer Dönüm Noktası", category: "entity", description: "Oyuncunun kariyerindeki dönüm noktası.", sizes: SOCIAL },
-  { id: "season-so-far", name: "Sezonun Özeti", category: "entity", description: "Takımın sezon şimdiye kadar özeti.", sizes: SOCIAL },
-  { id: "city-statistics", name: "Şehir İstatistikleri", category: "entity", description: "İldeki takım, oyuncu ve maç sayıları.", sizes: SOCIAL },
-  { id: "transfer-announcement", name: "Transfer Duyurusu", category: "announcement", description: "Tamamlanan transferi duyur.", sizes: SOCIAL },
-  { id: "official-announcement", name: "Resmî Açıklama", category: "announcement", description: "Resmî açıklama kartı.", sizes: SOCIAL },
-  { id: "player-quote", name: "Oyuncu Sözü", category: "announcement", description: "Oyuncunun sözünü öne çıkar.", sizes: SOCIAL },
-  { id: "birthday-anniversary", name: "Doğum Günü / Yıldönümü", category: "announcement", description: "Nice yıllara kartı.", sizes: SOCIAL },
-  { id: "on-this-day", name: "Bugün Tarihte", category: "announcement", description: "Bugün tarihte ne oldu.", sizes: SOCIAL },
-  { id: "guess-player", name: "Oyuncuyu Tahmin Et", category: "announcement", description: "Takipçilere “Bu oyuncu kim?” sorusu.", sizes: SOCIAL },
-  { id: "fan-choice", name: "Taraftar Seçimi / A mı B mi?", category: "announcement", description: "İki oyuncu arasında taraftar oylaması.", sizes: SOCIAL },
-  { id: "dream-seven", name: "Kendi İlk 7’ni Seç", category: "announcement", description: "Takipçiler kendi ilk 7'sini seçsin.", sizes: SOCIAL },
+  { id: "match-day", name: "Maç Günü", category: "match", description: "İki logo, VS ve tarih şeridi.", sizes: SOCIAL, featured: true, native: "match" },
+  { id: "result", name: "Maç Sonucu", category: "match", description: "Skor paneli, logolar ve golcüler.", sizes: SOCIAL, featured: true, native: "match" },
+  { id: "goal", name: "Gol", category: "match", description: "Dev GOL yazısı önünde oyuncu kesimi.", sizes: SOCIAL, native: "match" },
+  { id: "match-stats", name: "Maç Raporu", category: "match", description: "İki takımın sayıları karşılıklı çubuklarla.", sizes: SOCIAL, native: "match" },
+  { id: "derby", name: "Derbi / Kilit Eşleşme", category: "match", description: "İki taraf karşı karşıya, ortada VS.", sizes: SOCIAL },
+  { id: "countdown", name: "Geri Sayım", category: "match", description: "Maça kalan gün, dev rakamla.", sizes: SOCIAL, native: "match" },
+  { id: "standings", name: "Puan Durumu", category: "rankings", description: "Tam puan tablosu: O, G, B, M, averaj, puan.", sizes: SOCIAL, featured: true, native: "standings" },
+  { id: "top-scorers", name: "Oyuncu Listeleri", category: "rankings", description: "Gol, asist, rating… her sıralama tek şablonda. Ölçüt Veri sekmesinden seçilir; lider büyük, diğerleri liste.", sizes: SOCIAL, featured: true, native: "players" },
+  { id: "matches", name: "Sonuçlar / Fikstür", category: "match", description: "Sonuçlar, fikstür ya da ikisi birden; günlere göre gruplu. Veri sekmesinden seçilir.", sizes: SOCIAL, featured: true, native: "fixtures" },
+  { id: "mvp", name: "Maçın Oyuncusu", category: "match", description: "Maçın oyuncusu: kesim, puan rozeti ve maç istatistiği.", sizes: SOCIAL, native: "match" },
+  { id: "player-card", name: "Oyuncu İstatistikleri", category: "player", description: "Sezon istatistikleri ve oyuncu kesimi.", sizes: SOCIAL },
+  { id: "player-compare", name: "Oyuncu Head to Head", category: "player", description: "İki oyuncu, sezon sayıları karşılıklı.", sizes: SOCIAL, native: "player-compare" },
+  { id: "welcome", name: "Hoş Geldiniz", category: "announcement", description: "Yeni takıma hoş geldin: logo, takım adı ve el yazısı karşılama.", sizes: SOCIAL },
+  { id: "quote", name: "Oyuncu Sözü", category: "announcement", description: "Portre ve büyük alıntı.", sizes: SOCIAL },
+  { id: "birthday", name: "Doğum Günü / Yıldönümü", category: "announcement", description: "Nice yıllara: oyuncu, konfeti ve el yazısı.", sizes: SOCIAL },
+  { id: "team-card", name: "Takım İstatistikleri", category: "team", description: "Sıra, puan, galibiyet-mağlubiyet ve form.", sizes: SOCIAL },
+  { id: "team-compare", name: "Takım Head to Head", category: "team", description: "İki takımın sezon sayıları karşılıklı.", sizes: SOCIAL, native: "team-compare" },
+  { id: "team-of-week", name: "Haftanın 7'si", category: "weekly", description: "Saha dizilişinde haftanın karması ve puanları.", sizes: SOCIAL, featured: true, native: "weekly" },
+  { id: "weekly-player", name: "Haftanın Oyuncusu", category: "weekly", description: "Yönetimin seçtiği haftanın oyuncusu, puanıyla.", sizes: SOCIAL, native: "weekly" },
+  { id: "weekly-positions", name: "Mevkilerin Enleri", category: "weekly", description: "Kaleci, defans, orta saha ve forvetin enleri.", sizes: SOCIAL, native: "weekly" },
+  { id: "announcement", name: "Resmî Açıklama", category: "announcement", description: "Büyük başlık bandı ve açıklama.", sizes: SOCIAL },
+  { id: "player-stat", name: "Oyuncu Tek İstatistik", category: "player", description: "Tek bir sayıyı öne çıkarır: rekor, dönüm noktası, sezon özeti.", sizes: SOCIAL },
+  { id: "transfer", name: "Transfer Duyurusu", category: "announcement", description: "Oyuncu fotoğrafı, transfer oku ve yeni takımın arması.", sizes: SOCIAL },
+  { id: "on-this-day", name: "Bugün Tarihte", category: "announcement", description: "Geçmişte bugün: oyuncunun fotoğrafı, adı, olay ve sezon sayıları.", sizes: SOCIAL },
+  { id: "guess-player", name: "Oyuncuyu Tahmin Et", category: "announcement", description: "Mozaikli fotoğraf, dev soru işareti ve ipucu kartları.", sizes: SOCIAL },
+  { id: "fan-choice", name: "Taraftar Seçimi / A mı B mi?", category: "announcement", description: "İki oyuncu karşı karşıya; taraftar seçsin. Sezon sayıları çubuklarla.", sizes: SOCIAL },
+  { id: "dream-seven", name: "Kendi İlk 7'ni Seç", category: "announcement", description: "Boş formalı saha: takipçiler hayalindeki ilk 7'yi yorumlara yazsın.", sizes: SOCIAL },
+  { id: "youtube-cover", name: "YouTube Kapağı", category: "match", description: "1920 × 1080 maç kapağı: dev başlık, iki takım logosu, tarih, saat ve saha.", sizes: VIDEO },
+  { id: "match-timeline", name: "Maçın Akışı", category: "match", description: "Skor ve dakika dakika goller, kartlar. Maç seçilince Reji verisinden dolar.", sizes: SOCIAL },
+  { id: "match-lineups", name: "Maçın Kadroları", category: "match", description: "İki takımın ilk 7'si saha dizilişinde, dizilişleri ve yedekleriyle. Maç seçilince Reji verisinden dolar.", sizes: SOCIAL },
+  { id: "team-matches", name: "Takımın Maçları", category: "team", description: "Seçilen takımın son maçları skorlarıyla ve sıradaki maçları. Takım seçilince siteden dolar.", sizes: SOCIAL },
+  { id: "player-matches", name: "Oyuncunun Son Maçları", category: "player", description: "Oyuncunun maç maç rakibi, skoru, golleri ve puanı. Oyuncu seçilince siteden dolar.", sizes: SOCIAL },
+  { id: "head-to-head-history", name: "Rekabet Geçmişi", category: "team", description: "İki takımın önceki karşılaşmaları: galibiyet / beraberlik sayıları ve maç maç skorlar. Takımlar seçilince siteden dolar.", sizes: SOCIAL, native: "team-compare" },
+  { id: "team-ranking", name: "Takım Liderleri", category: "rankings", description: "Takımlar seçilen ölçüte göre: en golcü, en iyi savunma, en çok galibiyet, averaj… Puan tablosundan dolar.", sizes: SOCIAL },
+  { id: "goal-vote", name: "Haftanın Golü Oylaması", category: "announcement", description: "Üç gol adayı yan yana (A / B / C); takipçiler yorumlara harf yazar. Adaylar siteden seçilir.", sizes: SOCIAL },
+  { id: "weekly-carousel", name: "Haftanın Enleri", category: "weekly", description: "5 sayfalık kaydırmalı seri: Haftanın Oyuncusu, Mevkilerin Enleri, Haftanın Centilmeni, Haftanın Takımı ve Haftanın Karması.", sizes: SOCIAL, featured: true, native: "weekly" },
+  { id: "match-news", name: "Maçın Haberi", category: "match", description: "Beş sayfalık kaydırmalı maç haberi: hikâye, maçın oyuncusu, Kare As, saha dizilimi ve istatistikler.", sizes: SOCIAL, featured: true },
+  { id: "live-score", name: "Canlı Skor / Devre Arası", category: "match", description: "Devre arası ya da canlı skor güncellemesi: logolar, skor ve durum etiketi.", sizes: SOCIAL, native: "match" },
+  { id: "match-poster", name: "Maç Afişi", category: "match", description: "Büyük fotoğraf üstünde başlık, logolar, tarih ve saha.", sizes: SOCIAL, native: "match" },
+  { id: "sponsor", name: "Sponsor", category: "announcement", description: "Sponsor tanıtımı ya da teşekkürü: logo, ad ve kısa metin.", sizes: SOCIAL },
 ];
 
-/** Registry TEMPLATE_ALIASES: eski kimlikle kaydedilmiş hazır içerikler. */
-const TEMPLATE_ALIASES: Record<string, string> = {
-  "daily-fixtures": "fixtures-results",
-  "daily-results": "fixtures-results",
-  "weekly-fixtures": "fixtures-results",
-  "weekly-results": "fixtures-results",
+/** Eski İçerik Havuzu kimliği → stüdyo şablonu (web legacyPool.js MAP ile aynı). */
+const LEGACY_TEMPLATE_IDS: Record<string, string> = {
+  "fixtures-results": "matches",
+  "match-report": "match-stats",
+  "key-matchup": "derby",
+  "most-valuable": "top-scorers",
+  "city-statistics": "team-ranking",
+  "weekly-awards": "weekly-carousel",
+  "player-head-to-head": "player-compare",
+  "team-head-to-head": "team-compare",
+  "keeper-comparison": "player-compare",
+  "attack-comparison": "team-compare",
+  "defense-comparison": "team-compare",
+  "last5-comparison": "team-compare",
+  "team-statistics": "team-card",
+  "team-performance": "team-card",
+  "team-intro": "team-card",
+  "player-statistics": "player-card",
+  "player-intro": "player-card",
+  "season-so-far": "player-card",
+  "aura-portrait": "player-card",
+  "player-performance": "player-stat",
+  "record-broken": "player-stat",
+  "career-milestone": "player-stat",
+  "transfer-announcement": "transfer",
+  "official-announcement": "announcement",
+  "player-quote": "quote",
+  "birthday-anniversary": "birthday",
+  "daily-fixtures": "matches",
+  "daily-results": "matches",
+  "weekly-fixtures": "matches",
+  "weekly-results": "matches",
+  "assist-kings-auto": "top-scorers",
+  "rating-leaders": "top-scorers",
+  "statistics-leaders": "top-scorers",
+  "best-performances": "top-scorers",
+  "team-of-the-week": "team-of-week",
+  "team-of-week-card": "team-of-week",
+  "team-of-month": "team-of-week",
+  "player-of-week": "weekly-player",
+  "player-of-month": "weekly-player",
+  "single-match-preview": "match-day",
 };
 
+/** Stüdyo kimliği ya da eski İçerik Havuzu kimliği → katalog kaydı. */
 export const templateById = (id: string): ContentTemplate | null =>
-  CONTENT_TEMPLATES.find((t) => t.id === id) ?? CONTENT_TEMPLATES.find((t) => t.id === TEMPLATE_ALIASES[id]) ?? null;
+  CONTENT_TEMPLATES.find((t) => t.id === id) ?? CONTENT_TEMPLATES.find((t) => t.id === LEGACY_TEMPLATE_IDS[id]) ?? null;
 
-/** Web oluşturucusunun adresi; hazır içerikte `?hazir=<id>` eklenir (LibrarySection.presetRoute). */
+const STUDIO_PATH = "/icerik-havuzu/studyo/tasarim";
+
+/** İçerik Stüdyosu (web) adresi; parametreler stüdyonun okuduğu sorgu dizesidir (sablon, hazir, project). */
+export function studioWebUrl(params: Record<string, string | number | null | undefined> = {}): string {
+  const query = Object.entries(params)
+    .filter(([, value]) => value != null && value !== "")
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    .join("&");
+  return `${WEB_BASE_URL}${STUDIO_PATH}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * Bir türün (ya da klasördeki hazır içeriğin) web stüdyosu adresi. Eski
+ * kimlik verilirse stüdyodaki karşılığıyla açılır; hazır içerikte stüdyo
+ * kayıtlı il, lig, takım ve oyuncu seçimini kendisi yükler (`hazir`).
+ */
 export function templateWebUrl(templateId: string, presetId?: number | null): string {
   const template = templateById(templateId);
-  const path = template?.route ?? `/icerik-havuzu/${encodeURIComponent(template?.id ?? templateId)}`;
-  return `${WEB_BASE_URL}${path}${presetId ? `?hazir=${encodeURIComponent(String(presetId))}` : ""}`;
+  return studioWebUrl({ sablon: template?.id ?? null, hazir: presetId ?? null });
 }
+
+/* ===================== stüdyo projeleri ===================== */
+
+export interface StudioProject {
+  id: number;
+  name: string;
+  sizeId: string;
+  city: string;
+  folder: string;
+  editorPick: boolean;
+  isTemplate: boolean;
+  thumbnailUrl: string;
+  ownerName: string | null;
+  canEdit: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export const getStudioProjects = (mine = false) =>
+  get<{ projects: StudioProject[] }>("/api/admin/studio/projects", mine ? { mine: 1 } : undefined, { retry: false }).then((d) => d.projects ?? []);
+
+export const studioProjectWebUrl = (id: number) => studioWebUrl({ project: id });
 
 /* ===================== klasörler ===================== */
 

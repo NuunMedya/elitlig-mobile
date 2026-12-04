@@ -1,24 +1,32 @@
 /**
- * İÇERİK HAVUZU — sosyal medya şablonları ve yöneticilerin ortak klasörleri
- * (web /icerik-havuzu, ContentPoolHubPage.js + library/LibrarySection.jsx).
+ * İÇERİK HAVUZU = TASARIM STÜDYOSU (mobil) — web /icerik-havuzu ile aynı yapı.
  *
- * İKİ SEKME:
- *   TÜRLER    şablon kataloğu: kategori çipleri, arama, boyutlar. Bir türe
- *             dokununca: web oluşturucusunu aç, bağlantıyı paylaş / kopyala,
- *             klasöre hazır içerik olarak ekle.
- *   KLASÖRLER ortak klasörler ve içlerindeki hazır içerikler (sunucu verisi).
- *             Klasör oluştur / yeniden adlandır / sil; hazır içeriği aç,
- *             paylaş, yeniden adlandır, taşı, kopyala, sil. Klasörü yalnız
- *             sahibi (ya da admin) değiştirir — sunucu `canEdit` ile söyler.
+ * ÜÇ SEKME:
+ *   TASARLA    içerik türleri (stüdyo galerisinin künyesi): kategori çipleri,
+ *              arama. "Mobilde" rozetli türler telefonda üretilir:
+ *                şablon seç → veri bağla (maç seç / seçili lig ve sezon) →
+ *                yazı ekle → önizle → 1080 px PNG kaydet / paylaş.
+ *              Diğer türler (ve aynı türün tam düzenlemesi) web'deki İçerik
+ *              Stüdyosu'nda açılır.
+ *   PROJELER   ekibin Tasarım Stüdyosu projeleri (sunucu): web stüdyosunda
+ *              aç, bağlantıyı paylaş / kopyala.
+ *   KLASÖRLER  eski İçerik Havuzu'nun ortak klasörleri ve hazır içerikleri
+ *              (silinmedi). Hazır içerik web stüdyosunda kayıtlı seçimleriyle
+ *              açılır. Yeni hazır içerik eklenmez (web'de de eklenmiyor);
+ *              yeniden adlandırma, taşıma, kopyalama ve silme sürer.
  *
- * GÖRSEL ÜRETİMİ: tasarımlar web'de tarayıcıda çizilip PNG olarak indirilir
- * (Template Registry + ContentComposer); sunucuda görsel üreten bir uç yoktur.
- * Bu yüzden mobil görseli kendisi üretmez; oluşturucuyu sistem tarayıcısında
- * açar ya da bağlantısını paylaşır.
+ * NEDEN MOBİLDE YERLİ ÜRETİM: web stüdyosu bir tuval (canvas) sahne motorudur
+ * ve fare / geniş ekran için yapılmıştır; WebView içinde dar ekranda hem
+ * yavaş hem kırılgandır, PNG'yi uygulamaya geri vermek de ayrı bir köprü
+ * ister. Uygulamada ise maç, lig ve haftanın enleri sayfalarının kullandığı
+ * yerli bir paylaşım stüdyosu (components/share) zaten var: aynı veriyle
+ * 1080 px PNG çizip cihazın paylaşım menüsüne verir. İçerik havuzu bu motoru
+ * kullanır; ileri düzenleme için web stüdyosuna bağlantı verir.
  */
 
 import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
 
@@ -33,21 +41,25 @@ import {
   type FilterOption,
   type SheetAction,
 } from "@/components/admin";
-import { FolderCard, PresetCard, TemplateCard } from "@/components/admin/broadcast/PoolParts";
+import { FolderCard, PresetCard, ProjectCard, TemplateCard } from "@/components/admin/broadcast/PoolParts";
+import { PoolMatchShare, usePoolMatches } from "@/components/admin/broadcast/PoolMatchShare";
 import { CountTiles } from "@/components/admin/system/SysKit";
-import { Button, FAB, SegmentedControl, useToast } from "@/components/ui";
+import { LeagueShare, type LeagueShareTab } from "@/components/share/LeagueShare";
+import { Button, MatchCard, SegmentedControl, useToast } from "@/components/ui";
+import { useTeamLogos } from "@/hooks/useTeamLogos";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { formatDate } from "@/lib/admin/format";
 import {
   CONTENT_TEMPLATES,
   copyContentPreset,
-  createContentFolder,
-  createContentPreset,
   deleteContentFolder,
   deleteContentPreset,
   getContentLibrary,
+  getStudioProjects,
+  studioProjectWebUrl,
+  studioWebUrl,
   TEMPLATE_CATEGORY_LABELS,
-  TEMPLATE_SIZE_LABELS,
+  TEMPLATE_CATEGORY_ORDER,
   templateById,
   templateWebUrl,
   updateContentFolder,
@@ -55,39 +67,66 @@ import {
   type ContentFolder,
   type ContentPreset,
   type ContentTemplate,
+  type NativeKind,
+  type StudioProject,
   type TemplateCategory,
 } from "@/lib/api/admin/contentPool";
 import { openLink } from "@/lib/links";
+import type { ApiMatch } from "@/lib/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, radius, space, textScale, type } from "@/theme";
 
-type Tab = "turler" | "klasorler";
+type Tab = "tasarla" | "projeler" | "klasorler";
 
-type Form =
-  | { kind: "folder"; folder?: ContentFolder }
-  | { kind: "add"; folderId?: number; templateId?: string }
-  | { kind: "rename"; preset: ContentPreset }
-  | { kind: "move" | "copy"; preset: ContentPreset };
+type Form = { kind: "folder"; folder: ContentFolder } | { kind: "rename"; preset: ContentPreset } | { kind: "move" | "copy"; preset: ContentPreset };
 
 const fold = (text: string) => text.toLocaleLowerCase("tr-TR");
+
+/** Lig paylaşımına giden türler. */
+const LEAGUE_TAB: Partial<Record<NativeKind, LeagueShareTab>> = { standings: "puan", players: "oyuncular", fixtures: "fikstur" };
+/** Kendi ekranında paylaşım stüdyosu olan türler. */
+const SCREEN_ROUTE: Partial<Record<NativeKind, "/haftanin-enleri" | "/oyuncu-karsilastir" | "/h2h">> = {
+  weekly: "/haftanin-enleri",
+  "player-compare": "/oyuncu-karsilastir",
+  "team-compare": "/h2h",
+};
 
 export default function ContentPoolScreen() {
   const auth = useAuth();
   const toast = useToast();
+  const router = useRouter();
+  const teams = useTeamLogos();
   const canSeeLibrary = hasAnyPermission(auth.user, ["content.library.view", "content.library.manage"]);
   const canManage = hasAnyPermission(auth.user, ["content.library.manage"]);
 
-  const [tab, setTab] = useState<Tab>("turler");
+  const [tab, setTab] = useState<Tab>("tasarla");
   const [category, setCategory] = useState<TemplateCategory | "">("");
   const [q, setQ] = useState("");
+  const [projectFilter, setProjectFilter] = useState<"" | "mine">("");
+  const [projectQ, setProjectQ] = useState("");
   const [folderId, setFolderId] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: SheetAction[] } | null>(null);
   const [form, setForm] = useState<Form | null>(null);
 
-  const library = useQuery({ queryKey: ["admin", "contentPool", "library"], queryFn: getContentLibrary, enabled: canSeeLibrary });
+  /* Mobil üretim akışı */
+  const [picking, setPicking] = useState<ContentTemplate | null>(null);
+  const [matchQ, setMatchQ] = useState("");
+  const [matchId, setMatchId] = useState<number | null>(null);
+  const [leagueTab, setLeagueTab] = useState<LeagueShareTab | null>(null);
+
+  const library = useQuery({ queryKey: ["admin", "contentPool", "library"], queryFn: getContentLibrary, enabled: canSeeLibrary && tab === "klasorler" });
   const folders = useMemo(() => library.data ?? [], [library.data]);
   const folder = folders.find((f) => f.id === folderId) ?? null;
   const editableFolders = folders.filter((f) => f.canEdit);
+
+  const projects = useQuery({
+    queryKey: ["admin", "studio", "projects", projectFilter],
+    queryFn: () => getStudioProjects(projectFilter === "mine"),
+    enabled: tab === "projeler",
+  });
+
+  const pool = usePoolMatches(picking != null);
+  const scopeReady = pool.scope.ready;
 
   /* ───────────── paylaşım ───────────── */
 
@@ -96,24 +135,54 @@ export default function ContentPoolScreen() {
     await Clipboard.setStringAsync(url);
     toast.show({ message: "Bağlantı kopyalandı.", tone: "success" });
   };
+  const linkActions = (title: string, url: string, openLabel = "Web stüdyosunda aç", hint?: string): SheetAction[] => [
+    { label: openLabel, hint, icon: "open-outline", onPress: () => void openLink(url) },
+    { label: "Bağlantıyı paylaş", icon: "share-social-outline", onPress: () => share(title, url) },
+    { label: "Bağlantıyı kopyala", icon: "copy-outline", onPress: () => void copy(url) },
+  ];
 
-  /* ───────────── mutasyonlar ───────────── */
+  /* ───────────── mobil üretim ───────────── */
+
+  const startNative = (t: ContentTemplate) => {
+    if (!t.native) return;
+    const route = SCREEN_ROUTE[t.native];
+    if (route) {
+      router.push(route);
+      return;
+    }
+    if (!scopeReady) {
+      toast.show({ message: "Önce uygulamada il, lig ve sezon seç; tasarım o ligin verisiyle dolar.", tone: "warn" });
+      return;
+    }
+    const lt = LEAGUE_TAB[t.native];
+    if (lt) {
+      setLeagueTab(lt);
+      return;
+    }
+    setMatchQ("");
+    setPicking(t);
+  };
+
+  const nativeHint = (t: ContentTemplate) =>
+    t.native === "match"
+      ? "Maçı seç; maç günü ya da maç sonucu tasarımları hazırlanır"
+      : t.native && SCREEN_ROUTE[t.native]
+        ? "İlgili ekranın paylaşım stüdyosu açılır"
+        : "Seçili lig ve sezonun verisiyle";
+
+  /* ───────────── mutasyonlar (eski klasörler) ───────────── */
 
   const inv = { invalidate: [["admin", "contentPool"]] as unknown[][] };
-  const saveFolder = useAdminMutation(
-    (v: { id?: number; name: string; description: string }) =>
-      v.id ? updateContentFolder(v.id, { name: v.name, description: v.description }) : createContentFolder({ name: v.name, description: v.description }),
-    { ...inv, success: (_r, v) => (v.id ? "Klasör güncellendi." : "Klasör oluşturuldu."), silentError: true }
-  );
+  const saveFolder = useAdminMutation((v: { id: number; name: string; description: string }) => updateContentFolder(v.id, { name: v.name, description: v.description }), {
+    ...inv,
+    success: "Klasör güncellendi.",
+    silentError: true,
+  });
   const removeFolder = useAdminMutation((f: ContentFolder) => deleteContentFolder(f.id), {
     ...inv,
     success: "Klasör silindi.",
     onSuccess: () => setFolderId(null),
   });
-  const addPreset = useAdminMutation(
-    (v: { folderId: number; templateId: string; title: string }) => createContentPreset(v.folderId, { templateId: v.templateId, title: v.title, settings: {} }),
-    { ...inv, success: "İçerik klasöre eklendi.", silentError: true }
-  );
   const renamePreset = useAdminMutation((v: { id: number; title: string }) => updateContentPreset(v.id, { title: v.title }), {
     ...inv,
     success: "İçerik adı güncellendi.",
@@ -137,27 +206,26 @@ export default function ContentPoolScreen() {
     setMenu({
       title: t.name,
       actions: [
-        { label: "Web'de oluştur", hint: "Önizle ve PNG olarak indir", icon: "open-outline", onPress: () => void openLink(templateWebUrl(t.id)) },
-        { label: "Bağlantıyı paylaş", icon: "share-social-outline", onPress: () => share(t.name, templateWebUrl(t.id)) },
-        { label: "Bağlantıyı kopyala", icon: "copy-outline", onPress: () => void copy(templateWebUrl(t.id)) },
-        { label: "Klasöre ekle", icon: "folder-outline", hidden: !canManage || !editableFolders.length, onPress: () => setForm({ kind: "add", templateId: t.id }) },
+        { label: "Telefonda hazırla", hint: nativeHint(t), icon: "phone-portrait-outline", hidden: !t.native, onPress: () => startNative(t) },
+        ...linkActions(t.name, templateWebUrl(t.id), "Web stüdyosunda aç", t.native ? "Bütün katmanlar ve yazılar düzenlenebilir" : "Önizle, düzenle ve PNG olarak indir"),
       ],
     });
+
+  const projectMenu = (p: StudioProject) => setMenu({ title: p.name, actions: linkActions(p.name, studioProjectWebUrl(p.id)) });
 
   const presetMenu = (p: ContentPreset, owner: ContentFolder) => {
     const name = templateById(p.templateId)?.name ?? p.templateId;
     const url = templateWebUrl(p.templateId, p.id);
+    const editable = canManage && owner.canEdit;
     setMenu({
       title: p.title,
       actions: [
-        { label: "Web'de aç", hint: name, icon: "open-outline", onPress: () => void openLink(url) },
-        { label: "Bağlantıyı paylaş", icon: "share-social-outline", onPress: () => share(p.title, url) },
-        { label: "Bağlantıyı kopyala", icon: "copy-outline", onPress: () => void copy(url) },
-        { label: "Yeniden adlandır", icon: "create-outline", hidden: !canManage || !owner.canEdit, onPress: () => setForm({ kind: "rename", preset: p }) },
+        ...linkActions(p.title, url, "Web stüdyosunda aç", `${name} · kayıtlı seçimlerle`),
+        { label: "Yeniden adlandır", icon: "create-outline", hidden: !editable, onPress: () => setForm({ kind: "rename", preset: p }) },
         {
           label: "Başka klasöre taşı",
           icon: "swap-horizontal-outline",
-          hidden: !canManage || !owner.canEdit || !editableFolders.some((f) => f.id !== p.folderId),
+          hidden: !editable || !editableFolders.some((f) => f.id !== p.folderId),
           onPress: () => setForm({ kind: "move", preset: p }),
         },
         { label: "Klasöre kopyala", icon: "copy-outline", hidden: !canManage || !editableFolders.length, onPress: () => setForm({ kind: "copy", preset: p }) },
@@ -165,7 +233,7 @@ export default function ContentPoolScreen() {
           label: "Sil",
           icon: "trash-outline",
           danger: true,
-          hidden: !canManage || !owner.canEdit,
+          hidden: !editable,
           onPress: async () => {
             if (await confirmAction({ title: "İçerik silinsin mi?", message: `“${p.title}” silinecek.`, confirmLabel: "Sil", destructive: true })) removePreset.mutate(p);
           },
@@ -178,7 +246,6 @@ export default function ContentPoolScreen() {
     setMenu({
       title: f.name,
       actions: [
-        { label: "İçerik ekle", icon: "add-circle-outline", hidden: !canManage || !f.canEdit, onPress: () => setForm({ kind: "add", folderId: f.id }) },
         { label: "Yeniden adlandır", icon: "create-outline", hidden: !canManage || !f.canEdit, onPress: () => setForm({ kind: "folder", folder: f }) },
         {
           label: "Klasörü sil",
@@ -203,36 +270,48 @@ export default function ContentPoolScreen() {
 
   const templates = useMemo(() => {
     const needle = fold(q);
-    return CONTENT_TEMPLATES.filter(
-      (t) => (!category || t.category === category) && (!needle || fold(`${t.name} ${t.description}`).includes(needle))
-    );
+    return CONTENT_TEMPLATES.filter((t) => (!category || t.category === category) && (!needle || fold(`${t.name} ${t.description}`).includes(needle)));
   }, [category, q]);
 
   const categoryFilters: FilterOption[] = [
     { key: "", label: "Tümü", count: CONTENT_TEMPLATES.length },
-    ...(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateCategory[]).map((key) => ({
+    ...TEMPLATE_CATEGORY_ORDER.map((key) => ({
       key,
       label: TEMPLATE_CATEGORY_LABELS[key],
       count: CONTENT_TEMPLATES.filter((t) => t.category === key).length,
     })),
   ];
 
-  const tabs = canSeeLibrary ? (
+  const projectList = useMemo(() => {
+    const needle = fold(projectQ);
+    return (projects.data ?? []).filter((p) => !needle || fold(`${p.name} ${p.folder} ${p.city} ${p.ownerName ?? ""}`).includes(needle));
+  }, [projectQ, projects.data]);
+
+  const matchList = useMemo(() => {
+    const needle = fold(matchQ);
+    return pool.matches.filter((m) => !needle || fold(`${m.first_team_name} ${m.second_team_name} ${m.match_field ?? ""}`).includes(needle));
+  }, [matchQ, pool.matches]);
+
+  const nativeCount = CONTENT_TEMPLATES.filter((t) => t.native).length;
+
+  const tabs = (
     <View style={styles.tabs}>
       <SegmentedControl<Tab>
         items={[
-          { key: "turler", label: "İçerik türleri" },
-          { key: "klasorler", label: "Klasörler" },
+          { key: "tasarla", label: "Tasarla" },
+          { key: "projeler", label: "Projeler" },
+          ...(canSeeLibrary ? [{ key: "klasorler" as Tab, label: "Klasörler" }] : []),
         ]}
         value={tab}
         onChange={(next) => {
           setTab(next);
           setFolderId(null);
+          setPicking(null);
         }}
         size="sm"
       />
     </View>
-  ) : null;
+  );
 
   /* ───────────── formlar ───────────── */
 
@@ -243,41 +322,18 @@ export default function ContentPoolScreen() {
           { key: "name", label: "Klasör adı", kind: "text", required: true, maxLength: 120 },
           { key: "description", label: "Açıklama", kind: "multiline", maxLength: 500 },
         ]
-      : form?.kind === "add"
-        ? [
-            { key: "folderId", label: "Klasör", kind: "select", required: true, options: folderOptions(), hidden: () => Boolean(form.folderId) },
-            {
-              key: "templateId",
-              label: "İçerik türü",
-              kind: "select",
-              required: true,
-              options: CONTENT_TEMPLATES.map((t) => ({ value: t.id, label: t.name, hint: TEMPLATE_CATEGORY_LABELS[t.category] })),
-              onChange: (value, values) => (values.title ? undefined : { title: templateById(String(value))?.name ?? "" }),
-            },
-            { key: "title", label: "Başlık", kind: "text", required: true, maxLength: 160, placeholder: "Örn. Hafta sonu sonuçları" },
-          ]
-        : form?.kind === "rename"
-          ? [{ key: "title", label: "Başlık", kind: "text", required: true, maxLength: 160 }]
-          : form?.kind === "move" || form?.kind === "copy"
-            ? [{ key: "target", label: form.kind === "move" ? "Taşınacak klasör" : "Kopyalanacak klasör", kind: "select", required: true, options: folderOptions(form.kind === "move" ? form.preset.folderId : undefined) }]
-            : [];
+      : form?.kind === "rename"
+        ? [{ key: "title", label: "Başlık", kind: "text", required: true, maxLength: 160 }]
+        : form?.kind === "move" || form?.kind === "copy"
+          ? [{ key: "target", label: form.kind === "move" ? "Taşınacak klasör" : "Kopyalanacak klasör", kind: "select", required: true, options: folderOptions(form.kind === "move" ? form.preset.folderId : undefined) }]
+          : [];
 
-  const formInitial =
-    form?.kind === "folder"
-      ? { name: form.folder?.name ?? "", description: form.folder?.description ?? "" }
-      : form?.kind === "add"
-        ? { folderId: form.folderId ?? (editableFolders.length === 1 ? editableFolders[0].id : null), templateId: form.templateId ?? null, title: form.templateId ? templateById(form.templateId)?.name ?? "" : "" }
-        : form?.kind === "rename"
-          ? { title: form.preset.title }
-          : {};
-
-  const formTitle =
-    form?.kind === "folder" ? (form.folder ? "Klasörü düzenle" : "Yeni klasör") : form?.kind === "add" ? "Klasöre içerik ekle" : form?.kind === "rename" ? "Yeniden adlandır" : form?.kind === "move" ? "Başka klasöre taşı" : "Klasöre kopyala";
+  const formInitial = form?.kind === "folder" ? { name: form.folder.name, description: form.folder.description ?? "" } : form?.kind === "rename" ? { title: form.preset.title } : {};
+  const formTitle = form?.kind === "folder" ? "Klasörü düzenle" : form?.kind === "rename" ? "Yeniden adlandır" : form?.kind === "move" ? "Başka klasöre taşı" : "Klasöre kopyala";
 
   const submitForm = async (v: Record<string, unknown>) => {
     if (!form) return;
-    if (form.kind === "folder") return saveFolder.mutateAsync({ id: form.folder?.id, name: String(v.name).trim(), description: String(v.description ?? "").trim() });
-    if (form.kind === "add") return addPreset.mutateAsync({ folderId: Number(form.folderId ?? v.folderId), templateId: String(v.templateId), title: String(v.title).trim() });
+    if (form.kind === "folder") return saveFolder.mutateAsync({ id: form.folder.id, name: String(v.name).trim(), description: String(v.description ?? "").trim() });
     if (form.kind === "rename") return renamePreset.mutateAsync({ id: form.preset.id, title: String(v.title).trim() });
     const payload = { preset: form.preset, target: Number(v.target) };
     return form.kind === "move" ? movePreset.mutateAsync(payload) : copyPreset.mutateAsync(payload);
@@ -285,26 +341,53 @@ export default function ContentPoolScreen() {
 
   /* ───────────── çizim ───────────── */
 
-  const showingLibrary = canSeeLibrary && tab === "klasorler";
+  const renderBody = () => {
+    if (tab === "tasarla" && picking) {
+      return (
+        <AdminList<ApiMatch>
+          data={matchList}
+          loading={pool.isLoading}
+          error={pool.error}
+          onRetry={pool.refetch}
+          refreshing={pool.isRefetching}
+          onRefresh={pool.refetch}
+          search={matchQ}
+          onSearch={setMatchQ}
+          searchPlaceholder="Takım ya da saha ara"
+          extraHeader={
+            <View style={styles.folderHead}>
+              <Button label="Türler" icon="chevron-back" variant="ghost" size="sm" onPress={() => setPicking(null)} />
+              <View style={styles.folderTitle}>
+                <Text style={styles.title} numberOfLines={1} {...textScale.dense}>
+                  {picking.name}: maçı seç
+                </Text>
+                <Text style={styles.meta} numberOfLines={2} {...textScale.dense}>
+                  {[pool.scope.leagueLabel, pool.scope.seasonLabel].filter(Boolean).join(" · ")} · oynanmamış maçta Maç Günü, bitmiş maçta Maç Sonucu tasarımları
+                </Text>
+              </View>
+            </View>
+          }
+          summary={pool.data ? `${matchList.length} maç · bugüne en yakın olan üstte` : null}
+          keyExtractor={(m) => String(m.id)}
+          emptyIcon="football-outline"
+          emptyTitle="Maç bulunamadı"
+          emptyBody={matchQ ? `“${matchQ}” için eşleşen maç yok.` : "Bu lig ve sezonda maç yok."}
+          renderItem={({ item }) => (
+            <MatchCard
+              match={item}
+              variant="compact"
+              showDate
+              homeLogo={teams.logoFor(item.home_team_id, item.first_team_name)}
+              awayLogo={teams.logoFor(item.away_team_id, item.second_team_name)}
+              onPress={() => setMatchId(item.id)}
+            />
+          )}
+        />
+      );
+    }
 
-  return (
-    <AdminScreen
-      title="İçerik havuzu"
-      subtitle="Sosyal medya görselleri ve şablonlar"
-      permission={["content.pool"]}
-      scroll={false}
-      bottom={tabs}
-      overlay={
-        showingLibrary && canManage ? (
-          folder ? (
-            folder.canEdit ? <FAB icon="add" label="İçerik ekle" extended onPress={() => setForm({ kind: "add", folderId: folder.id })} accessibilityLabel="Klasöre içerik ekle" /> : null
-          ) : (
-            <FAB icon="folder-outline" label="Yeni klasör" extended onPress={() => setForm({ kind: "folder" })} accessibilityLabel="Yeni klasör" />
-          )
-        ) : null
-      }
-    >
-      {!showingLibrary ? (
+    if (tab === "tasarla") {
+      return (
         <AdminList<ContentTemplate>
           data={templates}
           search={q}
@@ -313,23 +396,64 @@ export default function ContentPoolScreen() {
           filters={categoryFilters}
           filter={category}
           onFilter={(key) => setCategory(key as TemplateCategory | "")}
-          summary={`${templates.length} hazır içerik türü · tasarımlar seçtiğin il, lig ve sezonun verisiyle dolar`}
+          summary={`${templates.length} içerik türü · “Mobilde” rozetliler telefonda hazırlanıp paylaşılır, hepsi web'deki İçerik Stüdyosu'nda düzenlenir`}
           keyExtractor={(t) => t.id}
           emptyIcon="images-outline"
           emptyTitle="Sonuç bulunamadı"
           emptyBody={q ? `“${q}” için eşleşen içerik türü yok.` : undefined}
           extraHeader={
-            <CountTiles
-              items={[
-                { key: "all", label: "İçerik türü", value: CONTENT_TEMPLATES.length, icon: "images-outline", tone: "brand" },
-                { key: "featured", label: "Öne çıkan", value: CONTENT_TEMPLATES.filter((t) => t.featured).length, icon: "sparkles-outline", tone: "warn" },
-                { key: "folders", label: "Klasör", value: folders.length, icon: "folder-outline", tone: "accent" },
-              ]}
-            />
+            <View style={styles.headerStack}>
+              <CountTiles
+                items={[
+                  { key: "all", label: "İçerik türü", value: CONTENT_TEMPLATES.length, icon: "images-outline", tone: "brand" },
+                  { key: "native", label: "Mobilde", value: nativeCount, icon: "phone-portrait-outline", tone: "accent" },
+                  { key: "featured", label: "Öne çıkan", value: CONTENT_TEMPLATES.filter((t) => t.featured).length, icon: "sparkles-outline", tone: "warn" },
+                ]}
+              />
+              <Button label="İçerik Stüdyosu'nu web'de aç" icon="open-outline" variant="secondary" size="sm" fullWidth onPress={() => void openLink(studioWebUrl())} />
+            </View>
           }
           renderItem={({ item }) => <TemplateCard item={item} onPress={() => templateMenu(item)} />}
         />
-      ) : folder ? (
+      );
+    }
+
+    if (tab === "projeler") {
+      return (
+        <AdminList<StudioProject>
+          data={projectList}
+          loading={projects.isLoading}
+          error={projects.error}
+          onRetry={projects.refetch}
+          refreshing={projects.isRefetching}
+          onRefresh={projects.refetch}
+          search={projectQ}
+          onSearch={setProjectQ}
+          searchPlaceholder="Proje, klasör ya da kişi ara"
+          filters={[
+            { key: "", label: "Ekibin projeleri" },
+            { key: "mine", label: "Benimkiler" },
+          ]}
+          filter={projectFilter}
+          onFilter={(key) => setProjectFilter(key === "mine" ? "mine" : "")}
+          summary={projects.data ? `${projectList.length} proje · web'deki İçerik Stüdyosu'nda açılır` : null}
+          keyExtractor={(p) => String(p.id)}
+          emptyIcon="albums-outline"
+          emptyTitle={projectQ ? "Sonuç bulunamadı" : "Henüz proje yok"}
+          emptyBody={projectQ ? `“${projectQ}” için eşleşen proje yok.` : "İçerik Stüdyosu'nda kaydedilen tasarımlar burada listelenir."}
+          renderItem={({ item }) => (
+            <ProjectCard
+              item={item}
+              meta={[[item.city, item.folder].filter(Boolean).join(" / "), item.ownerName, item.updatedAt ? formatDate(item.updatedAt) : null].filter(Boolean).join(" · ") || null}
+              onPress={() => projectMenu(item)}
+            />
+          )}
+        />
+      );
+    }
+
+    if (folder) {
+      return (
         <AdminList<ContentPreset>
           data={folder.presets}
           loading={library.isLoading}
@@ -351,11 +475,10 @@ export default function ContentPoolScreen() {
               {canManage && folder.canEdit ? <Button label="İşlemler" icon="ellipsis-horizontal" variant="secondary" size="sm" onPress={() => folderMenu(folder)} /> : null}
             </View>
           }
-          summary={`${folder.presets.length} içerik`}
+          summary={`${folder.presets.length} içerik · web stüdyosunda kayıtlı seçimleriyle açılır`}
           keyExtractor={(p) => String(p.id)}
           emptyIcon="albums-outline"
           emptyTitle="Klasör boş"
-          emptyBody={folder.canEdit ? "“İçerik ekle” ile bu klasöre hazır içerik ekle." : undefined}
           renderItem={({ item }) => (
             <PresetCard
               item={item}
@@ -364,44 +487,46 @@ export default function ContentPoolScreen() {
             />
           )}
         />
-      ) : (
-        <AdminList<ContentFolder>
-          data={folders}
-          loading={library.isLoading}
-          error={library.error}
-          onRetry={library.refetch}
-          refreshing={library.isRefetching}
-          onRefresh={library.refetch}
-          summary={library.data ? `${folders.length} klasör` : null}
-          keyExtractor={(f) => String(f.id)}
-          emptyIcon="folder-open-outline"
-          emptyTitle="Henüz klasör yok"
-          emptyBody={canManage ? "Hazır içerik ayarlarını ekiple paylaşmak için klasör aç." : undefined}
-          renderItem={({ item }) => (
-            <FolderCard item={item} onPress={() => setFolderId(item.id)} onLongPress={canManage && item.canEdit ? () => folderMenu(item) : undefined} />
-          )}
-        />
-      )}
+      );
+    }
+
+    return (
+      <AdminList<ContentFolder>
+        data={folders}
+        loading={library.isLoading}
+        error={library.error}
+        onRetry={library.refetch}
+        refreshing={library.isRefetching}
+        onRefresh={library.refetch}
+        summary={library.data ? `${folders.length} klasör · eski İçerik Havuzu'nda kaydedilen hazır içerikler` : null}
+        keyExtractor={(f) => String(f.id)}
+        emptyIcon="folder-open-outline"
+        emptyTitle="Klasör yok"
+        emptyBody="Yeni tasarımlar Projeler sekmesinde, İçerik Stüdyosu projeleri olarak tutulur."
+        renderItem={({ item }) => <FolderCard item={item} onPress={() => setFolderId(item.id)} onLongPress={canManage && item.canEdit ? () => folderMenu(item) : undefined} />}
+      />
+    );
+  };
+
+  return (
+    <AdminScreen title="İçerik havuzu" subtitle="Tasarım Stüdyosu · sosyal medya görselleri" permission={["content.pool"]} scroll={false} bottom={tabs}>
+      {renderBody()}
 
       <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.title} actions={menu?.actions ?? []} />
 
-      <FormSheet
-        visible={form != null}
-        onClose={() => setForm(null)}
-        title={formTitle}
-        fields={formFields}
-        initial={formInitial}
-        snap={form?.kind === "add" || form?.kind === "folder" ? "half" : "content"}
-        onSubmit={submitForm}
-      />
+      <FormSheet visible={form != null} onClose={() => setForm(null)} title={formTitle} fields={formFields} initial={formInitial} snap={form?.kind === "folder" ? "half" : "content"} onSubmit={submitForm} />
+
+      <PoolMatchShare matchId={matchId} onClose={() => setMatchId(null)} />
+      {leagueTab ? <LeagueShare visible tab={leagueTab} onClose={() => setLeagueTab(null)} editableText /> : null}
     </AdminScreen>
   );
 }
 
 const styles = StyleSheet.create({
   tabs: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  headerStack: { gap: space.sm },
   folderHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.brandDim },
-  folderTitle: { flex: 1, gap: 2 },
+  folderTitle: { flex: 1, minWidth: 160, gap: 2 },
   title: { ...type.h3, color: colors.textPrimary },
   meta: { ...type.caption, color: colors.textTertiary },
 });

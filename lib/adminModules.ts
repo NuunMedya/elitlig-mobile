@@ -151,8 +151,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
     description: "Haberler, görseller, ödüller, yayın ve sponsorlar",
     icon: "newspaper-outline",
     modules: [
+      { key: "icerik-havuzu", title: "İçerik havuzu", description: "Tasarım Stüdyosu: maç, lig ve duyuru görselleri", icon: "images-outline", route: "/yonetim/icerik-havuzu", permission: ["content.pool"] },
       { key: "haberler", title: "Haberler", description: "Haber ve yazı yaz, yayımla, sabitle", icon: "newspaper-outline", route: "/yonetim/haberler", permission: ["news.create", "news.update"] },
-      { key: "icerik-havuzu", title: "İçerik havuzu", description: "Sosyal medya görselleri ve şablonlar", icon: "images-outline", route: "/yonetim/icerik-havuzu", permission: ["content.pool"] },
       { key: "haftanin-enleri", title: "Haftanın enleri", description: "Haftanın oyuncusu, kadrosu ve ödüller", icon: "ribbon-outline", route: "/yonetim/haftanin-enleri", permission: ["weekly_awards.view", "weekly_awards.update"] },
       { key: "panorama", title: "Elitlig Panorama", description: "Yayın ekranı ve sahneler", icon: "tv-outline", route: "/yonetim/panorama", permission: ["panorama.view", "panorama.broadcast"] },
       { key: "sponsorlar", title: "Sponsorlar", description: "Sponsor bantları ve yerleşimler", icon: "megaphone-outline", route: "/yonetim/sponsorlar", permission: ["sponsors.view", "sponsors.manage"] },
