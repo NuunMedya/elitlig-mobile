@@ -55,7 +55,8 @@ export function useCountTo(target: number, { delay = 80, duration = 900, fromZer
     const began = Date.now() + delay;
     const step = () => {
       const x = Math.min(1, Math.max(0, (Date.now() - began) / duration));
-      const v = from + (target - from) * easeOut(x);
+      // Ara karelerde tam sayı (küsurlu "243.350,5 ₺" görünmesin); son kare hedefin kendisi.
+      const v = x < 1 ? Math.round(from + (target - from) * easeOut(x)) : target;
       last.current = v;
       setShown(v);
       if (x < 1) raf = requestAnimationFrame(step);
