@@ -2,17 +2,19 @@
  * İÇERİK HAVUZU SUNUM PARÇALARI.
  *
  *   · TemplateCard  şablon kartı: solda gerçek oranında (gönderi 4:5, hikâye
- *                   9:16, kare, YouTube 16:9) kategori degradesinde mini tuval,
- *                   sağda ad · açıklama · boyut hapları (oran çizgisiyle).
+ *                   9:16, kare, yatay 16:9) kategori degradesinde mini tuval,
+ *                   sağda ad · açıklama · boyut hapları (oran çizgisiyle);
+ *                   mobilde de üretilebilen türde "Mobilde" rozeti.
  *   · FolderCard    klasör kartı: degrade klasör karosu, içerik sayısı
  *                   (Archivo), içindeki ilk türlerin üst üste minik tuvalleri.
  *   · PresetCard    klasördeki hazır içerik: mini tuval + başlık + tür + tarih.
+ *   · ProjectCard   Tasarım Stüdyosu projesi: küçük resim + ad + il/klasör + sahibi.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { memo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
 import { Badge, IconTile, Touchable, type IconTileTone } from "@/components/ui";
 import {
@@ -22,6 +24,7 @@ import {
   type ContentFolder,
   type ContentPreset,
   type ContentTemplate,
+  type StudioProject,
   type TemplateCategory,
   type TemplateSize,
 } from "@/lib/api/admin/contentPool";
@@ -30,6 +33,8 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 const CATEGORY: Record<TemplateCategory, { icon: keyof typeof Ionicons.glyphMap; tone: IconTileTone }> = {
   match: { icon: "football", tone: "mint" },
   rankings: { icon: "podium", tone: "gold" },
+  player: { icon: "person", tone: "signature" },
+  team: { icon: "shield", tone: "cyan" },
   weekly: { icon: "star", tone: "violet" },
   comparison: { icon: "git-compare", tone: "cyan" },
   entity: { icon: "shield", tone: "signature" },
@@ -83,6 +88,7 @@ export const TemplateCard = memo(function TemplateCard({ item, onPress }: { item
             {TEMPLATE_CATEGORY_LABELS[item.category].toLocaleUpperCase("tr-TR")}
           </Text>
           {item.featured ? <Badge label="Öne çıkan" tone="brand" icon="sparkles" size="xs" /> : null}
+          {item.native ? <Badge label="Mobilde" tone="win" icon="phone-portrait-outline" size="xs" /> : null}
         </View>
         <Text style={styles.title} numberOfLines={2} {...textScale.dense}>
           {item.name}
@@ -167,6 +173,40 @@ export const PresetCard = memo(function PresetCard({ item, meta, onPress }: { it
   );
 });
 
+/** Proje boyutu → oran (küçük resim yuvası). */
+const PROJECT_RATIO: Record<string, number> = { portrait: 4 / 5, story: 9 / 16, square: 1, youtube: 16 / 9 };
+
+export const ProjectCard = memo(function ProjectCard({ item, meta, onPress }: { item: StudioProject; meta?: string | null; onPress: () => void }) {
+  const ratio = PROJECT_RATIO[item.sizeId] ?? 4 / 5;
+  const h = 56;
+  const w = Math.round(Math.min(h * ratio, 64));
+  return (
+    <Touchable feedback="card" onPress={onPress} style={styles.card} accessibilityRole="button" accessibilityLabel={`${item.name}, proje`}>
+      <View style={styles.canvasSlotSm}>
+        {item.thumbnailUrl ? (
+          <Image source={{ uri: item.thumbnailUrl }} style={{ width: w, height: Math.round(w / ratio), borderRadius: 6 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+        ) : (
+          <Canvas category="announcement" size={item.sizeId === "youtube" ? "youtube" : item.sizeId === "story" ? "story" : item.sizeId === "square" ? "square" : "portrait"} height={h} />
+        )}
+      </View>
+      <View style={styles.body}>
+        <View style={styles.kicker}>
+          <Text style={[styles.title, styles.shrink]} numberOfLines={1} {...textScale.dense}>
+            {item.name}
+          </Text>
+          {item.editorPick ? <Badge label="Editör tavsiyesi" tone="warn" icon="star" size="xs" /> : null}
+        </View>
+        {meta ? (
+          <Text style={styles.desc} numberOfLines={2} {...textScale.dense}>
+            {meta}
+          </Text>
+        ) : null}
+      </View>
+      <Ionicons name="ellipsis-horizontal" size={16} color={colors.textTertiary} />
+    </Touchable>
+  );
+});
+
 const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   cardFeatured: { borderColor: colors.brand },
@@ -177,6 +217,7 @@ const styles = StyleSheet.create({
   canvasLine: { height: 3, borderRadius: 2, backgroundColor: colors.inkPillBorder },
   body: { flex: 1, minWidth: 0, gap: 3 },
   kicker: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  shrink: { flexShrink: 1 },
   kickerText: { ...type.overline, color: colors.textTertiary, flexShrink: 1 },
   title: { ...type.h4, color: colors.textPrimary },
   desc: { ...type.caption, color: colors.textSecondary },
