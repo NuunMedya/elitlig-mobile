@@ -14,6 +14,7 @@
  *   &soru=<id>          soru vurgulu            &asamaid=<id> süreçte o aşama
  */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,7 +34,8 @@ import { Settings } from "@/components/admin/projects/Settings";
 import { StepSheet } from "@/components/admin/projects/StepSheet";
 import { Pill, ProgressBar } from "@/components/admin/projects/ui";
 import { StageChip, ToolStage } from "@/components/admin/tools/ToolKit";
-import { Button, EmptyState, ErrorState, GradientBar, Reveal, SkeletonCard, SkeletonHero, Tabs, useToast, withAlpha } from "@/components/ui";
+import { ToolSectionBar, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
+import { Button, EmptyState, ErrorState, GradientBar, Reveal, SkeletonCard, SkeletonHero, useToast, withAlpha } from "@/components/ui";
 import { formatDate } from "@/lib/admin/format";
 import { PROJECT_STATUS_META, TABS, TOOL_META, isProjectTab, projectIcon, stageOf, type ProjectTab } from "@/lib/admin/projectUtils";
 import { getProject, projectKeys, type Lead, type Step } from "@/lib/api/admin/projects";
@@ -220,7 +222,23 @@ function DetailBody({
     sorular: data.questions.filter((q) => q.status === "open").length || undefined,
     portfoy: data.portfolio.length || undefined,
   };
-  const tabItems = TABS.map((t) => ({ key: t.key, label: t.label, badge: counts[t.key] }));
+  const TAB_ICONS: Record<ProjectTab, keyof typeof Ionicons.glyphMap> = {
+    genel: "speedometer-outline",
+    surec: "git-branch-outline",
+    kisiler: "people-outline",
+    butce: "cash-outline",
+    sorular: "help-circle-outline",
+    iletisim: "chatbubbles-outline",
+    portfoy: "briefcase-outline",
+    ayarlar: "options-outline",
+  };
+  const tabItems: ToolSectionDef<ProjectTab>[] = TABS.map((t) => ({
+    key: t.key,
+    label: t.label,
+    icon: TAB_ICONS[t.key],
+    badge: counts[t.key],
+    alert: t.key === "surec" || t.key === "kisiler",
+  }));
   const toolStep = nav.toolStep;
   const toolMeta = toolStep?.tool ? TOOL_META[toolStep.tool] : null;
   // Araç modundaki sekme adımın aracına aitse süz; kullanıcı başka sekmeye geçtiyse bırak.
@@ -245,7 +263,7 @@ function DetailBody({
       subtitle={subtitle}
       onRefresh={onRefresh}
       refreshing={refreshing}
-      bottom={<Tabs<ProjectTab> items={tabItems} value={nav.tab} onChange={onTab} distribute="scroll" />}
+      appTabs={<ToolSectionBar app="projeler" sections={tabItems} value={nav.tab} onChange={onTab} />}
     >
       {nav.tab === "genel" ? (
         <Reveal index={0}>

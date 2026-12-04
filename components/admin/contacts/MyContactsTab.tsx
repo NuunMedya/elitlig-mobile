@@ -42,7 +42,6 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Tümü" },
   { key: "manual", label: "Manuel kayıt" },
   { key: "members", label: "Üye notları" },
-  { key: "favorites", label: "Favoriler" },
 ];
 
 const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
@@ -72,11 +71,13 @@ export interface MyContactsTabHandle {
 
 export const MyContactsTab = forwardRef<
   MyContactsTabHandle,
-  { actions: ContactActions; query: UseQueryResult<{ items: PersonalContact[] }>; memberAccess: boolean }
->(function MyContactsTab({ actions, query, memberAccess }, ref) {
+  { actions: ContactActions; query: UseQueryResult<{ items: PersonalContact[] }>; memberAccess: boolean; favoritesOnly?: boolean }
+>(function MyContactsTab({ actions, query, memberAccess, favoritesOnly = false }, ref) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [pickedFilter, setFilter] = useState<Filter>("all");
+  // Favoriler bölümü alt menüden gelir; süzgeç çipi olarak ikinci kez gösterilmez.
+  const filter: Filter = favoritesOnly ? "favorites" : pickedFilter;
   const [tag, setTag] = useState<string | null>(null);
   const [sort, setSort] = useState<MemberSort>("name");
   const [sortOpen, setSortOpen] = useState(false);
@@ -138,11 +139,13 @@ export const MyContactsTab = forwardRef<
 
   const header = (
     <View style={styles.extra}>
+      {favoritesOnly ? null : (
       <ChipGroup scrollable contentPadding={0}>
         {FILTERS.map((f) => (
           <Chip key={f.key} label={f.label} count={countOf(f.key)} size="sm" selected={filter === f.key} onPress={() => setFilter(f.key)} />
         ))}
       </ChipGroup>
+      )}
       <ChipGroup scrollable contentPadding={0}>
         <Chip label={MEMBER_SORTS.find((s) => s.key === sort)?.label ?? "Sıralama"} icon="swap-vertical" size="sm" onPress={() => setSortOpen(true)} />
         {allTags.map((t) => (

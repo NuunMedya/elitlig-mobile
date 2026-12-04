@@ -39,6 +39,7 @@ import { TOOL_APPS, type ToolApp, type ToolAppKey } from "@/lib/admin/toolApps";
 import { colors, duration, easing, elevate, glowStyle, hairline, layout, radius, space, spring, textScale, touchSlop, type, upperTR } from "@/theme";
 
 import { appTone } from "../home/AppTiles";
+import { ToolBarPlacementContext, ToolBottomBar, useToolBarInset } from "./ToolBottomBar";
 import { recordToolVisit } from "./toolRecents";
 
 /** Giriş hareketi: 0 → 1; hareket azaltılmışsa doğrudan 1. */
@@ -72,10 +73,14 @@ export interface ToolAppHeaderProps {
   tabs?: React.ReactNode;
   /** Başlığın altındaki süzgeç bandı (çipler, arama). */
   bottom?: React.ReactNode;
+  /** true: başlık durum çubuğunun altına uzanır (güvenli alanı kendisi bırakır). */
+  insetTop?: boolean;
 }
 
-export function ToolAppHeader({ app, title, subtitle, back = true, onBack, actions, tabs, bottom }: ToolAppHeaderProps) {
+export function ToolAppHeader({ app, title, subtitle, back = true, onBack, actions, tabs, bottom, insetTop = false }: ToolAppHeaderProps) {
   const router = useRouter();
+  const safe = useSafeAreaInsets();
+  const top = insetTop ? safe.top : 0;
   const identity = TOOL_APPS[app];
   const enter = useEnter();
   // Araçlar merkezinin "son kullanılanlar" şeridi için ziyareti cihaza yaz.
@@ -91,8 +96,8 @@ export function ToolAppHeader({ app, title, subtitle, back = true, onBack, actio
   };
 
   return (
-    <View style={styles.header}>
-      <Aurora height={120} />
+    <View style={[styles.header, top ? { paddingTop: top } : null]}>
+      <Aurora height={120 + top} />
       <View style={styles.bar}>
         {back ? (
           <Touchable feedback="icon" onPress={handleBack} hitSlop={touchSlop(36)} accessibilityRole="button" accessibilityLabel="Geri" style={styles.back}>
@@ -153,6 +158,8 @@ export function ToolAppHeader({ app, title, subtitle, back = true, onBack, actio
 export interface ToolTabItem<K extends string = string> {
   key: K;
   label: string;
+  /** Alt çubukta kısa ad. */
+  short?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   count?: number;
   /** Sayaç uyarı tonunda (gecikmiş iş, bekleyen talep). */
@@ -173,6 +180,7 @@ export function ToolTabs<K extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const identity = TOOL_APPS[app];
+  const placement = React.useContext(ToolBarPlacementContext);
   const scroller = useRef<ScrollView>(null);
   const offsets = useRef<Record<string, number>>({});
 
@@ -181,6 +189,9 @@ export function ToolTabs<K extends string>({
     const x = offsets.current[value];
     if (x != null) scroller.current?.scrollTo({ x: Math.max(0, x - layout.screenPadding * 2), animated: true });
   }, [value]);
+
+  // Araç ekranında bölümler başlıkta değil, ekranın altındaki çubukta çizilir.
+  if (placement === "bottom") return <ToolBottomBar app={app} items={items} value={value} onChange={onChange} />;
 
   return (
     <ScrollView
@@ -255,8 +266,11 @@ export function ToolFab({
 }) {
   const identity = TOOL_APPS[app];
   const insets = useSafeAreaInsets();
+  const barInset = useToolBarInset();
   const reduce = useReduceMotion();
   const enter = useRef(new Animated.Value(0)).current;
+  // Aracın alt çubuğu varsa düğme onun üstünde durur (çubuk güvenli alanı kendisi taşır).
+  const base = barInset ? barInset + Math.max(insets.bottom, space.xs) : insetBottom ? insets.bottom : 0;
 
   useEffect(() => {
     if (reduce) {
@@ -271,7 +285,7 @@ export function ToolFab({
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.fabWrap, { bottom: offsetBottom + (insetBottom ? insets.bottom : 0) }, { opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}
+      style={[styles.fabWrap, { bottom: offsetBottom + base }, { opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}
     >
       <Touchable
         feedback="fab"

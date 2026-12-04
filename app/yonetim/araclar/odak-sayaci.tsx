@@ -24,9 +24,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Stop } from "react-native-svg";
 
 import { AdminScreen, ToggleField, confirmAction } from "@/components/admin";
+import { ToolSectionBar } from "@/components/admin/tools/ToolSectionBar";
 import { isoDate } from "@/components/admin/tools/agendaUtils";
 import { FOCUS_STATS_KEY, formatClock as clockOf, type FocusStats } from "@/components/admin/tools/focusUtils";
-import { Aurora, Button, Chip, ChipGroup, IconTile, Odometer, SegmentedControl, Stepper, Touchable } from "@/components/ui";
+import { Aurora, Button, Chip, ChipGroup, IconTile, Odometer, Stepper, Touchable } from "@/components/ui";
 import { haptics } from "@/lib/haptics";
 import { FOCUS_COLORS } from "@/lib/admin/toolPalette";
 import { colors, glowStyle, hairline, radius, space, textScale, type } from "@/theme";
@@ -334,11 +335,7 @@ export default function FocusTimerScreen() {
     <AdminScreen
       app="odak-sayaci"
       title="Odak sayacı"
-      bottom={
-        <View style={styles.segment}>
-          <SegmentedControl items={MODES} value={state.mode} onChange={(mode) => guard(() => switchMode(mode))} />
-        </View>
-      }
+      appTabs={<ToolSectionBar app="odak-sayaci" sections={MODES} value={state.mode} onChange={(mode) => guard(() => switchMode(mode))} />}
     >
       {state.mode === "pomodoro" ? (
         <ChipGroup contentPadding={0}>

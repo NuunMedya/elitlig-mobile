@@ -23,6 +23,7 @@ import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text,
 
 import { AdminScreen, ToggleField, confirmAction, useAdminMutation } from "@/components/admin";
 import { ToolFab, ToolSummary } from "@/components/admin/tools/ToolApp";
+import { ToolSectionBar, useToolSection, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
 import { DayList, MonthView, TimeGrid, groupByDay } from "@/components/admin/tools/AgendaViews";
 import { disableReminders, enableReminders, exportToDeviceCalendar, readNotifyPref, syncReminders } from "@/components/admin/tools/agendaDevice";
 import {
@@ -45,7 +46,6 @@ import {
   EmptyState,
   ErrorState,
   SectionHeader,
-  SegmentedControl,
   Touchable,
   refreshControlProps,
   useRefresh,
@@ -66,20 +66,20 @@ import {
 } from "@/lib/api/admin/tools";
 import { colors, hairline, layout, radius, space, textScale, touchSlop, type } from "@/theme";
 
-const VIEWS: { key: AgendaView; label: string }[] = [
-  { key: "month", label: "Ay" },
-  { key: "week", label: "Hafta" },
-  { key: "day", label: "Gün" },
-  { key: "list", label: "Liste" },
+/** Aracın alt menüsü: görünümler. "list" anahtarı eski kayıtlarla uyum için korunur. */
+const VIEWS: ToolSectionDef<AgendaView>[] = [
+  { key: "month", label: "Ay", icon: "calendar-outline" },
+  { key: "week", label: "Hafta", icon: "calendar-number-outline" },
+  { key: "day", label: "Gün", icon: "today-outline" },
+  { key: "list", label: "Yaklaşanlar", icon: "list-outline" },
 ];
-const VIEW_KEY = "tools:agenda:view";
 const HIDDEN_KEY = "tools:agenda:hidden";
 const TODOS_KEY = "tools:agenda:todos";
 
 export default function AgendaScreen() {
   const router = useRouter();
   const toast = useToast();
-  const [view, setView] = useState<AgendaView>("month");
+  const [view, setView] = useToolSection(VIEWS, { storageKey: "agenda.view", fallback: "month" });
   const [cursor, setCursor] = useState(() => new Date());
   const [selected, setSelected] = useState(() => startOfDay(new Date()));
   const [hidden, setHidden] = useState<EventCategory[]>([]);
@@ -92,8 +92,7 @@ export default function AgendaScreen() {
   useEffect(() => {
     void (async () => {
       try {
-        const [v, h, t] = await Promise.all([AsyncStorage.getItem(VIEW_KEY), AsyncStorage.getItem(HIDDEN_KEY), AsyncStorage.getItem(TODOS_KEY)]);
-        if (v && VIEWS.some((item) => item.key === v)) setView(v as AgendaView);
+        const [h, t] = await Promise.all([AsyncStorage.getItem(HIDDEN_KEY), AsyncStorage.getItem(TODOS_KEY)]);
         if (h) setHidden(JSON.parse(h));
         if (t != null) setShowTodos(t !== "0");
       } catch {
@@ -159,7 +158,6 @@ export default function AgendaScreen() {
 
   const changeView = (next: AgendaView) => {
     setView(next);
-    remember(VIEW_KEY, next);
     if (next === "day" || next === "week") setCursor(selected);
   };
   const goToday = () => {
@@ -325,11 +323,7 @@ export default function AgendaScreen() {
         { icon: "today-outline", onPress: goToday, accessibilityLabel: "Bugüne git" },
         { icon: "funnel-outline", onPress: () => setFiltersOpen(true), accessibilityLabel: "Süzgeçler", badge: filterCount || undefined },
       ]}
-      bottom={
-        <View style={styles.segment}>
-          <SegmentedControl items={VIEWS} value={view} onChange={changeView} />
-        </View>
-      }
+      appTabs={<ToolSectionBar app="ajanda" sections={VIEWS} value={view} onChange={changeView} />}
       overlay={<ToolFab app="ajanda" label="Etkinlik" onPress={() => openCreate()} accessibilityLabel="Yeni etkinlik" />}
     >
       {navBar}
@@ -391,7 +385,6 @@ export default function AgendaScreen() {
 }
 
 const styles = StyleSheet.create({
-  segment: { paddingHorizontal: layout.screenPadding, paddingBottom: space.sm },
   nav: {
     flexDirection: "row",
     alignItems: "center",
