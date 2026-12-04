@@ -39,6 +39,7 @@ import { TOOL_APPS, type ToolApp, type ToolAppKey } from "@/lib/admin/toolApps";
 import { colors, duration, easing, elevate, glowStyle, hairline, layout, radius, space, spring, textScale, touchSlop, type, upperTR } from "@/theme";
 
 import { appTone } from "../home/AppTiles";
+import { recordToolVisit } from "./toolRecents";
 
 /** Giriş hareketi: 0 → 1; hareket azaltılmışsa doğrudan 1. */
 function useEnter(delay = 0): Animated.Value {
@@ -77,6 +78,10 @@ export function ToolAppHeader({ app, title, subtitle, back = true, onBack, actio
   const router = useRouter();
   const identity = TOOL_APPS[app];
   const enter = useEnter();
+  // Araçlar merkezinin "son kullanılanlar" şeridi için ziyareti cihaza yaz.
+  useEffect(() => {
+    void recordToolVisit(app);
+  }, [app]);
   const sub = title && title !== identity.title ? (subtitle ? `${identity.shortTitle} · ${subtitle}` : identity.shortTitle) : subtitle;
 
   const handleBack = () => {
