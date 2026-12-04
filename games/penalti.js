@@ -5222,8 +5222,8 @@
     label(c, gm + " – " + go, W / 2, y + 72, 36, NAVY, "center", false);
     var reason = d.end_reason;
     var sub =
-      reason === "resign" ? (won ? "Rakibin pes etti" : "Pes ettin")
-      : reason === "forfeit" ? (won ? "Rakibin süreyi doldurdu (hükmen)" : "Süreyi doldurdun (hükmen)")
+      reason === "resign" ? (won ? "Rakip pes etti" : "Pes ettin")
+      : reason === "forfeit" ? (won ? "Rakip seçim yapmadı (hükmen)" : "Seçim yapmadın (hükmen)")
       : reason === "abandoned" ? "İki taraf da ayrıldı"
       : match.sudden ? "ani ölümde" : "seri penaltılarda";
     c.font = A.font(11.5, 800);
@@ -5253,7 +5253,7 @@
     var t = DL.data && DL.data.turn;
     if (state === "duelWait") {
       var d = DL.data;
-      var waiting = !d || d.status === "accepted" ? "Rakibin sahaya geliyor" : d.status === "pending" ? "Davet bekleniyor" : "Sıradaki atış hazırlanıyor";
+      var waiting = !d || d.status === "accepted" ? "Rakip sahaya geliyor" : d.status === "pending" ? "Davet bekleniyor" : "Sıradaki atış hazırlanıyor";
       drawDuelCard(c, "ONLINE DÜELLO", waiting);
     } else if (state === "turn") drawTurn(c);
     else if (state === "aim") {
