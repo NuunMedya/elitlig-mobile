@@ -256,4 +256,5 @@ export const emptyAwardForm = (): AwardForm => ({
   squad: [],
 });
 
-export const formatEtl = (v: number | null | undefined) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v)).toLocaleString("tr-TR")} ETL`);
+/** Piyasa değeri TL biçimi (ETL birimi kaldırıldı). */
+export const formatEtl = (v: number | null | undefined) => (v == null || Number.isNaN(Number(v)) ? "—" : `${Math.round(Number(v)).toLocaleString("tr-TR")} ₺`);

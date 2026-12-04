@@ -48,20 +48,15 @@ import {
   type PlayerTeamLink,
 } from "@/lib/api/admin/players";
 import { MEMBERSHIP_STATUS_LABELS, addPlayerToTeam, removePlayerFromTeam } from "@/lib/api/admin/teams";
+import { formatTlCompact } from "@/lib/api/marketValue";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, radius, space, textScale, type } from "@/theme";
 import { parseAmount } from "@/lib/api/admin/accounting";
 
 const PERMS = ["players.update"];
 type Tab = "profile" | "teams" | "value" | "account";
-/** Sahne hücresine sığan kısa değer: 12.500 → "12,5B", 1.250.000 → "1,3M". */
-const compactEtl = (value: unknown) => {
-  const n = Number(value);
-  if (!value || !Number.isFinite(n)) return "—";
-  if (n >= 1e6) return `${(n / 1e6).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}M`;
-  if (n >= 1e3) return `${(n / 1e3).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}B`;
-  return String(Math.round(n));
-};
+/** Sahne hücresine sığan kısa TL değeri: 5.200.000 → "5,2 Mn ₺". */
+const compactEtl = (value: unknown) => (!value ? "—" : formatTlCompact(value));
 const dateOnly = (v: unknown) => (v ? String(v).slice(0, 10) : null);
 
 export default function PlayerProfileScreen() {
@@ -239,7 +234,7 @@ export default function PlayerProfileScreen() {
                 { label: "Maç", value: player.total_matches ?? 0 },
                 { label: "Gol", value: player.total_goals ?? 0 },
                 { label: "Takım", value: data.teams.length },
-                { label: "Piyasa · ETL", value: compactEtl(player.value) },
+                { label: "Piyasa değeri", value: compactEtl(player.value) },
               ]}
             />
           </Reveal>

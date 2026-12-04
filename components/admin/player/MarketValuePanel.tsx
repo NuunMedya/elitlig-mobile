@@ -1,9 +1,10 @@
 /**
  * Oyuncu profili → Piyasa değeri (web editor_pages/PlayerMarketValueSection.js).
  *
- * Değerin nasıl oluştuğunu gösterir (bileşen kırılımı, sıralamalar, değişim
- * geçmişi) ve yetkiye göre yeniden hesaplama (market_value.recalculate) ile
- * manuel değer düzeltmesi (market_value.settings) sunar.
+ * Değer Türk lirasıdır (₺). Değerin nasıl oluştuğunu gösterir ("Neden bu
+ * değer?" kriter katkıları TL olarak, sıralamalar, değişim geçmişi) ve yetkiye
+ * göre yeniden hesaplama (market_value.recalculate), elle değer düzeltmesi ve
+ * düzeltmeyi kaldırıp formüle dönme (market_value.settings) sunar.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -12,16 +13,18 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { FormSheet, useAdminMutation, type FormValues } from "@/components/admin";
 import { GroupCard, Sparkline } from "@/components/admin/team/ManageKit";
-import { Button, EmptyState, GradientBar, Odometer, ProgressRing, SkeletonCard } from "@/components/ui";
+import { Button, EmptyState, Odometer, ProgressRing, SkeletonCard } from "@/components/ui";
 import { hasPermission } from "@/lib/admin/access";
 import { formatDate, formatDateTime } from "@/lib/admin/format";
+import { MarketValueExplain } from "@/components/playerpage/MarketValueExplain";
 import {
-  BREAKDOWN_LABELS,
   CALC_REASON_LABELS,
   POSITION_GROUP_LABELS,
   adjustPlayerValue,
-  formatEtl,
-  getPlayerBreakdown,
+  clearPlayerAdjustment,
+  formatTl,
+  formatTlChange,
+  formatTlCompact,
   getPlayerHistory,
   getPlayerMarketValue,
   parseNumber,
@@ -46,23 +49,26 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
         throw e;
       }),
   });
-  const breakdown = useQuery({ queryKey: [...KEY, "breakdown"], queryFn: () => getPlayerBreakdown(playerId).catch(() => null), enabled: Boolean(value.data) });
   const history = useQuery({ queryKey: [...KEY, "history"], queryFn: () => getPlayerHistory(playerId).catch(() => []), enabled: Boolean(value.data) });
 
   const recalc = useAdminMutation(() => recalculatePlayer(playerId), {
     success: (r) =>
-      r?.newValue != null ? `Yeniden hesaplandı: ${formatEtl(r.currentValue)} → ${formatEtl(r.newValue)}` : r?.message || "Hesaplanacak veri bulunamadı.",
+      r?.newValue != null ? `Yeniden hesaplandı: ${formatTl(r.currentValue)} → ${formatTl(r.newValue)}` : r?.message || "Hesaplanacak veri bulunamadı.",
     invalidate: [KEY, ["admin", "market-value"]],
   });
 
   const adjust = useAdminMutation(
     (v: FormValues) => {
-      const n = parseNumber(v.newValue);
-      if (!(n > 0)) throw new Error("Geçerli bir değer girin (ETL).");
+      const n = parseNumber(v.newValue, { money: true });
+      if (!(n > 0)) throw new Error("Geçerli bir değer girin (₺).");
       return adjustPlayerValue(playerId, n, String(v.note ?? "").trim());
     },
-    { success: (r) => `Değer güncellendi: ${formatEtl(r.oldValue)} → ${formatEtl(r.newValue)}`, invalidate: [KEY, ["admin", "market-value"]] }
+    { success: (r) => `Değer güncellendi: ${formatTl(r.oldValue)} → ${formatTl(r.newValue)}`, invalidate: [KEY, ["admin", "market-value"]] }
   );
+  const clear = useAdminMutation(() => clearPlayerAdjustment(playerId), {
+    success: (r) => (r?.cleared && r.currentValue != null ? `Formül değerine dönüldü: ${formatTl(r.currentValue)}` : "Düzeltme kaldırıldı."),
+    invalidate: [KEY, ["admin", "market-value"]],
+  });
 
   const mv = value.data;
   /* Geçmiş en yeniden eskiye gelir; grafik eskiden yeniye çizilir. */
@@ -94,16 +100,20 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
           {/* DEĞER BLOĞU — büyük rakam + değişim oku + skor çubuğu. */}
           <View style={styles.hero}>
             <View style={styles.flex}>
-              <View style={styles.valueRow}>
-                <Odometer value={Math.round(mv.currentValue).toLocaleString("tr-TR")} style={styles.value} />
+              <View style={styles.valueRow} accessible accessibilityLabel={`Piyasa değeri ${formatTl(mv.currentValue)}`}>
+                <Odometer value={formatTlCompact(mv.currentValue).replace(" ₺", "")} style={styles.value} />
                 <Text style={styles.unit} {...textScale.badge}>
-                  ETL
+                  ₺
                 </Text>
               </View>
+              <Text style={styles.caption} {...textScale.dense}>
+                {formatTl(mv.currentValue)}
+                {mv.isManual ? " · yönetici düzeltmesi" : ""}
+              </Text>
               {mv.changeAmount ? (
                 <View style={[styles.change, { backgroundColor: up ? colors.winDim : colors.lossDim }]}>
                   <Text style={[styles.changeText, { color: up ? colors.win : colors.loss }]} {...textScale.badge}>
-                    {up ? "▲" : "▼"} {formatEtl(Math.abs(mv.changeAmount))} · %{Math.abs(mv.changePercentage)}
+                    {up ? "▲" : "▼"} {formatTlChange(mv.changeAmount)} · %{Math.abs(mv.changePercentage).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}
                   </Text>
                 </View>
               ) : (
@@ -112,7 +122,7 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
                 </Text>
               )}
             </View>
-            <ProgressRing value={Math.min(1, Number(mv.marketScore) / 100)} size={64} thickness={6} tone="brand" label={Number(mv.marketScore).toFixed(0)} sublabel="skor" animate />
+            <ProgressRing value={Math.min(1, Number(mv.marketScore) / 100)} size={64} thickness={6} tone="brand" label={Number(mv.marketScore).toFixed(0)} sublabel="perf." animate />
           </View>
 
           {points.length >= 2 ? <Sparkline values={points} height={76} /> : null}
@@ -134,30 +144,7 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
             ))}
           </View>
 
-          {breakdown.data ? (
-            <View style={styles.block}>
-              <Text style={styles.section} {...textScale.dense}>
-                DEĞER NASIL OLUŞTU?
-              </Text>
-              {Object.entries(BREAKDOWN_LABELS).map(([key, label]) => {
-                const score = breakdown.data?.[key];
-                if (typeof score !== "number") return null;
-                return (
-                  <View key={key} style={styles.bar} accessibilityLabel={`${label}: ${Math.round(score)}`}>
-                    <View style={styles.barHead}>
-                      <Text style={styles.barLabel} numberOfLines={1} {...textScale.dense}>
-                        {label}
-                      </Text>
-                      <Text style={styles.barValue} {...textScale.dense}>
-                        {Math.round(score)}
-                      </Text>
-                    </View>
-                    <GradientBar value={score / 100} height={5} />
-                  </View>
-                );
-              })}
-            </View>
-          ) : null}
+          <MarketValueExplain explanation={mv.explanation} manualValue={mv.manualValue ?? null} manualNote={mv.manualNote ?? null} bare />
 
           {history.data?.length ? (
             <View style={styles.block}>
@@ -173,12 +160,11 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
                         {CALC_REASON_LABELS[h.calculation_reason] ?? h.calculation_reason}
                       </Text>
                       <Text style={styles.caption} {...textScale.dense}>
-                        {formatDate(h.createdAt)} · {formatEtl(h.new_value)}
+                        {formatDate(h.createdAt)} · {formatTlCompact(h.new_value)}
                       </Text>
                     </View>
                     <Text style={[styles.histDiff, { color: diff > 0 ? colors.win : diff < 0 ? colors.loss : colors.textTertiary }]} {...textScale.badge}>
-                      {diff > 0 ? "+" : diff < 0 ? "−" : ""}
-                      {diff ? Math.abs(Math.round(diff)).toLocaleString("tr-TR") : "0"}
+                      {diff ? `${diff > 0 ? "▲" : "▼"} ${formatTlChange(diff)}` : "—"}
                     </Text>
                   </View>
                 );
@@ -187,10 +173,13 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
           ) : null}
 
           <Text style={styles.caption} {...textScale.dense}>
-            Gelişim puanı {mv.growthPoints != null ? Number(mv.growthPoints).toFixed(1) : "—"} · son hesap {mv.lastCalculatedAt ? formatDateTime(mv.lastCalculatedAt) : "—"}
+            Performans skoru mevkisindekilere göre yüzdeliktir (50 = ortalama) · son hesap {mv.lastCalculatedAt ? formatDateTime(mv.lastCalculatedAt) : "—"}
           </Text>
           {canRecalc ? (
             <Button label="Yeniden hesapla" icon="refresh" variant="secondary" fullWidth loading={recalc.isPending} onPress={() => recalc.mutate(undefined)} />
+          ) : null}
+          {canAdjust && mv.isManual ? (
+            <Button label="Düzeltmeyi kaldır, formüle dön" icon="arrow-undo" variant="secondary" fullWidth loading={clear.isPending} onPress={() => clear.mutate(undefined)} />
           ) : null}
         </View>
       )}
@@ -199,9 +188,9 @@ export function MarketValuePanel({ playerId, user }: { playerId: number; user: A
         visible={adjusting}
         onClose={() => setAdjusting(false)}
         title="Değeri düzelt"
-        intro="Formülün ürettiği değeri yönetici kararıyla ezer; geçmişe 'Yönetici düzeltmesi' olarak işlenir."
+        intro="Formülün ürettiği değeri yönetici kararıyla ezer; yeniden hesaplarda korunur ve geçmişe 'Yönetici düzeltmesi' olarak işlenir. Örn. 5.200.000"
         fields={[
-          { key: "newValue", label: "Yeni değer (ETL)", kind: "money", required: true },
+          { key: "newValue", label: "Yeni değer (₺)", kind: "money", required: true },
           { key: "note", label: "Gerekçe", kind: "multiline", maxLength: 500 },
         ]}
         submitLabel="Değeri kaydet"
@@ -228,10 +217,6 @@ const styles = StyleSheet.create({
   rankLabel: { ...type.micro, color: colors.textTertiary },
   block: { gap: space.sm },
   section: { ...type.overline, color: colors.textTertiary },
-  bar: { gap: space.xs },
-  barHead: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
-  barLabel: { ...type.labelSm, color: colors.textSecondary, flex: 1 },
-  barValue: { ...type.numSmStrong, color: colors.textPrimary },
   hist: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
   histDivided: { borderTopWidth: hairline, borderTopColor: colors.separator },
   histTitle: { ...type.label, color: colors.textPrimary },

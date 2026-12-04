@@ -61,7 +61,8 @@ import {
 } from "@/lib/api/member/player";
 import { getAccountRequests } from "@/lib/api/playerProfile";
 import { getMyAvailability } from "@/lib/api/team";
-import { formatDateShort, formatDecimal, formatMoney, mediaUrl } from "@/lib/format";
+import { formatTlCompact } from "@/lib/api/marketValue";
+import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { layout, space } from "@/theme";
 
 import { CareerHero } from "./CareerHero";
@@ -337,7 +338,7 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
   const form = (ov?.recent_form ?? []).map((row) => row.result as FormResult);
   const heroChips: { icon: "trending-up" | "podium" | "id-card"; label: string }[] = [];
   if (ov?.market_value?.current) {
-    heroChips.push({ icon: "trending-up", label: formatMoney(ov.market_value.current, ov.market_value.currency) });
+    heroChips.push({ icon: "trending-up", label: `Piyasa ${formatTlCompact(ov.market_value.current)}` });
   }
   if (ov?.standings?.position) {
     heroChips.push({

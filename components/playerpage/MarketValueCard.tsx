@@ -17,6 +17,9 @@
  * (0.9999 = oyuncuların %99,99'undan değerli). Eski kart bunu `%1` diye
  * yazıyordu — yuvarlanmış kesir, anlamı ters. Burada "üst dilim" olarak
  * yazılır: 0.9999 → "İlk %1".
+ *
+ * TL: değer Türk lirasıdır; iri rakam kısa biçimde ("5,2 Mn ₺"), tam tutar
+ * ("5.200.000 ₺") altında. Değişim rozeti TL farkı + yüzde gösterir.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -24,7 +27,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { Aurora, Sparkline } from "@/components/ui";
-import { formatDateShort, formatMoney } from "@/lib/format";
+import { formatTl, formatTlChange, formatTlCompact } from "@/lib/api/marketValue";
+import { formatDateShort } from "@/lib/format";
 import { colors, dark, hairline, radius, space, textScale, type } from "@/theme";
 import { decimalTR, num } from "./shared";
 
@@ -42,6 +46,10 @@ export interface MarketValueData {
   percentile: number | null;
   lastCalculatedAt: string | null;
   currency: string;
+  /** Değerin en son değiştiği an (sunucu `valueChangedAt`). */
+  valueChangedAt?: string | null;
+  /** Yönetici elle düzelttiyse true. */
+  isManual?: boolean;
 }
 
 export interface MarketValueCardProps {
@@ -97,16 +105,28 @@ export const MarketValueCard = React.memo(function MarketValueCard({ market, ser
               />
               <Text
                 style={[styles.changeText, { color: rising ? dark.win : falling ? dark.loss : colors.onDark }]}
+                accessibilityLabel={`${rising ? "Arttı" : "Azaldı"}: ${formatTl(Math.abs(market.changeAmount))}, yüzde ${decimalTR(Math.abs(market.changePercentage))}`}
                 {...textScale.badge}
               >
-                {`${rising ? "+" : ""}%${decimalTR(market.changePercentage)}`}
+                {`${formatTlChange(market.changeAmount)} · ${rising ? "+" : ""}%${decimalTR(market.changePercentage)}`}
               </Text>
             </View>
           ) : null}
         </View>
 
-        <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} {...textScale.dense}>
-          {formatMoney(market.currentValue, market.currency)}
+        <Text
+          style={styles.value}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          accessibilityLabel={`Piyasa değeri ${formatTl(market.currentValue)}`}
+          {...textScale.dense}
+        >
+          {formatTlCompact(market.currentValue)}
+        </Text>
+        <Text style={styles.updated} {...textScale.dense}>
+          {formatTl(market.currentValue)}
+          {market.isManual ? " · yönetici düzeltmesi" : ""}
         </Text>
 
         {series.length > 1 ? (
@@ -118,6 +138,7 @@ export const MarketValueCard = React.memo(function MarketValueCard({ market, ser
         {market.lastCalculatedAt ? (
           <Text style={styles.updated} {...textScale.dense}>
             Son güncelleme {formatDateShort(market.lastCalculatedAt)}
+            {market.valueChangedAt ? ` · değer ${formatDateShort(market.valueChangedAt)} tarihinde değişti` : ""}
             {series.length > 1 ? ` · son ${series.length} ölçüm` : ""}
           </Text>
         ) : null}

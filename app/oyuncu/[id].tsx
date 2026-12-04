@@ -95,6 +95,7 @@ import {
   BarList,
   FormStrip,
   MarketValueCard,
+  MarketValueExplain,
   MatchLogRow,
   MATCH_LOG_ROW_HEIGHT,
   PlayerHero,
@@ -117,6 +118,7 @@ import { getPlayerCareer } from "@/lib/api/career";
 import { GoalClipPlayer } from "@/components/live/GoalClipPlayer";
 import { GoalClipStrip, type ClipStripItem } from "@/components/live/MatchGoalClips";
 import { listGoalClips, type GoalClip } from "@/lib/live/clips";
+import type { PlayerMarketValueDetail } from "@/lib/api/marketValue";
 import { getMatchKadro } from "@/lib/api/matches";
 import { getPlayer, getPlayerNationalRank, getPlayerRankings } from "@/lib/api/players";
 import { positionLabel } from "@/lib/api/team";
@@ -218,21 +220,11 @@ interface DetailedStatsResponse {
 const getDetailedStats = (playerId: number) =>
   get<DetailedStatsResponse>(`/api/players/${playerId}/statistics`);
 
-/** GET /api/players/:id/market-value — services/marketValue/read.js. */
-interface MarketValue {
-  playerId: number;
-  currentValue: number;
-  previousValue: number | null;
-  changeAmount: number;
-  changePercentage: number;
-  globalRank: number | null;
-  cityRank: number | null;
-  positionRank: number | null;
-  percentile: number | null;
-  positionGroup: string | null;
-  lastCalculatedAt: string | null;
-  currency: string;
-}
+/**
+ * GET /api/players/:id/market-value — services/marketValue/read.js.
+ * Değer Türk lirasıdır; `explanation` "Neden bu değer?" kırılımını taşır.
+ */
+type MarketValue = PlayerMarketValueDetail;
 
 const getMarketValue = (playerId: number) =>
   get<MarketValue>(`/api/players/${playerId}/market-value`);
@@ -1224,6 +1216,14 @@ function GeneralTab({
 
       {/* ————— Piyasa değeri ————— */}
       {market ? <MarketValueCard market={market} series={marketSeries} /> : null}
+      {market ? (
+        <MarketValueExplain
+          explanation={market.explanation}
+          manualValue={market.manualValue ?? null}
+          manualNote={market.manualNote ?? null}
+          collapsible
+        />
+      ) : null}
 
       {/* ————— Galibiyet dengesi ————— */}
       <WinBalance wins={wins} draws={draws} losses={losses} />

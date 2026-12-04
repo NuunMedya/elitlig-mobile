@@ -34,7 +34,7 @@ import {
   type FfpStatus,
   type TeamFinanceRow,
 } from "@/lib/api/admin/teamFinance";
-import { formatEtl } from "@/lib/api/marketValue";
+import { formatTl } from "@/lib/api/marketValue";
 import { mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
@@ -109,7 +109,7 @@ export default function TeamFinanceScreen() {
               icon="shield-half"
               tone="gold"
               overline="Toplam kadro değeri"
-              value={formatEtl(stats.value)}
+              value={formatTl(stats.value)}
               caption={query.data?.settings?.enabled ? `FFP açık · net harcama sınırı ${teamMoney(query.data.settings.maxNetSpend)}` : "FFP sınırı kapalı"}
               stats={[
                 { label: "Takım", value: stats.count },
@@ -157,7 +157,7 @@ function TeamFinanceCard({ t, limit, onPress }: { t: TeamFinanceRow; limit: numb
             {t.teamName}
           </Text>
           <Text style={styles.sub} numberOfLines={1} {...textScale.dense}>
-            {`${t.city || "—"} · ${t.playerCount || 0} oyuncu · ${t.squadValue != null ? formatEtl(t.squadValue) : "değer yok"}`}
+            {`${t.city || "—"} · ${t.playerCount || 0} oyuncu · ${t.squadValue != null ? formatTl(t.squadValue) : "değer yok"}`}
           </Text>
         </View>
         <Badge label={FFP_STATUS_LABELS[t.ffpStatus] || t.ffpStatus} tone={tone} size="sm" />

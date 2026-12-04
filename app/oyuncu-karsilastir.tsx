@@ -14,7 +14,7 @@
  * VERİ KAYNAKLARI (hepsi oyuncu sayfasının da kullandığı herkese açık uçlar):
  *   GET /api/players/:id               kimlik + kariyer toplamları (`total_*`)
  *   GET /takimlar/:id                  takım adı ve amblemi
- *   GET /api/players/:id/market-value  piyasa değeri (ETL)
+ *   GET /api/players/:id/market-value  piyasa değeri (₺)
  *   GET /api/oyuncu-listesi            seçili kapsamın sıralaması — hem seçici
  *                                      listesi hem "Bu kapsamda" kartı
  *
@@ -208,10 +208,10 @@ function careerMetrics(
     const div = max >= 1_000_000 ? 1_000_000 : max >= 1_000 ? 1_000 : 1;
     list.push({
       key: "mv",
-      label: `Piyasa değeri (${currency})`,
+      label: `Piyasa değeri (${currency === "TRY" ? "₺" : currency})`,
       a: round1((marketA ?? 0) / div),
       b: round1((marketB ?? 0) / div),
-      unit: div === 1_000_000 ? " M" : div === 1_000 ? " B" : "",
+      unit: div === 1_000_000 ? " Mn" : div === 1_000 ? " bin" : "",
       neutral: marketA == null || marketB == null,
     });
   }
@@ -353,7 +353,7 @@ export default function PlayerCompareScreen() {
         playerB,
         marketOf(playerA, sideA.marketQuery.data),
         marketOf(playerB, sideB.marketQuery.data),
-        sideA.marketQuery.data?.currency ?? sideB.marketQuery.data?.currency ?? "ETL",
+        sideA.marketQuery.data?.currency ?? sideB.marketQuery.data?.currency ?? "TRY",
       ),
     [playerA, playerB, sideA.marketQuery.data, sideB.marketQuery.data],
   );

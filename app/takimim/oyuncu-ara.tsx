@@ -71,7 +71,7 @@ import {
   type DatabaseQuery,
   type DatabaseSort,
 } from "@/lib/api/club/playerDatabase";
-import { formatEtlShort } from "@/lib/api/marketValue";
+import { formatTlCompact } from "@/lib/api/marketValue";
 import { formatDecimal, formatNumber, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
@@ -467,7 +467,7 @@ const PlayerCard = React.memo(function PlayerCard({
   onOpen: (id: number) => void;
 }) {
   const facts = [player.position, player.age != null ? `${player.age} yaş` : null, crossCity ? player.city : null].filter(Boolean);
-  const value = player.marketValue != null && num(player.marketValue) > 0 ? formatEtlShort(num(player.marketValue)) : null;
+  const value = player.marketValue != null && num(player.marketValue) > 0 ? formatTlCompact(num(player.marketValue)) : null;
   const rating = num(player.averageRating) > 0 ? num(player.averageRating) : null;
   const ring = positionColor(colors, player.position ? positionLine(player.position) : null);
 
