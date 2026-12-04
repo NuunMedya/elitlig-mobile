@@ -1,8 +1,11 @@
 /**
  * NOT DEFTERİ — kişisel renkli notlar (web: /yonetim/araclar/not-defteri).
  *
- * NE: serbest metin ya da işaretlenebilir liste notları. Sabitlenenler üstte
- * ayrı bölümde durur; arama, etiketle süzme, sıralama ve arşiv vardır. Karta
+ * NE: serbest metin ya da işaretlenebilir liste notları. Aracın kendi alt
+ * menüsü vardır: Tümü · Sabitlenen · Listeler · Etiketler · Paylaşılan ·
+ * Arşiv · Çöp. Silinen not çöp kutusuna gider (30 gün sonra sunucu kalıcı
+ * siler); çöpten geri alınır ya da kalıcı silinir, çöp tek dokunuşla boşalır.
+ * Sabitlenenler "Tümü"nde üstte ayrı bölümde durur; arama ve sıralama vardır. Karta
  * dokununca alt sayfada düzenleyici açılır (yazarken kaydedilir); basılı
  * tutunca ya da "…" ile seçenekler: kopyala, çoğalt, paylaş, arşivle, sil.
  * Listedeki maddeler kartın üstünden de işaretlenebilir.
@@ -20,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, Share, StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
+import { ToolFab, ToolTabs, type ToolTabItem } from "@/components/admin/tools/ToolApp";
 import { NoteCard } from "@/components/admin/tools/NoteParts";
 import { NoteEditorSheet, draftFromNote, emptyDraft, type NoteDraft } from "@/components/admin/tools/NoteEditorSheet";
 import {
@@ -30,7 +33,6 @@ import {
   ErrorState,
   Input,
   SectionHeader,
-  SegmentedControl,
   SkeletonCard,
   Touchable,
   refreshControlProps,
@@ -41,7 +43,11 @@ import { errorText } from "@/lib/admin/errors";
 import {
   createNote,
   deleteNote,
+  destroyNote,
+  emptyNoteTrash,
   listNotes,
+  listNotesView,
+  restoreNote,
   noteText,
   notesToMarkdown,
   toolKeys,
@@ -59,7 +65,18 @@ const SORTS: { key: Sort; label: string }[] = [
   { key: "title", label: "Başlık (A-Z)" },
 ];
 
-type Row = { type: "header"; key: string; title: string; meta?: string } | { type: "note"; key: string; note: ToolNote };
+type Row =
+  | { type: "header"; key: string; title: string; meta?: string }
+  | { type: "note"; key: string; note: ToolNote }
+  | { type: "tag"; key: string; tag: string; count: number };
+
+/** Aracın alt menüsü (web Not Defteri'nin akıllı listeleriyle aynı adlar). */
+type Section = "all" | "pinned" | "lists" | "tags" | "shared" | "archive" | "trash";
+const SECTION_KEY = "notes.section";
+
+const isList = (note: ToolNote) => note.kind === "checklist" || note.checklist.length > 0;
+const isShared = (note: ToolNote) => (note.access != null && note.access !== "owner") || (note.share_count ?? 0) > 0;
+const isMine = (note: ToolNote) => !note.access || note.access === "owner";
 
 const matchesQuery = (note: ToolNote, query: string) => {
   const q = query.trim().toLocaleLowerCase("tr-TR");
@@ -71,15 +88,26 @@ export default function NotebookScreen() {
   const router = useRouter();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [archived, setArchived] = useState(false);
+  const [section, setSectionState] = useState<Section>("all");
+  const archived = section === "archive";
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
   const [sort, setSort] = useState<Sort>("updated");
   const [editor, setEditor] = useState<NoteDraft | null>(null);
   const [menu, setMenu] = useState<ToolNote | null>(null);
+  const [trashMenu, setTrashMenu] = useState<ToolNote | null>(null);
+
+  const setSection = useCallback((next: Section) => {
+    setSectionState(next);
+    setTag("");
+  }, []);
 
   const key = toolKeys.notes(archived);
-  const notesQuery = useQuery({ queryKey: key, queryFn: () => listNotes(archived ? "1" : "0") });
+  const notesQuery = useQuery({ queryKey: key, queryFn: () => listNotes(archived ? "1" : "0"), enabled: section !== "trash" });
+  // Çöp: sekme sayacı için her zaman okunur (küçük liste).
+  const trashKey = toolKeys.notesView("trash");
+  const trashQuery = useQuery({ queryKey: trashKey, queryFn: () => listNotesView("trash"), staleTime: 30_000 });
+  const trash = useMemo(() => trashQuery.data?.items ?? [], [trashQuery.data]);
   const notes = useMemo(() => notesQuery.data ?? [], [notesQuery.data]);
 
   // Site bağlantısı / derin bağlantı: ?not=<id> o notu bir kez açar.
@@ -92,14 +120,20 @@ export default function NotebookScreen() {
       openedLink.current = linkedNote;
       setEditor(draftFromNote(found));
     } else if (!archived) {
-      setArchived(true); // arşivdeki bir not olabilir
+      setSectionState("archive"); // arşivdeki bir not olabilir
     } else {
       openedLink.current = linkedNote; // bulunamadı (silinmiş ya da yetki yok): listeye dön
-      setArchived(false);
+      setSectionState("all");
     }
   }, [linkedNote, notesQuery.data, archived]);
 
-  const refresh = useRefresh(() => void notesQuery.refetch(), { refreshing: notesQuery.isRefetching });
+  const refresh = useRefresh(
+    () => {
+      void trashQuery.refetch();
+      if (section !== "trash") void notesQuery.refetch();
+    },
+    { refreshing: notesQuery.isRefetching || trashQuery.isRefetching }
+  );
 
   /** Önbellekteki notu yerinde değiştirir (anlık geri bildirim). */
   const replaceLocal = useCallback(
@@ -116,8 +150,20 @@ export default function NotebookScreen() {
     invalidate: [toolKeys.notesAll(), toolKeys.overview()],
   });
   const remove = useAdminMutation((id: number) => deleteNote(id), {
-    success: "Not silindi.",
+    success: "Not çöp kutusuna taşındı.",
     invalidate: [toolKeys.notesAll(), toolKeys.overview()],
+  });
+  const restore = useAdminMutation((id: number) => restoreNote(id), {
+    success: "Not geri alındı.",
+    invalidate: [toolKeys.notesAll(), toolKeys.overview()],
+  });
+  const destroy = useAdminMutation((id: number) => destroyNote(id), {
+    success: "Not kalıcı olarak silindi.",
+    invalidate: [toolKeys.notesAll()],
+  });
+  const empty = useAdminMutation(() => emptyNoteTrash(), {
+    success: "Çöp kutusu boşaltıldı.",
+    invalidate: [toolKeys.notesAll()],
   });
   const archiveMut = useAdminMutation((note: ToolNote) => updateNote(note.id, { archived: !note.archived }), {
     success: (_r, note) => (note.archived ? "Not arşivden çıkarıldı." : "Not arşivlendi."),
@@ -152,7 +198,12 @@ export default function NotebookScreen() {
 
   const askDelete = useCallback(
     async (id: number) => {
-      const ok = await confirmAction({ title: "Not silinsin mi?", message: "Not kalıcı olarak silinir.", confirmLabel: "Sil", destructive: true });
+      const ok = await confirmAction({
+        title: "Not çöpe taşınsın mı?",
+        message: "Not çöp kutusuna gider; 30 gün içinde Çöp sekmesinden geri alabilirsiniz.",
+        confirmLabel: "Çöpe taşı",
+        destructive: true,
+      });
       if (!ok) return;
       await remove.mutateAsync(id).catch(() => undefined);
       setEditor(null);
@@ -168,12 +219,26 @@ export default function NotebookScreen() {
   const tagNames = useMemo(() => allTags.map(([name]) => name), [allTags]);
 
   const rows = useMemo<Row[]>(() => {
-    const list = notes.filter((note) => matchesQuery(note, query) && (!tag || note.tags.includes(tag)));
+    if (section === "tags" && !tag) {
+      return allTags
+        .filter(([name]) => !query.trim() || name.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")))
+        .map(([name, count]) => ({ type: "tag" as const, key: `t-${name}`, tag: name, count }));
+    }
+    const source = section === "trash" ? trash : notes;
+    const list = source.filter(
+      (note) =>
+        matchesQuery(note, query) &&
+        (!tag || note.tags.includes(tag)) &&
+        (section !== "pinned" || note.pinned) &&
+        (section !== "lists" || isList(note)) &&
+        (section !== "shared" || isShared(note))
+    );
     const sorted = [...list].sort((a, b) => {
       if (sort === "title") return (a.title || "").localeCompare(b.title || "", "tr");
       const k = sort === "created" ? "createdAt" : "updatedAt";
       return String(b[k]).localeCompare(String(a[k]));
     });
+    if (section !== "all") return sorted.map((note) => ({ type: "note" as const, key: `n${note.id}`, note }));
     const pinned = sorted.filter((n) => n.pinned);
     const others = sorted.filter((n) => !n.pinned);
     const out: Row[] = [];
@@ -184,7 +249,42 @@ export default function NotebookScreen() {
     }
     others.forEach((note) => out.push({ type: "note", key: `n${note.id}`, note }));
     return out;
-  }, [notes, query, tag, sort]);
+  }, [notes, trash, section, allTags, query, tag, sort]);
+
+  const counts = useMemo(
+    () => ({
+      all: notes.length,
+      pinned: notes.filter((n) => n.pinned).length,
+      lists: notes.filter(isList).length,
+      tags: allTags.length,
+      shared: notes.filter(isShared).length,
+    }),
+    [notes, allTags]
+  );
+  const tabs: ToolTabItem<Section>[] = [
+    { key: "all", label: "Tümü", icon: "documents-outline", count: archived ? undefined : counts.all || undefined },
+    { key: "pinned", label: "Sabitlenen", icon: "pin-outline", count: archived ? undefined : counts.pinned || undefined },
+    { key: "lists", label: "Listeler", icon: "checkbox-outline", count: archived ? undefined : counts.lists || undefined },
+    { key: "tags", label: "Etiketler", icon: "pricetags-outline", count: archived ? undefined : counts.tags || undefined },
+    ...(counts.shared && !archived ? [{ key: "shared" as const, label: "Paylaşılan", icon: "people-outline" as const, count: counts.shared }] : []),
+    { key: "archive", label: "Arşiv", icon: "archive-outline" },
+    { key: "trash", label: "Çöp", icon: "trash-outline", count: trash.length || undefined },
+  ];
+
+  const askEmptyTrash = async () => {
+    if (!trash.length) return;
+    const ok = await confirmAction({
+      title: "Çöp kutusu boşaltılsın mı?",
+      message: `${trash.length} not kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+      confirmLabel: "Boşalt",
+      destructive: true,
+    });
+    if (ok) empty.mutate(undefined);
+  };
+  const askDestroy = async (note: ToolNote) => {
+    const ok = await confirmAction({ title: "Kalıcı olarak silinsin mi?", message: "Bu not geri alınamaz.", confirmLabel: "Kalıcı sil", destructive: true });
+    if (ok) destroy.mutate(note.id);
+  };
 
   const exportAll = async () => {
     if (!notes.length) return;
@@ -195,10 +295,11 @@ export default function NotebookScreen() {
     }
   };
 
+  const mine = menu ? isMine(menu) : true;
   const menuActions: SheetAction[] = menu
     ? [
-        { label: "Düzenle", icon: "create-outline", onPress: () => setEditor(draftFromNote(menu)) },
-        { label: menu.pinned ? "Sabitlemeyi kaldır" : "Sabitle", icon: "pin-outline", onPress: () => void patchNote(menu, { pinned: !menu.pinned }) },
+        { label: "Düzenle", icon: "create-outline", hidden: menu.access === "viewer", onPress: () => setEditor(draftFromNote(menu)) },
+        { label: menu.pinned ? "Sabitlemeyi kaldır" : "Sabitle", icon: "pin-outline", hidden: !mine, onPress: () => void patchNote(menu, { pinned: !menu.pinned }) },
         {
           label: "Metni kopyala",
           icon: "copy-outline",
@@ -225,41 +326,64 @@ export default function NotebookScreen() {
         {
           label: menu.archived ? "Arşivden çıkar" : "Arşivle",
           icon: menu.archived ? "arrow-undo-outline" : "archive-outline",
+          hidden: !mine,
           onPress: () => archiveMut.mutate(menu),
         },
-        { label: "Sil", icon: "trash-outline", danger: true, onPress: () => void askDelete(menu.id) },
+        { label: "Çöpe taşı", icon: "trash-outline", danger: true, hidden: !mine, onPress: () => void askDelete(menu.id) },
       ]
     : [];
+  const trashActions: SheetAction[] = trashMenu
+    ? [
+        { label: "Geri al", icon: "arrow-undo-outline", onPress: () => restore.mutate(trashMenu.id) },
+        { label: "Metni kopyala", icon: "copy-outline", onPress: () => void Clipboard.setStringAsync(noteText(trashMenu)).then(() => toast.show({ message: "Not panoya kopyalandı.", tone: "success" })) },
+        { label: "Kalıcı sil", icon: "close-circle-outline", danger: true, onPress: () => void askDestroy(trashMenu) },
+      ]
+    : [];
+  const inTrash = section === "trash";
+  const openNote = (note: ToolNote) => {
+    if (inTrash) setTrashMenu(note);
+    else if (note.access === "viewer") setMenu(note);
+    else setEditor(draftFromNote(note));
+  };
 
   const filtered = Boolean(query || tag);
+  const loading = inTrash ? trashQuery.isLoading : notesQuery.isLoading;
+  const loadError = inTrash ? trashQuery.error : notesQuery.error;
+  const emptyCopy: Record<Section, { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = {
+    all: { icon: "bulb-outline", title: "İlk notunuzu yazın", body: "Yukarıdaki kutuya ya da + düğmesine dokunun." },
+    pinned: { icon: "pin-outline", title: "Sabitlenen not yok", body: "Bir notu basılı tutup Sabitle'ye dokunun; burada ve listenin en üstünde durur." },
+    lists: { icon: "checkbox-outline", title: "Liste yok", body: "İşaretlenebilir liste için kutudaki ☑ simgesine dokunun." },
+    tags: { icon: "pricetags-outline", title: "Etiket yok", body: "Notlara #etiket ekleyin; burada konularına göre gruplanır." },
+    shared: { icon: "people-outline", title: "Paylaşılan not yok", body: "Web'deki Not defterinden bir notu ekip arkadaşlarınızla paylaşabilirsiniz." },
+    archive: { icon: "archive-outline", title: "Arşiv boş", body: "Arşivlediğiniz notlar burada saklanır." },
+    trash: { icon: "trash-outline", title: "Çöp kutusu boş", body: "Silinen notlar 30 gün burada kalır, sonra kalıcı silinir." },
+  };
 
   return (
     <AdminScreen
       app="not-defteri"
       title="Not defteri"
       scroll={false}
-      actions={[
-        { icon: "mic-outline", onPress: () => router.push("/yonetim/araclar/sesli-not"), accessibilityLabel: "Sesli hızlı not (Siri)" },
-        { icon: "share-outline", onPress: exportAll, accessibilityLabel: "Notları dışa aktar" },
-      ]}
-      bottom={
-        <View style={styles.segment}>
-          <SegmentedControl
-            items={[
-              { key: "notes", label: "Notlar", icon: "document-text-outline" },
-              { key: "archive", label: "Arşiv", icon: "archive-outline" },
-            ]}
-            value={archived ? "archive" : "notes"}
-            onChange={(v) => {
-              setArchived(v === "archive");
-              setTag("");
-            }}
-          />
-        </View>
+      subtitle={inTrash ? (trash.length ? `${trash.length} not çöpte` : undefined) : notes.length ? `${notes.length} not` : undefined}
+      actions={
+        inTrash
+          ? trash.length
+            ? [{ icon: "trash-bin-outline", onPress: () => void askEmptyTrash(), accessibilityLabel: "Çöp kutusunu boşalt", tone: "danger" as const }]
+            : []
+          : [
+              { icon: "mic-outline", onPress: () => router.push("/yonetim/araclar/sesli-not"), accessibilityLabel: "Sesli hızlı not (Siri)" },
+              { icon: "share-outline", onPress: exportAll, accessibilityLabel: "Notları dışa aktar" },
+            ]
       }
+      appTabs={<ToolTabs app="not-defteri" items={tabs} value={section} onChange={setSection} />}
       overlay={
-        archived ? null : (
-          <ToolFab app="not-defteri" label="Not" onPress={() => setEditor(emptyDraft())} accessibilityLabel="Yeni not" />
+        archived || inTrash ? null : (
+          <ToolFab
+            app="not-defteri"
+            label={section === "lists" ? "Liste" : "Not"}
+            onPress={() => setEditor(emptyDraft(section === "lists" ? "checklist" : undefined))}
+            accessibilityLabel={section === "lists" ? "Yeni liste" : "Yeni not"}
+          />
         )
       }
     >
@@ -271,13 +395,35 @@ export default function NotebookScreen() {
         refreshControl={<RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} />}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Input variant="search" value={query} onChangeText={setQuery} placeholder="Notlarda ara" leadingIcon="search" returnKeyType="search" />
-            <ChipGroup contentPadding={0}>
-              {SORTS.map((s) => (
-                <Chip key={s.key} label={s.label} size="sm" selected={sort === s.key} onPress={() => setSort(s.key)} icon={sort === s.key ? "swap-vertical" : undefined} />
-              ))}
-            </ChipGroup>
-            {allTags.length ? (
+            <Input
+              variant="search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder={section === "tags" && !tag ? "Etiketlerde ara" : inTrash ? "Çöpte ara" : "Notlarda ara"}
+              leadingIcon="search"
+              returnKeyType="search"
+            />
+            {inTrash ? (
+              <View style={styles.trashInfo}>
+                <Ionicons name="time-outline" size={16} color={colors.textTertiary} />
+                <Text style={styles.trashText} {...textScale.dense}>
+                  Çöpteki notlar 30 gün sonra kalıcı silinir. Geri almak için nota dokunun.
+                </Text>
+              </View>
+            ) : null}
+            {section === "tags" && tag ? (
+              <ChipGroup contentPadding={0}>
+                <Chip label={`#${tag}`} size="md" selected onDismiss={() => setTag("")} icon="pricetag" />
+              </ChipGroup>
+            ) : null}
+            {section === "tags" && !tag ? null : (
+              <ChipGroup contentPadding={0}>
+                {SORTS.map((s) => (
+                  <Chip key={s.key} label={s.label} size="sm" selected={sort === s.key} onPress={() => setSort(s.key)} icon={sort === s.key ? "swap-vertical" : undefined} />
+                ))}
+              </ChipGroup>
+            )}
+            {allTags.length && (section === "all" || section === "archive" || section === "lists" || section === "pinned") ? (
               <ChipGroup contentPadding={0}>
                 <Chip label="Tümü" size="sm" selected={!tag} onPress={() => setTag("")} />
                 {allTags.map(([name, count]) => (
@@ -285,7 +431,7 @@ export default function NotebookScreen() {
                 ))}
               </ChipGroup>
             ) : null}
-            {!archived ? (
+            {section === "all" || section === "lists" ? (
               <View style={styles.quick}>
                 <Touchable feedback="card" onPress={() => setEditor(emptyDraft())} style={styles.quickMain} accessibilityRole="button" accessibilityLabel="Yeni not">
                   <Text style={styles.quickText} {...textScale.dense}>
@@ -300,36 +446,58 @@ export default function NotebookScreen() {
           </View>
         }
         ListEmptyComponent={
-          notesQuery.isLoading ? (
+          loading ? (
             <View style={styles.gap}>
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
             </View>
-          ) : notesQuery.error ? (
-            <ErrorState error={notesQuery.error} onRetry={notesQuery.refetch} />
+          ) : loadError ? (
+            <ErrorState error={loadError} onRetry={inTrash ? trashQuery.refetch : notesQuery.refetch} />
           ) : (
             <EmptyState
               variant="inline"
-              icon={archived ? "archive-outline" : "bulb-outline"}
-              title={filtered ? "Aramaya uyan not yok" : archived ? "Arşiv boş" : "İlk notunuzu yazın"}
-              body={filtered ? "Farklı bir kelime ya da etiket deneyin." : archived ? "Arşivlediğiniz notlar burada saklanır." : "Yukarıdaki kutuya ya da + düğmesine dokunun."}
+              icon={filtered ? "search-outline" : emptyCopy[section].icon}
+              title={filtered ? "Aramaya uyan not yok" : emptyCopy[section].title}
+              body={filtered ? "Farklı bir kelime ya da etiket deneyin." : emptyCopy[section].body}
+              action={filtered ? { label: "Aramayı temizle", onPress: () => { setQuery(""); setTag(""); } } : undefined}
             />
           )
         }
         renderItem={({ item }) =>
           item.type === "header" ? (
             <SectionHeader title={item.title} meta={item.meta} size="group" inset="flush" />
+          ) : item.type === "tag" ? (
+            <Touchable
+              feedback="row"
+              onPress={() => setTag(item.tag)}
+              accessibilityRole="button"
+              accessibilityLabel={`#${item.tag}, ${item.count} not`}
+              style={styles.tagRow}
+            >
+              <Ionicons name="pricetag-outline" size={18} color={colors.textSecondary} />
+              <Text style={styles.tagName} numberOfLines={1} {...textScale.dense}>
+                #{item.tag}
+              </Text>
+              <Text style={styles.tagCount} {...textScale.badge}>
+                {item.count}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+            </Touchable>
           ) : (
             <NoteCard
               note={item.note}
-              onOpen={(n) => setEditor(draftFromNote(n))}
+              onOpen={openNote}
               onToggleItem={(n, index) =>
                 void patchNote(n, { checklist: n.checklist.map((entry, i) => (i === index ? { ...entry, done: !entry.done } : entry)) })
               }
-              onTogglePin={(n) => void patchNote(n, { pinned: !n.pinned })}
-              onMore={setMenu}
-              onTag={setTag}
+              onTogglePin={(n) => (inTrash ? setTrashMenu(n) : isMine(n) ? void patchNote(n, { pinned: !n.pinned }) : setMenu(n))}
+              onMore={inTrash ? setTrashMenu : setMenu}
+              onTag={(t) => {
+                if (inTrash) return;
+                if (section !== "archive") setSectionState("tags");
+                setTag(t);
+              }}
             />
           )
         }
@@ -355,12 +523,27 @@ export default function NotebookScreen() {
       />
 
       <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.title || "Not"} actions={menuActions} />
+      <ActionSheet visible={trashMenu != null} onClose={() => setTrashMenu(null)} title={trashMenu?.title || "Çöpteki not"} actions={trashActions} />
     </AdminScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  segment: { paddingHorizontal: layout.screenPadding, paddingBottom: space.sm },
+  trashInfo: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface2 },
+  trashText: { ...type.caption, color: colors.textSecondary, flex: 1 },
+  tagRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    minHeight: 52,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.surface1,
+  },
+  tagName: { ...type.label, color: colors.textPrimary, flex: 1 },
+  tagCount: { ...type.labelSm, color: colors.textTertiary },
   list: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, flexGrow: 1 },
   header: { gap: space.md, marginBottom: space.md },
   gap: { gap: space.md },
