@@ -201,7 +201,10 @@ export function ToolTabs<K extends string>({
             haptic="selection"
             onPress={() => onChange(item.key)}
             onLayout={(event) => {
-              offsets.current[item.key] = event.nativeEvent.layout.x;
+              const x = event.nativeEvent.layout.x;
+              offsets.current[item.key] = x;
+              // Açılışta seçili gelen sekme (ör. ?list=self) ölçülünce görünür alana kaydırılır.
+              if (selected) scroller.current?.scrollTo({ x: Math.max(0, x - layout.screenPadding * 2), animated: false });
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
