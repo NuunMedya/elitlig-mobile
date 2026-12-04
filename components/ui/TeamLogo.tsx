@@ -105,7 +105,8 @@ export const TeamLogo = memo(function TeamLogo({
           numberOfLines={1}
           {...textScale.badge}
         >
-          {initials(name)}
+          {/* 26px altındaki amblemde iki harf sığmıyor ("A…"): tek baş harf. */}
+          {size < 26 ? initials(name).slice(0, 1) : initials(name)}
         </Text>
       </View>
     );

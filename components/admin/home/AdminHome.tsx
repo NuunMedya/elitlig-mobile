@@ -59,6 +59,7 @@ import { useNotificationBell } from "@/hooks/useNotificationBell";
 import { FEATURED_ADMIN_APPS, MORE_ADMIN_APPS, visibleAdminApps, type AdminApp } from "@/lib/adminApps";
 import { useAdminPins } from "@/lib/admin/adminPins";
 import { visibleModuleGroups, type AdminModule } from "@/lib/adminModules";
+import { moduleToneMap } from "./moduleTones";
 import { getAdminMatches, getAdminRequests, ROLE_LABELS } from "@/lib/api/admin";
 import { useAdminDashboard, type QuickAction } from "@/lib/api/admin/dashboard";
 import { useAdminMode } from "@/providers/AdminModeProvider";
@@ -203,10 +204,14 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
 
   const featured = useMemo(() => visibleAdminApps(auth.user, FEATURED_ADMIN_APPS), [auth.user]);
   const { pins } = useAdminPins();
-  const pinned = useMemo(() => {
+  const { pinned, pinTone } = useMemo(() => {
+    const groups = visibleModuleGroups(auth.user);
     const byRoute = new Map<string, AdminModule>();
-    for (const g of visibleModuleGroups(auth.user)) for (const m of g.modules) if (!byRoute.has(m.route)) byRoute.set(m.route, m);
-    return pins.map((route) => byRoute.get(route)).filter((m): m is AdminModule => Boolean(m));
+    for (const g of groups) for (const m of g.modules) if (!byRoute.has(m.route)) byRoute.set(m.route, m);
+    return {
+      pinned: pins.map((route) => byRoute.get(route)).filter((m): m is AdminModule => Boolean(m)),
+      pinTone: moduleToneMap(groups),
+    };
   }, [auth.user, pins]);
   const more = useMemo(() => visibleAdminApps(auth.user, MORE_ADMIN_APPS), [auth.user]);
 
@@ -510,7 +515,9 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
               inset="flush"
               style={styles.sectionHeader}
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} style={styles.stripBleed}>
+            {/* Izgara (satır başına 4): yatay şeritte son etiket ekran kenarında
+                kesiliyordu; sabitlenenler az olduğundan hepsi bir bakışta görünür. */}
+            <View style={styles.pinGrid}>
               {pinned.map((module) => (
                 <Touchable
                   key={module.route}
@@ -521,13 +528,13 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
                   accessibilityLabel={module.title}
                   style={styles.pinCell}
                 >
-                  <IconTile icon={module.icon} tone="gold" size={48} />
+                  <IconTile icon={module.icon} tone={pinTone.get(module.route) ?? "violet"} size={48} />
                   <Text style={styles.pinLabel} numberOfLines={2} {...textScale.badge}>
-                    {module.title}
+                    {module.shortTitle ?? module.title}
                   </Text>
                 </Touchable>
               ))}
-            </ScrollView>
+            </View>
           </>
         ) : (
           <Touchable feedback="row" onPress={() => go("/yonetim/tum")} accessibilityRole="button" style={styles.pinHint}>
@@ -1035,7 +1042,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface1,
   },
   searchText: { ...type.body, color: colors.textTertiary, flex: 1 },
-  pinCell: { width: 82, alignItems: "center", gap: space.xs, paddingVertical: space.xs },
+  pinGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: space.sm, marginHorizontal: -space.xxs },
+  pinCell: { width: "25%", alignItems: "center", gap: space.xs, paddingVertical: space.xs, paddingHorizontal: space.xxs },
   pinLabel: { ...type.micro, color: colors.textSecondary, textAlign: "center" },
   pinHint: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md, paddingHorizontal: space.xs },
   pinHintText: { ...type.caption, color: colors.textTertiary, flex: 1 },

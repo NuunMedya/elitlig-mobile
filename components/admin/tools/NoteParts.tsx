@@ -194,7 +194,8 @@ export const NoteCard = memo(function NoteCard({
   note: ToolNote;
   onOpen: (note: ToolNote) => void;
   onToggleItem: (note: ToolNote, index: number) => void;
-  onTogglePin: (note: ToolNote) => void;
+  /** Verilmezse (ör. çöpteki not) sabitleme iğnesi çizilmez. */
+  onTogglePin?: (note: ToolNote) => void;
   onMore: (note: ToolNote) => void;
   onTag: (tag: string) => void;
 }) {
@@ -215,16 +216,18 @@ export const NoteCard = memo(function NoteCard({
         <Text style={[styles.cardTitle, note.title ? null : styles.cardTitleMuted]} numberOfLines={2} {...textScale.dense}>
           {note.title || (empty ? "Boş not" : note.kind === "checklist" ? "Liste" : "Başlıksız not")}
         </Text>
-        <Touchable
-          feedback="icon"
-          haptic="light"
-          onPress={() => onTogglePin(note)}
-          hitSlop={touchSlop(18)}
-          accessibilityLabel={note.pinned ? "Sabitlemeyi kaldır" : "Sabitle"}
-          accessibilityState={{ selected: note.pinned }}
-        >
-          <Ionicons name={note.pinned ? "pin" : "pin-outline"} size={18} color={note.pinned ? colors.brandAccent : colors.textTertiary} />
-        </Touchable>
+        {onTogglePin ? (
+          <Touchable
+            feedback="icon"
+            haptic="light"
+            onPress={() => onTogglePin(note)}
+            hitSlop={touchSlop(18)}
+            accessibilityLabel={note.pinned ? "Sabitlemeyi kaldır" : "Sabitle"}
+            accessibilityState={{ selected: note.pinned }}
+          >
+            <Ionicons name={note.pinned ? "pin" : "pin-outline"} size={18} color={note.pinned ? colors.brandAccent : colors.textTertiary} />
+          </Touchable>
+        ) : null}
       </View>
 
       {note.kind === "text" && note.body ? (

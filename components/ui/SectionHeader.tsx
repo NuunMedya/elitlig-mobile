@@ -183,16 +183,22 @@ export const SectionHeader = React.memo(function SectionHeader({
     </>
   );
 
+  /* Dikey dış boşluk (ör. bölüm arası marginTop) başlık kutusuna değil
+     sarmalayıcıya verilir; yoksa yalnız başlık aşağı iner ve sağdaki eylem
+     hapı ("Tümü ›") başlıktan daha yukarıda kalır. */
+  const { margin, marginVertical, marginTop, marginBottom, ...headerStyle } = StyleSheet.flatten(style) ?? {};
+  const outerStyle = { margin, marginVertical, marginTop, marginBottom };
+
   const containerStyle: StyleProp<ViewStyle> = [
     styles.header,
     group ? styles.headerGroup : styles.headerSection,
     sticky ? styles.sticky : null,
     flush ? styles.flush : null,
-    style,
+    headerStyle,
   ];
 
   return (
-    <View style={styles.wrapper} testID={testID}>
+    <View style={[styles.wrapper, outerStyle]} testID={testID}>
       {collapsible && onToggle ? (
         <Touchable
           feedback="row"

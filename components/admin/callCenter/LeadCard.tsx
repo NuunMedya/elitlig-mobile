@@ -136,7 +136,8 @@ export const LeadCard = memo(function LeadCard({ lead, canManage, busy, onOpen, 
           {hasTeam ? (
             <>
               <ActionButton icon="call" label="Ara" tone="call" busy={busy === "call"} onPress={() => onCall(lead)} />
-              <ActionButton icon="logo-whatsapp" label="WhatsApp" tone="wa" busy={busy === "wa"} onPress={() => onWhatsApp(lead)} />
+              {/* Dört düğme yan yana sığmayınca ("Whats…") WhatsApp yalnız simgeyle durur. */}
+              <ActionButton icon="logo-whatsapp" label="WhatsApp" tone="wa" busy={busy === "wa"} onPress={() => onWhatsApp(lead)} compact={canManage && editable} />
               {canManage ? <ActionButton icon="create-outline" label="Kaydet" onPress={() => onLog(lead)} accessibilityLabel="Görüşme sonucunu kaydet" /> : null}
             </>
           ) : null}
@@ -243,6 +244,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     paddingHorizontal: space.sm,
   },
-  actionCompact: { flex: 0, width: 52 },
+  // `flex: 0` web’de taban 0% verip düğmeyi eziyordu; genişliği sabitle.
+  actionCompact: { flexGrow: 0, flexShrink: 0, flexBasis: 52, width: 52 },
   actionText: { ...type.labelSm },
 });

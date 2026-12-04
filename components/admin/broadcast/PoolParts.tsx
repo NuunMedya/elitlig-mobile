@@ -83,8 +83,10 @@ export const TemplateCard = memo(function TemplateCard({ item, onPress }: { item
         <Canvas category={item.category} size={item.sizes[0] ?? "square"} />
       </View>
       <View style={styles.body}>
-        <View style={styles.kicker}>
-          <Text style={styles.kickerText} numberOfLines={1} {...textScale.badge}>
+        {/* Uzun kategori adı ("SIRALAMA VE LİSTELER") rozetlerle tek satıra
+            sığmayınca kesilmesin: rozetler alt satıra sarar. */}
+        <View style={[styles.kicker, styles.kickerWrap]}>
+          <Text style={[styles.kickerText, styles.kickerTextFull]} numberOfLines={1} {...textScale.badge}>
             {TEMPLATE_CATEGORY_LABELS[item.category].toLocaleUpperCase("tr-TR")}
           </Text>
           {item.featured ? <Badge label="Öne çıkan" tone="brand" icon="sparkles" size="xs" /> : null}
@@ -219,6 +221,8 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: "row", alignItems: "center", gap: space.xs },
   shrink: { flexShrink: 1 },
   kickerText: { ...type.overline, color: colors.textTertiary, flexShrink: 1 },
+  kickerWrap: { flexWrap: "wrap", rowGap: space.xxs },
+  kickerTextFull: { flexShrink: 0, maxWidth: "100%" },
   title: { ...type.h4, color: colors.textPrimary },
   desc: { ...type.caption, color: colors.textSecondary },
   sizes: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: 2 },

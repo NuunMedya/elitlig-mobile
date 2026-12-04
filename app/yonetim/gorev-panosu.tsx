@@ -316,7 +316,9 @@ export default function TodoBoardScreen() {
       ? "Yükleniyor…"
       : counts.open === 0
         ? "Bekleyen işin yok"
-        : [counts.dueToday ? `bugün ${counts.dueToday} iş` : null, counts.overdue ? `${counts.overdue} geciken` : null, `toplam ${counts.open} açık iş`].filter(Boolean).join(" · ");
+        : // Başlık altı tek satırdır: en önemli sayı başta, kısa kelimelerle
+          // (dar ekranda "toplam 8 a…" diye kesiliyordu).
+          [`${counts.open} açık`, counts.overdue ? `${counts.overdue} geciken` : null, counts.dueToday ? `bugün ${counts.dueToday}` : null].filter(Boolean).join(" · ");
 
   /* ───────────── ekleme ───────────── */
 

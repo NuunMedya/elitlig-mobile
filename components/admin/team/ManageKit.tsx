@@ -82,6 +82,27 @@ export interface CountItem {
   hint?: string | null;
 }
 
+/**
+ * Metin değer: "14,5 Mn ₺" gibi birimli tutarda sayı büyük, birim küçük
+ * yazılır ve dar karoda birim alt satıra sarar ("14,5 …" diye kesilmez).
+ */
+function StripValue({ value, color }: { value: string; color: string }) {
+  const m = /^([−+-]?[\d.,]+)\s+(\S.*)$/.exec(String(value));
+  if (!m) {
+    return (
+      <Text style={[kit.stripValue, { color }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+        {value}
+      </Text>
+    );
+  }
+  return (
+    <Text style={[kit.stripValue, { color }]} numberOfLines={2} {...textScale.badge}>
+      {m[1]}
+      <Text style={kit.stripUnit}>{` ${m[2]}`}</Text>
+    </Text>
+  );
+}
+
 export function CountStrip({ items, style }: { items: CountItem[]; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[kit.strip, style]}>
@@ -98,19 +119,17 @@ export function CountStrip({ items, style }: { items: CountItem[]; style?: Style
               ) : item.tone ? (
                 <View style={[kit.stripDot, { backgroundColor: TONE_FG[item.tone] }]} />
               ) : null}
-              <Text style={kit.stripLabel} numberOfLines={1} {...textScale.badge}>
+              <Text style={kit.stripLabel} numberOfLines={2} {...textScale.badge}>
                 {upperTR(item.label)}
               </Text>
             </View>
             {typeof item.value === "number" ? (
               <Odometer value={item.value.toLocaleString("tr-TR")} style={[kit.stripValue, { color }]} />
             ) : (
-              <Text style={[kit.stripValue, { color }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-                {item.value}
-              </Text>
+              <StripValue value={item.value} color={color} />
             )}
             {item.hint ? (
-              <Text style={kit.stripHint} numberOfLines={1} {...textScale.badge}>
+              <Text style={kit.stripHint} numberOfLines={2} {...textScale.badge}>
                 {item.hint}
               </Text>
             ) : null}
@@ -465,11 +484,14 @@ export function PositionAvatar({
           </Text>
         </View>
       ) : null}
-      <View style={[kit.posTag, { backgroundColor: ring }]}>
-        <Text style={kit.posTagText} {...textScale.badge}>
-          {positionBadge(line)}
-        </Text>
-      </View>
+      {/* Mevki bilinmiyorsa boş "—" etiketi çizilmez. */}
+      {line ? (
+        <View style={[kit.posTag, { backgroundColor: ring }]}>
+          <Text style={kit.posTagText} {...textScale.badge}>
+            {positionBadge(line)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -953,6 +975,7 @@ const kit = StyleSheet.create({
   stripDot: { width: 6, height: 6, borderRadius: radius.pill },
   stripLabel: { ...type.micro, color: colors.textTertiary, flexShrink: 1 },
   stripValue: { ...type.metric, color: colors.textPrimary },
+  stripUnit: { ...type.label, color: colors.textSecondary },
   stripHint: { ...type.meta, color: colors.textTertiary },
 
   /* kimlik sahnesi */

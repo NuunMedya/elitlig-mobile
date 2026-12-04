@@ -96,7 +96,11 @@ export const ProgressRing = memo(function ProgressRing({
   const stroke = tone === "rating" ? ratingColors(palette, ratingValue).fg : TONE_COLOR[tone];
 
   const wrap = useMemo(() => ({ width: size, height: size }), [size]);
-  const labelSize = useMemo(() => ({ fontSize: Math.max(10, Math.round(size * 0.3)) }), [size]);
+  // Satır yüksekliği yazı boyuyla büyümezse ondalık virgülün kuyruğu kırpılıp "8.0" gibi görünüyor.
+  const labelSize = useMemo(() => {
+    const fontSize = Math.max(10, Math.round(size * 0.3));
+    return { fontSize, lineHeight: Math.round(fontSize * 1.2) };
+  }, [size]);
 
   return (
     <View

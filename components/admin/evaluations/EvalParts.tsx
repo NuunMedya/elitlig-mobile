@@ -151,7 +151,7 @@ export const RankCard = memo(function RankCard({
               </Text>
             </View>
           ))}
-          <Text style={styles.rankMeta} numberOfLines={1} {...textScale.dense}>
+          <Text style={styles.rankMeta} numberOfLines={2} {...textScale.dense}>
             {meta}
           </Text>
         </View>

@@ -75,7 +75,8 @@ export function StandingRulesCard({
         </Text>
       ) : (
         <>
-          <ChipGroup contentPadding={0}>
+          {/* Kart içinde yatay kaydırma son çipi kenarda kesiyordu: sarılır. */}
+          <ChipGroup contentPadding={0} scrollable={false}>
             {TIEBREAKER_PRESETS.map((p) => (
               <Chip key={p.key} label={p.label} size="sm" selected={preset?.key === p.key} onPress={() => !disabled && setList(p.tiebreakers)} />
             ))}

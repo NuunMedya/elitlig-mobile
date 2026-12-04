@@ -22,6 +22,8 @@ import type { AuthUser } from "./types";
 export interface AdminModule {
   key: string;
   title: string;
+  /** Dar yerler (ana ekrandaki sabit karoları) için kısa ad; yoksa `title`. */
+  shortTitle?: string;
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
   /** Uygulama içi rota (ör. "/yonetim/ligler"). */
@@ -90,7 +92,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "musaitlik", title: "Takım müsaitliği", description: "Takımların uygun gün ve saatleri", icon: "time-outline", route: "/yonetim/musaitlik", permission: ["venues.view"] },
       { key: "personel", title: "Personel", description: "Spiker, reji, hakem, fotoğrafçı, sağlıkçı", icon: "briefcase-outline", route: "/yonetim/personel", permission: ["staff.view"] },
       { key: "toplu-atama", title: "Toplu personel atama", description: "Maçlara personeli tek ekrandan ata", icon: "people-outline", route: "/yonetim/toplu-atama", permission: ["staff.assign"] },
-      { key: "degerlendirmeler", title: "Maç değerlendirmeleri", description: "Personel ve sosyal medya performans formları", icon: "clipboard-outline", route: "/yonetim/degerlendirmeler", permission: ["evaluations.view", "evaluations.submit", "evaluations.manage"] },
+      { key: "degerlendirmeler", title: "Maç değerlendirmeleri", shortTitle: "Değerlendirme", description: "Personel ve sosyal medya performans formları", icon: "clipboard-outline", route: "/yonetim/degerlendirmeler", permission: ["evaluations.view", "evaluations.submit", "evaluations.manage"] },
     ],
   },
   {

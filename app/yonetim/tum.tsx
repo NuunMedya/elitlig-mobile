@@ -25,23 +25,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { AdminScreen } from "@/components/admin";
 import { Chip, ChipGroup, EmptyState, IconTile, Input, Reveal, Touchable, useToast, type IconTileTone } from "@/components/ui";
 import { useAdminPins } from "@/lib/admin/adminPins";
+import { GROUP_TONE, moduleToneMap } from "@/components/admin/home/moduleTones";
 import { searchModules, visibleModuleGroups, type AdminModule } from "@/lib/adminModules";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
-
-/** Grup → IconTile tonu (Lig yönetimi ekranıyla aynı renk sözlüğü). */
-const GROUP_TONE: Record<string, IconTileTone> = {
-  "is-akisi": "gold",
-  maclar: "violet",
-  ligler: "signature",
-  takimlar: "cyan",
-  oyuncular: "mint",
-  disiplin: "red",
-  icerik: "gold",
-  uyeler: "pink",
-  yonetim: "neutral",
-  araclar: "cyan",
-};
 
 export default function AllAdminPagesScreen() {
   const auth = useAuth();
@@ -71,11 +58,7 @@ export default function AllAdminPagesScreen() {
     for (const g of groups) for (const m of g.modules) if (!byRoute.has(m.route)) byRoute.set(m.route, m);
     return pins.map((route) => byRoute.get(route)).filter((m): m is AdminModule => Boolean(m));
   }, [groups, pins]);
-  const toneOfModule = useMemo(() => {
-    const map = new Map<string, IconTileTone>();
-    for (const g of groups) for (const m of g.modules) if (!map.has(m.route)) map.set(m.route, GROUP_TONE[g.key] ?? "violet");
-    return map;
-  }, [groups]);
+  const toneOfModule = useMemo(() => moduleToneMap(groups), [groups]);
 
   return (
     <AdminScreen title="Tüm sayfalar" subtitle={`${total} sayfa · ${groups.length} grup`}>

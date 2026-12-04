@@ -280,7 +280,7 @@ function AwardCard({ set, onPress, onLongPress }: { set: AdminAwardSet; onPress:
               <View style={styles.medal}>
                 <Ionicons name={iconOf(x.icon)} size={13} color={colors.onDark} />
               </View>
-              <Text style={styles.awardLabel} numberOfLines={1} {...textScale.badge}>
+              <Text style={styles.awardLabel} numberOfLines={2} {...textScale.badge}>
                 {x.n > 1 ? `${x.n} kişi` : x.label.replace(/^Haftanın\s+/i, "")}
               </Text>
             </View>
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   vis: { flexDirection: "row", alignItems: "center", gap: space.xs },
   visText: { ...type.caption, color: colors.textSecondary, flex: 1 },
   shelf: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  award: { alignItems: "center", gap: space.xxs, width: 58 },
+  award: { alignItems: "center", gap: space.xxs, width: 62 },
   medal: {
     width: 28,
     height: 28,
@@ -334,5 +334,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.brand,
   },
-  awardLabel: { ...type.nano, color: colors.textSecondary },
+  awardLabel: { ...type.nano, color: colors.textSecondary, textAlign: "center" },
 });

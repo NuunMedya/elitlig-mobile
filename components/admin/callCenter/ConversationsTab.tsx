@@ -360,6 +360,8 @@ const styles = StyleSheet.create({
   programToggle: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 36, paddingHorizontal: space.sm },
   sep: { height: space.sm },
   fab: {
+    // elevate() kendi yüzey rengini taşır; önce yayılır ki marka zemini ezilmesin.
+    ...elevate(3),
     position: "absolute",
     right: layout.screenPadding,
     bottom: space.xxl,
@@ -370,7 +372,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    ...elevate(3),
   },
   fabText: { ...type.label, color: colors.textOnBrand },
 });

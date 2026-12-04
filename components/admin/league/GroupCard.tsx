@@ -89,7 +89,7 @@ export function GroupCard({
           <Text style={styles.title} numberOfLines={1} {...textScale.dense}>
             {group.group_name}
           </Text>
-          <Text style={styles.sub} numberOfLines={1} {...textScale.dense}>
+          <Text style={styles.sub} numberOfLines={2} {...textScale.dense}>
             {[
               GROUP_KIND_LABELS[group.group_kind] ?? "Grup",
               isStage ? `${group.matchup_count} eşleşme` : GROUP_FORMAT_LABELS[group.group_format] ?? "Serbest",

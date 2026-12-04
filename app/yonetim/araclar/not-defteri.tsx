@@ -491,7 +491,7 @@ export default function NotebookScreen() {
               onToggleItem={(n, index) =>
                 void patchNote(n, { checklist: n.checklist.map((entry, i) => (i === index ? { ...entry, done: !entry.done } : entry)) })
               }
-              onTogglePin={(n) => (inTrash ? setTrashMenu(n) : isMine(n) ? void patchNote(n, { pinned: !n.pinned }) : setMenu(n))}
+              onTogglePin={inTrash ? undefined : (n) => (isMine(n) ? void patchNote(n, { pinned: !n.pinned }) : setMenu(n))}
               onMore={inTrash ? setTrashMenu : setMenu}
               onTag={(t) => {
                 if (inTrash) return;

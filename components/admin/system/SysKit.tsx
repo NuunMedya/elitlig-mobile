@@ -23,7 +23,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { memo } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 
 import { Aurora, Button, GradientBar, IconTile, Odometer, Touchable, type IconTileTone, type Tone } from "@/components/ui";
 import { colors, dividers, hairline, radius, space, textScale, type, upperTR } from "@/theme";
@@ -243,8 +243,11 @@ export function CountTiles<K extends string>({
   onChange?: (key: K | null) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  // Dar ekranda (360–390 px) dört karo yan yana etiketleri kesiyor; 2×2 ızgaraya geç.
+  const { width } = useWindowDimensions();
+  const grid = items.length >= 4 && width < 480;
   return (
-    <View style={[styles.tiles, style]}>
+    <View style={[styles.tiles, grid ? styles.tilesGrid : null, style]}>
       {items.map((item) => {
         const on = value === item.key;
         const fg = toneFg(item.tone);
@@ -272,7 +275,7 @@ export function CountTiles<K extends string>({
             feedback="card"
             haptic="selection"
             onPress={() => onChange(on ? null : item.key)}
-            style={[styles.tile, on ? [styles.tileOn, { borderColor: fg }] : null]}
+            style={[styles.tile, grid ? styles.tileGrid : null, on ? [styles.tileOn, { borderColor: fg }] : null]}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${item.label}: ${item.value}`}
@@ -280,7 +283,7 @@ export function CountTiles<K extends string>({
             {body}
           </Touchable>
         ) : (
-          <View key={item.key} style={styles.tile} accessible accessibilityLabel={`${item.label}: ${item.value}`}>
+          <View key={item.key} style={[styles.tile, grid ? styles.tileGrid : null]} accessible accessibilityLabel={`${item.label}: ${item.value}`}>
             {body}
           </View>
         );
@@ -554,6 +557,8 @@ const styles = StyleSheet.create({
   stageStatValue: { ...type.scoreSm, color: colors.onDark },
 
   tiles: { flexDirection: "row", gap: space.sm },
+  tilesGrid: { flexWrap: "wrap" },
+  tileGrid: { flexBasis: "45%" },
   tile: {
     flex: 1,
     minWidth: 0,

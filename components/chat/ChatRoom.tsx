@@ -1545,7 +1545,7 @@ const styles = StyleSheet.create({
   searchCount: { ...type.numSm, color: colors.textTertiary },
   searchButton: { width: 38, height: 44, alignItems: "center", justifyContent: "center" },
 
-  pinBar: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.md, marginTop: space.xs, paddingLeft: space.md, minHeight: 50, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine, ...elevate(2) },
+  pinBar: { ...elevate(2), flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.md, marginTop: space.xs, paddingLeft: space.md, minHeight: 50, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
   pinStrip: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3 },
   pinIcon: { width: 28, height: 28, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
   pinBody: { flex: 1, minWidth: 0 },
