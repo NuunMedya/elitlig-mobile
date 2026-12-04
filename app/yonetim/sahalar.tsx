@@ -1,9 +1,12 @@
 /**
- * SAHA YÖNETİMİ — iki segment, tek ekran.
+ * ÇAĞRI MERKEZİ — üç segment, tek ekran (web: /yonetim/araclar/cagri-merkezi).
  *
+ *   GÖRÜŞMELER: takımlarla görüşme listesi (components/admin/callCenter):
+ *              ara / WhatsApp, görüşme sonucunu kaydet, durum değiştir,
+ *              tarihli saatler. Açılış segmentidir.
  *   TALEPLER : takımların maç alma talepleri. Not yazarak onaylanır/reddedilir;
  *              talebin istediği saatler kendi durum renkleriyle görünür.
- *   SAHALAR  : saha listesi → seçilen sahanın HAFTALIK SLOT PANOSU. Gün satırı,
+ *   PROGRAM  : (adres: ?tab=sahalar) saha listesi → seçilen sahanın HAFTALIK SLOT PANOSU. Gün satırı,
  *              saat çipleri, hafta gezinmesi.
  *
  * NEDEN PANO GÜN SATIRI + SAAT ÇİPİ: web panelindeki 7×N'lik ızgara telefonda
@@ -86,16 +89,22 @@ import {
   type VenueInput,
 } from "@/lib/api/admin";
 import { formatDateShort, mediaUrl, timeAgo } from "@/lib/format";
+import { ConversationsTab } from "@/components/admin/callCenter/ConversationsTab";
+import { useContactActions } from "@/components/admin/contacts/useContactActions";
+import { callCenterKeys, getTeamContact } from "@/lib/api/admin/callCenter";
+import { fold } from "@/components/admin/callCenter/ccUtils";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 /* ═══════════════════════════ SABİTLER VE YARDIMCILAR ═══════════════════════ */
 
-type VenueTab = "talepler" | "sahalar";
+type VenueTab = "gorusmeler" | "talepler" | "sahalar";
 
+/** "sahalar" adresi eski bağlantılar için korunur; ekranda "Program" yazar. */
 const TAB_ITEMS: SegmentedItem<VenueTab>[] = [
+  { key: "gorusmeler", label: "Görüşmeler" },
   { key: "talepler", label: "Talepler" },
-  { key: "sahalar", label: "Sahalar" },
+  { key: "sahalar", label: "Program" },
 ];
 
 const REQUEST_FILTERS: RequestStatus[] = ["pending", "approved", "rejected", "cancelled"];
@@ -148,7 +157,9 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 function resolveTab(raw: string | string[] | undefined): VenueTab {
-  return firstParam(raw) === "sahalar" ? "sahalar" : "talepler";
+  const value = firstParam(raw);
+  // Açılış: çağrı merkezinin günlük işi görüşme listesidir.
+  return value === "sahalar" || value === "program" ? "sahalar" : value === "talepler" ? "talepler" : "gorusmeler";
 }
 
 function resolveRequestStatus(raw: unknown): RequestStatus | null {
@@ -190,6 +201,7 @@ export default function AdminVenuesScreen() {
     decision: "approve" | "reject";
   } | null>(null);
   const [adminNote, setAdminNote] = useState("");
+  const [requestSearch, setRequestSearch] = useState("");
 
   const requestsQuery = useQuery({
     queryKey: ["admin", "match-requests", "list", requestFilter],
@@ -220,6 +232,29 @@ export default function AdminVenuesScreen() {
   }, []);
 
   const closeReview = useCallback(() => setReview(null), []);
+
+  /** Talep sahibi takımı ara / yaz: iletişim takım kartından bir kez okunur. */
+  const contactActions = useContactActions();
+  const reachTeam = useCallback(
+    async (request: AdminMatchRequest, kind: "call" | "wa") => {
+      try {
+        const contact = await queryClient.fetchQuery({
+          queryKey: callCenterKeys.contact(Number(request.team_id)),
+          queryFn: () => getTeamContact(Number(request.team_id)),
+          staleTime: 5 * 60_000,
+        });
+        const number = kind === "call" ? contact?.phone || contact?.whatsapp : contact?.whatsapp || contact?.phone;
+        if (!number) {
+          toast.show({ message: "Bu takımın kayıtlı telefonu yok.", tone: "warn" });
+          return;
+        }
+        await (kind === "call" ? contactActions.call(number) : contactActions.whatsapp(number));
+      } catch (error) {
+        toast.show({ message: errorText(error, "Takımın iletişim bilgisi alınamadı."), tone: "danger" });
+      }
+    },
+    [queryClient, contactActions, toast],
+  );
 
   /* ──────────────────────────── SAHALAR ──────────────────────────── */
 
@@ -571,9 +606,9 @@ export default function AdminVenuesScreen() {
 
   const renderRequest = useCallback(
     ({ item }: { item: AdminMatchRequest }) => (
-      <RequestCard request={item} onReview={openReview} busy={reviewMutation.isPending || !canManage} />
+      <RequestCard request={item} onReview={openReview} onReach={reachTeam} busy={reviewMutation.isPending || !canManage} />
     ),
-    [canManage, openReview, reviewMutation.isPending],
+    [canManage, openReview, reachTeam, reviewMutation.isPending],
   );
 
   const renderVenue = useCallback(
@@ -595,7 +630,7 @@ export default function AdminVenuesScreen() {
   if (!allowed) {
     return (
       <SafeAreaView style={styles.screen} edges={["top"]}>
-        <ScreenHeader title="Saha Yönetimi" back />
+        <ScreenHeader title="Çağrı merkezi" back />
         <EmptyState
           icon="lock-closed-outline"
           title="Bu bölüme yetkin yok"
@@ -613,15 +648,27 @@ export default function AdminVenuesScreen() {
         : [{ icon: "add-circle-outline" as const, accessibilityLabel: "Yeni saha", onPress: () => setVenueForm({ venue: null }) }]
       : undefined;
 
-  const requests = requestsQuery.data?.items ?? [];
+  const allRequests = requestsQuery.data?.items ?? [];
+  const requestNeedle = fold(requestSearch).trim();
+  const requests = requestNeedle
+    ? allRequests.filter((item) => fold(`${item.team_name} ${item.venue_name} ${item.note} ${item.admin_note}`).includes(requestNeedle))
+    : allRequests;
   const venues = venuesQuery.data?.items ?? [];
-  const pendingCount = requests.filter((item) => item.status === "pending").length;
+  const pendingCount = allRequests.filter((item) => item.status === "pending").length;
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
-        title="Saha Yönetimi"
-        subtitle={venue && tab === "sahalar" ? venue.name : "Maç talepleri ve saha programı"}
+        title="Çağrı merkezi"
+        subtitle={
+          venue && tab === "sahalar"
+            ? venue.name
+            : tab === "gorusmeler"
+              ? "Görüşmeler, geri aramalar ve adaylar"
+              : tab === "talepler"
+                ? "Takımların maç alma talepleri"
+                : "Sahaların haftalık programı"
+        }
         back
         actions={headerActions}
         scrollY={scrollY}
@@ -654,8 +701,11 @@ export default function AdminVenuesScreen() {
         }
       />
 
-      {/* ───────────────────────── TALEPLER ───────────────────────── */}
-      {tab === "talepler" ? (
+      {/* ──────────────────────── GÖRÜŞMELER ──────────────────────── */}
+      {tab === "gorusmeler" ? (
+        <ConversationsTab enabled={canQuery} canManage={canManage} scrollProps={scrollProps} />
+      ) : /* ───────────────────────── TALEPLER ───────────────────────── */
+      tab === "talepler" ? (
         requestsQuery.isLoading ? (
           <View style={styles.skeleton}>
             <SkeletonCard lines={3} />
@@ -674,7 +724,11 @@ export default function AdminVenuesScreen() {
             initialNumToRender={8}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
-              requestFilter === null && requests.length > 0 ? (
+              <View style={styles.requestHead}>
+              {allRequests.length > 3 || requestSearch ? (
+                <Input variant="search" value={requestSearch} onChangeText={setRequestSearch} placeholder="Takım, saha ya da not ara" leadingIcon="search" returnKeyType="search" />
+              ) : null}
+              {requestFilter === null && requests.length > 0 ? (
                 /* Özet: tüm talepler yüklüyken durum sayaçları (dokununca süzgeç). */
                 <StatusTiles<RequestStatus>
                   items={(["pending", "approved", "rejected"] as RequestStatus[]).map((key) => ({
@@ -688,7 +742,8 @@ export default function AdminVenuesScreen() {
                   onChange={(key) => selectRequestFilter(key)}
                   style={styles.summaryTiles}
                 />
-              ) : null
+              ) : null}
+              </View>
             }
             ListEmptyComponent={
               <EmptyState
@@ -1093,10 +1148,13 @@ const venueKey = (item: AdminVenue) => item.public_id;
 const RequestCard = memo(function RequestCard({
   request,
   onReview,
+  onReach,
   busy,
 }: {
   request: AdminMatchRequest;
   onReview: (request: AdminMatchRequest, decision: "approve" | "reject") => void;
+  /** Takımı ara / WhatsApp'tan yaz (iletişim takım kartından okunur). */
+  onReach: (request: AdminMatchRequest, kind: "call" | "wa") => void;
   busy: boolean;
 }) {
   const approve = useCallback(() => onReview(request, "approve"), [onReview, request]);
@@ -1157,6 +1215,13 @@ const RequestCard = memo(function RequestCard({
           <Text style={styles.cardAdminNote} {...textScale.long}>
             {request.admin_note}
           </Text>
+        </View>
+      ) : null}
+
+      {request.team_id ? (
+        <View style={styles.cardActions}>
+          <Button label="Ara" variant="secondary" icon="call" size="md" onPress={() => onReach(request, "call")} style={styles.cardButton} />
+          <Button label="WhatsApp" variant="secondary" icon="logo-whatsapp" size="md" onPress={() => onReach(request, "wa")} style={styles.cardButton} />
         </View>
       ) : null}
 
@@ -1378,6 +1443,7 @@ const styles = StyleSheet.create({
   },
 
   summaryTiles: { marginBottom: space.xs },
+  requestHead: { gap: space.md, marginBottom: space.xs },
   summaryTilesGap: { marginBottom: space.md },
   boardScroll: {
     paddingHorizontal: layout.screenPadding,

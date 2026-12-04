@@ -249,7 +249,7 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
         title: "Saha talebi",
         subtitle: "Takımlar maç saati istiyor",
         count: venueRequests,
-        route: "/yonetim/sahalar",
+        route: "/yonetim/sahalar?tab=talepler",
       });
     }
     if (counters.messages > 0) {
@@ -338,7 +338,7 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
       icon: "location-outline",
       value: venueRequests,
       loading: venueQuery.isLoading,
-      route: "/yonetim/sahalar",
+      route: "/yonetim/sahalar?tab=talepler",
     },
   ];
 
