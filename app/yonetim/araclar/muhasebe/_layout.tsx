@@ -1,7 +1,7 @@
 /**
  * MUHASEBE KABUĞU — bölümler için ortak alt çubuk ve hızlı ekle sayfası.
  *
- * Özet · Hareketler · (+) · Hesaplar · Maçlar ekranları bu yığının içinde
+ * Özet · Hareketler · (+) · Türkiye/Maçlar/Hesaplar · Menü (bütün bölümler) ekranları bu yığının içinde
  * durur; çubuk hesap ayrıntısında da görünür. (+) `useQuickAdd().open()` ile
  * her ekrandan da açılabilir. Sekme geçişleri solma ile yapılır (kayma yok):
  * alt çubuktaki bir hedefe geçmek ileri bir sayfa değil, yan geçiştir.

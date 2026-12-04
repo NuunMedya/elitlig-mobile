@@ -1,15 +1,18 @@
 /**
  * MUHASEBE ÖZET — alt çubuğun ilk sekmesi (web AccountingHub'ın telefon karşılığı).
  *
- * Tek bakışta okunur, yukarıdan aşağıya beş parça:
+ * Tek bakışta okunur, yukarıdan aşağıya altı parça:
  *   1. Kahraman: toplam bakiye (dönen rakam) + dönem seçici + dönemin gelir · gider · net.
+ *   1b. Türkiye geneli kartı (yalnız Türkiye geneli rolü + yetkisi olana): ödemesi gereken,
+ *      ödenen, kalan borç ve en çok borcu olan 3 il; dokununca Türkiye ekranı. Veri
+ *      Türkiye ekranıyla aynı sorgudan (aynı queryKey) gelir.
  *   2. TEK ana grafik: 12 aylık gelir/gider alan grafiği (soldan çizilir; dokununca
  *      ayın tam değerleri). Dönem değişince yeniden canlanır.
  *   3. Dikkat şeridi: geciken/yaklaşan ödeme ve tahsilat (tek dokunuşla Öde / Tahsil et);
  *      hiçbiri yoksa yer kaplamaz.
  *   4. Hesap kartları (sayarak gelen bakiye + eğilim çizgisi).
  *   5. Son 5 hareket.
- * Kayıt eklemek (+) düğmesindedir; Raporlar başlıktaki eylemden açılır.
+ * Kayıt eklemek (+) düğmesindedir; bütün bölümler alt çubuktaki "Menü"dedir (Raporlar başlıktaki eylemde de).
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -23,6 +26,8 @@ import { AreaChart } from "@/components/admin/accounting/charts/AreaChart";
 import { AccountCard, accountTint } from "@/components/admin/accounting/ozet/AccountCard";
 import { AttentionCard } from "@/components/admin/accounting/ozet/Attention";
 import { Hero } from "@/components/admin/accounting/ozet/Hero";
+import { NationalCard } from "@/components/admin/accounting/ozet/NationalParts";
+import { useMuhasebeEntries } from "@/components/admin/accounting/shell/MuhasebeMenu";
 import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { Note } from "@/components/admin/accounting/parts";
 import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
@@ -76,6 +81,7 @@ function periodRange(period: Period, now: Date) {
 export default function AccountingHubScreen() {
   const router = useRouter();
   const quick = useQuickAdd();
+  const { hasTr } = useMuhasebeEntries();
   const now = useMemo(() => new Date(), []);
   const [period, setPeriod] = useState<Period>("this_month");
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
@@ -168,6 +174,12 @@ export default function AccountingHubScreen() {
               periodCaption={periodCaption}
             />
           </Reveal>
+
+          {hasTr ? (
+            <Reveal index={1}>
+              <NationalCard />
+            </Reveal>
+          ) : null}
 
           {brandNew ? (
             <EmptyState

@@ -1368,3 +1368,129 @@ export const postRecurringOccurrence = (id: number, body: { period: string; amou
   post<{ item: LedgerEntry }>(`/api/tools/recurring/${id}/post`, body);
 export const skipRecurringOccurrence = (id: number, body: { period: string; undo?: boolean }) =>
   post<{ item: RecurringItem }>(`/api/tools/recurring/${id}/skip`, body);
+
+/** Düzenli ödeme tanımlarının CSV'si (web recurringUtils.recurringCsv). */
+export function recurringCsv(items: RecurringItem[]): string {
+  const num = (v: unknown) => (Number(v) || 0).toFixed(2).replace(".", ",");
+  return toCsv([
+    ["Ad", "Tür", "Gelir/Gider", "Cari", "Tutar", "Değişken", "Sıklık", "Aylık karşılık", "İlk vade", "Bitiş", "Taksit", "Sonraki vade", "Son ödeme", "Durum"],
+    ...items.map((i) => [
+      i.name,
+      i.kind_label,
+      i.type === "income" ? "Gelir" : "Gider",
+      i.party || "",
+      num(i.amount),
+      i.variable_amount ? "Evet" : "",
+      RECURRING_FREQUENCIES.find((f) => f.key === i.frequency)?.label || i.frequency,
+      num(i.monthly_amount),
+      i.start_date,
+      i.end_date || "",
+      i.total_count || "",
+      i.next_due?.period ? i.next_due.due_date : "",
+      i.last_paid?.entry_date || "",
+      i.active ? "Aktif" : "Durduruldu",
+    ]),
+  ]);
+}
+
+/* ===================== Bütçe (/api/tools/budgets) ===================== */
+
+export interface BudgetItem {
+  id: number;
+  type: EntryType;
+  category: string;
+  amount: number;
+  note: string | null;
+  actual: number;
+  pending: number;
+  count: number;
+  avg3: number;
+  remaining: number;
+  ratio: number;
+}
+
+export interface BudgetUnbudgeted {
+  category: string;
+  type: EntryType;
+  actual: number;
+  pending: number;
+  avg3: number;
+  count: number;
+}
+
+export interface BudgetResponse {
+  month: string;
+  items: BudgetItem[];
+  unbudgeted: BudgetUnbudgeted[];
+  totals: { budget: number; spent: number; unbudgeted: number; over_count: number; remaining: number };
+}
+
+export interface BudgetBody {
+  type: EntryType;
+  category: string;
+  amount: number;
+  note?: string;
+}
+
+export const getBudgets = (month?: string) => get<BudgetResponse>("/api/tools/budgets", clean({ month }));
+export const createBudget = (body: BudgetBody) => post<{ item: BudgetItem }>("/api/tools/budgets", body);
+export const updateBudget = (id: number, body: Partial<BudgetBody>) => patch<{ item: BudgetItem }>(`/api/tools/budgets/${id}`, body);
+export const removeBudget = (id: number) => del<unknown>(`/api/tools/budgets/${id}`);
+
+/** Web budgetBar: gerçekleşen ve bekleyen pay (0..1), aşım / uyarı. */
+export function budgetShare(b: { amount: number; actual: number; pending: number }) {
+  const limit = Number(b.amount) || 0;
+  if (!limit) return { paid: 0, pending: 0, over: false, warn: false };
+  const paid = Math.min(1, b.actual / limit);
+  const pending = Math.min(1 - paid, b.pending / limit);
+  const spent = (b.actual + b.pending) / limit;
+  return { paid, pending, over: spent > 1, warn: spent >= 0.85 };
+}
+
+export const BUDGET_SUGGESTED_EXPENSE = Array.from(new Set([...PRESET_CATEGORIES.expense, "Fatura", "Personel", "Kira", "Abonelik", "Kredi / taksit", "Sigorta"]));
+
+/* ============== Proje maliyetleri (/api/tools/projects/finance-report) ============== */
+
+export interface ProjectCostRow {
+  id: number;
+  name: string;
+  color: string | null;
+  status: string | null;
+  source: "costs" | "entries";
+  planned_expense: number;
+  actual_expense: number;
+  expense_diff: number;
+  planned_income: number;
+  actual_income: number;
+  income_diff: number;
+  planned_net: number;
+  actual_net: number;
+  budget_limit: number | null;
+  per_participant: number | null;
+  participants: number | null;
+}
+
+export interface ProjectCostReport {
+  items: ProjectCostRow[];
+  totals: {
+    planned_expense: number;
+    actual_expense: number;
+    expense_diff: number;
+    planned_income: number;
+    actual_income: number;
+    income_diff: number;
+    planned_net: number;
+    actual_net: number;
+    count: number;
+  };
+}
+
+export const getProjectCosts = (archived = false) => get<ProjectCostReport>("/api/tools/projects/finance-report", clean({ archived: archived ? "all" : "" }));
+
+export function projectCostsCsv(items: ProjectCostRow[]): string {
+  const num = (v: unknown) => (v == null || v === "" ? "" : (Number(v) || 0).toFixed(2).replace(".", ","));
+  return toCsv([
+    ["Proje", "Kaynak", "Planlanan gider", "Gerçekleşen gider", "Gider farkı", "Planlanan gelir", "Gerçekleşen gelir", "Gelir farkı", "Planlanan net", "Gerçekleşen net", "Bütçe tavanı", "Katılımcı başı maliyet"],
+    ...items.map((p) => [p.name, p.source === "costs" ? "Maliyet hesabı" : "Bütçe kayıtları", num(p.planned_expense), num(p.actual_expense), num(p.expense_diff), num(p.planned_income), num(p.actual_income), num(p.income_diff), num(p.planned_net), num(p.actual_net), num(p.budget_limit), num(p.per_participant)]),
+  ]);
+}

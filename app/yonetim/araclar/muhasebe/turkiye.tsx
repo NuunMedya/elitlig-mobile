@@ -14,6 +14,13 @@
  * ERİŞİM: national_accounting.view + Türkiye geneli rol (sunucu
  * NATIONWIDE_ONLY ile reddeder). Yazma: national_accounting.manage.
  * Aylık tablo telefonda il başına ay şeridi olarak çizilir (web'de matris).
+ *
+ * DÜZEN: en üstte Türkiye toplamları (koyu sahne: sayarak gelen ödemesi gereken ·
+ * ödenen · kalan borç + tahsilat çubuğu), hemen altında İller listesi. Her il kartı
+ * web tablosunun bütün sütunlarını taşır (devreden, maç, tahakkuk, tahsilat, kalan
+ * borç, son ödeme) ve kalan borca / tahakkuka / tahsilata / ada göre sıralanır.
+ * Dönem, hesap şeridi ve ekle düğmeleri listenin altında / başlıktadır. Özet'teki
+ * Türkiye kartı aynı sorguyu (useNationalStatement) paylaşır.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,12 +28,14 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen, Panel, RecordCard, StatRow, confirmAction, useAdminMutation } from "@/components/admin";
-import { LineRow, Lines, ToolStage } from "@/components/admin/tools/ToolKit";
 import { CityDetail, MonthRangeFields, NaEntrySheet, NaRateSheet, NationalWarnings, type NaEntryDialog } from "@/components/admin/accounting/national";
 import { AccountStrip, Muted, Note } from "@/components/admin/accounting/parts";
+import { CityCard, NationalStage } from "@/components/admin/accounting/ozet/NationalParts";
+import { PillTabs } from "@/components/admin/accounting/shell/PillTabs";
+import { NATIONAL_KEY, useNationalStatement } from "@/components/admin/accounting/useNational";
 import { TransferSheet } from "@/components/admin/accounting/financeSheets";
 import { shareCsv } from "@/components/admin/accounting/share";
-import { Button, Chip, ChipGroup, EmptyState, GradientBar, Input, Reveal, SegmentedControl, SkeletonCard, Tabs, Touchable } from "@/components/ui";
+import { Button, Chip, ChipGroup, EmptyState, Input, Reveal, SegmentedControl, SkeletonCard, Tabs, Touchable } from "@/components/ui";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
@@ -34,11 +43,9 @@ import {
   NATIONAL_ACCOUNTING_PERMISSIONS,
   NATIONAL_PRESETS,
   RATE_SCOPES,
-  balanceTone,
   createTransfer,
   isNationwideRole,
   listAccounts,
-  compactMoney,
   monthLabel,
   money,
   naCreateEntry,
@@ -47,7 +54,6 @@ import {
   naRates,
   naRemoveEntry,
   naRemoveRate,
-  naStatement,
   naUpdateEntry,
   naUpdateRate,
   nationalCitiesCsv,
@@ -60,12 +66,13 @@ import {
   type NaRateBody,
 } from "@/lib/api/admin/accounting";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, radius, space, textScale, type } from "@/theme";
+import { colors, radius, space, textScale, type, upperTR } from "@/theme";
 
 type Tab = "cities" | "monthly" | "payments" | "rates";
 type Metric = "matchCount" | "due" | "paid" | "balance";
 const EMPTY_OPTIONS: NaOptions = { cities: [], seasons: [], paymentMethods: [], kinds: [] };
-const KEY = ["admin", "national-accounting"] as const;
+const KEY = NATIONAL_KEY;
+type CitySort = "balance" | "due" | "paid" | "matchCount" | "name";
 
 export default function NationalAccountingScreen() {
   const auth = useAuth();
@@ -77,12 +84,13 @@ export default function NationalAccountingScreen() {
   const [range, setRange] = useState(() => NATIONAL_PRESETS[0].range());
   const [cityId, setCityId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<CitySort>("balance");
   const [metric, setMetric] = useState<Metric>("matchCount");
   const [entry, setEntry] = useState<NaEntryDialog | null>(null);
   const [rate, setRate] = useState<{ rate?: NaRate; initial?: Partial<NaRate> } | null>(null);
   const [transfer, setTransfer] = useState(false);
 
-  const statement = useQuery({ queryKey: [...KEY, "statement", range.from, range.to], queryFn: () => naStatement(range), enabled: nationwide, placeholderData: (p) => p });
+  const statement = useNationalStatement(range, nationwide);
   const rates = useQuery({ queryKey: [...KEY, "rates"], queryFn: naRates, enabled: nationwide });
   const opts = useQuery({ queryKey: [...KEY, "options"], queryFn: naOptions, enabled: nationwide, staleTime: 10 * 60_000 });
   const accounts = useQuery({ queryKey: ["admin", "finance", "accounts"], queryFn: () => listAccounts(), retry: false });
@@ -93,8 +101,9 @@ export default function NationalAccountingScreen() {
   const city = data && cityId ? data.cities.find((c) => c.cityId === cityId) || null : null;
   const visibleCities = useMemo(() => {
     const n = search.trim().toLocaleLowerCase("tr-TR");
-    return data ? data.cities.filter((c) => !n || c.name.toLocaleLowerCase("tr-TR").includes(n)) : [];
-  }, [data, search]);
+    const list = data ? data.cities.filter((c) => !n || c.name.toLocaleLowerCase("tr-TR").includes(n)) : [];
+    return [...list].sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name, "tr") : b[sort] - a[sort] || a.name.localeCompare(b.name, "tr")));
+  }, [data, search, sort]);
 
   const invalidate = [[...KEY], ["admin", "finance"]];
   const saveEntry = useAdminMutation(({ body, id }: { body: NaEntryBody; id?: number | null }) => (id ? naUpdateEntry(id, body) : naCreateEntry(body)), {
@@ -142,33 +151,29 @@ export default function NationalAccountingScreen() {
       permission={NATIONAL_ACCOUNTING_PERMISSIONS}
       onRefresh={refresh}
       refreshing={statement.isRefetching}
-      actions={
-        data && !city
-          ? [{ icon: "share-outline", accessibilityLabel: "İller CSV paylaş", onPress: () => void shareCsv(`turkiye-muhasebe-${data.range.from}-${data.range.to}.csv`, nationalCitiesCsv(data)) }]
-          : undefined
-      }
+      actions={[
+        ...(canManage && nationwide
+          ? [
+              { icon: "cash-outline" as const, accessibilityLabel: "Tahsilat ekle", onPress: () => addEntry("payment") },
+              { icon: "add" as const, accessibilityLabel: "Kalem ekle", onPress: () => addEntry("charge") },
+            ]
+          : []),
+        ...(data && !city
+          ? [{ icon: "share-outline" as const, accessibilityLabel: "İller CSV paylaş", onPress: () => void shareCsv(`turkiye-muhasebe-${data.range.from}-${data.range.to}.csv`, nationalCitiesCsv(data)) }]
+          : []),
+      ]}
     >
       {!nationwide ? (
         <EmptyState icon="lock-closed-outline" title="Türkiye geneli yetkililere açık" body="Türkiye geneli muhasebe yalnızca Türkiye geneli rollere açıktır." variant="inline" />
       ) : (
         <>
-          {accounts.data ? <AccountStrip accounts={(accounts.data.items || []).filter((a) => !a.archived)} scope="national" onTransfer={() => setTransfer(true)} /> : null}
-
           {city ? <Button label="Tüm iller" icon="arrow-back" variant="ghost" size="sm" onPress={() => setCityId(null)} /> : null}
 
-          {canManage ? (
-            <View style={styles.row}>
-              <Button label="Tahsilat ekle" icon="cash-outline" onPress={() => addEntry("payment")} style={styles.flex} />
-              <Button label="Kalem ekle" icon="add" variant="secondary" onPress={() => addEntry("charge")} style={styles.flex} />
-            </View>
+          {data && totals && !city ? (
+            <Reveal index={0}>
+              <NationalStage data={data} />
+            </Reveal>
           ) : null}
-
-          <ChipGroup scrollable contentPadding={0}>
-            {NATIONAL_PRESETS.map((p) => (
-              <Chip key={p.key} label={p.label} size="sm" selected={preset === p.key} onPress={() => { setPreset(p.key); setRange(p.range()); }} />
-            ))}
-          </ChipGroup>
-          <MonthRangeFields from={range.from} to={range.to} onChange={(r) => { setPreset("custom"); setRange(r); }} />
 
           {!city ? (
             <Tabs
@@ -209,56 +214,41 @@ export default function NationalAccountingScreen() {
             />
           ) : (
             <>
-              <Reveal index={0}>
-                <ToolStage
-                  icon="earth"
-                  tone="gold"
-                  overline={`Toplam alacak · ${totals.debtorCount} il borçlu`}
-                  value={money(totals.balance)}
-                  valueTone={totals.balance > 0 ? "danger" : undefined}
-                  caption={`${monthLabel(data.range.from)} – ${monthLabel(data.range.to)} · ${totals.cityCount} il`}
-                  stats={[
-                    { label: "Tahakkuk", value: compactMoney(totals.due) },
-                    { label: "Tahsilat", value: compactMoney(totals.paid), tone: "win" },
-                    { label: "Maç", value: totals.matchCount },
-                    { label: "Devreden", value: compactMoney(totals.opening) },
-                  ]}
-                >
-                  {totals.due ? <GradientBar value={totals.paid / Math.max(1, totals.due + totals.opening)} height={6} gradient={[colors.tileTones.mint[1], colors.tileTones.mint[0]]} track={colors.inkTile} /> : null}
-                </ToolStage>
-              </Reveal>
-              {totals.adjustment ? <Muted>{`Hesaplanan ${money(totals.calculated)} · düzeltme ${money(totals.adjustment, { signed: true })}`}</Muted> : <Muted>{`${monthLabel(data.range.from)} – ${monthLabel(data.range.to)}`}</Muted>}
               <NationalWarnings unassigned={data.unassignedMatches} noRates={!rates.isLoading && !rateList.length} canManage={canManage} onRates={() => setTab("rates")} />
 
               {tab === "cities" ? (
                 <>
+                  <PillTabs
+                    scroll
+                    items={[
+                      { key: "balance", label: "Kalan borç" },
+                      { key: "due", label: "Ödemesi gereken" },
+                      { key: "paid", label: "Ödenen" },
+                      { key: "matchCount", label: "Maç" },
+                      { key: "name", label: "Ad" },
+                    ]}
+                    value={sort}
+                    onChange={setSort}
+                  />
                   <Input variant="search" leadingIcon="search" value={search} onChangeText={setSearch} placeholder="İl ara" autoCapitalize="none" />
-                  <Button label="Sezon satırları CSV" icon="share-outline" size="sm" variant="ghost" onPress={() => void shareCsv(`turkiye-muhasebe-satirlar-${data.range.from}-${data.range.to}.csv`, nationalLinesCsv(data))} />
                   {visibleCities.length ? (
-                    <Lines>
-                      {visibleCities.map((c) => (
-                        <LineRow
-                          key={c.cityId}
-                          icon="location"
-                          tone={c.balance > 0 ? "red" : "mint"}
-                          title={c.name}
-                          sub={`${c.matchCount} maç · tahakkuk ${compactMoney(c.due)} · tahsilat ${compactMoney(c.paid)}`}
-                          meta={c.lastPayment ? `Son ödeme ${formatDate(c.lastPayment.date)} · ${money(c.lastPayment.amount)}` : "Ödeme yok"}
-                          metaIcon="time-outline"
-                          value={money(c.balance)}
-                          valueTone={balanceTone(c.balance)}
-                          valueSub={c.balance > 0 ? "borç" : c.balance < 0 ? "fazla ödeme" : "kapalı"}
-                          stripe={c.balance > 0 ? colors.danger : null}
-                          onPress={() => setCityId(c.cityId)}
-                        >
-                          {c.due ? <GradientBar value={c.paid / Math.max(1, c.due + c.opening)} height={4} gradient={[colors.tileTones.mint[1], colors.tileTones.mint[0]]} style={styles.cityBar} /> : null}
-                        </LineRow>
-                      ))}
-                    </Lines>
+                    visibleCities.map((c, i) => <CityCard key={c.cityId} city={c} index={i} replayKey={`${range.from}-${range.to}`} onPress={() => setCityId(c.cityId)} />)
                   ) : (
                     <Muted>Bu dönemde maçı ya da hesabı olan il yok.</Muted>
                   )}
-                  <Muted>{`Toplam: devreden ${money(totals.opening)} · ${totals.matchCount} maç · tahakkuk ${money(totals.due)} · tahsilat ${money(totals.paid)} · bakiye ${money(totals.balance)}`}</Muted>
+                  <View style={styles.totalCard}>
+                    <Text style={styles.totalTitle} {...textScale.dense}>
+                      Türkiye toplamı
+                    </Text>
+                    <View style={styles.totalGrid}>
+                      <Total label="Devreden" value={money(totals.opening)} />
+                      <Total label="Maç" value={String(totals.matchCount)} />
+                      <Total label="Tahakkuk" value={money(totals.due)} />
+                      <Total label="Tahsilat" value={money(totals.paid)} color={colors.win} />
+                      <Total label="Kalan borç" value={money(totals.balance)} color={totals.balance > 0 ? colors.danger : colors.win} />
+                    </View>
+                  </View>
+                  <Button label="Sezon satırları CSV" icon="share-outline" size="sm" variant="ghost" onPress={() => void shareCsv(`turkiye-muhasebe-satirlar-${data.range.from}-${data.range.to}.csv`, nationalLinesCsv(data))} />
                 </>
               ) : null}
 
@@ -375,6 +365,18 @@ export default function NationalAccountingScreen() {
         </>
       )}
 
+      {nationwide ? (
+        <>
+          <ChipGroup scrollable contentPadding={0}>
+            {NATIONAL_PRESETS.map((p) => (
+              <Chip key={p.key} label={p.label} size="sm" selected={preset === p.key} onPress={() => { setPreset(p.key); setRange(p.range()); }} />
+            ))}
+          </ChipGroup>
+          <MonthRangeFields from={range.from} to={range.to} onChange={(r) => { setPreset("custom"); setRange(r); }} />
+          {accounts.data ? <AccountStrip accounts={(accounts.data.items || []).filter((a) => !a.archived)} scope="national" onTransfer={() => setTransfer(true)} /> : null}
+        </>
+      ) : null}
+
       <NaEntrySheet
         dialog={entry}
         options={options}
@@ -401,10 +403,26 @@ export default function NationalAccountingScreen() {
   );
 }
 
+function Total({ label, value, color = colors.textPrimary }: { label: string; value: string; color?: string }) {
+  return (
+    <View style={styles.totalCell}>
+      <Text style={styles.totalLabel} numberOfLines={1} {...textScale.badge}>
+        {upperTR(label)}
+      </Text>
+      <Text style={[styles.totalValue, { color }]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  cityBar: { marginTop: space.xs },
-  row: { flexDirection: "row", gap: space.sm },
-  flex: { flex: 1 },
+  totalCard: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface2 },
+  totalTitle: { ...type.h3, color: colors.textPrimary },
+  totalGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: space.md },
+  totalCell: { width: "33.33%", gap: space.xxs, paddingRight: space.xs },
+  totalLabel: { ...type.micro, color: colors.textTertiary },
+  totalValue: { ...type.tableNumStrong },
   strong: { ...type.label, color: colors.textPrimary },
   num: { ...type.numSmStrong, color: colors.textPrimary },
   matrixRow: { gap: space.xs, paddingVertical: space.xs },

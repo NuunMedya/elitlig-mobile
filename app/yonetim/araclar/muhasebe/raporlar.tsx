@@ -1,5 +1,5 @@
 /**
- * RAPORLAR — Özet'ten açılır; Maçlar yetkisi yoksa alt çubuğun beşinci sekmesidir.
+ * RAPORLAR — alt çubuktaki Menü (ve Özet başlığındaki simge) üzerinden açılır.
  *
  *   Kategoriler  halka grafik + liste; satıra dokunmak Hareketler'i süzgeçli açar
  *   Cariler      arama + sıralama; satır Hareketler'i cariye göre süzer
