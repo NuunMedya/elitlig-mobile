@@ -95,6 +95,8 @@ export function GroupCard({
               isStage ? `${group.matchup_count} eşleşme` : GROUP_FORMAT_LABELS[group.group_format] ?? "Serbest",
               group.double_round ? "Rövanşlı" : null,
               group.group_priority != null ? `Sıra ${group.group_priority}` : null,
+              group.stage ? `${group.competition && group.competition !== "lig" ? `${group.competition} · ` : ""}${group.stage}. aşama` : null,
+              group.zones?.length ? group.zones.map((z) => z.label).join(", ") : null,
             ]
               .filter(Boolean)
               .join(" · ")}
