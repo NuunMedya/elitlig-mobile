@@ -155,3 +155,40 @@ export function formatTlChange(value: unknown): string {
 /** Geriye uyumluluk: eski çağrılar TL biçimini alır (ETL birimi kaldırıldı). */
 export const formatEtl = formatTl;
 export const formatEtlShort = formatTlCompact;
+
+/* ───────────── Halka açık sıralama (web: pages/MarketValueRankings.js) ───────────── */
+
+export type MarketValuePosition = "" | "GOALKEEPER" | "DEFENDER" | "MIDFIELDER" | "FORWARD";
+export type MarketValueSort = "marketValue" | "marketValueChange" | "marketScore" | "goals" | "matches";
+
+export interface MarketValueRankingQuery {
+  position?: MarketValuePosition;
+  search?: string;
+  sort?: MarketValueSort;
+  teamId?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export interface MarketValueRankingItem extends MarketValueItem {
+  cityId?: number | null;
+  marketScore?: number | null;
+}
+
+export interface MarketValueRankingResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: MarketValueRankingItem[];
+}
+
+/** GET /api/market-values — web ile aynı süzgeç adları (mevki, arama, ölçüt, sayfa). */
+export const getMarketValueRanking = (query: MarketValueRankingQuery = {}) =>
+  get<MarketValueRankingResponse>("/api/market-values", {
+    position: query.position || undefined,
+    search: query.search?.trim() || undefined,
+    sort: query.sort ?? "marketValue",
+    teamId: query.teamId,
+    limit: query.limit ?? 50,
+    offset: query.offset ?? 0,
+  });

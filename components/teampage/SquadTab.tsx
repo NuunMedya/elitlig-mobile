@@ -69,13 +69,15 @@ export interface SquadTabProps extends TabShell {
   onOpenPlayer: (playerId: number) => void;
   /** Kadro toplam piyasa değeri (GET /api/teams/:id/market-value); yoksa çizilmez. */
   squadValue?: TeamMarketValue | null;
+  /** Verilirse değer kutusu dokunulur olur: takımın oyuncu piyasa değeri sıralamasını açar. */
+  onOpenValueRanking?: () => void;
 }
 
 type LineFilter = PosLine | "ALL";
 
 const AVATAR = 56;
 
-export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLabel, onOpenPlayer, squadValue }: SquadTabProps) {
+export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLabel, onOpenPlayer, squadValue, onOpenValueRanking }: SquadTabProps) {
   const collapsible = useInCollapsibleScreen();
   const [filter, setFilter] = useState<LineFilter>("ALL");
 
@@ -157,10 +159,13 @@ export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLa
           ))}
         </ChipGroup>
         {squadValue && squadValue.players > 0 ? (
-          <View
+          <Touchable
             style={styles.value}
-            accessible
-            accessibilityLabel={`Kadro piyasa değeri ${formatTl(squadValue.totalValue)}, oyuncu başına ortalama ${formatTl(squadValue.averageValue)}`}
+            feedback="card"
+            disabled={!onOpenValueRanking}
+            onPress={onOpenValueRanking}
+            accessibilityRole={onOpenValueRanking ? "button" : undefined}
+            accessibilityLabel={`Kadro piyasa değeri ${formatTl(squadValue.totalValue)}, oyuncu başına ortalama ${formatTl(squadValue.averageValue)}${onOpenValueRanking ? ". Oyuncu değerlerini aç" : ""}`}
           >
             <Ionicons name="diamond-outline" size={16} color={colors.brandAccent} />
             <View style={styles.valueMain}>
@@ -185,7 +190,8 @@ export function SquadTab({ scrollProps, refreshControl, squad, loading, seasonLa
                 </Text>
               ) : null}
             </View>
-          </View>
+            {onOpenValueRanking ? <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} /> : null}
+          </Touchable>
         ) : null}
         {seasonLabel ? (
           <Text style={styles.hint} {...textScale.dense}>

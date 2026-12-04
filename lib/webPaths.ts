@@ -21,7 +21,41 @@ const SIMPLE: Record<string, string> = {
   "/kurallar": "/kurallar",
   "/panel": "/(tabs)/kulubum",
   "/oyuncu-listesi": "/ara",
+  "/piyasa-degeri": "/piyasa-degeri",
+  "/final-tahmin": "/final-tahmin",
 };
+
+/**
+ * Sitenin kendi üst düzey sayfaları ve uygulama klasörleri: bunlar bir ÖZEL LİG
+ * SAYFASI (portal) adresi sayılmaz. Bunların dışındaki tek parçalı site adresi
+ * (`/juniorcup`) portal ekranına gider; portal yoksa ekran "bulunamadı" der.
+ */
+const RESERVED_TOP = new Set([
+  "admin", "alternatif-fikstur", "alternatif-oyuncular", "alternatif-puan-durumu", "alternatif-sonuclar", "altyazi",
+  "anasayfa", "arsiv", "cezalar", "editor", "ekipman", "final-tahmin", "final-tahmin-yonetim", "giris",
+  "gizlilik-politikasi", "haber", "haberler", "hesap-sil", "icerik-havuzu", "kadro", "kayit-ol", "kura-overlay", "led",
+  "odeme", "oyuncu-listesi", "oyuncu-paylasim", "oyuncular", "panel", "panorama", "piyasa-degeri", "puan-durumu", "sehir",
+  "sehir-sec", "sifremi-unuttum", "skorboard", "skoroverlay", "sonuclar", "yonetim", "kurallar", "iletisim", "portal",
+  "mac", "takim", "oyuncu", ...APP_DIRS,
+]);
+const PORTAL_PAGE_TO_TAB: Record<string, string> = { anasayfa: "ozet", maclar: "maclar", "puan-durumu": "puan", oyuncular: "oyuncular" };
+
+/** /:slug · /:slug/<sayfa> · /:slug/lig/:id/sezon/:id/<sayfa> → /portal/:slug?lig=&sezon=&sayfa= */
+function portalPath(pathname: string): string | null {
+  const m = pathname.match(/^\/([a-z0-9-]+)(?:\/lig\/(\d+)\/sezon\/(\d+))?(?:\/([a-z-]+))?$/i);
+  if (!m) return null;
+  const slug = m[1].toLowerCase();
+  if (RESERVED_TOP.has(slug)) return null;
+  const page = m[4]?.toLowerCase();
+  if (page && !(page in PORTAL_PAGE_TO_TAB) && page !== "haberler" && page !== "cezalar") return null;
+  if (!m[2] && !page && !/^[a-z0-9-]+$/.test(slug)) return null;
+  const q = new URLSearchParams();
+  if (m[2]) q.set("lig", m[2]);
+  if (m[3]) q.set("sezon", m[3]);
+  if (page && PORTAL_PAGE_TO_TAB[page]) q.set("sayfa", PORTAL_PAGE_TO_TAB[page]);
+  const qs = q.toString();
+  return `/portal/${slug}${qs ? `?${qs}` : ""}`;
+}
 
 /**
  * YÖNETİM SAYFALARI (site → uygulama). Yalnız uygulamada karşılığı olanlar
@@ -114,6 +148,7 @@ export function webPathToAppPath(input: string): string {
     // (`elitlig://mac/123`) eskisi gibi aynı ekrana gider.
     const scheme = raw.match(/^elitlig:\/\/\/?(.*)$/i);
     if (scheme) raw = `/${scheme[1].replace(/^(?:www\.)?elitlig\.com(?=[/?#]|$)\/?/i, "")}`;
+    const fromSiteHost = Boolean(scheme && /^(?:www\.)?elitlig\.com(?=[/?#]|$)/i.test(scheme[1]));
     const isWeb = /^https?:\/\//i.test(raw);
     let pathname = raw;
     let search = "";
@@ -160,6 +195,17 @@ export function webPathToAppPath(input: string): string {
       if (mapped) return mapped;
     }
     if (/^\/sehir\/(?:[a-z0-9-]*-)?\d+(\/.*)?$/i.test(pathname) || pathname === "/") return "/";
+
+    // Sitedeki Kadro Kurucu (/kadro). Uygulamanın kendi `/kadro` rotası (bildirim,
+    // eski paylaşımlar) eski Lig Yolu oyununa yönlenir ve olduğu gibi geçer.
+    if ((isWeb || fromSiteHost) && pathname === "/kadro") return "/kadro-kurucu";
+
+    // Özel lig sayfası (Junior Cup vb.): yalnız SİTE adresleri portal sayılır;
+    // `elitlig://turkiye` gibi uygulama yolları aşağıda olduğu gibi geçer.
+    if (isWeb || fromSiteHost) {
+      const portal = portalPath(pathname);
+      if (portal) return portal;
+    }
 
     // Uygulama şeması ve uygulama içi yollar olduğu gibi geçer.
     return isWeb ? "/" : raw;

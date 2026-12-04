@@ -370,6 +370,22 @@ export default function MenuTabScreen() {
         onPress: () => go("/oyuncular"),
       },
       {
+        key: "piyasa-degeri",
+        icon: "diamond",
+        tone: "violet",
+        title: "Piyasa değeri",
+        subtitle: "Oyuncuların güncel değeri ve değişimi",
+        onPress: () => go("/piyasa-degeri"),
+      },
+      {
+        key: "kadro-kurucu",
+        icon: "shirt",
+        tone: "pink",
+        title: "Kadro kurucu",
+        subtitle: "Sekiz kişilik dizilişini kur, görsel olarak paylaş",
+        onPress: () => go("/kadro-kurucu"),
+      },
+      {
         key: "borsa",
         icon: "storefront",
         tone: "mint",
