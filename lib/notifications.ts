@@ -314,6 +314,12 @@ export function routeFromNotif(
 
   /* ---------- 4) Sohbet push'ları (services/chat) ---------- */
   const pushType = String(data.type ?? "").trim().toUpperCase();
+
+  /* Penaltı düellosu (services/duel/duelService.js): davet, kabul, ret. */
+  if (pushType.startsWith("DUEL_")) {
+    const duelId = asId(data.duel_id);
+    return duelId ? { pathname: "/duello/[id]", params: { id: duelId } } : { pathname: "/duello" };
+  }
   if (pushType === "CHAT_MESSAGE" || pushType === "CALL_INCOMING") {
     const conversationId = asId(data.conversation_id);
     return conversationId
@@ -376,6 +382,7 @@ const AUTH_REQUIRED_PREFIXES = [
   "/yonetim",
   "/hesabim",
   "/oyuncum",
+  "/duello",
 ];
 
 export function requiresAuth(target: NotifTarget): boolean {

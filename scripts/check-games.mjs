@@ -37,6 +37,9 @@
  *      (lib/puzzle/levels/penalti.ts) birebir aynıdır; yenilik açılmadan
  *      görünmez, zorluk artar; over/fail/continue/giveUp sözleşmeye uyar;
  *      baraj ve savunmacı keser, halka golü sayılır; skor sunucu tavanında.
+ *      ONLINE DÜELLO: atış/kurtarış seçimi sunucuya gider (oynatılmaz);
+ *      sunucunun sonucu (gol, kurtarış, süre doldu) aynen oynatılır, kaleci
+ *      teması sonuca göre zorlanır; maç sonu duelEnd, arena puanı gitmez.
  *   5. BİLGİ YARIŞMALARI (Arena, Kim Bu?, Skor Tahmini): her soru geçerli
  *      (cevap şıklarda, şıklar tekil), zorluk seviyeyle artar, son sorulan
  *      oyuncu/maç hemen tekrar gelmez, maç sonucu doğru okunur, hızlı ve seri
@@ -1446,6 +1449,131 @@ const A_clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
     before.lvl.shots === before.level.shots + 1 && w(z1) > w(z0) * 1.2 && A.game.debug().lvl.aimHelp && over === 0,
     `şut ${before.level.shots} → ${before.lvl.shots} · bölge ${w(z0).toFixed(3)} → ${w(z1).toFixed(3)} · skor/tavan en çok %${Math.round(maxRatio * 100)}`,
   );
+}
+
+/* ── 4c) PENALTI · online düello (arkadaşla, sunucu sonucu oynatılır) ────── */
+
+{
+  const { A, run, log } = boot("penalti");
+  const W = 390, H = 640;
+  window_cmd(A, { type: "config", duelMode: true, duelMe: { id: 2, name: "Ada" }, duelOp: { id: 3, name: "Can Yılmaz" } });
+  A.game.start();
+  run(0.5);
+  check("düello: sunucu durumu gelene dek bekler", A.game.debug().state === "duelWait", A.game.debug().state);
+
+  const people = { host: { user_id: 2, name: "Ada" }, guest: { user_id: 3, name: "Can Yılmaz" } };
+  const kicks = [];
+  const turnOf = (index, role, extra = {}) => ({
+    index, shooter_id: role === "shoot" ? 2 : 3, keeper_id: role === "shoot" ? 3 : 2, my_role: role,
+    deadline: new Date(Date.now() + 20000).toISOString(), opens_at: new Date().toISOString(),
+    submitted: { shooter: false, keeper: false }, sudden: false, ...extra,
+  });
+  const state = (over) => ({ id: 1, status: "active", me: "host", ...people, kicks: kicks.slice(), rules: { turn_ms: 20000 }, server_time: new Date().toISOString(), ...over });
+  const push = (over) => window_cmd(A, { type: "duelState", duel: state(over) });
+  const until = (want, max = 8) => {
+    for (let t = 0; t < max * 60 && A.game.debug().state !== want; t += 1) run(1 / 60);
+    return A.game.debug().state === want;
+  };
+  const moves = () => log.filter((m) => m.type === "duelMove");
+
+  // 1. Sıra bende, atıcıyım: nişan + güç → atış OYNATILMAZ, sunucuya gider.
+  push({ turn: turnOf(0, "shoot") });
+  check("düello: atıcı sırası nişan evresine geçer", until("aim"), A.game.debug().state);
+  const d0 = A.game.debug();
+  check("düello: joker ve rüzgâr yok", Object.values(d0.jokers).every((n) => n === 0) && d0.cond.wind === 0, JSON.stringify(d0.jokers));
+  const dx = ((2.6 - d0.aim.x) / 8.6) * W, dy = -((0.6 - d0.aim.y) / 4.6) * H;
+  A.game.down({ x: 195, y: 400 });
+  A.game.move({ x: 195 + dx, y: 400 + dy });
+  A.game.up({ x: 195 + dx, y: 400 + dy });
+  const zone = A.game.debug().zone;
+  for (let i = 0; i < 600 && A.game.debug().state === "power"; i += 1) {
+    if (Math.abs(A.game.debug().powerV - (zone[0] + zone[1]) / 2) < 0.025) A.game.down({ x: 100, y: 300 });
+    else run(1 / 120);
+  }
+  const m0 = moves()[0];
+  check("düello: atış sunucuya gider, oynatılmaz", A.game.debug().state === "duelSent" && m0 && m0.kick === 0 && m0.shot && Math.abs(m0.shot.x - 2.6) < 0.05 && m0.shot.type === "plase", JSON.stringify(m0));
+
+  // 2. Sunucu: gol (kaleci yanlış köşe). Sonra sıra rakipte, ben kaledeyim.
+  kicks.push({ i: 0, shooter_id: 2, keeper_id: 3, outcome: "goal", tags: ["KÖŞE"], shot: m0.shot, keep: { x: -2.4, y: 0.8 }, ball: { x: 2.6, y: 0.6, speed: 21.9, curl: -1.6, lob: false, flight: 0.52 }, dive: { x: -2.4, y: 0.8 } });
+  push({ turn: turnOf(1, "keep"), score: { host: 1, guest: 0 } });
+  let crossed = null;
+  for (let t = 0; t < 600 && A.game.debug().state !== "result"; t += 1) {
+    run(1 / 120);
+    const b = A.game.debug().ball;
+    if (!crossed && b.z < 0) crossed = { x: b.x, y: b.y };
+  }
+  const r0 = A.game.debug();
+  check("düello: sunucunun golü oynatılır, top hedeften girer", r0.lastKick && r0.lastKick.result === "gol" && r0.me.join("") === "g" && crossed && Math.abs(crossed.x - 2.6) < 0.12 && Math.abs(crossed.y - 0.6) < 0.12, JSON.stringify({ crossed, last: r0.lastKick && r0.lastKick.result }));
+
+  // 3. Kaledeyim: sürükle-bırak → kurtarış seçimi gider.
+  check("düello: kaleci sırası yer seçme evresine geçer", until("keepAim"), A.game.debug().state);
+  A.game.down({ x: 195, y: 400 });
+  A.game.move({ x: 195 + (1.5 / 8.6) * W, y: 400 });
+  A.game.up({ x: 195 + (1.5 / 8.6) * W, y: 400 });
+  const m1 = moves()[1];
+  check("düello: kaleci seçimi gider", A.game.debug().state === "duelSent" && m1 && m1.kick === 1 && m1.keep && Math.abs(m1.keep.x - 1.5) < 0.05, JSON.stringify(m1));
+
+  // 4. Sunucu: KURTARIŞ (rakibin topu kaleciye değer) → rakibe ×.
+  kicks.push({ i: 1, shooter_id: 3, keeper_id: 2, outcome: "save", tags: ["KURTARIŞ"], shot: { type: "sert", x: 1.6, y: 1.0, power: 0.8 }, keep: m1.keep, ball: { x: 1.6, y: 1.0, speed: 28, curl: 0, lob: false, flight: 0.4 }, dive: m1.keep });
+  push({ turn: turnOf(2, "shoot") });
+  until("result");
+  const r1 = A.game.debug();
+  check("düello: sunucunun kurtarışı oynatılır (top kaleciye değer)", r1.lastKick.result === "kurtaris" && r1.ball.touched && r1.op.join("") === "x" && r1.lastKick.good === true, JSON.stringify({ res: r1.lastKick.result, touched: r1.ball.touched, op: r1.op }));
+
+  // 5. Sunucu: gol dediyse kaleci topun tam önünde olsa da değmez.
+  until("aim");
+  A.game.down({ x: 195, y: 400 });
+  A.game.move({ x: 200, y: 380 });
+  A.game.up({ x: 200, y: 380 });
+  for (let i = 0; i < 700 && A.game.debug().state === "power"; i += 1) run(1 / 120); // unutulan güç: kendiliğinden vurur
+  const m2 = moves()[2];
+  kicks.push({ i: 2, shooter_id: 2, keeper_id: 3, outcome: "goal", tags: [], shot: m2.shot, keep: { x: 0.2, y: 1.0 }, ball: { x: 0.2, y: 1.0, speed: 21, curl: -1.6, lob: false, flight: 0.52 }, dive: { x: 0.2, y: 1.0 } });
+  // 6. Ardından rakip süreyi doldurdu (timeout) ve maç bitti.
+  kicks.push({ i: 3, shooter_id: 3, keeper_id: 2, outcome: "timeout", tags: ["SÜRE DOLDU"], shot: null, keep: null, ball: null, dive: { x: 0, y: 0.98 } });
+  push({ status: "finished", turn: null, winner_user_id: 2, end_reason: "forfeit", score: { host: 2, guest: 0 } });
+  until("result");
+  const r2 = A.game.debug();
+  check("düello: sunucu golünde kaleci teması bastırılır", r2.lastKick.result === "gol" && !r2.ball.touched && r2.me.join("") === "gg", JSON.stringify({ res: r2.lastKick.result, me: r2.me }));
+  check("düello: süre dolan atış kart + kaçan olarak sayılır", until("duelTimeout"), A.game.debug().state);
+  check("düello: maç sonu kartı, kazanan bildirilir", until("matchEnd") && A.game.debug().op.join("") === "xx", A.game.debug().state);
+  run(4);
+  const end = log.find((m) => m.type === "duelEnd");
+  check("düello: duelEnd mesajı (kazandın) ve puan/arena 'over' YOK", end && end.result === "won" && !log.some((m) => m.type === "over"), JSON.stringify(end));
+
+  // 7. Gönderim başarısız: aynı evreye döner ve uyarı çıkar.
+  const g2 = boot("penalti");
+  window_cmd(g2.A, { type: "config", duelMode: true, duelMe: { id: 2, name: "Ada" }, duelOp: { id: 3, name: "Can" } });
+  g2.A.game.start();
+  window_cmd(g2.A, { type: "duelState", duel: { ...state({ kicks: [] }), turn: turnOf(0, "keep") } });
+  g2.run(0.3);
+  g2.A.game.down({ x: 195, y: 400 });
+  g2.A.game.move({ x: 120, y: 400 });
+  g2.A.game.up({ x: 120, y: 400 });
+  window_cmd(g2.A, { type: "duelMoveFailed", code: "NETWORK", message: "Bağlantı yok" });
+  check("düello: gönderim başarısızsa seçime geri döner", g2.A.game.debug().state === "keepAim", g2.A.game.debug().state);
+  // Sunucu "zaten seçtin" derse beklemede kalır.
+  g2.A.game.down({ x: 195, y: 400 });
+  g2.A.game.move({ x: 120, y: 400 });
+  g2.A.game.up({ x: 120, y: 400 });
+  window_cmd(g2.A, { type: "duelMoveFailed", code: "DUEL_ALREADY_MOVED", message: "x" });
+  check("düello: 'zaten seçtin' yanıtında beklemede kalır", g2.A.game.debug().state === "duelSent", g2.A.game.debug().state);
+  // Uygulama yeniden açıldı: sunucu seçimimi zaten almış → doğrudan bekleme.
+  const g3 = boot("penalti");
+  window_cmd(g3.A, { type: "duelState", duel: { ...state({ kicks: [] }), turn: turnOf(0, "shoot", { submitted: { shooter: true, keeper: false } }) } });
+  window_cmd(g3.A, { type: "config", duelMode: true, duelMe: { id: 2, name: "Ada" }, duelOp: { id: 3, name: "Can" } });
+  g3.A.game.start();
+  g3.run(1.5);
+  check("düello: start'tan önce gelen durum saklanır; gönderilmiş seçim beklemede açılır", g3.A.game.debug().state === "duelSent", g3.A.game.debug().state);
+  // Maça sonradan girildi: eski atışlar tabloya yazılır, yalnız sonuç süresi dolmamış son atış oynar.
+  const g4 = boot("penalti");
+  const old = new Date(Date.now() - 60000).toISOString();
+  const k = (i, shooter, outcome, at) => ({ i, shooter_id: shooter, keeper_id: shooter === 2 ? 3 : 2, outcome, tags: [], shot: { type: "plase", x: 1, y: 1, power: 0.6 }, keep: { x: 0, y: 1 }, ball: { x: 1, y: 1, speed: 21, curl: -1.6, lob: false, flight: 0.52 }, dive: { x: -1, y: 1 }, at });
+  const late = [k(0, 2, "goal", old), k(1, 3, "save", old), k(2, 2, "miss", old), k(3, 3, "goal", new Date().toISOString())];
+  window_cmd(g4.A, { type: "config", duelMode: true, duelMe: { id: 2, name: "Ada" }, duelOp: { id: 3, name: "Can" } });
+  g4.A.game.start();
+  window_cmd(g4.A, { type: "duelState", duel: { ...state({ kicks: late }), rules: { turn_ms: 20000, result_ms: 6500 }, turn: turnOf(4, "shoot") } });
+  const c4 = g4.A.game.debug();
+  check("düello: sonradan girişte eski atışlar yeniden oynatılmaz", c4.me.join("") === "gx" && c4.op.join("") === "x" && c4.state === "runup", JSON.stringify({ me: c4.me, op: c4.op, state: c4.state }));
 }
 
 /* ── 5) BİLGİ YARIŞMALARI ────────────────────────────────────────────────── */

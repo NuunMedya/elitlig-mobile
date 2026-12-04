@@ -365,6 +365,7 @@ export const attachTones = {
   matches: "#0795DC",
   signup: "#02A698",
   award: "#C87708",
+  duel: "#16A34A",
   onTone: "#FFFFFF",
 } as const;
 

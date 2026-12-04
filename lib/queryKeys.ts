@@ -74,6 +74,11 @@ export const queryKeys = {
   chatDirectory: (q: string) => ["chat", "directory", q] as const,
   /** Engellediğim üyeler (app/engellenenler.tsx). */
   chatBlocks: () => ["chat", "blocks"] as const,
+
+  /** Online penaltı düellosu (lib/api/duels.ts). */
+  duels: () => ["duels", "list"] as const,
+  duel: (id: number) => ["duels", "detail", id] as const,
+  duelCandidates: (q: string) => ["duels", "candidates", q] as const,
   /** Hesap silme onay ekranının özeti (app/hesap-sil.tsx). */
   accountDeletionSummary: () => ["account", "deletion-summary"] as const,
 } as const;

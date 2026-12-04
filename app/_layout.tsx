@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { AppState, type AppStateStatus } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CallScreen } from "@/components/CallScreen";
+import { DuelInviteListener } from "@/components/duel/DuelInviteListener";
 import { AdLaunchPopup } from "@/components/ads/AdLaunchPopup";
 import { OfflineSyncSetup } from "@/components/offline/OfflineSync";
 import { CrashCatcher } from "@/components/CrashCatcher";
@@ -184,6 +185,8 @@ export default function RootLayout() {
                   <Stack.Screen name="sifre-degistir" />
                   <Stack.Screen name="hesap-sil" />
                   <Stack.Screen name="engellenenler" />
+                  {/* Penaltı düellosu: maç sırasında kaydırarak geri çıkış kapalı (üstte Pes et var). */}
+                  <Stack.Screen name="duello/[id]" options={{ gestureEnabled: false }} />
 
                   {/* Takım paneli alt ekranları — detay geçişi. */}
                   <Stack.Screen name="takimim/mac-al" />
@@ -241,6 +244,9 @@ export default function RootLayout() {
                 {/* Sesli arama katmanı: gelen arama hangi ekranda olunursa
                     olunsun üstte açılır (CallProvider kökte). */}
                 <CallScreen />
+
+                {/* Penaltı düellosu daveti: uygulama açıkken her ekranda kalıcı bildirim. */}
+                <DuelInviteListener />
                </CallProvider>
                </FollowFlowProvider>
               </ToastProvider>
