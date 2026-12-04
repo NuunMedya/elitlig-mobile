@@ -66,7 +66,7 @@ import {
   shortWeek,
   type WeeklyAwardItem,
 } from "@/lib/api/weeklyAwards";
-import { formatDateShort, mediaUrl } from "@/lib/format";
+import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { useScope } from "@/providers/ScopeProvider";
 import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
@@ -101,7 +101,7 @@ const statLine = (item: WeeklyAwardItem) => {
   return [
     s.goals ? `${s.goals} gol` : null,
     s.assists ? `${s.assists} asist` : null,
-    s.rating ? `${Number(s.rating).toFixed(1)} reyting` : null,
+    s.rating ? `${formatDecimal(s.rating)} reyting` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -308,7 +308,7 @@ export default function WeeklyAwardsScreen() {
                         <View style={styles.heroDivider} />
                         <StageStat
                           label="Reyting"
-                          value={star.stats?.rating ? Number(star.stats.rating).toFixed(1) : "–"}
+                          value={star.stats?.rating ? formatDecimal(star.stats.rating) : "–"}
                           accent
                         />
                       </View>
