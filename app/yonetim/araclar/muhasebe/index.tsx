@@ -1,52 +1,46 @@
 /**
  * MUHASEBE ÖZET — alt çubuğun ilk sekmesi (web AccountingHub'ın telefon karşılığı).
  *
- * TEK SAHNE: toplam bakiye (dönen rakam) + dönem anahtarı (Bu ay / Geçen ay /
- * 3 ay) + gelir · gider · net ve önceki döneme göre değişim.
- * Altında: aylık gelir/gider grafiği (dokununca ayın değerleri), "Dikkat
- * gerektirenler" (tek dokunuşla öde / tahsil et), hesap rayı ve son hareketler
- * (satıra dokunmak o kaydın düzenleme formunu açar).
- *
- * Kayıt eklemek (+) düğmesindedir (alt çubuk, `useQuickAdd`); bu ekranda ayrı
- * hızlı kutu, FAB ya da "Defterler" karoları yoktur.
- *
- * Raporlar (kategori, cari, düzenli ödeme, maç, Türkiye) en alttaki satırdan açılır.
+ * Tek bakışta okunur, yukarıdan aşağıya beş parça:
+ *   1. Kahraman: toplam bakiye (dönen rakam) + dönem seçici + dönemin gelir · gider · net.
+ *   2. TEK ana grafik: 12 aylık gelir/gider alan grafiği (soldan çizilir; dokununca
+ *      ayın tam değerleri). Dönem değişince yeniden canlanır.
+ *   3. Dikkat şeridi: geciken/yaklaşan ödeme ve tahsilat (tek dokunuşla Öde / Tahsil et);
+ *      hiçbiri yoksa yer kaplamaz.
+ *   4. Hesap kartları (sayarak gelen bakiye + eğilim çizgisi).
+ *   5. Son 5 hareket.
+ * Kayıt eklemek (+) düğmesindedir; Raporlar başlıktaki eylemden açılır.
  */
 
-import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen } from "@/components/admin";
+import { AreaChart } from "@/components/admin/accounting/charts/AreaChart";
+import { AccountCard, accountTint } from "@/components/admin/accounting/ozet/AccountCard";
 import { AttentionCard } from "@/components/admin/accounting/ozet/Attention";
-import { TrendChart } from "@/components/admin/accounting/ozet/TrendChart";
+import { Hero } from "@/components/admin/accounting/ozet/Hero";
 import { useQuickAdd } from "@/components/admin/accounting/shell/QuickAddContext";
 import { Note } from "@/components/admin/accounting/parts";
-import { Delta, LineRow, Lines, StageChip, ToolStage, categoryVisual } from "@/components/admin/tools/ToolKit";
-import { EmptyState, Reveal, SectionHeader, Skeleton, SkeletonCard, SkeletonListRow, Touchable, withAlpha } from "@/components/ui";
+import { LineRow, Lines, categoryVisual } from "@/components/admin/tools/ToolKit";
+import { EmptyState, Reveal, SectionHeader, Skeleton, SkeletonCard, SkeletonListRow } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDate } from "@/lib/admin/format";
-import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
-  KIND_ICON,
   LEDGER_TYPE_LABELS,
-  SCOPE_BOOK,
-  SCOPE_LABEL,
-  compactMoney,
   getLedger,
   ledgerPeriodRange,
   listAccounts,
   money,
   monthLabel,
+  shortMonth,
   todayKey,
 } from "@/lib/api/admin/accounting";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
-const APP = TOOL_APPS.muhasebe;
 const HOME = "/yonetim/araclar/muhasebe";
 const PERIOD_KEY = "muhasebe:ozet:period";
 
@@ -93,8 +87,8 @@ export default function AccountingHubScreen() {
       })
       .catch(() => undefined);
   }, []);
-  const choosePeriod = (key: Period) => {
-    setPeriod(key);
+  const choosePeriod = (key: string) => {
+    setPeriod(key as Period);
     setSelectedMonth(null);
     AsyncStorage.setItem(PERIOD_KEY, key).catch(() => undefined);
   };
@@ -108,7 +102,7 @@ export default function AccountingHubScreen() {
   const yearRange = useMemo(() => ledgerPeriodRange("last_12", now), [now]);
   const year = useQuery({ queryKey: ["admin", "ledger", yearRange.from, yearRange.to], queryFn: () => getLedger({ from: yearRange.from || undefined, to: yearRange.to || undefined }) });
 
-  const summary = ledger.data?.summary;
+  const summary = ledger.data?.summary || undefined;
   const trend = useMemo(() => (year.data?.trend?.length ? year.data.trend : ledger.data?.trend) || [], [year.data, ledger.data]);
   const months = useMemo(() => periodMonths(period, now), [period, now]);
   const previous = useMemo(() => {
@@ -125,7 +119,12 @@ export default function AccountingHubScreen() {
     () => [...(year.data?.items || [])].sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || "") || b.id - a.id).slice(0, 5),
     [year.data]
   );
-  const selected = selectedMonth ? trend.find((t) => t.month === selectedMonth) : null;
+
+  /* Grafik: aylar; imleç varsayılan olarak dönemin son ayında. */
+  const labels = useMemo(() => trend.map((t) => shortMonth(t.month).split(" ")[0]), [trend]);
+  const activeIdx = useMemo(() => months.map((m) => trend.findIndex((t) => t.month === m)).filter((i) => i >= 0), [months, trend]);
+  const defaultIdx = activeIdx.length ? activeIdx[activeIdx.length - 1] : trend.length - 1;
+  const selectedIdx = selectedMonth ? trend.findIndex((t) => t.month === selectedMonth) : defaultIdx;
 
   const total = finance.data?.totals?.all || 0;
   const financeError = finance.error ? errorText(finance.error) : null;
@@ -145,6 +144,7 @@ export default function AccountingHubScreen() {
         void year.refetch();
       }}
       refreshing={finance.isRefetching || ledger.isRefetching}
+      actions={[{ icon: "pie-chart-outline", accessibilityLabel: "Raporlar", onPress: () => router.push(`${HOME}/raporlar` as never) }]}
     >
       {loading ? (
         <>
@@ -157,55 +157,16 @@ export default function AccountingHubScreen() {
       ) : (
         <>
           <Reveal index={0}>
-            <ToolStage
-              icon="wallet"
-              tone="mint"
-              overline="Toplam bakiye · tüm hesaplar"
-              value={money(total)}
-              valueTone={total < 0 ? "danger" : undefined}
-              caption={`${accounts.length} hesap · görebildikleriniz`}
-              chips={
-                <View style={styles.periodRow} accessibilityRole="tablist">
-                  {PERIODS.map((p) => (
-                    <Touchable
-                      key={p.key}
-                      feedback="chip"
-                      haptic="selection"
-                      onPress={() => choosePeriod(p.key)}
-                      hitSlop={space.sm}
-                      style={[styles.period, period === p.key ? styles.periodOn : null]}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: period === p.key }}
-                      accessibilityLabel={p.label}
-                    >
-                      <Text style={[styles.periodText, period === p.key ? styles.periodTextOn : null]} {...textScale.badge}>
-                        {p.label}
-                      </Text>
-                    </Touchable>
-                  ))}
-                </View>
-              }
-              stats={
-                summary
-                  ? [
-                      { label: "Gelir", value: compactMoney(summary.income), tone: "win" },
-                      { label: "Gider", value: compactMoney(summary.expense), tone: "danger" },
-                      { label: summary.net >= 0 ? "Net kâr" : "Net zarar", value: compactMoney(summary.net), tone: summary.net >= 0 ? "win" : "danger" },
-                    ]
-                  : undefined
-              }
-            >
-              {summary ? (
-                <View style={styles.netLine}>
-                  {deltaPct != null ? <Delta onDark value={deltaPct} text={`%${Math.abs(Math.round(deltaPct))}`} /> : null}
-                  <Text style={styles.netText} numberOfLines={1} {...textScale.dense}>
-                    {deltaPct != null ? `önceki döneme göre · net ${periodCaption}` : `Net sonuç · ${periodCaption}`}
-                  </Text>
-                </View>
-              ) : (
-                <Skeleton height={14} width="60%" />
-              )}
-            </ToolStage>
+            <Hero
+              total={total}
+              accountCount={accounts.length}
+              periods={PERIODS}
+              period={period}
+              onPeriod={choosePeriod}
+              summary={summary}
+              deltaPct={deltaPct}
+              periodCaption={periodCaption}
+            />
           </Reveal>
 
           {brandNew ? (
@@ -234,17 +195,24 @@ export default function AccountingHubScreen() {
                         <Text style={styles.legendText} {...textScale.badge}>Gider</Text>
                       </View>
                     </View>
-                    <Text style={styles.readout} numberOfLines={1} accessibilityLiveRegion="polite" {...textScale.dense}>
-                      {selected
-                        ? `${monthLabel(selected.month)} · Gelir ${compactMoney(selected.income)} · Gider ${compactMoney(selected.expense)} · Net ${compactMoney(selected.income - selected.expense)}`
-                        : "Bir aya dokunarak değerlerini görün"}
-                    </Text>
                     {year.isLoading && !trend.length ? (
-                      <Skeleton height={168} radius="md" />
-                    ) : trend.length ? (
-                      <TrendChart data={trend} active={months} selected={selectedMonth} onSelect={(m) => setSelectedMonth((cur) => (cur === m ? null : m))} replayKey={period} />
+                      <Skeleton height={236} radius="md" />
+                    ) : trend.length > 1 ? (
+                      <AreaChart
+                        labels={labels}
+                        tipTitles={trend.map((t) => monthLabel(t.month))}
+                        series={[
+                          { key: "gelir", label: "Gelir", color: colors.win, values: trend.map((t) => t.income) },
+                          { key: "gider", label: "Gider", color: colors.danger, values: trend.map((t) => t.expense) },
+                        ]}
+                        selected={selectedIdx >= 0 ? selectedIdx : null}
+                        onSelect={(i) => setSelectedMonth(trend[i]?.month ?? null)}
+                        active={activeIdx}
+                        replayKey={period}
+                        accessibilityLabel="Aylık gelir ve gider grafiği; bir aya dokunarak değerlerini görün"
+                      />
                     ) : (
-                      <Text style={styles.readout} {...textScale.long}>
+                      <Text style={styles.hint} {...textScale.long}>
                         Gerçekleşen kayıt eklendikçe grafik dolacak.
                       </Text>
                     )}
@@ -260,44 +228,11 @@ export default function AccountingHubScreen() {
 
           {accounts.length ? (
             <View style={styles.section}>
-              <SectionHeader title="Hesaplarım" meta={`${accounts.length}`} inset="flush" action={{ label: "Tümü", onPress: () => router.push(`${HOME}/hesaplar` as never) }} />
+              <SectionHeader title="Hesaplar" meta={`${accounts.length}`} inset="flush" action={{ label: "Tümü", onPress: () => router.push(`${HOME}/hesaplar` as never) }} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railScroller} contentContainerStyle={styles.rail}>
                 {accounts.map((a, index) => (
                   <Reveal key={a.id} index={index} axis="x">
-                    <Touchable
-                      feedback="card"
-                      onPress={() => router.push({ pathname: `${HOME}/hesap/[id]`, params: { id: String(a.id) } } as never)}
-                      style={styles.account}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${a.name}, ${SCOPE_LABEL[a.scope]}: ${money(a.balance)}`}
-                    >
-                      <LinearGradient colors={[withAlpha(a.color || colors.brand, 0.34), withAlpha(a.color || colors.brand, 0.06)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                      <View style={styles.accountHead}>
-                        <View style={[styles.accountIcon, { backgroundColor: a.color || colors.brand }]}>
-                          <Ionicons name={KIND_ICON[a.kind] || "wallet-outline"} size={15} color={colors.onDark} />
-                        </View>
-                        <Text style={styles.accountScope} numberOfLines={1} {...textScale.badge}>
-                          {upperTR(SCOPE_LABEL[a.scope])}
-                        </Text>
-                      </View>
-                      <Text style={styles.accountName} numberOfLines={1} {...textScale.dense}>
-                        {a.name}
-                      </Text>
-                      <Text style={[styles.accountValue, a.balance < 0 ? { color: colors.danger } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-                        {money(a.balance)}
-                      </Text>
-                      {a.pending && (a.pending.income || a.pending.expense) ? (
-                        <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
-                          Bekleyen {a.pending.income ? `+${compactMoney(a.pending.income)}` : ""}
-                          {a.pending.income && a.pending.expense ? " / " : ""}
-                          {a.pending.expense ? `−${compactMoney(a.pending.expense)}` : ""}
-                        </Text>
-                      ) : (
-                        <Text style={styles.accountMeta} numberOfLines={1} {...textScale.badge}>
-                          {SCOPE_BOOK[a.scope]}
-                        </Text>
-                      )}
-                    </Touchable>
+                    <AccountCard account={a} tint={accountTint(a, accounts)} layout="rail" replayKey={period} onPress={() => router.push({ pathname: `${HOME}/hesap/[id]`, params: { id: String(a.id) } } as never)} />
                   </Reveal>
                 ))}
               </ScrollView>
@@ -340,13 +275,6 @@ export default function AccountingHubScreen() {
               )}
             </View>
           ) : null}
-
-          <View style={styles.section}>
-            <SectionHeader title="Raporlar" inset="flush" />
-            <Lines>
-              <LineRow icon="pie-chart-outline" tone="violet" title="Raporlar" sub="Kategori dağılımı, cariler, düzenli ödemeler" chevron onPress={() => router.push(`${HOME}/raporlar` as never)} />
-            </Lines>
-          </View>
         </>
       )}
     </AdminScreen>
@@ -355,45 +283,13 @@ export default function AccountingHubScreen() {
 
 const styles = StyleSheet.create({
   section: { gap: space.sm, marginTop: space.sm },
-  periodRow: { flexDirection: "row", gap: space.xs },
-  period: {
-    minHeight: 32,
-    justifyContent: "center",
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.inkPill,
-    borderWidth: hairline,
-    borderColor: colors.inkPillBorder,
-  },
-  periodOn: { backgroundColor: colors.onDark, borderColor: colors.onDark },
-  periodText: { ...type.labelXs, color: colors.onDarkMuted },
-  periodTextOn: { color: colors.inkBlock },
-  netLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  netText: { ...type.caption, color: colors.onDarkMuted, flex: 1 },
   card: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   cardTitle: { ...type.h3, color: colors.textPrimary },
   legend: { flexDirection: "row", alignItems: "center", gap: space.xs },
   dot: { width: 8, height: 8, borderRadius: radius.pill },
   legendText: { ...type.micro, color: colors.textSecondary, marginRight: space.sm },
-  readout: { ...type.caption, color: colors.textSecondary, minHeight: 15 },
+  hint: { ...type.caption, color: colors.textSecondary },
   railScroller: { marginHorizontal: -layout.screenPadding },
   rail: { gap: space.sm, paddingHorizontal: layout.screenPadding },
-  account: {
-    width: 176,
-    minHeight: 132,
-    gap: space.xxs,
-    padding: space.md,
-    borderRadius: radius.xl,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.surface1,
-    overflow: "hidden",
-  },
-  accountHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: space.sm },
-  accountIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  accountScope: { ...type.nano, color: colors.textSecondary },
-  accountName: { ...type.labelSm, color: colors.textSecondary },
-  accountValue: { ...type.metric, color: colors.textPrimary },
-  accountMeta: { ...type.micro, color: colors.textTertiary },
 });

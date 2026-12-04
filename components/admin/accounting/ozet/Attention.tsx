@@ -19,8 +19,7 @@ import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { categoryVisual } from "@/components/admin/tools/ToolKit";
-import { Badge, IconTile, Touchable, useToast } from "@/components/ui";
+import { Touchable, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
@@ -37,7 +36,7 @@ import { animateNextLayout, colors, hairline, radius, space, textScale, type } f
 
 const APP = TOOL_APPS.muhasebe;
 const RECURRING_ROUTE = "/yonetim/araclar/muhasebe/raporlar?sekme=duzenli";
-const SHOWN = 4;
+const SHOWN = 2;
 
 interface Row {
   id: string;
@@ -165,103 +164,96 @@ export function AttentionCard({ entries, loading }: { entries: LedgerEntry[]; lo
     }
   };
 
-  const overdueCount = rows.filter((r) => r.days != null && r.days < 0).length;
+  const overdue = rows.filter((r) => r.days != null && r.days < 0);
+  const overdueCount = overdue.length;
+  const overdueSum = overdue.reduce((n, r) => n + (r.income ? 0 : r.amount), 0);
+  const receivableSum = overdue.reduce((n, r) => n + (r.income ? r.amount : 0), 0);
   const shown = all ? rows : rows.slice(0, SHOWN);
 
+  // Yükleniyor ya da dikkat gerektiren yoksa şerit hiç yer kaplamaz.
+  if (loading || !rows.length) return null;
+
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, overdueCount ? styles.cardLate : null]}>
       <View style={styles.head}>
-        <Text style={styles.title} {...textScale.dense}>
-          Dikkat gerektirenler
-        </Text>
-        {rows.length ? <Badge label={`${rows.length}`} tone={overdueCount ? "danger" : "warn"} size="xs" /> : null}
-      </View>
-      {loading ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText} {...textScale.dense}>
-            Yükleniyor…
+        <View style={[styles.headIcon, { backgroundColor: overdueCount ? colors.dangerDim : colors.warnDim }]}>
+          <Ionicons name={overdueCount ? "alert-circle" : "time"} size={18} color={overdueCount ? colors.danger : colors.warn} />
+        </View>
+        <View style={styles.body}>
+          <Text style={styles.title} {...textScale.dense}>
+            {overdueCount ? `${overdueCount} geciken işlem` : `${rows.length} yaklaşan işlem`}
+          </Text>
+          <Text style={styles.headSub} numberOfLines={1} {...textScale.dense}>
+            {overdueCount
+              ? [overdueSum ? `Ödenecek ${money(overdueSum)}` : null, receivableSum ? `Tahsil edilecek ${money(receivableSum)}` : null].filter(Boolean).join(" · ")
+              : "Vadesi yaklaşan ödeme ve tahsilatlar"}
           </Text>
         </View>
-      ) : rows.length ? (
-        <>
-          {shown.map((row, i) => {
-            const late = row.days != null && row.days < 0;
-            const soon = row.days != null && row.days >= 0 && row.days <= 3;
-            const visual = categoryVisual(row.category, row.income ? "income" : "expense");
-            const label = row.act === "open" ? "Aç" : row.income ? "Tahsil et" : "Öde";
-            return (
-              <View key={row.id} style={[styles.row, i ? styles.rowDivider : null]}>
-                <IconTile icon={row.recurring ? "repeat" : visual.icon} tone={late ? "red" : visual.tone} size={40} glow={false} />
-                <View style={styles.body}>
-                  <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
-                    {row.title}
-                  </Text>
-                  <Text style={[styles.rowSub, late ? { color: colors.danger } : soon ? { color: colors.warn } : null]} numberOfLines={1} {...textScale.dense}>
-                    {whenText(row.days)} · {row.sub}
-                  </Text>
-                </View>
-                <View style={styles.end}>
-                  <Text style={[styles.amount, { color: row.income ? colors.win : colors.textPrimary }]} numberOfLines={1} {...textScale.badge}>
-                    {money(row.amount)}
-                  </Text>
-                  <Touchable
-                    feedback="button"
-                    haptic="success"
-                    onPress={() => void act(row)}
-                    disabled={busy === row.id}
-                    hitSlop={space.s}
-                    style={[styles.action, busy === row.id ? styles.actionBusy : null]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label}: ${row.title}, ${money(row.amount)}`}
-                  >
-                    <Ionicons name={row.act === "open" ? "open-outline" : "checkmark"} size={14} color={APP.onAccent} />
-                    <Text style={styles.actionText} {...textScale.badge}>
-                      {label}
-                    </Text>
-                  </Touchable>
-                </View>
-              </View>
-            );
-          })}
-          {rows.length > SHOWN ? (
-            <Touchable feedback="row" onPress={() => (all ? setAll(false) : setAll(true))} style={styles.more} accessibilityRole="button" accessibilityLabel={all ? "Daha az göster" : `${rows.length - SHOWN} kayıt daha`}>
-              <Text style={styles.moreText} {...textScale.dense}>
-                {all ? "Daha az göster" : `${rows.length - SHOWN} kayıt daha`}
+      </View>
+      {shown.map((row) => {
+        const late = row.days != null && row.days < 0;
+        const soon = row.days != null && row.days >= 0 && row.days <= 3;
+        const label = row.act === "open" ? "Aç" : row.income ? "Tahsil et" : "Öde";
+        return (
+          <View key={row.id} style={styles.row}>
+            <View style={styles.body}>
+              <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
+                {row.title}
               </Text>
-              <Ionicons name={all ? "chevron-up" : "chevron-down"} size={14} color={APP.accent} />
-            </Touchable>
-          ) : null}
-        </>
-      ) : (
-        <View style={styles.empty}>
-          <IconTile icon="checkmark-done" tone="mint" size={40} glow={false} />
-          <View style={styles.body}>
-            <Text style={styles.rowTitle} {...textScale.dense}>
-              Her şey yolunda
-            </Text>
-            <Text style={styles.rowSub} {...textScale.dense}>
-              Geciken ya da yaklaşan ödeme ve tahsilat yok.
-            </Text>
+              <Text style={[styles.rowSub, late ? { color: colors.danger } : soon ? { color: colors.warn } : null]} numberOfLines={1} {...textScale.dense}>
+                {whenText(row.days)} · {row.sub}
+              </Text>
+            </View>
+            <View style={styles.end}>
+              <Text style={[styles.amount, { color: row.income ? colors.win : colors.textPrimary }]} numberOfLines={1} {...textScale.badge}>
+                {money(row.amount)}
+              </Text>
+              <Touchable
+                feedback="button"
+                haptic="success"
+                onPress={() => void act(row)}
+                disabled={busy === row.id}
+                hitSlop={space.sm}
+                style={[styles.action, busy === row.id ? styles.actionBusy : null]}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}: ${row.title}, ${money(row.amount)}`}
+              >
+                <Ionicons name={row.act === "open" ? "open-outline" : "checkmark"} size={14} color={APP.onAccent} />
+                <Text style={styles.actionText} {...textScale.badge}>
+                  {label}
+                </Text>
+              </Touchable>
+            </View>
           </View>
-        </View>
-      )}
+        );
+      })}
+      {rows.length > SHOWN ? (
+        <Touchable feedback="row" onPress={() => setAll((v) => !v)} style={styles.more} accessibilityRole="button" accessibilityLabel={all ? "Daha az göster" : `${rows.length - SHOWN} işlem daha`}>
+          <Text style={styles.moreText} {...textScale.dense}>
+            {all ? "Daha az göster" : `${rows.length - SHOWN} işlem daha`}
+          </Text>
+          <Ionicons name={all ? "chevron-up" : "chevron-down"} size={14} color={APP.accent} />
+        </Touchable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
-  head: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.xs },
+  cardLate: { borderColor: colors.danger },
+  head: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm },
+  headIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  headSub: { ...type.caption, color: colors.textSecondary },
   title: { ...type.h3, color: colors.textPrimary },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
-  rowDivider: { borderTopWidth: hairline, borderTopColor: colors.separator },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderTopWidth: hairline, borderTopColor: colors.separator },
   body: { flex: 1, minWidth: 0, gap: space.xxs },
   rowTitle: { ...type.h4, color: colors.textPrimary },
   rowSub: { ...type.caption, color: colors.textSecondary },
   end: { alignItems: "flex-end", gap: space.xs },
   amount: { ...type.tableNumStrong },
   action: {
-    minHeight: 32,
+    minHeight: 34,
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
@@ -273,6 +265,4 @@ const styles = StyleSheet.create({
   actionText: { ...type.labelXs, color: APP.onAccent },
   more: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, borderTopWidth: hairline, borderTopColor: colors.separator },
   moreText: { ...type.label, color: APP.accent },
-  empty: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.lg },
-  emptyText: { ...type.bodySm, color: colors.textSecondary },
 });

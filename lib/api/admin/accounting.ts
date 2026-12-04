@@ -80,14 +80,24 @@ export function money(value: unknown, { signed = false, empty = "—" }: { signe
   return signed && n > 0 ? `+${body}` : body;
 }
 
-/** Grafik/şerit için kısa tutar: 12,5 B ₺. */
+/**
+ * Grafik/şerit için tutar: binler KISALTILMAZ ("82.350 ₺"), kuruş yuvarlanır;
+ * yalnız milyonda kısalır ("1,2 Mn ₺").
+ */
 export function compactMoney(value: unknown): string {
   const n = Number(value) || 0;
   const abs = Math.abs(n);
-  const fmt = (x: number) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(x);
-  if (abs >= 1_000_000) return `${fmt(n / 1_000_000)} Mn ₺`;
-  if (abs >= 1000) return `${fmt(n / 1000)} B ₺`;
-  return `${fmt(n)} ₺`;
+  const sign = n < 0 ? "−" : "";
+  if (abs >= 1_000_000) return `${sign}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(abs / 1_000_000)} Mn ₺`;
+  return `${sign}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(abs)} ₺`;
+}
+
+/** Grafik ekseni etiketi (birimsiz): "0", "50.000", "1,2 Mn". */
+export function axisMoney(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "−" : "";
+  if (abs >= 1_000_000) return `${sign}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(abs / 1_000_000)} Mn`;
+  return `${sign}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(abs)}`;
 }
 
 export const percent = (value: number | null | undefined) => (value == null ? "—" : `%${String(value).replace(".", ",")}`);
