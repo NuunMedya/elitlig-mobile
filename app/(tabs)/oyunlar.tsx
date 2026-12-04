@@ -15,6 +15,10 @@
  *     hafta kapanınca yıldıza döner (10 XP = 1 yıldız, Kulüp Şehri'nde
  *     "Yıldızları topla"; Pazartesi–Çarşamba 3 gün toplanabilir).
  *     Gerçek maçlar da doğrudan yıldız verir (maç başı 25 + bonus, haftada 2).
+ *   · PENALTI DÜELLOSU kartı (components/duel/DuelPromo): penaltıyı arkadaşla
+ *     online oynama tanıtımı. Bir OYUN değil, bir OYUN MODU tanıtımıdır; bu
+ *     yüzden oyun satırlarının eşitliğini bozmaz. Penaltı satırında da
+ *     "DÜELLO" etiketi /duello'ya götürür.
  *   · Günlük giriş ödülü + seri kartı (components/city/DailyReward): yıldız,
  *     jeton, joker; uzun seri ödülleri ve seri koruyucu (eski "Lig Yolu
  *     günlük ödülü" bunun içindedir).
@@ -50,6 +54,7 @@ import Svg, { Circle, Ellipse, Path, Polygon, Rect } from "react-native-svg";
 
 import { DailyRewardEntry } from "@/components/city/DailyReward";
 import { XpTransferBanner } from "@/components/city/XpTransferBanner";
+import { DuelPromo } from "@/components/duel/DuelPromo";
 import { DailyRewardsStrip } from "@/components/gamehome/Rewards";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
@@ -90,6 +95,8 @@ interface GameRow {
   auth?: boolean;
   /** Her tur 1 can (sonsuz + bilgi oyunları, sözleşme §4). */
   lives?: boolean;
+  /** Arkadaşla online düellosu var (satırda "DÜELLO" etiketi, /duello). */
+  duel?: boolean;
 }
 
 /** Bölümlü arcade (Penaltı · Kadro · Savunma): Lig Yolu modülü kayıtlıysa ana sayfası /lig-yolu/<oyun>. */
@@ -108,7 +115,7 @@ const GAMES: GameRow[] = [
   { key: "kantin", category: "puzzle", title: "Stadyum Kantini", blurb: "Taraftarın siparişini doğru sırayla hazırla", icon: "fast-food", puzzle: "kantin", route: "/lig-yolu/kantin", auth: true },
   { key: "kariyer", category: "puzzle", title: "Kariyer Yolu", blurb: "Mahalle sahasından yıldızlığa: şut, pas, çalım", icon: "trending-up", puzzle: "kariyer", route: "/lig-yolu/kariyer", auth: true },
   // BÖLÜMLÜ ARCADE — bölüm başına 1–3 yıldız
-  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", icon: "golf", puzzle: "penalti", route: levelRoute("penalti"), auth: true },
+  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", icon: "golf", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
   { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
   { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
   // SONSUZ ARCADE — rekor yıldızı
@@ -284,6 +291,9 @@ export default function OyunlarScreen() {
           onRank={() => go("/kulup-sehri-siralama", true)}
         />
 
+        {/* PENALTI DÜELLOSU — arkadaşla online oyun; herkes görsün diye şehrin hemen altında */}
+        <DuelPromo variant="hub" />
+
         {/* Günlük giriş ödülü ve seri (yıldız + jeton + joker; seri koruyucu) */}
         {signedIn ? <DailyRewardEntry /> : null}
         {signedIn ? <DailyRewardsStrip /> : null}
@@ -310,7 +320,7 @@ export default function OyunlarScreen() {
             <Ribbon icon={cat.icon} title={cat.title} hint={cat.hint} colors={HUB.ribbon[cat.key]} />
             <View style={styles.list}>
               {GAMES.filter((g) => g.category === cat.key).map((g) => (
-                <GameTile key={g.key} game={g} meta={metaOf(g)} onPress={() => go(g.route, g.auth)} />
+                <GameTile key={g.key} game={g} meta={metaOf(g)} onPress={() => go(g.route, g.auth)} onDuel={g.duel ? () => go("/duello", true) : undefined} />
               ))}
             </View>
           </View>
@@ -521,7 +531,7 @@ function Ribbon({ icon, title, hint, colors: fill }: { icon: keyof typeof Ionico
   );
 }
 
-function GameTile({ game, meta, onPress }: { game: GameRow; meta: { line: string; stars: number | null; badge?: string | null; lives?: number | null }; onPress: () => void }) {
+function GameTile({ game, meta, onPress, onDuel }: { game: GameRow; meta: { line: string; stars: number | null; badge?: string | null; lives?: number | null }; onPress: () => void; onDuel?: () => void }) {
   const fill = HUB.game[game.key] ?? HUB.game.uclu;
   return (
     <Touchable onPress={onPress} style={styles.tile} haptic="selection" accessibilityRole="button" accessibilityLabel={`${game.title}. ${game.blurb}. ${meta.line}`}>
@@ -530,7 +540,17 @@ function GameTile({ game, meta, onPress }: { game: GameRow; meta: { line: string
         <Ionicons name={game.icon} size={28} color={HUB.white} />
       </LinearGradient>
       <View style={styles.tileTexts}>
-        <Text style={styles.tileTitle} numberOfLines={1} {...textScale.dense}>{game.title}</Text>
+        <View style={styles.tileTitleRow}>
+          <Text style={styles.tileTitle} numberOfLines={1} {...textScale.dense}>{game.title}</Text>
+          {onDuel ? (
+            <Touchable onPress={onDuel} hitSlop={touchSlop(28)} haptic="selection" accessibilityRole="button" accessibilityLabel={`${game.title}: arkadaşınla düello`}>
+              <LinearGradient colors={HUB.duel} start={LEFT} end={RIGHT} style={styles.duelChip}>
+                <Ionicons name="people" size={11} color={HUB.white} />
+                <Text style={styles.duelChipText} {...textScale.badge}>DÜELLO</Text>
+              </LinearGradient>
+            </Touchable>
+          ) : null}
+        </View>
         <Text style={styles.tileBlurb} numberOfLines={1} {...textScale.dense}>{game.blurb}</Text>
         <View style={styles.tileMeta}>
           <Text style={styles.tileLine} numberOfLines={1} {...textScale.badge}>{meta.badge ?? meta.line}</Text>
@@ -645,7 +665,10 @@ const styles = StyleSheet.create({
   tileIcon: { width: 60, height: 60, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: HUB.white, overflow: "hidden" },
   tileShine: { position: "absolute", top: 4, left: 8, right: 8, height: 14, borderRadius: radius.pill, backgroundColor: HUB.white, opacity: 0.25 },
   tileTexts: { flex: 1, gap: 2 },
-  tileTitle: { ...type.h3, fontFamily: fonts.bold, color: HUB.white },
+  tileTitleRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  tileTitle: { ...type.h3, fontFamily: fonts.bold, color: HUB.white, flexShrink: 1 },
+  duelChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.s, paddingVertical: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: HUB.white },
+  duelChipText: { ...type.micro, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 0.8 },
   tileBlurb: { ...type.caption, color: HUB.muted },
   tileMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
   tileLine: { ...type.micro, fontFamily: fonts.bold, color: HUB.white, opacity: 0.9, marginRight: space.xxs },

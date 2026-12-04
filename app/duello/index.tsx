@@ -12,7 +12,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -44,6 +44,8 @@ export default function DuelHubScreen() {
   const signedIn = Boolean(auth.user);
   const myId = auth.user?.id ?? null;
   const [code, setCode] = useState("");
+  /* Oyun Merkezi'ndeki "Kodla katıl" → /duello?join=1: kod kutusu odaklı açılır. */
+  const { join: joinParam } = useLocalSearchParams<{ join?: string }>();
   const [pickOpen, setPickOpen] = useState(false);
   const [search, setSearch] = useState("");
   /* Arama her tuşta değil, yazma durunca gider. */
@@ -174,6 +176,7 @@ export default function DuelHubScreen() {
             leadingIcon="key-outline"
             containerStyle={styles.joinInput}
             returnKeyType="go"
+            autoFocus={joinParam === "1"}
             onSubmitEditing={() => codeOk && join.mutate()}
             accessibilityLabel="Davet kodu"
           />

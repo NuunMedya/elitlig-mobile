@@ -21,6 +21,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { DuelPromo } from "@/components/duel/DuelPromo";
 import { GameHome } from "@/components/gamehome/GameHome";
 import { difficultyOf } from "@/components/gamehome/GameHomeKit";
 import { LevelMap, tierOf } from "@/components/puzzle/LevelMap";
@@ -177,11 +178,7 @@ export default function PuzzleHomeScreen() {
         onShop={() => setShop("all")}
         streak={streak ?? null}
         adBoosters
-        extraRight={
-          module.key === "penalti"
-            ? [{ key: "duel", icon: "people", label: "Düello", sub: "Arkadaşınla", onPress: () => router.push("/duello") }]
-            : undefined
-        }
+        abovePlay={module.key === "penalti" ? <DuelPromo variant="bar" /> : undefined}
       />
 
       {level != null && me ? (

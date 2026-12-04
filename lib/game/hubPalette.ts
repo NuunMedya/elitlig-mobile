@@ -47,6 +47,11 @@ export const HUB = {
     career: ["#14B8C4", "#0A7A85"] as [string, string],
   },
 
+  /** Penaltı Düellosu tanıtımı: kırmızı ↔ mor çarpışma (iki rakip). */
+  duel: ["#FF4D6D", "#C2185B", "#5A2FC8"] as [string, string, string],
+  duelGlow: "rgba(255, 77, 109, 0.55)",
+  duelChip: "rgba(255, 255, 255, 0.18)",
+
   /** Oyun ikon kareleri (açık → koyu). */
   game: {
     gunun: ["#7EC8FF", "#2F80ED"],
