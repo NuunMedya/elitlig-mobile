@@ -58,7 +58,15 @@ export type GameCommand =
       store?: Record<string, unknown> | null;
       /** Oyuna özgü gerçek kadro (Penaltı: atıcı + kaleciler, Slalom: koşucu + savunmalar, Sektir: oyuncu + geçilecekler, Savunma Hattı / Kadro Koşusu: kaptan + rakip takımlar). */
       roster?: Record<string, unknown> | null;
-    };
+      /** Penaltı online düello (games/penalti.js; app/duello/[id].tsx). */
+      duelMode?: boolean;
+      duelMe?: { id: number; name: string };
+      duelOp?: { id: number; name: string };
+    }
+  /** Penaltı düellosu: sunucu durumu (lib/api/duels.ts Duel) her değişiklikte. */
+  | { type: "duelState"; duel: unknown }
+  /** Penaltı düellosu: oyunun gönderdiği seçim sunucuda reddedildi. */
+  | { type: "duelMoveFailed"; code?: string; message?: string };
 
 export interface GameOverPayload {
   score: number;

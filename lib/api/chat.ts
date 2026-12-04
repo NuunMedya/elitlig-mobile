@@ -26,7 +26,9 @@ export type MessageKind =
   /* Yönetimin hazır içerikleri (services/chat/chatContent.js) */
   | "matches"
   | "signup"
-  | "award_poll";
+  | "award_poll"
+  /* Penaltı düellosu daveti (elitlig-server services/duel/duelService.js) */
+  | "duel";
 
 /** Anket: `votes` seçenek kimliği → oy veren kullanıcı kimlikleri. */
 export interface ChatPollMeta {
@@ -183,6 +185,22 @@ export interface MatchOfferInput {
   note?: string | null;
 }
 
+/** Sohbetteki düello kartı (lib/api/duels.ts ile aynı durumlar). */
+export interface ChatDuelMeta {
+  id: number;
+  game: "penalti";
+  status: "pending" | "accepted" | "active" | "finished" | "cancelled" | "declined" | "expired";
+  code: string | null;
+  host_user_id: number;
+  host_name: string | null;
+  guest_user_id: number | null;
+  guest_name: string | null;
+  score: { host: number; guest: number };
+  winner_user_id: number | null;
+  end_reason: string | null;
+  expires_at: string | null;
+}
+
 export interface ChatMessageMeta {
   actions?: ChatAction[];
   notification?: {
@@ -206,6 +224,8 @@ export interface ChatMessageMeta {
   matches?: { date: string | null; note: string | null; items: ChatMatchItem[] };
   signup?: ChatSignupMeta;
   award?: ChatAwardMeta;
+  /** Penaltı düellosu kartı; düello ilerledikçe sunucu günceller. */
+  duel?: ChatDuelMeta;
   /** @bahsetme: bahsedilen kullanıcı kimlikleri. */
   mentions?: number[];
   /** İletilen mesaj işareti. */
