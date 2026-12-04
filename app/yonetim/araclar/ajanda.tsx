@@ -104,13 +104,27 @@ export default function AgendaScreen() {
   }, []);
   const remember = (key: string, value: string) => void AsyncStorage.setItem(key, value).catch(() => undefined);
 
-  const range = useMemo(() => rangeFor(view, view === "list" ? startOfDay(new Date()) : cursor), [view, cursor]);
+  // Liste görünümü de imleci izler (önceden ileri/geri okları listede hiçbir şey yapmıyordu).
+  const range = useMemo(() => rangeFor(view, view === "list" ? startOfDay(cursor) : cursor), [view, cursor]);
   const eventsQuery = useQuery({
     queryKey: toolKeys.events(range.from.toISOString(), range.to.toISOString()),
     queryFn: () => listEvents(range.from, range.to),
     placeholderData: keepPreviousData,
   });
-  const refresh = useRefresh(() => void eventsQuery.refetch(), { refreshing: eventsQuery.isRefetching });
+  // "7 günde" sayısı bakılan aralıktan bağımsız: bugünden itibaren 7 gün ayrıca sorulur.
+  const nearFrom = startOfDay(new Date());
+  const nearTo = new Date(addDays(nearFrom, 7).getTime() - 1);
+  const nearQuery = useQuery({
+    queryKey: toolKeys.events(nearFrom.toISOString(), nearTo.toISOString()),
+    queryFn: () => listEvents(nearFrom, nearTo),
+  });
+  const refresh = useRefresh(
+    () => {
+      void eventsQuery.refetch();
+      void nearQuery.refetch();
+    },
+    { refreshing: eventsQuery.isRefetching }
+  );
 
   const data = eventsQuery.data;
   const items = useMemo(() => {
@@ -207,10 +221,12 @@ export default function AgendaScreen() {
 
   const today = new Date();
   const selectedItems = itemsOnDay(items, selected);
-  const weekCount = items.filter((item) => {
-    const at = new Date(item.occurrence_start);
-    return at >= startOfDay(today) && at < addDays(startOfDay(today), 7);
-  }).length;
+  const nearItems = useMemo(() => {
+    const near = nearQuery.data;
+    const events = (near?.items ?? []).filter((item) => !hidden.includes(item.category));
+    return showTodos ? [...events, ...(near?.todos ?? [])] : events;
+  }, [nearQuery.data, hidden, showTodos]);
+  const weekCount = nearItems.length;
   const filterCount = hidden.length + (showTodos ? 0 : 1);
 
   const navBar = (
@@ -219,7 +235,7 @@ export default function AgendaScreen() {
         <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
       </Touchable>
       <Text style={styles.navTitle} numberOfLines={1} {...textScale.dense}>
-        {titleFor(view, view === "list" ? today : cursor)}
+        {titleFor(view, cursor)}
       </Text>
       {eventsQuery.isFetching ? <ActivityIndicator size="small" color={colors.textTertiary} /> : null}
       <Touchable feedback="icon" onPress={() => move(1)} hitSlop={touchSlop(28)} accessibilityLabel="Sonraki">
@@ -239,7 +255,7 @@ export default function AgendaScreen() {
         <ToolSummary
           app="ajanda"
           stats={[
-            { label: "Bugün", value: itemsOnDay(items, startOfDay(today)).length, tone: "accent" },
+            { label: "Bugün", value: itemsOnDay(nearItems, startOfDay(today)).length, tone: "accent" },
             { label: "7 günde", value: weekCount },
             { label: "Maç", value: items.filter((i) => i.category === "match" && new Date(i.occurrence_start) >= startOfDay(today)).length, tone: "win" },
             { label: "Son tarih", value: items.filter((i) => (i.category === "deadline" || i.source === "todo") && new Date(i.occurrence_start) >= startOfDay(today)).length, tone: "danger" },

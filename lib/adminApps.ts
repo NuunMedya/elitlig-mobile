@@ -75,11 +75,11 @@ const MATCHES_APP: AdminApp = {
 
 const VENUES_APP: AdminApp = {
   key: "sahalar",
-  title: "Saha ve maç planlama",
-  shortTitle: "Sahalar",
-  icon: "location-outline",
+  title: "Çağrı merkezi",
+  shortTitle: "Çağrı merkezi",
+  icon: "headset-outline",
   route: "/yonetim/sahalar",
-  tagline: "Maç talepleri ve haftalık saha programı",
+  tagline: "Görüşmeler, maç talepleri ve haftalık saha programı",
   accent: isDark ? "#5EEAD4" : "#0F766E",
   accentSoft: isDark ? "#0D3B37" : "#CCFBF1",
   onAccent: on,

@@ -6,7 +6,9 @@
  * DOĞAL DİL (masaüstü hızlı kayıt ile aynı): "yarın 14:00 sahayı ara !" yazınca
  * gün, saat ve öncelik başlıktan ayıklanır; ne anlaşıldığı kutunun altında
  * gönderilmeden ÖNCE gösterilir. Yazıdan anlaşılan tarih çiplerdeki seçimin
- * önüne geçer (lib/admin/quickParse.ts).
+ * önüne geçer (lib/admin/quickParse.ts). Ayrıca #etiket, @kişi (atama
+ * yetkisi varsa), "her gün / her hafta / hafta içi / her pazartesi" (tekrar)
+ * ve "!düşük" de anlaşılır (quickExtras.ts, web ile aynı kurallar).
  *
  * GÖRÜNÜM: cam çubuk — solda "+" pulu, ortada yazı, sağda marka degradeli
  * yuvarlak gönder düğmesi (yazı varken parıldar). Anlaşılan tarih/öncelik
@@ -22,10 +24,20 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { Chip, ChipGroup, Touchable } from "@/components/ui";
 import { parseQuickTask } from "@/lib/admin/quickParse";
-import type { TodoPriority } from "@/lib/api/todos";
+import type { TodoAssignee, TodoPriority, TodoRepeatEvery } from "@/lib/api/todos";
 import { colors, glowStyle, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
 
 import { endOfDay, formatDue } from "./boardUtils";
+import { parseQuickExtras, REPEAT_TEXT } from "./quickExtras";
+
+export interface QuickAddPayload {
+  title: string;
+  due_at: string | null;
+  priority: TodoPriority;
+  labels?: string[];
+  assignee_ids?: number[];
+  repeat?: { every: TodoRepeatEvery } | null;
+}
 
 
 type When = "" | "today" | "tomorrow" | "pick";
@@ -51,8 +63,11 @@ export function QuickAddBar({
   defaultWhen = "",
   placeholder,
   hint,
+  people = [],
 }: {
-  onAdd: (payload: { title: string; due_at: string | null; priority: TodoPriority }) => Promise<boolean>;
+  onAdd: (payload: QuickAddPayload) => Promise<boolean>;
+  /** "@ad" ile atanabilecek kişiler (atama yetkisi yoksa boş). */
+  people?: TodoAssignee[];
   onDetailed: (title: string) => void;
   detailedLabel?: string;
   defaultWhen?: When;
@@ -68,8 +83,20 @@ export function QuickAddBar({
 
   useEffect(() => setWhen(defaultWhen), [defaultWhen]);
 
-  const parsed = useMemo(() => parseQuickTask(title), [title]);
-  const understood = [parsed.dueAt ? formatDue(parsed.dueAt) : null, parsed.priority === "high" && !important ? "Önemli" : null].filter(Boolean).join(" · ");
+  const extras = useMemo(() => parseQuickExtras(title, people), [title, people]);
+  const parsed = useMemo(() => {
+    const result = parseQuickTask(extras.rest);
+    // Tekrar eden iş tarihsizse ilk kez bugün yapılır.
+    if (extras.repeat && !result.dueAt) return { ...result, dueAt: endOfDay(0).toISOString() };
+    return result;
+  }, [extras]);
+  const understood = [
+    parsed.dueAt ? formatDue(parsed.dueAt) : null,
+    extras.repeat ? REPEAT_TEXT[extras.repeat] : null,
+    parsed.priority === "high" && !important ? "Önemli" : extras.low ? "Düşük öncelik" : null,
+    ...extras.labels.map((label) => `#${label}`),
+    ...extras.assignees.map((person) => `→ ${person.name}`),
+  ].filter(Boolean).join(" · ");
 
   const submit = async () => {
     const value = title.trim();
@@ -78,7 +105,10 @@ export function QuickAddBar({
     const ok = await onAdd({
       title: (parsed.title || value).slice(0, 200),
       due_at: parsed.dueAt ?? dueFromChoice(when, picked),
-      priority: important || parsed.priority === "high" ? "high" : "normal",
+      priority: important || parsed.priority === "high" ? "high" : extras.low ? "low" : "normal",
+      ...(extras.labels.length ? { labels: extras.labels } : {}),
+      ...(extras.assignees.length ? { assignee_ids: extras.assignees.map((person) => person.id) } : {}),
+      ...(extras.repeat ? { repeat: { every: extras.repeat } } : {}),
     });
     setBusy(false);
     if (ok) {
@@ -102,7 +132,7 @@ export function QuickAddBar({
           value={title}
           onChangeText={setTitle}
           maxLength={200}
-          placeholder={placeholder || "Ne yapılacak? Örn. yarın 14:00 sahayı ara !"}
+          placeholder={placeholder || "Ne yapılacak? Örn. yarın 14:00 sahayı ara ! #saha"}
           placeholderTextColor={colors.textTertiary}
           style={styles.input}
           returnKeyType="send"

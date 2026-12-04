@@ -2,7 +2,7 @@
  * Takım Finansı & FFP pencereleri — web teamFinance/TeamFinanceAdmin.js.
  *
  *   FfpSettingsSheet — FFP denetimi açık/kapalı, azami net harcama, azami
- *                      kadro değeri (ETL), uyarı eşiği (%). Boş sınır uygulanmaz.
+ *                      kadro değeri (₺), uyarı eşiği (%). Boş sınır uygulanmaz.
  *   TeamEntrySheet   — elle kasa kaydı (yalnız düzeltme — gelir / gider).
  *                      Transfer bonservisleri sözleşme yürürlüğe girince
  *                      sunucuda kendiliğinden işlenir.
@@ -48,7 +48,7 @@ export function FfpSettingsSheet({
       fields={(v) => [
         { key: "enabled", label: `FFP denetimi ${v.enabled ? "açık" : "kapalı"}`, kind: "toggle" },
         { key: "maxNetSpend", label: "Azami net harcama", kind: "number", placeholder: "sınırsız" },
-        { key: "maxSquadValue", label: "Azami kadro değeri (ETL)", kind: "number", placeholder: "sınırsız" },
+        { key: "maxSquadValue", label: "Azami kadro değeri (₺)", kind: "number", placeholder: "sınırsız" },
         { key: "warningThresholdPct", label: "Uyarı eşiği (%)", kind: "number", required: true },
       ]}
       validate={(v) => {

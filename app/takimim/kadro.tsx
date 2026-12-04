@@ -12,7 +12,7 @@
  * gruplama mevkiye çevrildi, eski rol görünümü segmentle korundu. Seçim
  * `?grup=` ile URL'de taşınır (derin bağlantı ve geri tuşu tutarlı kalsın).
  *
- * PİYASA DEĞERİ: her satırda sunucudan gelen değer (ETL) ve son hesaplamaya
+ * PİYASA DEĞERİ: her satırda sunucudan gelen değer (₺) ve son hesaplamaya
  * göre değişim gösterilir. Değerler TEK sorguda, takım kapsamında çekilir
  * (N+1 yok); hesaplanmamış oyuncuda sütun hiç çizilmez. Web panelindeki
  * MarketValueBadge'in karşılığıdır.
@@ -130,7 +130,7 @@ import {
   type SquadRole,
   type TeamRosterResponse,
 } from "@/lib/api/team";
-import { getMarketValues, formatEtlShort } from "@/lib/api/marketValue";
+import { getMarketValues, formatTlCompact } from "@/lib/api/marketValue";
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
@@ -666,7 +666,7 @@ export default function SquadManagementScreen() {
       <View style={styles.listBar}>
         <Text style={styles.listCount} {...textScale.dense}>
           {filtered.length === roster.length ? `${roster.length} oyuncu` : `${filtered.length} / ${roster.length} oyuncu`}
-          {squadValue != null ? ` · ${formatEtlShort(squadValue)}` : ""}
+          {squadValue != null ? ` · kadro değeri ${formatTlCompact(squadValue)}` : ""}
         </Text>
         <SegmentedControl items={GROUP_ITEMS} value={group} onChange={changeGroup} size="sm" stretch={false} />
       </View>
@@ -1145,7 +1145,7 @@ const PlayerRow = React.memo(function PlayerRow({
   /** Yönetime gönderilecek listede "çıkarılacak" işaretli mi. */
   marked?: boolean;
   position: "single" | "first" | "middle" | "last";
-  /** Sunucudan gelen piyasa değeri (ETL); yoksa satırda gösterilmez. */
+  /** Sunucudan gelen piyasa değeri (₺); yoksa satırda gösterilmez. */
   marketValue?: number | null;
   /** Son hesaplamaya göre değişim — işaretine göre renklenir. */
   marketChange?: number | null;
@@ -1229,7 +1229,7 @@ const PlayerRow = React.memo(function PlayerRow({
       {marketValue != null ? (
         <View style={styles.marketBox}>
           <Text style={styles.marketValue} numberOfLines={1} {...textScale.badge}>
-            {formatEtlShort(marketValue)}
+            {formatTlCompact(marketValue)}
           </Text>
           {marketChange ? (
             <Text
@@ -1240,7 +1240,7 @@ const PlayerRow = React.memo(function PlayerRow({
               numberOfLines={1}
               {...textScale.badge}
             >
-              {marketChange > 0 ? "▲" : "▼"} {formatEtlShort(Math.abs(marketChange))}
+              {marketChange > 0 ? "▲" : "▼"} {formatTlCompact(Math.abs(marketChange))}
             </Text>
           ) : null}
         </View>

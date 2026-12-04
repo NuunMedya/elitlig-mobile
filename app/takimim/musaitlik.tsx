@@ -8,6 +8,11 @@
  *
  * GET / PUT /api/team-availability/mine
  *
+ * İKİ SEKME: "Haftalık" (varsayılan, components/team/WeeklyAvailability —
+ * her hafta gerçek tarihleriyle ayrı doldurulur; asıl kayıt) ve "Sahalar ve
+ * şablon" (aşağıdaki eski akış: saha tercihi + haftalık saatler; haftası
+ * doldurulmamış günlerde yönetime şablon/tahmin olarak görünür).
+ *
  * TASARIM (gece teması): üstte durum kartı (gönderim durumu + toplam uygun /
  * zorda saat, parçalı çubuk); her saha bir kart: IconTile + ad/konum, seçili
  * tercih hapı, üç seçenekli SegmentedControl; oynanabilir sahada haftalık
@@ -22,6 +27,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LegendItem, SplitBar } from "@/components/team/ClubKit";
+import { WeeklyAvailability } from "@/components/team/WeeklyAvailability";
 import {
   Badge,
   Button,
@@ -72,8 +78,15 @@ function tally(draft: Draft): { yes: number; maybe: number } {
 const NEXT: Record<string, SlotState | undefined> = { none: "yes", yes: "maybe", maybe: undefined };
 const DAY_SHORT: Record<number, string> = { 1: "Pzt", 2: "Sal", 3: "Çar", 4: "Per", 5: "Cum", 6: "Cmt", 7: "Paz" };
 
+type Mode = "week" | "venues";
+const MODES: { key: Mode; label: string }[] = [
+  { key: "week", label: "Haftalık" },
+  { key: "venues", label: "Sahalar ve şablon" },
+];
+
 export default function AvailabilityScreen() {
   const auth = useAuth();
+  const [mode, setMode] = useState<Mode>("week");
   const toast = useToast();
   const queryClient = useQueryClient();
   const { scrollY, scrollProps } = useHeaderScroll();
@@ -123,13 +136,23 @@ export default function AvailabilityScreen() {
 
   if (!auth.user) return <Redirect href="/giris" />;
 
+  const modeSwitch = <SegmentedControl<Mode> items={MODES} value={mode} onChange={setMode} stretch size="sm" />;
+  if (mode === "week") {
+    return (
+      <SafeAreaView style={styles.screen} edges={["top"]}>
+        <ScreenHeader title="Müsaitlik takvimi" subtitle="Her haftayı ayrı doldurun" back />
+        <WeeklyAvailability top={modeSwitch} />
+      </SafeAreaView>
+    );
+  }
+
   const venues = query.data?.venues ?? [];
   const submittedAt = query.data?.submitted_at;
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
-        title="Müsaitlik takvimi"
+        title="Sahalar ve şablon"
         subtitle={submittedAt ? `Son gönderim ${formatDateShort(submittedAt)}` : "Henüz yönetime gönderilmedi"}
         back
         scrollY={scrollY}
@@ -147,6 +170,7 @@ export default function AvailabilityScreen() {
       ) : (
         <>
           <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+            {modeSwitch}
             <Reveal index={0}>
               <SummaryCard
                 submittedAt={submittedAt ?? null}
@@ -164,7 +188,7 @@ export default function AvailabilityScreen() {
             </Reveal>
             <Text style={styles.lede} {...textScale.long}>
               Her saha için tercihini seç. Oynayabileceğin sahalarda saat hücrelerine dokun: bir dokunuş uygun, iki dokunuş zorda kalırsak, üç
-              dokunuş temizler.
+              dokunuş temizler. Bu haftalık saatler varsayılan şablonun olur: haftalık takvimi doldurmadığın haftalarda yönetim bunu görür.
             </Text>
             {venues.map((venue, index) => (
               <Reveal key={venue.id} index={index + 1} limit={6}>

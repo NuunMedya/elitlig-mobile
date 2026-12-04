@@ -108,7 +108,7 @@ const points = (r: PlayerRankRow) => num(r.points);
 const SORTS: SortDef[] = [
   { key: "topScorers", label: "Gol Krallığı", icon: "football", metric: (r) => String(goals(r)), unit: "gol", compare: by(goals, assists, matches) },
   { key: "mostAssists", label: "Asist Krallığı", icon: "git-pull-request", metric: (r) => String(assists(r)), unit: "asist", compare: by(assists, goals, matches) },
-  /* "En Değerliler" maç PUANI toplamıdır (ekranda yazan sayı); ETL piyasa
+  /* "En Değerliler" maç PUANI toplamıdır (ekranda yazan sayı); ₺ piyasa
      değeri oyuncu sayfasındadır. */
   { key: "mostValuable", label: "En Değerliler", icon: "diamond", metric: (r) => String(points(r)), unit: "puan", compare: by(points, goals, matches) },
   { key: "mostMatches", label: "En Çok Maç", icon: "calendar", metric: (r) => String(matches(r)), unit: "maç", compare: by(matches, goals) },

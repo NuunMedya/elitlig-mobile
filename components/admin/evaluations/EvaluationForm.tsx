@@ -17,7 +17,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 
 import { Panel, SelectField } from "@/components/admin";
-import { Badge, Button, EmptyState, GradientBar, Input, Touchable, toneColors, useReduceMotion } from "@/components/ui";
+import { Badge, Button, Chip, EmptyState, GradientBar, Input, Touchable, toneColors, useReduceMotion } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import {
   amountSummary,
@@ -43,6 +43,9 @@ import { colors, hairline, radius, space, spring, textScale, type } from "@/them
 
 import { levelGradient, ScoreDial } from "./EvalParts";
 import { LevelBadge, MoneyText } from "./widgets";
+
+/** Hızlı doldurma puanları: çoğu formda puanlar bu aralıkta toplanır. */
+const QUICK_SCORES = [7, 8, 9, 10];
 
 const isFail = (q: EvalQuestion, v: AnswerValue | undefined) =>
   v !== undefined && v !== null && v !== NA && (q.answerType === "yes_no" ? v === false : Number(v) < 5);
@@ -118,6 +121,16 @@ export function EvaluationForm({
       return next;
     });
 
+  /** Boş kalan puan sorularını tek dokunuşla aynı puanla doldurur (sonra tek tek düzeltilir). */
+  const fillScores = (score: number) =>
+    setAnswers((prev) => {
+      const next = { ...prev };
+      questions.forEach((q) => {
+        if (q.answerType === "score" && answerValue(next[q.id]) === undefined) next[q.id] = score;
+      });
+      return next;
+    });
+
   const submit = async (goNext: boolean) => {
     if (!staffId) return setError("Değerlendirilen personeli seç.");
     if (!preview.complete) return setError(`Tüm soruları cevapla (${preview.answered}/${preview.total}).`);
@@ -151,6 +164,7 @@ export function EvaluationForm({
   }
 
   const unansweredYesNo = questions.some((q) => q.answerType === "yes_no" && answerValue(answers[q.id]) === undefined);
+  const unansweredScores = questions.filter((q) => q.answerType === "score" && answerValue(answers[q.id]) === undefined).length;
   const suggested = defaultStaffId != null && defaultStaffId === staffId;
 
   return (
@@ -187,6 +201,16 @@ export function EvaluationForm({
       />
       {canSubmit && unansweredYesNo ? (
         <Button label="Boş kalanları “Yapıldı” işaretle" icon="checkmark-done-outline" size="sm" variant="secondary" onPress={fillAllYes} />
+      ) : null}
+      {canSubmit && unansweredScores ? (
+        <View style={styles.quickFill} accessibilityRole="toolbar" accessibilityLabel={`Boş kalan ${unansweredScores} puan sorusunu doldur`}>
+          <Text style={styles.quickFillLabel} {...textScale.dense}>
+            Boş {unansweredScores} puanı doldur:
+          </Text>
+          {QUICK_SCORES.map((score) => (
+            <Chip key={score} size="sm" label={String(score)} onPress={() => fillScores(score)} />
+          ))}
+        </View>
       ) : null}
 
       {groups.map((group) => (
@@ -504,6 +528,8 @@ function AnswerIcon({ answer }: { answer: Evaluation["answers"][number] }) {
 }
 
 const styles = StyleSheet.create({
+  quickFill: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.xs },
+  quickFillLabel: { ...type.caption, color: colors.textSecondary },
   form: { gap: space.md },
   flex: { flex: 1, minWidth: 0, gap: 4 },
   live: { gap: space.md, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },

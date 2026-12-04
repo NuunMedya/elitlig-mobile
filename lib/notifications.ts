@@ -241,9 +241,11 @@ const TYPE_PREFIX_TARGETS: ReadonlyArray<
   ["MATCH_REQUEST", (id, ctx) => targetFromEntity("MATCH_REQUEST", id, ctx) ?? NOTIFICATIONS_BOX],
   ["MATCH_", (id, ctx) => targetFromEntity("MATCH", id, ctx) ?? NOTIFICATIONS_BOX],
   ["ROSTER_RULES_", () => ({ pathname: "/takimim/kadro", params: { gorunum: "sezon" } })],
-  // Müsaitlik takvimi: yönetim haftalık saha panosuna, takım kendi takvimine.
+  // Müsaitlik: hatırlatma her zaman takımın kendi haftalık takvimine; diğer
+  // kartlar yönetimde takım müsaitliği ekranına, takımda kendi takvimine.
+  ["TEAM_AVAILABILITY_REMINDER", () => ({ pathname: "/takimim/musaitlik" })],
   ["TEAM_AVAILABILITY_", (_id, ctx) =>
-    ctx.isManagement ? { pathname: "/yonetim/sahalar", params: { tab: "sahalar" } } : { pathname: "/takimim/musaitlik" }],
+    ctx.isManagement ? { pathname: "/yonetim/musaitlik" } : { pathname: "/takimim/musaitlik" }],
   // Haftanın enleri yayınlandı: seçili ligin ödül ekranı.
   ["WEEKLY_AWARD_SET", () => ({ pathname: "/haftanin-enleri" })],
   // Şifre sıfırlama talebi yönetime gider; kodu verilecek üye Kullanıcılar

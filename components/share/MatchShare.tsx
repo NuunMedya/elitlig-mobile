@@ -35,6 +35,8 @@ export interface MatchShareProps {
   scorers: { home: Line[]; away: Line[] };
   bestPlayers: TopPlayer[];
   stats: StatRow[];
+  /** Görsele kendi yazısını ekleme alanı (yönetimdeki İçerik havuzu). */
+  editableText?: boolean;
 }
 
 export function MatchShare({
@@ -51,6 +53,7 @@ export function MatchShare({
   scorers,
   bestPlayers,
   stats,
+  editableText = false,
 }: MatchShareProps) {
   const data = useMemo<MatchShareData>(() => {
     const home = { name: match.first_team_name, logo: homeLogo };
@@ -93,6 +96,7 @@ export function MatchShare({
       templates={templates}
       fileParts={[finished ? "mac-sonucu" : "mac-gunu", match.id]}
       initialTheme="gece"
+      editableText={editableText}
     />
   );
 }

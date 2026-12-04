@@ -98,8 +98,8 @@ export default function LeagueSettingsScreen() {
         ) : null}
         {showStructure ? (
           <OpsRecord
-            title="Lig statüsü"
-            subtitle="Gruplar, eleme turları, kim hangi etaba kalır"
+            title="Lig statüsü ve gruplar"
+            subtitle="Statü sihirbazı, gruplar, eleme turları, sıralama kuralları"
             icon="git-network"
             tone="cyan"
             rail="info"

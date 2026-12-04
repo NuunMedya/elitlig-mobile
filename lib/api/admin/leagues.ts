@@ -514,6 +514,33 @@ export const SLOT_SOURCE_LABELS: Record<string, string> = {
   GROUP_RANK: "Grup sırası",
   MATCH_WINNER: "Eşleşme galibi",
   MATCH_LOSER: "Eşleşme mağlubu",
+  BEST_RANKED: "En iyi sıralılar",
+  BYE: "Bay",
+};
+
+/** Puan eşitliğinde sıralama ölçütleri (sunucu constants/standingRules.js). */
+export const TIEBREAKER_LABELS: Record<string, string> = {
+  h2h_points: "Aralarındaki maçlarda puan",
+  h2h_goal_diff: "Aralarındaki maçlarda averaj",
+  h2h_goals_for: "Aralarındaki maçlarda atılan gol",
+  goal_diff: "Genel averaj",
+  goals_for: "Atılan gol",
+  wins: "Galibiyet sayısı",
+  fewer_goals_against: "Az yenen gol",
+};
+export const DEFAULT_TIEBREAKERS = ["goal_diff", "goals_for"];
+export const TIEBREAKER_PRESETS: { key: string; label: string; tiebreakers: string[] }[] = [
+  { key: "genel", label: "Genel averaj önce", tiebreakers: ["goal_diff", "goals_for", "wins"] },
+  { key: "ikili", label: "İkili averaj önce", tiebreakers: ["h2h_points", "h2h_goal_diff", "h2h_goals_for", "goal_diff", "goals_for"] },
+  { key: "gol", label: "Atılan gol önce", tiebreakers: ["goals_for", "goal_diff"] },
+];
+
+export const ZONE_TYPE_LABELS: Record<string, string> = {
+  sampiyon: "Şampiyonluk",
+  yukselme: "Yükselme",
+  baraj: "Baraj",
+  dusme: "Düşme",
+  ozel: "Özel bölge",
 };
 
 export const GROUP_KIND_LABELS: Record<string, string> = { grup: "Grup", etap: "Etap" };
@@ -589,6 +616,25 @@ export interface SeasonGroup {
   matchup_count: number;
   schedule?: ScheduleRound[];
   round_count?: number;
+  /** Etkin aşama (1'den); stage_no boşsa bağlantılardan türetilir. */
+  stage?: number;
+  stage_no?: number | null;
+  /** "lig" ya da ayrı yarışma (ör. "kupa"). */
+  competition?: string;
+  zones?: GroupZone[];
+}
+
+export interface GroupZone {
+  type: string;
+  from: number;
+  to: number;
+  from_bottom?: boolean;
+  label: string;
+}
+
+export interface StandingRules {
+  tiebreakers: string[];
+  away_goals: boolean;
 }
 
 export interface SeasonOverview {
@@ -599,6 +645,11 @@ export interface SeasonOverview {
     /** "sezon" · "grup" */
     player_stats_scope?: string;
     standings_type?: string;
+    standing_rules?: StandingRules | null;
+    standing_rules_label?: string | null;
+    /** Sezonun kural kitapçığı sıralamayı yönetiyorsa true (burada salt okunur). */
+    standing_rules_managed?: boolean;
+    rule_book_id?: string | number | null;
   } | null;
   groups: SeasonGroup[];
 }
@@ -610,7 +661,13 @@ export const getSeasonOverview = (seasonId: number) =>
 
 export const updateSeasonGroupSettings = (
   seasonId: number,
-  body: { showOverallStandings?: boolean; groupDisplayMode?: string; playerStatsScope?: "sezon" | "grup" }
+  body: {
+    showOverallStandings?: boolean;
+    groupDisplayMode?: string;
+    playerStatsScope?: "sezon" | "grup";
+    /** null: varsayılana dön. */
+    standingRules?: StandingRules | null;
+  }
 ) => patch<{ settings: SeasonOverview["settings"] }>(`${G}/season/${seasonId}/settings`, body);
 
 export const resolveSeasonGroups = (seasonId: number) => post<SeasonOverview>(`${G}/season/${seasonId}/resolve`);
@@ -622,6 +679,9 @@ export interface GroupBody {
   groupFormat?: string;
   doubleRound?: boolean;
   showInBracket?: boolean;
+  stageNo?: number | null;
+  competition?: string | null;
+  zones?: { type: string; from: number; to: number; from_bottom?: boolean; label?: string }[];
 }
 
 export const createSeasonGroup = (seasonId: number, body: GroupBody & { slotCount?: number }) =>
@@ -639,9 +699,40 @@ export const setGroupSlotCount = (groupId: number, count: number, force = false)
 export const updateGroupSlot = (
   groupId: number,
   slotId: number,
-  body: { source_type: string; team_id?: number | null; source_group_id?: number | null; source_rank?: number | null; source_matchup?: number | null },
+  body: {
+    source_type: string;
+    team_id?: number | null;
+    source_group_id?: number | null;
+    source_rank?: number | null;
+    source_matchup?: number | null;
+    /** Takım aynı aşamada başka gruptaysa (409 TEAM_STAGE_CONFLICT) oradan taşınır. */
+    moveTeam?: boolean;
+  },
   force = false
 ) => patch<unknown>(`${G}/${groupId}/slots/${slotId}`, force ? { ...body, force: true } : body);
+
+export interface IntegrityIssue {
+  code: string;
+  severity: "error" | "warning" | "info" | string;
+  title: string;
+  count: number;
+  items: Record<string, unknown>[];
+  repairable: boolean;
+}
+export interface IntegrityReport {
+  season_id: number;
+  ok: boolean;
+  clean: boolean;
+  issues: IntegrityIssue[];
+  repairable: boolean;
+}
+
+/** Statünün bütünlük raporu (aynı aşamada iki grupta takım, yetim kayıt …). */
+export const getSeasonIntegrity = (seasonId: number) => get<IntegrityReport>(`${G}/season/${seasonId}/integrity`);
+
+/** Güvenli onarım: yetim kayıtlar ve bayat üyelikler; maç/skor silinmez. */
+export const repairSeasonIntegrity = (seasonId: number) =>
+  post<{ fixed: number; report: IntegrityReport }>(`${G}/season/${seasonId}/integrity/repair`);
 
 export const clearGroupSlot = (groupId: number, slotId: number, force = false) =>
   post<unknown>(`${G}/${groupId}/slots/${slotId}/clear`, force ? { force: true } : undefined);
@@ -651,22 +742,53 @@ export const moveGroupSlot = (groupId: number, slotId: number, direction: "up" |
 
 /** Statü şablonu (services/seasonGroups/structure.js). */
 export interface StructureTemplate {
-  groups: { count: number; size?: number; format?: string; doubleRound?: boolean };
+  groups?: {
+    count: number;
+    size?: number;
+    format?: string;
+    doubleRound?: boolean;
+    zones?: { type: string; from: number; to: number; from_bottom?: boolean }[];
+  };
+  secondRound?: { count: number; perGroup: number; format?: string; doubleRound?: boolean };
   knockout:
-    | { enabled: false }
+    | { enabled: false; awayGoals?: boolean }
     | {
         enabled: true;
         perGroup?: number;
         qualifiers?: number;
+        bestOf?: { rank: number; count: number };
+        allowByes?: boolean;
         doubleRound: boolean;
         finalDoubleRound: boolean;
         thirdPlace: boolean;
         pairing: "auto" | "seeded";
+        awayGoals?: boolean;
       };
+  divisions?: {
+    upperSize: number;
+    lowerSize: number;
+    promotion: number;
+    relegation: number;
+    playoff: boolean;
+    format?: string;
+    doubleRound?: boolean;
+  };
+  cup?: { teams: number; name?: string; doubleRound?: boolean; finalDoubleRound?: boolean; thirdPlace?: boolean };
 }
 
 export interface StructurePreview {
-  groups?: { name: string; kind: string; format?: string; double_round?: boolean; slots: string[] }[];
+  qualifiers?: number;
+  byes?: number;
+  groups?: {
+    name: string;
+    kind: string;
+    format?: string;
+    double_round?: boolean;
+    slots: string[];
+    stage?: number;
+    competition?: string;
+    zones?: GroupZone[];
+  }[];
 }
 
 export const previewStructure = (template: StructureTemplate) =>

@@ -339,6 +339,23 @@ export interface ChatConversation {
   pinned_message_id?: number | null;
   /** chat:conversation yayını: gruptan çıkarıldım. */
   removed?: boolean;
+  /* — üye mesajları (yalnız /api/admin/chat; eski sunucuda gelmez) — */
+  /** Son mesaj üyeden ve yönetim henüz yanıt vermedi. */
+  awaiting_reply?: boolean;
+  awaiting_since?: string | null;
+  /** Gönderen kartı: rol, kişi, takım, il. */
+  member?: MemberCard | null;
+}
+
+export interface MemberCard {
+  kind: "team" | "player" | "member" | "general" | "staff";
+  role_label: string;
+  name: string;
+  person_name?: string | null;
+  team_name?: string | null;
+  city?: string | null;
+  username?: string | null;
+  user_id?: number | null;
 }
 
 export interface InboxCategory {
@@ -354,6 +371,11 @@ export interface InboxSummary {
   pending: number;
   categories: InboxCategory[];
   kinds: Record<string, number>;
+  /** Üye yazışmalarında okunmamış (eski sunucuda yok). */
+  member_unread?: number;
+  member_unread_conversations?: number;
+  /** Yanıt bekleyen üye yazışması sayısı. */
+  awaiting?: number;
 }
 
 export interface ConversationsResponse {
@@ -664,6 +686,8 @@ export interface AdminConversationsResponse extends ConversationsResponse {
   page: number;
   limit: number;
   total: number;
+  /** Yanıt bekleyen yazışma sayısı (eski sunucuda yok). */
+  awaiting?: number;
 }
 
 export interface AdminCallRecord extends ChatCall {
@@ -681,7 +705,7 @@ export interface AdminChatStats {
 
 export const adminChat = {
   /** Yalnızca üyelerin yönetimle yaptığı yazışmalar; üyeler arası sohbetler yönetime kapalıdır. */
-  getConversations: (params: { q?: string; page?: number; limit?: number; category?: string; kind?: string; pending?: "1" } = {}) =>
+  getConversations: (params: { q?: string; page?: number; limit?: number; category?: string; kind?: string; pending?: "1"; awaiting?: "1" } = {}) =>
     get<AdminConversationsResponse>("/api/admin/chat/conversations", params),
   /** Gelen kutusu özeti: okunmamış / bekleyen talep sayıları, kategori dökümü. */
   getSummary: () => get<InboxSummary>("/api/admin/chat/summary"),

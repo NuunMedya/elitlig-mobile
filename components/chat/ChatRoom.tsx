@@ -37,6 +37,7 @@ import { AttachPreviewSheet, AttachSheet, SHEET_SWAP_MS, type AttachMode, type A
 import { AttendanceCard, CallChip, MatchOfferBubble, NotificationCard, SystemChip } from "@/components/chat/ChatBubbles";
 import { ChatHeader, SelectionHeader, type HeaderAction } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
+import { MemberStrip } from "@/components/chat/MemberInbox";
 import { AwardSheet, MatchesSheet, SignupSheet } from "@/components/chat/ContentSheets";
 import { ImageViewer, type ViewerImage } from "@/components/chat/ImageViewer";
 import { DayDivider, MessageBubble, ReactionChips, RowShell, UnreadDivider, beginRiseSession, type BubbleActions } from "@/components/chat/MessageBubble";
@@ -216,6 +217,14 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
   const conversation = query.data?.conversation ?? null;
   const rawMessages = query.data?.messages ?? EMPTY_MESSAGES;
   const messages = useMemo(() => (admin ? rawMessages.map(asInboxMessage) : rawMessages), [admin, rawMessages]);
+  /** Üye yazışması: gönderen şeridi ve "yanıt bekliyor" (son gerçek mesaj üyedense). */
+  const memberView = useMemo(() => {
+    if (!admin || !conversation?.member) return null;
+    const last = [...messages].reverse().find((item) => item.id > 0 && !["system", "call", "notification"].includes(item.kind) && !item.deleted);
+    const awaiting = Boolean(last && !last.sender.is_management && !last.sender.is_me && last.sender.user_id);
+    return { ...conversation, awaiting_reply: awaiting, awaiting_since: awaiting ? last?.created_at ?? null : null };
+  }, [admin, conversation, messages]);
+  const quickReplies = useMemo(() => (admin ? adminQuickReplies(conversation) : []), [admin, conversation]);
   const grouped = isGroupChat(conversation);
   const participants = conversation?.participants ?? EMPTY_PARTICIPANTS;
   const mentionPeople = grouped && !admin ? participants : EMPTY_PARTICIPANTS;
@@ -1260,6 +1269,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
       <View pointerEvents="none" style={[styles.topInset, { height: insets.top }]} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {header}
+        {memberView && !selecting ? <MemberStrip conversation={memberView} /> : null}
 
         {searchOpen ? (
           <View style={styles.searchBar}>
@@ -1399,6 +1409,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
             onCamera={() => onPick("camera")}
             onVoice={sendVoice}
             noTyping={admin}
+            quickReplies={admin && canReplyAsManagement ? quickReplies : undefined}
           />
         )}
       </KeyboardAvoidingView>

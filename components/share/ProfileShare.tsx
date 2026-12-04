@@ -13,7 +13,7 @@
 import React, { useMemo } from "react";
 
 import { useTeamLogos } from "@/hooks/useTeamLogos";
-import type { WeeklyAwardItem, WeeklyAwardSet } from "@/lib/api/weeklyAwards";
+import { honorItems, itemKind, itemLabel, itemView, lineupOf, type WeeklyAwardItem, type WeeklyAwardSet } from "@/lib/api/weeklyAwards";
 import { focusWindow, num } from "@/lib/share/format";
 import type { StandingRow } from "@/lib/types";
 import { useScope } from "@/providers/ScopeProvider";
@@ -148,31 +148,22 @@ export function PlayerShare(props: PlayerShareProps) {
 
 /* ══════════════════════════ HAFTANIN ENLERİ ══════════════════════════ */
 
-const AWARD_LABELS: Record<string, string> = {
-  WEEKLY_PLAYER: "Haftanın oyuncusu",
-  WEEKLY_GOALKEEPER: "Haftanın kalecisi",
-  WEEKLY_DEFENDER: "Haftanın defansı",
-  WEEKLY_MIDFIELDER: "Haftanın orta sahası",
-  WEEKLY_FORWARD: "Haftanın forveti",
-  WEEKLY_FAIR_PLAY: "Fair play",
-  WEEKLY_TEAM: "Haftanın takımı",
-};
-const AWARD_ORDER = Object.keys(AWARD_LABELS);
-
 const LINE_OF: Record<string, WeeklyPerson["line"]> = { GK: "GK", DEF: "DEF", MID: "MID", FWD: "FWD" };
 
 function person(item: WeeklyAwardItem): WeeklyPerson {
   const slot = String(item.position_slot ?? "").replace(/\d+$/, "").toUpperCase();
-  const isTeam = !item.player_id && Boolean(item.team_id || item.team_name);
+  // Yönetimin tanımladığı kategoriler (teknik direktör, hakem…) de paylaşılır.
+  const isTeam = itemKind(item) === "TEAM";
+  const view = itemView(item);
   return {
     id: item.id,
     award: item.award_type,
-    label: AWARD_LABELS[item.award_type] ?? "Ödül",
-    name: item.player_name ?? item.team_name ?? "—",
-    image: item.player_img,
+    label: itemLabel(item),
+    name: view.name,
+    image: isTeam ? null : view.img,
     isTeam,
-    teamName: isTeam ? item.team_name : item.player_team_name,
-    teamLogo: isTeam ? item.team_logo : item.player_team_logo,
+    teamName: isTeam || view.kind === "STAFF" ? item.team_name : item.player_team_name,
+    teamLogo: isTeam || view.kind === "STAFF" ? item.team_logo : item.player_team_logo,
     line: LINE_OF[slot] ?? null,
     goals: num(item.stats?.goals),
     assists: num(item.stats?.assists),
@@ -194,15 +185,8 @@ export function WeeklyShare({
   const scope = useScope();
   const templates = useMemo(() => {
     if (!set) return [];
-    const items = set.items ?? [];
-    const honors = items
-      .filter((item) => item.award_type !== "WEEKLY_SQUAD_PLAYER")
-      .sort((a, b) => AWARD_ORDER.indexOf(a.award_type) - AWARD_ORDER.indexOf(b.award_type))
-      .map(person);
-    const squad = items
-      .filter((item) => item.award_type === "WEEKLY_SQUAD_PLAYER")
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      .map(person);
+    const honors = honorItems(set).map(person);
+    const squad = (lineupOf(set)?.players ?? []).map(person);
     return weeklyTemplates({
       week: weekLabel,
       formation: set.formation,

@@ -38,6 +38,13 @@ export interface ToolNote {
   archived: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Not Defteri v2 (eski sunucular göndermez). */
+  deleted_at?: string | null;
+  /** "owner" = kendi notu; "viewer" / "editor" = benimle paylaşılan. */
+  access?: "owner" | "viewer" | "editor";
+  owner?: { id: number; name: string | null } | null;
+  share_count?: number;
+  emoji?: string | null;
 }
 
 export interface NoteInput {
@@ -61,6 +68,17 @@ export const updateNote = (id: number, input: NoteInput) =>
   patch<{ item: ToolNote }>(`/api/tools/notes/${id}`, input).then((d) => d.item);
 
 export const deleteNote = (id: number) => del<{ ok: boolean; id: number }>(`/api/tools/notes/${id}`);
+
+/** Not Defteri v2 görünümleri: etkin, arşiv, çöp. */
+export type NoteView = "active" | "archived" | "trash";
+export const listNotesView = (view: NoteView) =>
+  get<{ items: ToolNote[]; trash_count?: number }>("/api/tools/notes", { view }).then((d) => ({ items: d.items ?? [], trashCount: d.trash_count ?? 0 }));
+/** Çöpten geri al. */
+export const restoreNote = (id: number) => post<{ item: ToolNote }>(`/api/tools/notes/${id}/restore`).then((d) => d.item);
+/** Kalıcı sil (yalnız çöpteki not için kullanılır). */
+export const destroyNote = (id: number) => del<{ ok: boolean }>(`/api/tools/notes/${id}?permanent=1`);
+/** Çöp kutusunu boşalt. */
+export const emptyNoteTrash = () => del<{ ok: boolean; count?: number }>("/api/tools/notes/trash");
 
 /** Notun düz metni (kopyalama ve paylaşım için). */
 export function noteText(note: Pick<ToolNote, "title" | "body" | "checklist">): string {
@@ -216,6 +234,7 @@ export const toolKeys = {
   projects: () => ["admin", "tools", "projects-summary"] as const,
   notes: (archived: boolean) => ["admin", "tools", "notes", archived ? "1" : "0"] as const,
   notesAll: () => ["admin", "tools", "notes"] as const,
+  notesView: (view: "active" | "archived" | "trash") => ["admin", "tools", "notes", "view", view] as const,
   events: (from: string, to: string) => ["admin", "tools", "events", from, to] as const,
   eventsAll: () => ["admin", "tools", "events"] as const,
 };

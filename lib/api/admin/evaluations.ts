@@ -360,6 +360,216 @@ export const getCompetitionComparison = (params: { from: string; to: string; are
     ...scopeParams(params),
   });
 
+/* ───────────────────────────── tablolar ─────────────────────────────
+ * Web'deki Özet / Maçlar / Personel / Bekleyenler sekmeleriyle aynı uçlar
+ * (GET /tables/*). Ortak süzgeç: dönem, il, lig, sezon, rol (area), kişi.
+ */
+
+export interface TableFilter extends FilterScope {
+  from: string;
+  to: string;
+  area?: string;
+  staffId?: string;
+}
+
+const tableParams = (f: TableFilter) => ({
+  from: f.from,
+  to: f.to,
+  area: f.area || undefined,
+  staffId: f.staffId || undefined,
+  ...scopeParams(f),
+});
+
+export interface Metrics {
+  evaluationCount: number;
+  staffCount: number;
+  averageScore: number | null;
+  bonus: number;
+  deduction: number;
+  net: number;
+  baseFee: number;
+  payout: number;
+  failCount: number;
+  failRate: number | null;
+  matchCount: number;
+  weekCount: number;
+  minScore: number | null;
+  maxScore: number | null;
+}
+
+export interface TableArea {
+  key: string;
+  label: string;
+  period: "match" | "week";
+  icon?: string | null;
+}
+
+export interface GridSummary {
+  matchCount: number;
+  playedCount: number;
+  upcomingCount: number;
+  completeCount: number;
+  partialCount: number;
+  todoCount: number;
+  slots: number;
+  done: number;
+  pendingSlots: number;
+  coveragePct: number | null;
+}
+
+export interface TableSummary {
+  range: { from: string; to: string };
+  previousRange: { from: string; to: string };
+  areas: TableArea[];
+  cards: Metrics & {
+    previous: { evaluationCount: number; averageScore: number | null; failRate: number | null; net: number; payout: number };
+    change: { evaluationCount: number; averageScore: number | null; failRate: number | null; net: number; payout: number };
+  };
+  coverage: GridSummary & { weekCount: number; weeksDone: number; pendingWeeks: number; truncated: boolean };
+  byArea: (Metrics & { area: string; label: string; period: string; previousAverage: number | null; change: number | null; pendingSlots: number })[];
+  byCategory: { category: string; answered: number; successPct: number | null; failCount: number; net: number; previousSuccessPct: number | null; change: number | null }[];
+  weakQuestions: {
+    questionId: string | number;
+    area: string;
+    areaLabel: string;
+    text: string;
+    type: AnswerType;
+    category: string | null;
+    answered: number;
+    yesRate: number | null;
+    averageScore: number | null;
+    successPct: number | null;
+    failCount: number;
+    topFailers: { staffId: number; name: string; count: number }[];
+  }[];
+  distribution: { key: string; label: string; min: number; count: number }[];
+  trend: { unit: "week" | "month"; items: { key: string; label: string; averageScore: number | null; count: number }[] };
+}
+
+export type CellStatus = "done" | "pending" | "upcoming" | "optional";
+export type MatchState = "done" | "partial" | "todo" | "upcoming" | "none";
+
+export interface MatchCell {
+  area: string;
+  required: boolean;
+  relevant: boolean;
+  status: CellStatus;
+  assignedStaffId: number | null;
+  assignedStaffName: string | null;
+  evaluationId: number | null;
+  staffId: number | null;
+  staffName: string | null;
+  scorePct: number | null;
+  net: number | null;
+  payout: number | null;
+  failCount: number | null;
+}
+
+export interface MatchTableRow {
+  id: number;
+  label: string;
+  homeTeam: string | null;
+  awayTeam: string | null;
+  day: string | null;
+  time: string | null;
+  field: string | null;
+  league: string | null;
+  season: string | null;
+  city: string | null;
+  upcoming: boolean;
+  cells: Record<string, MatchCell>;
+  expectedCount: number;
+  doneCount: number;
+  pendingCount: number;
+  filledCount: number;
+  averageScore: number | null;
+  net: number;
+  payout: number;
+  failCount: number;
+  state: MatchState;
+}
+
+export interface MatchTable {
+  range: { from: string; to: string };
+  columns: { key: string; label: string; icon?: string | null; duty?: string | null; required: boolean }[];
+  summary: GridSummary;
+  truncated: boolean;
+  items: MatchTableRow[];
+}
+
+export interface StaffTableRow extends Metrics {
+  staffId: number;
+  name: string;
+  duties: string[];
+  status: string;
+  previousAverage: number | null;
+  change: number | null;
+  areas: { area: string; label: string; evaluationCount: number; averageScore: number | null }[];
+  categories: Record<string, number | null>;
+  categoryFails: Record<string, number>;
+  trend: (number | null)[];
+  lastDate: string | null;
+  rank: number | null;
+}
+
+export interface StaffTable {
+  range: { from: string; to: string };
+  previousRange: { from: string; to: string };
+  areas: TableArea[];
+  categories: string[];
+  buckets: { unit: string; items: { key: string; label: string }[] };
+  totals: Metrics;
+  items: StaffTableRow[];
+}
+
+export interface PendingItem {
+  key: string;
+  matchId: number;
+  label: string;
+  day: string | null;
+  time: string | null;
+  league: string | null;
+  season: string | null;
+  city: string | null;
+  field: string | null;
+  area: string;
+  areaLabel: string;
+  assignedStaffId: number | null;
+  assignedStaffName: string | null;
+  needsStaff: boolean;
+  waitingDays: number | null;
+}
+
+export interface PendingList {
+  range: { from: string; to: string };
+  summary: { slotCount: number; matchCount: number; oldestDays: number | null; needsStaffCount: number; weekCount: number };
+  byArea: { area: string; label: string; count: number }[];
+  weeks: { weekStart: string; label: string; current: boolean; done: boolean }[];
+  truncated: boolean;
+  items: PendingItem[];
+}
+
+export interface StaffOption {
+  id: number;
+  fullName: string;
+  duties: string[];
+  status: string;
+}
+
+export const getTableSummary = (f: TableFilter) => get<TableSummary>(`${BASE}/tables/summary`, tableParams(f));
+export const getMatchTable = (f: TableFilter & { status?: string; q?: string }) =>
+  get<MatchTable>(`${BASE}/tables/matches`, { ...tableParams(f), status: f.status || undefined, q: f.q?.trim() || undefined });
+export const getStaffTable = (f: TableFilter) => get<StaffTable>(`${BASE}/tables/staff`, tableParams(f));
+export const getPendingList = (f: TableFilter) => get<PendingList>(`${BASE}/tables/pending`, tableParams(f));
+export const getStaffOptions = () => get<{ items: StaffOption[] }>(`${BASE}/staff-options`).then((d) => d.items ?? []);
+
+/** React Query anahtarı: süzgecin tüm alanları. */
+export const tableKey = (name: string, f: TableFilter, ...extra: (string | number | undefined)[]) =>
+  ["admin", "evaluations", "tables", name, f.from, f.to, f.area ?? "", f.staffId ?? "", f.cityId ?? "", f.leagueId ?? "", f.seasonId ?? "", ...extra.map((v) => v ?? "")];
+
+/** "Son 30 gün" gibi sabit seçeneklerin yanında özel tarih aralığı. */
+export const CUSTOM_PERIOD = "custom";
+
 /* ─────────────────────────── sözlükler ─────────────────────────── */
 
 export const FALLBACK_AREAS: EvalArea[] = [

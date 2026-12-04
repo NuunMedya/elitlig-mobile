@@ -151,6 +151,7 @@ export function adminPathToRoute(path: string | null | undefined): string | null
     "/yonetim/admin/transfer-onaylari": "/yonetim/transfer-onaylari",
     "/editor/kadrolar": "/yonetim/kadrolar",
     "/editor/sahalar": "/yonetim/sahalar",
+    "/yonetim/araclar/cagri-merkezi": "/yonetim/sahalar?tab=talepler",
     "/editor/maclar": "/yonetim/maclar",
     "/editor/musaitlik": "/yonetim/musaitlik",
     "/yonetim/araclar/mesajlar": "/mesajlar",

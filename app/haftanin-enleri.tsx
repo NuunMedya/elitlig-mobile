@@ -3,8 +3,13 @@
  * (GET /api/weekly-awards/public; web'de lig ana sayfasındaki "Haftanın
  * Enleri" çubuğu ve haftanın kadrosu kartı).
  *
- * İKİNCİ TUR — KURGU:
- *   1. Lig seçici + hafta çipleri (son 8 yayın).
+ * Kategoriler (kulvarlar) yönetimin tanımladığı listeden gelir: eski sabit
+ * ödüllerin yanında "Haftanın Teknik Direktörü", "Haftanın Hakemi",
+ * "Haftanın Golü" gibi yenileri de aynı ızgarada görünür. Açılışta ŞU AN
+ * yayında olan hafta seçilir (yönetimin belirlediği süre içinde olan).
+ *
+ * KURGU:
+ *   1. Lig seçici + hafta çipleri (son 8 yayın, "49. Hafta").
  *   2. HAFTANIN OYUNCUSU sahnesi (`StageCard`: mürekkep + aurora): altın
  *      halkalı büyük avatar, ad, takım ve haftanın sayıları (gol · asist ·
  *      reyting) dönen sayaçlarla.
@@ -22,7 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { LeaguePicker } from "@/components/LeaguePicker";
@@ -48,32 +53,35 @@ import {
 } from "@/components/ui";
 import { StageCard, StageStat } from "@/components/league/kit";
 import { WeeklyShare } from "@/components/share/ProfileShare";
-import { getWeeklyAwards, type WeeklyAwardItem } from "@/lib/api/weeklyAwards";
+import {
+  getWeeklyAwards,
+  honorItems,
+  itemIcon,
+  itemKind,
+  itemLabel,
+  itemView,
+  lineupOf,
+  rangeLabel,
+  setName,
+  shortWeek,
+  type WeeklyAwardItem,
+} from "@/lib/api/weeklyAwards";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useScope } from "@/providers/ScopeProvider";
 import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
-const AWARD_LABELS: Record<string, string> = {
-  WEEKLY_PLAYER: "Haftanın oyuncusu",
-  WEEKLY_GOALKEEPER: "Haftanın kalecisi",
-  WEEKLY_DEFENDER: "Haftanın defansı",
-  WEEKLY_MIDFIELDER: "Haftanın orta sahası",
-  WEEKLY_FORWARD: "Haftanın forveti",
-  WEEKLY_FAIR_PLAY: "Fair play",
-  WEEKLY_TEAM: "Haftanın takımı",
+/** Ödülün ikon karosu rengi — eski ödüller sabit renkte; yeni kategoriler türüne göre. */
+const LEGACY_TONE: Record<string, IconTileTone> = {
+  WEEKLY_PLAYER: "gold",
+  WEEKLY_GOALKEEPER: "cyan",
+  WEEKLY_DEFENDER: "mint",
+  WEEKLY_MIDFIELDER: "violet",
+  WEEKLY_FORWARD: "pink",
+  WEEKLY_FAIR_PLAY: "red",
+  WEEKLY_TEAM: "signature",
 };
-const AWARD_ORDER = Object.keys(AWARD_LABELS);
-
-/** Ödülün ikon karosu — mevki/ödül kimliği her haftada aynı renkte. */
-const AWARD_ICON: Record<string, { icon: keyof typeof Ionicons.glyphMap; tone: IconTileTone }> = {
-  WEEKLY_PLAYER: { icon: "star", tone: "gold" },
-  WEEKLY_GOALKEEPER: { icon: "hand-left", tone: "cyan" },
-  WEEKLY_DEFENDER: { icon: "shield", tone: "mint" },
-  WEEKLY_MIDFIELDER: { icon: "git-network", tone: "violet" },
-  WEEKLY_FORWARD: { icon: "flash", tone: "pink" },
-  WEEKLY_FAIR_PLAY: { icon: "heart", tone: "red" },
-  WEEKLY_TEAM: { icon: "trophy", tone: "signature" },
-};
+const KIND_TONE: Record<string, IconTileTone> = { PLAYER: "violet", TEAM: "signature", STAFF: "cyan", REFEREE: "mint", FREE: "pink" };
+const toneOf = (item: WeeklyAwardItem): IconTileTone => LEGACY_TONE[item.award_type] ?? KIND_TONE[itemKind(item)] ?? "neutral";
 
 /** Kadro yuvası ("GK1", "DEF2") → sahadaki hat (PitchView mevki metni). */
 const SLOT_POSITION: Record<string, string> = {
@@ -101,42 +109,52 @@ const statLine = (item: WeeklyAwardItem) => {
 
 /* ═════════════════════════ ÖDÜL KAROSU ═════════════════════════ */
 
-function AwardTile({ item, onPress }: { item: WeeklyAwardItem; onPress: () => void }) {
-  const look = AWARD_ICON[item.award_type] ?? { icon: "ribbon" as const, tone: "neutral" as const };
-  const name = item.player_name ?? item.team_name ?? "—";
-  const sub = [item.player_team_name, statLine(item)].filter(Boolean).join(" · ");
-  return (
-    <Touchable
-      feedback="card"
-      haptic="selection"
-      onPress={onPress}
-      style={styles.tile}
-      accessibilityRole="button"
-      accessibilityLabel={`${AWARD_LABELS[item.award_type] ?? item.award_type}: ${name}`}
-    >
+function AwardTile({ item, onPress }: { item: WeeklyAwardItem; onPress: (() => void) | null }) {
+  const v = itemView(item);
+  const label = itemLabel(item);
+  const sub = [v.sub, v.kind === "PLAYER" ? statLine(item) : null].filter(Boolean).join(" · ");
+  const body = (
+    <>
       <View style={styles.tileTop}>
-        <IconTile icon={look.icon} tone={look.tone} size={28} glow={false} />
+        <IconTile icon={itemIcon(item)} tone={toneOf(item)} size={28} glow={false} />
         <Text style={styles.tileLabel} numberOfLines={2} {...textScale.badge}>
-          {upperTR(AWARD_LABELS[item.award_type] ?? item.award_type)}
+          {upperTR(label)}
         </Text>
       </View>
       <View style={styles.tileWho}>
-        {item.player_id ? (
-          <Avatar name={item.player_name ?? "?"} image={mediaUrl(item.player_img)} size={40} />
-        ) : (
-          <TeamLogo name={item.team_name ?? "?"} logo={mediaUrl(item.team_logo)} size={40} />
+        {v.kind === "TEAM" ? (
+          <TeamLogo name={v.name} logo={mediaUrl(v.img)} size={40} />
+        ) : v.kind === "FREE" && !v.img ? null : (
+          <Avatar name={v.name} image={mediaUrl(v.img)} size={40} />
         )}
         <View style={styles.flex}>
-          <Text style={styles.tileName} numberOfLines={2} {...textScale.dense}>
-            {name}
+          <Text style={styles.tileName} numberOfLines={3} {...textScale.dense}>
+            {v.name}
           </Text>
         </View>
       </View>
       {sub ? (
-        <Text style={styles.tileSub} numberOfLines={2} {...textScale.dense}>
+        <Text style={styles.tileSub} numberOfLines={3} {...textScale.dense}>
           {sub}
         </Text>
       ) : null}
+      {item.link_url ? (
+        <Text style={styles.tileLink} {...textScale.dense}>
+          İzle / aç ›
+        </Text>
+      ) : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.tile} accessible accessibilityLabel={`${label}: ${v.name}`}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Touchable feedback="card" haptic="selection" onPress={onPress} style={styles.tile} accessibilityRole={item.link_url && !item.player_id && !item.team_id ? "link" : "button"} accessibilityLabel={`${label}: ${v.name}`}>
+      {body}
     </Touchable>
   );
 }
@@ -158,32 +176,27 @@ export default function WeeklyAwardsScreen() {
   const refresh = useRefresh(query.refetch, { refreshing: query.isRefetching });
 
   const sets = useMemo(() => query.data ?? [], [query.data]);
-  const current = sets.find((item) => item.id === setId) ?? sets[0] ?? null;
+  // Varsayılan: şu an yayında olan hafta (süresi dolmamış); yoksa en yenisi.
+  const current = sets.find((item) => item.id === setId) ?? sets.find((item) => item.is_current) ?? sets[0] ?? null;
 
-  const honors = useMemo(
-    () =>
-      (current?.items ?? [])
-        .filter((item) => item.award_type !== "WEEKLY_SQUAD_PLAYER")
-        .sort((a, b) => AWARD_ORDER.indexOf(a.award_type) - AWARD_ORDER.indexOf(b.award_type)),
-    [current],
-  );
-  const squad = useMemo(
-    () =>
-      (current?.items ?? [])
-        .filter((item) => item.award_type === "WEEKLY_SQUAD_PLAYER")
-        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
-    [current],
-  );
+  const honors = useMemo(() => honorItems(current), [current]);
+  const lineup = useMemo(() => lineupOf(current), [current]);
+  const squad = useMemo(() => lineup?.players ?? [], [lineup]);
 
-  const openItem = (item: WeeklyAwardItem) => {
-    if (item.player_id) router.push(`/oyuncu/${item.player_id}`);
-    else if (item.team_id) router.push(`/takim/${item.team_id}`);
+  /** Oyuncu → profil, takım / teknik direktör → takım, serbest içerik → bağlantı. */
+  const openerOf = (item: WeeklyAwardItem): (() => void) | null => {
+    const kind = itemKind(item);
+    if (kind === "PLAYER" && item.player_id) return () => router.push(`/oyuncu/${item.player_id}`);
+    if ((kind === "TEAM" || kind === "STAFF") && item.team_id) return () => router.push(`/takim/${item.team_id}`);
+    if (item.player_id) return () => router.push(`/oyuncu/${item.player_id}`);
+    if (item.link_url) return () => void Linking.openURL(item.link_url!);
+    return null;
   };
+  const openItem = (item: WeeklyAwardItem) => openerOf(item)?.();
 
-  const weekLabel = (start: string | null, end: string | null) =>
-    [formatDateShort(start), formatDateShort(end)].filter(Boolean).join(" – ") || "Hafta";
+  const weekLabel = (start: string | null, end: string | null) => rangeLabel(start, end) || [formatDateShort(start), formatDateShort(end)].filter(Boolean).join(" – ") || "Hafta";
 
-  const star = honors.find((item) => item.award_type === "WEEKLY_PLAYER") ?? null;
+  const star = honors.find((item) => item.award_type === "WEEKLY_PLAYER" && item.player_id) ?? null;
   const others = honors.filter((item) => item !== star);
   const pitchPlayers = useMemo<PitchPlayerView[]>(
     () =>
@@ -238,7 +251,7 @@ export default function WeeklyAwardsScreen() {
                     key={item.id}
                     size="sm"
                     icon={item.id === current.id ? "calendar" : undefined}
-                    label={weekLabel(item.start_date, item.end_date)}
+                    label={shortWeek(item)}
                     selected={item.id === current.id}
                     onPress={() => setSetId(item.id)}
                   />
@@ -253,16 +266,16 @@ export default function WeeklyAwardsScreen() {
                   haptic="selection"
                   onPress={() => openItem(star)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Haftanın oyuncusu: ${star.player_name ?? star.team_name ?? ""}`}
+                  accessibilityLabel={`${itemLabel(star)}: ${star.player_name ?? ""}`}
                 >
                   <StageCard>
                     <View style={styles.hero}>
                       <View style={styles.heroTop}>
                         <Text style={styles.heroOver} {...textScale.badge}>
-                          {upperTR("Haftanın oyuncusu")}
+                          {upperTR(itemLabel(star))}
                         </Text>
                         <Text style={styles.heroWeek} numberOfLines={1} {...textScale.dense}>
-                          {weekLabel(current.start_date, current.end_date)}
+                          {setName(current)}
                         </Text>
                       </View>
                       <View style={styles.heroWho}>
@@ -304,9 +317,16 @@ export default function WeeklyAwardsScreen() {
                 </Touchable>
               </Reveal>
             ) : (
-              <Text style={styles.title} {...textScale.dense}>
-                {current.title || weekLabel(current.start_date, current.end_date)}
-              </Text>
+              <View>
+                <Text style={styles.title} {...textScale.dense}>
+                  {setName(current)}
+                </Text>
+                {current.title ? (
+                  <Text style={styles.tileSub} {...textScale.dense}>
+                    {current.title}
+                  </Text>
+                ) : null}
+              </View>
             )}
 
             {others.length ? (
@@ -315,7 +335,7 @@ export default function WeeklyAwardsScreen() {
                 <View style={styles.grid}>
                   {others.map((item, index) => (
                     <Reveal key={item.id} index={index + 1} style={styles.gridCell} replayKey={current.id}>
-                      <AwardTile item={item} onPress={() => openItem(item)} />
+                      <AwardTile item={item} onPress={openerOf(item)} />
                     </Reveal>
                   ))}
                 </View>
@@ -325,7 +345,7 @@ export default function WeeklyAwardsScreen() {
             {squad.length ? (
               <View>
                 <SectionHeader
-                  title="Haftanın kadrosu"
+                  title={lineup?.name ?? "Haftanın kadrosu"}
                   meta={current.formation ? `Diziliş ${current.formation}` : `${squad.length} oyuncu`}
                   inset="flush"
                   size="group"
@@ -430,6 +450,7 @@ const styles = StyleSheet.create({
   tileWho: { flexDirection: "row", alignItems: "center", gap: space.sm },
   tileName: { ...type.h4, color: colors.textPrimary },
   tileSub: { ...type.caption, color: colors.textTertiary },
+  tileLink: { ...type.caption, color: colors.brandAccent },
 
   /* — Haftanın kadrosu — */
   pitchCard: {

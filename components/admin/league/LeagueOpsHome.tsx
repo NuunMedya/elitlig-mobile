@@ -111,7 +111,7 @@ const PENDING: {
   { category: "roster", moduleKey: "kadrolar", label: "Kadro onayı", icon: "people", route: "/yonetim/kadrolar", permission: ["roster_rules.requests"], tone: "violet" },
   { category: "transfer", moduleKey: "transfer-onaylari", label: "Transfer onayı", icon: "swap-horizontal", route: "/yonetim/transfer-onaylari", permission: ["transfers.view", "transfers.review"], tone: "cyan" },
   { category: "penalty", moduleKey: "savunmalar", label: "Savunma ve itiraz", icon: "document-attach", route: "/yonetim/savunmalar", permission: ["penalties.review"], tone: "red" },
-  { category: "match_request", moduleKey: "sahalar", label: "Maç talebi", icon: "location", route: "/yonetim/sahalar", permission: ["venues.view", "venues.manage"], tone: "gold" },
+  { category: "match_request", moduleKey: "sahalar", label: "Maç talebi", icon: "location", route: "/yonetim/sahalar?tab=talepler", permission: ["venues.view", "venues.manage"], tone: "gold" },
 ];
 
 /** IconTile tonu → sayaç kartının çerçeve/rakam rengi (metin AA geçen token). */
