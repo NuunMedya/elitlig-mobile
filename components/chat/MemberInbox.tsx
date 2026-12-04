@@ -28,7 +28,9 @@ export const MemberStrip = memo(function MemberStrip({ conversation }: { convers
   if (info.username) parts.push({ key: "user", icon: "at", text: info.username });
   return (
     <View style={[styles.strip, awaiting ? styles.stripAwait : null]} accessibilityLabel={`Gönderen: ${[info.role_label, ...parts.map((p) => p.text)].join(", ")}${awaiting ? `. ${awaitingLabel(conversation)}` : ""}`}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripRow}>
+      {/* Gönderen bilgisi yatay kayar; "Yanıt bekliyor" rozeti sağda sabit
+          durur, uzun satırda ekranın dışına itilmez. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.stripRow}>
         <View style={styles.role}>
           <Text style={styles.roleText} {...textScale.badge}>{info.role_label.toLocaleUpperCase("tr-TR")}</Text>
         </View>
@@ -38,13 +40,13 @@ export const MemberStrip = memo(function MemberStrip({ conversation }: { convers
             <Text style={styles.partText} numberOfLines={1} {...textScale.dense}>{part.text}</Text>
           </View>
         ))}
-        {awaiting ? (
-          <View style={styles.await}>
-            <Ionicons name="time-outline" size={12} color={colors.warn} />
-            <Text style={styles.awaitText} {...textScale.badge}>{awaitingLabel(conversation)}</Text>
-          </View>
-        ) : null}
       </ScrollView>
+      {awaiting ? (
+        <View style={styles.await}>
+          <Ionicons name="time-outline" size={12} color={colors.warn} />
+          <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitingLabel(conversation, { short: true })}</Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -67,14 +69,15 @@ export const QuickReplies = memo(function QuickReplies({ items, onPick }: { item
 });
 
 const styles = StyleSheet.create({
-  strip: { borderBottomWidth: hairline, borderBottomColor: colors.separator, backgroundColor: colors.surface1 },
+  strip: { flexDirection: "row", alignItems: "center", paddingRight: space.md, borderBottomWidth: hairline, borderBottomColor: colors.separator, backgroundColor: colors.surface1 },
   stripAwait: { backgroundColor: colors.warnDim },
+  stripScroll: { flex: 1 },
   stripRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm },
   role: { height: 20, paddingHorizontal: space.sm, borderRadius: radius.xs, justifyContent: "center", backgroundColor: colors.brandDim },
   roleText: { ...type.micro, color: colors.brandAccent },
   part: { flexDirection: "row", alignItems: "center", gap: 3 },
   partText: { ...type.caption, color: colors.textSecondary, maxWidth: 180 },
-  await: { flexDirection: "row", alignItems: "center", gap: 3, height: 20, paddingHorizontal: space.sm, borderRadius: radius.pill, backgroundColor: colors.bg },
+  await: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0, marginLeft: space.sm, height: 20, paddingHorizontal: space.sm, borderRadius: radius.pill, backgroundColor: colors.bg },
   awaitText: { ...type.caption, color: colors.warn },
   quick: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.sm },
   quickLabel: { flexDirection: "row", alignItems: "center", gap: 3 },

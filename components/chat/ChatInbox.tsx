@@ -52,6 +52,7 @@ import {
   HitRow,
   INBOX_ARCHIVE_HEIGHT,
   INBOX_NOTE_HEIGHT,
+  INBOX_MEMBER_ROW_HEIGHT,
   INBOX_ROW_HEIGHT,
   INBOX_SECTION_HEIGHT,
   InboxNote,
@@ -123,7 +124,7 @@ function withPositions(rows: Row[]): Row[] {
 }
 
 const rowHeight = (row: Row): number =>
-  row.type === "archive" || row.type === "members" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : INBOX_ROW_HEIGHT;
+  row.type === "archive" || row.type === "members" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : row.type === "chat" && row.inbox ? INBOX_MEMBER_ROW_HEIGHT : INBOX_ROW_HEIGHT;
 
 export interface ChatInboxProps {
   /** Açılışta "Üye mesajları" süzgeci seçili gelir (messages.view gerekir). */

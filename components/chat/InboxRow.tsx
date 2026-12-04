@@ -51,6 +51,8 @@ import { fonts, glowStyle, hairline, layout, palette, radius, space, spring, tex
 
 /** Sohbet, mesaj sonucu ve kişi satırının yüksekliği. */
 export const INBOX_ROW_HEIGHT = 72;
+/** Üye mesajı satırı üç satırlıdır (ad · saat / rol · kişi · il / son mesaj). */
+export const INBOX_MEMBER_ROW_HEIGHT = 88;
 export const INBOX_ARCHIVE_HEIGHT = 64;
 export const INBOX_SECTION_HEIGHT = 40;
 export const INBOX_NOTE_HEIGHT = 48;
@@ -236,7 +238,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityRole="button"
         accessibilityLabel={`${conversation.title}${kind ? `, ${kind}` : ""}${state}. ${summary}`}
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
-        style={[styles.row, styles.rowSurface, roundFor(position)]}
+        style={[styles.row, inbox ? styles.rowMember : null, styles.rowSurface, roundFor(position)]}
       >
         {conversation.pinned ? <View style={styles.pinStrip} /> : awaiting ? <View style={styles.awaitStrip} /> : null}
         <InboxAvatar
@@ -253,15 +255,28 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
             <View style={styles.who}>
               <Text style={[styles.name, unread ? styles.nameUnread : null]} numberOfLines={1} {...textScale.dense}>{conversation.title}</Text>
               {verified ? <Ionicons name="checkmark-circle" size={15} color={colors.brandAccent} accessibilityLabel="Resmî sohbet" /> : null}
+              {!inbox && kind ? (
+                <View style={styles.kind}>
+                  <Text style={styles.kindText} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
+                </View>
+              ) : null}
+              {!inbox && aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
+            </View>
+            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(conversation.last_message_at)}</Text>
+          </View>
+
+          {/* Üye mesajı: rol rozeti ve kişi / takım · il kendi satırında; ad ve
+              saat üst satırda sıkışmadan durur. */}
+          {inbox && (kind || aside) ? (
+            <View style={styles.line}>
               {kind ? (
                 <View style={styles.kind}>
                   <Text style={styles.kindText} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
                 </View>
               ) : null}
-              {aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
+              {aside ? <Text style={[styles.aside, styles.asideWide]} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
             </View>
-            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(conversation.last_message_at)}</Text>
-          </View>
+          ) : null}
 
           <View style={styles.line}>
             {typing ? (
@@ -594,6 +609,7 @@ const styles = StyleSheet.create({
   cardLast: { borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   shell: {},
   slide: { backgroundColor: colors.surface1 },
+  rowMember: { height: INBOX_MEMBER_ROW_HEIGHT },
   row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md },
   rowSurface: { backgroundColor: colors.surface1 },
   divider: { position: "absolute", top: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
@@ -604,6 +620,7 @@ const styles = StyleSheet.create({
   name: { ...type.h3, color: colors.textPrimary, flexShrink: 1 },
   nameUnread: { fontFamily: fonts.heading },
   aside: { ...type.caption, color: colors.textTertiary, flexShrink: 4, maxWidth: "42%" },
+  asideWide: { flex: 1, maxWidth: "100%" },
   kind: { height: 16, paddingHorizontal: space.xs + 1, borderRadius: radius.xs, justifyContent: "center", backgroundColor: colors.brandDim },
   kindText: { ...type.micro, color: colors.brandAccent },
   time: { ...type.numSm, color: wa.listMeta },
@@ -618,8 +635,8 @@ const styles = StyleSheet.create({
   draft: { color: colors.danger, fontFamily: fonts.semibold },
   match: { color: colors.brandAccent, fontFamily: fonts.semibold },
 
-  marks: { flexDirection: "row", alignItems: "center", gap: space.s },
-  await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim, maxWidth: 110 },
+  marks: { flexDirection: "row", alignItems: "center", gap: space.s, flexShrink: 0 },
+  await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim },
   awaitText: { ...type.micro, color: colors.warn },
   awaitStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 3, borderRadius: 2, backgroundColor: colors.warn },
   memberHot: { borderColor: colors.warn },
