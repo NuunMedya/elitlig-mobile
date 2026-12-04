@@ -38,6 +38,7 @@ import { AttendanceCard, CallChip, MatchOfferBubble, NotificationCard, SystemChi
 import { ChatHeader, SelectionHeader, type HeaderAction } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
 import { MemberStrip } from "@/components/chat/MemberInbox";
+import { adminQuickReplies } from "@/lib/memberInbox";
 import { AwardSheet, MatchesSheet, SignupSheet } from "@/components/chat/ContentSheets";
 import { ImageViewer, type ViewerImage } from "@/components/chat/ImageViewer";
 import { DayDivider, MessageBubble, ReactionChips, RowShell, UnreadDivider, beginRiseSession, type BubbleActions } from "@/components/chat/MessageBubble";
