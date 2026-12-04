@@ -9,14 +9,23 @@
 
 export const TZ = "Europe/Istanbul";
 
-const moneyFmt = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
-const moneyShortFmt = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
+import { formatTlCompact } from "@/lib/api/marketValue";
+
+const moneyIntFmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
+const moneyCentFmt = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const numberFmt = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
 
-/** "₺1.250,50" — boş/geçersiz değer "₺0". */
+/**
+ * Uygulama genelindeki TL biçimi: simge sonda, kuruş yalnız varsa.
+ *   "173.500 ₺" · "1.250,50 ₺" · boş/geçersiz değer "0 ₺".
+ * `short`: dar alanlar (sayaç, kutu) için yuvarlanmış tutar; milyon ve
+ * üstü piyasa değeriyle aynı kısa biçimde ("5,5 Mn ₺").
+ */
 export function formatMoney(value: unknown, short = false): string {
-  const n = toNumber(value);
-  return (short ? moneyShortFmt : moneyFmt).format(n ?? 0);
+  const n = toNumber(value) ?? 0;
+  if (short) return Math.abs(n) >= 1e6 ? formatTlCompact(n) : `${moneyIntFmt.format(Math.round(n))} ₺`;
+  const cents = Math.round(n * 100) % 100 !== 0;
+  return `${(cents ? moneyCentFmt : moneyIntFmt).format(n)} ₺`;
 }
 
 /** "1.250,5" */
