@@ -11,6 +11,10 @@
  * çipleri (tek gruba odaklan) → her grup kendi başlığıyla (renkli IconTile +
  * ad + açıklama + sayı, dokununca katlanır) ve tek kart içinde satırlar:
  * grup tonunda küçük IconTile + ad + açıklama + chevron.
+ *
+ * SABİTLEME: her satırın sağındaki yıldız (ya da satıra basılı tutmak) sayfayı
+ * yönetim ana ekranındaki "Sabitlediklerim" şeridine ekler / çıkarır
+ * (lib/admin/adminPins). Sabitlenenler bu ekranın da en üstünde durur.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,7 +23,8 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen } from "@/components/admin";
-import { Chip, ChipGroup, EmptyState, IconTile, Input, Reveal, Touchable, type IconTileTone } from "@/components/ui";
+import { Chip, ChipGroup, EmptyState, IconTile, Input, Reveal, Touchable, useToast, type IconTileTone } from "@/components/ui";
+import { useAdminPins } from "@/lib/admin/adminPins";
 import { searchModules, visibleModuleGroups, type AdminModule } from "@/lib/adminModules";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
@@ -46,12 +51,26 @@ export default function AllAdminPagesScreen() {
   const [focus, setFocus] = useState<string>("");
   const hits = useMemo(() => searchModules(auth.user, query), [auth.user, query]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const toast = useToast();
+  const { pins, isPinned, toggle: togglePin } = useAdminPins();
+  const pin = useCallback(
+    (module: AdminModule) => {
+      const on = togglePin(module.route);
+      toast.show({ message: on ? `“${module.title}” ana ekrana sabitlendi.` : `“${module.title}” sabitlemesi kaldırıldı.`, tone: on ? "success" : "neutral" });
+    },
+    [togglePin, toast]
+  );
 
   const toggle = useCallback((key: string) => setCollapsed((current) => ({ ...current, [key]: !current[key] })), []);
   const open = useCallback((module: AdminModule) => router.push(module.route as Href), [router]);
 
   const total = useMemo(() => groups.reduce((sum, g) => sum + g.modules.length, 0), [groups]);
   const shown = focus ? groups.filter((g) => g.key === focus) : groups;
+  const pinnedModules = useMemo(() => {
+    const byRoute = new Map<string, AdminModule>();
+    for (const g of groups) for (const m of g.modules) if (!byRoute.has(m.route)) byRoute.set(m.route, m);
+    return pins.map((route) => byRoute.get(route)).filter((m): m is AdminModule => Boolean(m));
+  }, [groups, pins]);
   const toneOfModule = useMemo(() => {
     const map = new Map<string, IconTileTone>();
     for (const g of groups) for (const m of g.modules) if (!map.has(m.route)) map.set(m.route, GROUP_TONE[g.key] ?? "violet");
@@ -85,6 +104,8 @@ export default function AllAdminPagesScreen() {
                   tone={toneOfModule.get(module.route) ?? "violet"}
                   last={index === hits.length - 1}
                   onPress={open}
+                  pinned={isPinned(module.route)}
+                  onPin={pin}
                 />
               ))}
             </View>
@@ -115,6 +136,35 @@ export default function AllAdminPagesScreen() {
               />
             ))}
           </ChipGroup>
+
+          {pinnedModules.length && !focus ? (
+            <View style={styles.group}>
+              <View style={styles.groupHead}>
+                <IconTile icon="star" tone="gold" size={32} glow={false} />
+                <View style={styles.flex}>
+                  <Text style={styles.groupTitle} numberOfLines={1} {...textScale.dense}>
+                    Sabitlediklerim
+                  </Text>
+                  <Text style={styles.groupDesc} numberOfLines={1} {...textScale.dense}>
+                    Ana ekranın en üstünde durur
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.card}>
+                {pinnedModules.map((module, index) => (
+                  <ModuleRow
+                    key={`pin-${module.route}`}
+                    module={module}
+                    tone={toneOfModule.get(module.route) ?? "violet"}
+                    last={index === pinnedModules.length - 1}
+                    onPress={open}
+                    pinned
+                    onPin={pin}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
 
           {shown.map((group, groupIndex) => {
             const tone = GROUP_TONE[group.key] ?? "violet";
@@ -156,6 +206,8 @@ export default function AllAdminPagesScreen() {
                         tone={tone}
                         last={index === group.modules.length - 1}
                         onPress={open}
+                        pinned={isPinned(module.route)}
+                        onPin={pin}
                         testID={`admin-module-${module.key}`}
                       />
                     ))}
@@ -175,12 +227,16 @@ const ModuleRow = memo(function ModuleRow({
   tone,
   last,
   onPress,
+  pinned,
+  onPin,
   testID,
 }: {
   module: AdminModule;
   tone: IconTileTone;
   last: boolean;
   onPress: (module: AdminModule) => void;
+  pinned: boolean;
+  onPin: (module: AdminModule) => void;
   testID?: string;
 }) {
   return (
@@ -188,6 +244,8 @@ const ModuleRow = memo(function ModuleRow({
       feedback="row"
       haptic="selection"
       onPress={() => onPress(module)}
+      onLongPress={() => onPin(module)}
+      accessibilityHint={pinned ? "Basılı tutarak sabitlemeyi kaldırın" : "Basılı tutarak ana ekrana sabitleyin"}
       style={[styles.row, last ? null : styles.rowDivided]}
       accessibilityRole="button"
       accessibilityLabel={`${module.title}. ${module.description}`}
@@ -202,7 +260,18 @@ const ModuleRow = memo(function ModuleRow({
           {module.description}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+      <Touchable
+        feedback="icon"
+        haptic="light"
+        onPress={() => onPin(module)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityState={{ selected: pinned }}
+        accessibilityLabel={pinned ? `${module.title} sabitlemesini kaldır` : `${module.title} ana ekrana sabitle`}
+        style={styles.pin}
+      >
+        <Ionicons name={pinned ? "star" : "star-outline"} size={20} color={pinned ? colors.star : colors.starEmpty} />
+      </Touchable>
     </Touchable>
   );
 });
@@ -253,5 +322,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.separator,
   },
   rowTitle: { ...type.h4, color: colors.textPrimary },
+  pin: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -space.xs },
   rowSub: { ...type.caption, color: colors.textTertiary },
 });

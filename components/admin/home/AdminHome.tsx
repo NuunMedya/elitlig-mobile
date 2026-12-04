@@ -13,6 +13,8 @@
  *      mesaj ve bugünkü işler (camgöbeği). Solda öncelik şeridi, IconTile,
  *      sağda büyük sayı. Hiçbiri yoksa tek satır "Her şey yolunda".
  *   3. HIZLI EYLEMLER — yetkiye göre dört sütunlu IconTile ızgarası.
+ *   3½. ARA + SABİTLEDİKLERİM — "Sayfa ara" kutusu (Tüm sayfalar'ı açar) ve
+ *      kullanıcının Tüm sayfalar'da yıldızladığı sayfalar (lib/admin/adminPins).
  *   4. SIK KULLANILANLAR — öne çıkan altı uygulama büyük karolarla; her karo
  *      canlı özetini taşır ("3 açık iş · 1 gecikmiş").
  *   5. DİĞER ARAÇLAR — yatay IconTile şeridi.
@@ -55,6 +57,8 @@ import { useAdminCounters, type AdminCounters } from "@/hooks/useAdminCounters";
 import { useAppActive } from "@/hooks/useLiveFavoriteCount";
 import { useNotificationBell } from "@/hooks/useNotificationBell";
 import { FEATURED_ADMIN_APPS, MORE_ADMIN_APPS, visibleAdminApps, type AdminApp } from "@/lib/adminApps";
+import { useAdminPins } from "@/lib/admin/adminPins";
+import { visibleModuleGroups, type AdminModule } from "@/lib/adminModules";
 import { getAdminMatches, getAdminRequests, ROLE_LABELS } from "@/lib/api/admin";
 import { useAdminDashboard, type QuickAction } from "@/lib/api/admin/dashboard";
 import { useAdminMode } from "@/providers/AdminModeProvider";
@@ -198,6 +202,12 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
   const openApp = useCallback((app: AdminApp) => router.push(app.route as Href), [router]);
 
   const featured = useMemo(() => visibleAdminApps(auth.user, FEATURED_ADMIN_APPS), [auth.user]);
+  const { pins } = useAdminPins();
+  const pinned = useMemo(() => {
+    const byRoute = new Map<string, AdminModule>();
+    for (const g of visibleModuleGroups(auth.user)) for (const m of g.modules) if (!byRoute.has(m.route)) byRoute.set(m.route, m);
+    return pins.map((route) => byRoute.get(route)).filter((m): m is AdminModule => Boolean(m));
+  }, [auth.user, pins]);
   const more = useMemo(() => visibleAdminApps(auth.user, MORE_ADMIN_APPS), [auth.user]);
 
   const actions = useMemo<ScreenHeaderAction[]>(() => {
@@ -478,6 +488,55 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
             </View>
           </Rise>
         ) : null}
+
+        {/* 3½ · ARA + SABİTLEDİKLERİM */}
+        <Touchable
+          feedback="card"
+          onPress={() => go("/yonetim/tum")}
+          accessibilityRole="search"
+          accessibilityLabel="Yönetim sayfalarında ara"
+          style={styles.searchPill}
+        >
+          <Ionicons name="search" size={18} color={colors.textTertiary} />
+          <Text style={styles.searchText} numberOfLines={1} {...textScale.dense}>
+            Sayfa ara: ceza, kadro, çağrı merkezi…
+          </Text>
+        </Touchable>
+        {pinned.length ? (
+          <>
+            <SectionHeader
+              title="Sabitlediklerim"
+              action={{ label: "Düzenle", onPress: () => go("/yonetim/tum") }}
+              inset="flush"
+              style={styles.sectionHeader}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} style={styles.stripBleed}>
+              {pinned.map((module) => (
+                <Touchable
+                  key={module.route}
+                  feedback="card"
+                  haptic="selection"
+                  onPress={() => go(module.route)}
+                  accessibilityRole="button"
+                  accessibilityLabel={module.title}
+                  style={styles.pinCell}
+                >
+                  <IconTile icon={module.icon} tone="gold" size={48} />
+                  <Text style={styles.pinLabel} numberOfLines={2} {...textScale.badge}>
+                    {module.title}
+                  </Text>
+                </Touchable>
+              ))}
+            </ScrollView>
+          </>
+        ) : (
+          <Touchable feedback="row" onPress={() => go("/yonetim/tum")} accessibilityRole="button" style={styles.pinHint}>
+            <Ionicons name="star-outline" size={16} color={colors.textTertiary} />
+            <Text style={styles.pinHintText} numberOfLines={2} {...textScale.dense}>
+              Sık açtığın sayfaları Tüm sayfalar'da ☆ ile sabitle; burada dursun.
+            </Text>
+          </Touchable>
+        )}
 
         {/* 4 · SIK KULLANILANLAR */}
         <SectionHeader title="Sık kullanılanlar" inset="flush" style={styles.sectionHeader} />
@@ -963,6 +1022,23 @@ const styles = StyleSheet.create({
   stripCell: {
     width: 78,
   },
+  searchPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    minHeight: 48,
+    marginTop: space.lg,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.surface1,
+  },
+  searchText: { ...type.body, color: colors.textTertiary, flex: 1 },
+  pinCell: { width: 82, alignItems: "center", gap: space.xs, paddingVertical: space.xs },
+  pinLabel: { ...type.micro, color: colors.textSecondary, textAlign: "center" },
+  pinHint: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md, paddingHorizontal: space.xs },
+  pinHintText: { ...type.caption, color: colors.textTertiary, flex: 1 },
 
   notifList: {
     borderRadius: radius.xl,
