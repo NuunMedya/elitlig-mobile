@@ -3,7 +3,8 @@
  *
  * Web: evaluations/MatchFormsTab.js sağ paneli. Üstte maç bilgisi, altında
  * alan çipleri (hakem, spiker, reji, fotoğrafçı, sağlıkçı, call center);
- * ilk eksik alan açılır. "Kaydet ve sonraki" bir sonraki eksik alana, alanlar
+ * ilk eksik alan açılır (`area` parametresi verilirse o alan; Bekleyenler ve
+ * Maçlar tablolarındaki "Doldur" bunu kullanır). "Kaydet ve sonraki" bir sonraki eksik alana, alanlar
  * bitince listedeki sıradaki eksik maça geçer (liste sırası `ids` ile gelir).
  * Önceki / sonraki maç düğmeleri başlıktadır.
  */
@@ -36,7 +37,7 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 const PERMS = ["evaluations.view", "evaluations.submit", "evaluations.manage"] as const;
 
 export default function MatchEvaluationScreen() {
-  const params = useLocalSearchParams<{ id: string; ids?: string }>();
+  const params = useLocalSearchParams<{ id: string; ids?: string; area?: string }>();
   const matchId = Number(params.id);
   const order = useMemo(() => String(params.ids || "").split(",").map(Number).filter(Boolean), [params.ids]);
   const router = useRouter();
@@ -53,9 +54,10 @@ export default function MatchEvaluationScreen() {
 
   useEffect(() => {
     if (!detail || activeArea) return;
-    const first = detail.areas.find((a) => !a.evaluation && a.questions.length) || detail.areas[0];
+    const wanted = params.area ? detail.areas.find((a) => a.key === params.area) : undefined;
+    const first = wanted || detail.areas.find((a) => !a.evaluation && a.questions.length) || detail.areas[0];
     setActiveArea(first?.key ?? null);
-  }, [detail, activeArea]);
+  }, [detail, activeArea, params.area]);
 
   // Kayıt sonrası yalnız o alan güncellenir; listeler arka planda tazelenir.
   const applySaved = (areaKey: string, evaluation: Evaluation | null) => {
@@ -64,6 +66,7 @@ export default function MatchEvaluationScreen() {
     );
     void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "matches"] });
     void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "analysis"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "evaluations", "tables"] });
   };
 
   const remove = useAdminMutation((ev: Evaluation) => deleteEvaluation(ev.id), { success: "Değerlendirme silindi." });

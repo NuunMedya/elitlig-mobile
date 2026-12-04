@@ -36,7 +36,7 @@ import {
   teamMoney,
   type TeamFinanceEntry,
 } from "@/lib/api/admin/teamFinance";
-import { formatEtl } from "@/lib/api/marketValue";
+import { formatTl } from "@/lib/api/marketValue";
 import { useAuth } from "@/providers/AuthProvider";
 import { space } from "@/theme";
 
@@ -78,7 +78,7 @@ export default function TeamFinanceDetailScreen() {
               icon="shield-half"
               tone="gold"
               overline="Kadro toplam değeri"
-              value={formatEtl(d.squadValue)}
+              value={formatTl(d.squadValue)}
               caption={[d.team.league, d.team.season].filter(Boolean).join(" · ") || null}
               chips={
                 <>
@@ -124,7 +124,7 @@ export default function TeamFinanceDetailScreen() {
                     title={p.playerName}
                     sub={p.position || "—"}
                     meta={p.globalRank ? `Genel sıra #${p.globalRank}` : null}
-                    value={p.marketValue != null ? formatEtl(p.marketValue) : "—"}
+                    value={p.marketValue != null ? formatTl(p.marketValue) : "—"}
                     valueTone="accent"
                   />
                 ))}

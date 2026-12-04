@@ -2,7 +2,10 @@
  * TAKIM MÜSAİTLİĞİ (web TeamAvailabilityAdmin) — GET /api/team-availability/admin.
  *
  * Takımların gönderdiği saha tercihleri (oynarız / zorda kalırsak / uymaz)
- * ve her sahadaki haftalık gün × saat uygunlukları. Üç görünüm:
+ * ve her sahadaki haftalık gün × saat uygunlukları.
+ *   · Haftalık     — (varsayılan) seçilen haftanın tarihli müsaitliği; asıl
+ *                    kayıt (components/admin/matches/AvailabilityWeekView)
+ * Aşağıdakiler saha tercihleri + varsayılan şablon (eski haftalık tablo):
  *   · Takımlar     — takım başına saha tercihleri; dokununca gün gün saat aralıkları
  *   · Sahalar      — saha başına gün × saat ısı tablosu; hücreye dokununca o
  *                    saatte uygun / zorda kalırsa oynayan takımlar
@@ -17,6 +20,7 @@ import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AdminList, AdminScreen, confirmAction, useAdminMutation } from "@/components/admin";
+import { AvailabilityWeekView } from "@/components/admin/matches/AvailabilityWeekView";
 import { InfoPill, OpsGroup, OpsRecord, StatusTiles } from "@/components/admin/matches/opsKit";
 import { Badge, BottomSheet, Button, Chip, ChipGroup, SegmentedControl, TeamLogo, Touchable, withAlpha } from "@/components/ui";
 import { timeAgo } from "@/lib/admin/format";
@@ -34,7 +38,7 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 const PERMS = ["venues.view"] as const;
 const KEY = ["admin", "availability"] as const;
 
-type Mode = "teams" | "venues" | "trash";
+type Mode = "week" | "teams" | "venues" | "trash";
 type TeamEntry = AvailabilityAdminResponse["teams"][number];
 
 const PREF_TONE: Record<AvailabilityPref, "win" | "warn" | "danger"> = { yes: "win", maybe: "warn", no: "danger" };
@@ -72,7 +76,7 @@ function dayRanges(venue: AvailabilityAdminVenue, slots: Record<string, string>,
 export default function AvailabilityAdminScreen() {
   const query = useQuery({ queryKey: KEY, queryFn: getAvailabilityAdmin });
   const data = query.data;
-  const [mode, setMode] = useState<Mode>("teams");
+  const [mode, setMode] = useState<Mode>("week");
   const [q, setQ] = useState("");
   const [venueFilter, setVenueFilter] = useState<number | null>(null);
   const [pref, setPref] = useState<"" | AvailabilityPref>("");
@@ -134,6 +138,24 @@ export default function AvailabilityAdminScreen() {
         ]
       : undefined;
 
+  const modeSwitch = (
+    <SegmentedControl<Mode>
+      items={[
+        { key: "week", label: "Haftalık" },
+        { key: "teams", label: `Takımlar${data ? ` (${data.teams.length})` : ""}` },
+        { key: "venues", label: "Saha" },
+        { key: "trash", label: `Çöp${data?.trash.length ? ` (${data.trash.length})` : ""}` },
+      ]}
+      value={mode}
+      onChange={(m) => {
+        setMode(m);
+        setQ("");
+      }}
+      stretch
+      size="sm"
+    />
+  );
+
   const header = (
     <View style={styles.header}>
       {data ? (
@@ -151,20 +173,7 @@ export default function AvailabilityAdminScreen() {
           ]}
         />
       ) : null}
-      <SegmentedControl<Mode>
-        items={[
-          { key: "teams", label: `Takımlar${data ? ` (${data.teams.length})` : ""}` },
-          { key: "venues", label: "Sahalar" },
-          { key: "trash", label: `Çöp${data?.trash.length ? ` (${data.trash.length})` : ""}` },
-        ]}
-        value={mode}
-        onChange={(m) => {
-          setMode(m);
-          setQ("");
-        }}
-        stretch
-        size="sm"
-      />
+      {modeSwitch}
       {mode === "teams" && data?.venues.length ? (
         <ChipGroup scrollable contentPadding={0}>
           <Chip label="Tüm sahalar" size="sm" selected={venueFilter == null} onPress={() => setVenueFilter(null)} />
@@ -188,8 +197,10 @@ export default function AvailabilityAdminScreen() {
   };
 
   return (
-    <AdminScreen title="Takım müsaitliği" subtitle={data ? `Güncellendi: ${timeAgo(data.generated_at)}` : undefined} permission={PERMS} scroll={false}>
-      {mode === "teams" ? (
+    <AdminScreen title="Takım müsaitliği" subtitle={mode === "week" ? "Haftalık, tarihli müsaitlik" : data ? `Güncellendi: ${timeAgo(data.generated_at)}` : undefined} permission={PERMS} scroll={false}>
+      {mode === "week" ? (
+        <AvailabilityWeekView top={modeSwitch} />
+      ) : mode === "teams" ? (
         <AdminList<TeamEntry>
           {...common}
           data={data ? teams : undefined}

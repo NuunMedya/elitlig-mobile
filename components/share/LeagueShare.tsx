@@ -67,9 +67,11 @@ export interface LeagueShareProps {
   tab: LeagueShareTab;
   /** Oyuncular bölmesinin açılış ölçütü (İstatistik → "Tüm sıralama"). */
   initialSort?: PlayerSort;
+  /** Görsele kendi yazısını ekleme alanı (yönetimdeki İçerik havuzu). */
+  editableText?: boolean;
 }
 
-export function LeagueShare({ visible, onClose, tab, initialSort }: LeagueShareProps) {
+export function LeagueShare({ visible, onClose, tab, initialSort, editableText = false }: LeagueShareProps) {
   const scope = useScope();
   const teams = useTeamLogos();
   const focus = useShareFocus(visible);
@@ -280,6 +282,7 @@ export function LeagueShare({ visible, onClose, tab, initialSort }: LeagueShareP
       templates={templates}
       fileParts={[tab === "puan" ? "puan-durumu" : tab === "oyuncular" ? metric : "fikstur", scope.leagueLabel]}
       setup={setup}
+      editableText={editableText}
       status={
         loading
           ? { kind: "loading" }

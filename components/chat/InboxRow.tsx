@@ -46,6 +46,7 @@ import type { ChatConversation, ChatSearchHit, ChatUser } from "@/lib/api/chat";
 import { useDraft } from "@/lib/chatDrafts";
 import { colors, wa } from "@/lib/chatPalette";
 import { chatPreview, isGroupChat, isUnread, listTime, messageSummary, tickStatus } from "@/lib/chatUtils";
+import { awaitingLabel, isAwaiting, memberLine } from "@/lib/memberInbox";
 import { fonts, glowStyle, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
 
 /** Sohbet, mesaj sonucu ve kişi satırının yüksekliği. */
@@ -205,13 +206,16 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
   const mentioned = Boolean(!inbox && meId && conversation.unread > 0 && last?.meta?.mentions?.includes(meId));
   const verified = !inbox && (conversation.type === "management" || conversation.type === "admin");
   const kind = inbox ? KIND_LABEL[conversation.entity?.kind ?? "member"] ?? "Üye" : conversation.type === "team" ? "Takım" : null;
+  // Üye mesajı: gönderen kartından kişi / takım · il (rol rozette yazar).
+  const memberAside = inbox ? memberLine(conversation).split(" · ").slice(1).join(" · ") : "";
+  const awaiting = inbox && isAwaiting(conversation);
   const aside = inbox
-    ? (conversation.subtitle ?? "").replace(/^(Takım|Oyuncu|Üye)\s*·\s*/, "")
+    ? memberAside || (conversation.subtitle ?? "").replace(/^(Takım|Oyuncu|Üye)\s*·\s*/, "")
     : conversation.other_user?.team_name && conversation.other_user.team_name !== conversation.title
       ? conversation.other_user.team_name
       : "";
 
-  const state = conversation.unread > 0 ? `, ${conversation.unread} okunmamış mesaj` : conversation.marked_unread ? ", okunmadı olarak işaretli" : "";
+  const state = (conversation.unread > 0 ? `, ${conversation.unread} okunmamış mesaj` : conversation.marked_unread ? ", okunmadı olarak işaretli" : "") + (awaiting ? `, ${awaitingLabel(conversation)}` : "");
   const summary = typing ? "yazıyor" : draft ? `Taslak: ${draft}` : `${preview.prefix}${preview.text}`;
   const swipeable = Boolean(onSwipe) && !inbox;
 
@@ -234,7 +238,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
         style={[styles.row, styles.rowSurface, roundFor(position)]}
       >
-        {conversation.pinned ? <View style={styles.pinStrip} /> : null}
+        {conversation.pinned ? <View style={styles.pinStrip} /> : awaiting ? <View style={styles.awaitStrip} /> : null}
         <InboxAvatar
           type={conversation.type}
           title={conversation.title}
@@ -282,6 +286,12 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
               </View>
             )}
             <View style={styles.marks}>
+              {awaiting ? (
+                <View style={styles.await}>
+                  <Ionicons name="time-outline" size={11} color={colors.warn} />
+                  <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitingLabel(conversation, { short: true }).toLocaleUpperCase("tr-TR")}</Text>
+                </View>
+              ) : null}
               {mentioned ? (
                 <View style={styles.mention} accessibilityLabel="Senden bahsedildi">
                   <Ionicons name="at" size={12} color={palette.textOnBrand} />
@@ -429,6 +439,29 @@ export const ArchiveRow = memo(function ArchiveRow({ count, unread, onPress }: {
           <Text style={styles.archiveMeta} numberOfLines={1} {...textScale.dense}>{unread ? `${unread} okunmamış sohbet` : `${count} sohbet saklanıyor`}</Text>
         </View>
         <Text style={styles.archiveCount} {...textScale.badge}>{count}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+      </Touchable>
+    </View>
+  );
+});
+
+/**
+ * Sohbetlerim listesinin başında: üyelerden gelen okunmamış / yanıt bekleyen
+ * yazışmalar için göze çarpan satır (arşiv satırıyla aynı yükseklik).
+ */
+export const MemberInboxRow = memo(function MemberInboxRow({ unread, awaiting, onPress }: { unread: number; awaiting: number; onPress: () => void }) {
+  const meta = [unread ? `${unread} okunmamış` : null, awaiting ? `${awaiting} yanıt bekliyor` : null].filter(Boolean).join(" · ");
+  return (
+    <View style={styles.archiveWrap}>
+      <Touchable feedback="card" haptic="selection" onPress={onPress} accessibilityRole="button" accessibilityLabel={`Üye mesajları, ${meta}`} style={[styles.archive, styles.memberHot]}>
+        <View style={[styles.archiveIcon, styles.memberIcon]}>
+          <Ionicons name="file-tray-full" size={17} color={palette.textOnBrand} />
+        </View>
+        <View style={styles.archiveBody}>
+          <Text style={styles.archiveLabel} numberOfLines={1} {...textScale.dense}>Üye mesajları</Text>
+          <Text style={[styles.archiveMeta, styles.memberMeta]} numberOfLines={1} {...textScale.dense}>{meta}</Text>
+        </View>
+        {unread ? <Text style={styles.archiveCount} {...textScale.badge}>{unread > 99 ? "99+" : unread}</Text> : null}
         <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
       </Touchable>
     </View>
@@ -586,6 +619,12 @@ const styles = StyleSheet.create({
   match: { color: colors.brandAccent, fontFamily: fonts.semibold },
 
   marks: { flexDirection: "row", alignItems: "center", gap: space.s },
+  await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim, maxWidth: 110 },
+  awaitText: { ...type.micro, color: colors.warn },
+  awaitStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 3, borderRadius: 2, backgroundColor: colors.warn },
+  memberHot: { borderColor: colors.warn },
+  memberIcon: { backgroundColor: colors.warn },
+  memberMeta: { color: colors.warn },
   mention: { width: 20, height: 20, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.live },
   badge: { minWidth: 22, height: 22, paddingHorizontal: space.s, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   badgeFill: { borderRadius: radius.pill },

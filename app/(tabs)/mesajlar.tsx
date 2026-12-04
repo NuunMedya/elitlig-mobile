@@ -22,7 +22,7 @@
  * Arama kayıtları (messages.calls_view) başlıktaki menüden açılır.
  *
  * ESKİ ROTALAR: `?kutu=sohbetler` sohbetlere, `?kutu=uye` üye mesajlarına
- * iner; eski bildirim kutuları (`istekler`, `transfer`, `disiplin`, `mac`,
+ * (`?bolum=bekleyen`: yalnız yanıt bekleyen üye yazışmaları) iner; eski bildirim kutuları (`istekler`, `transfer`, `disiplin`, `mac`,
  * `diger`, `bildirimler`, `ozet`) ve başvuru kutusu (`yonetim`) /bildirimler'e
  * yönlenir. /gelen-kutusu ve /mesajlarim da buraya ya da oraya gider.
  */
@@ -70,7 +70,8 @@ export default function MessagesScreen() {
   const kutu = first(params.kutu);
   const canMemberMessages = auth.isManagement && hasAnyPermission(auth.user, ["messages.view"]);
   const requested = first(params.bolum) ?? kutu;
-  const section: Section = canMemberMessages && requested === "uye" ? "uye" : "sohbetler";
+  const section: Section = canMemberMessages && (requested === "uye" || requested === "bekleyen") ? "uye" : "sohbetler";
+  const inboxView = section === "uye" && requested === "bekleyen" ? "awaiting" : undefined;
 
   const actions = useMemo<InboxHeaderAction[]>(
     () => (bell ? [{ icon: bell.icon, onPress: bell.onPress, accessibilityLabel: bell.accessibilityLabel, badge: bell.badge }] : []),
@@ -98,7 +99,7 @@ export default function MessagesScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ChatInbox admin={section === "uye"} embedded headerActions={actions} />
+      <ChatInbox admin={section === "uye"} inboxView={inboxView} embedded headerActions={actions} />
     </SafeAreaView>
   );
 }

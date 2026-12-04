@@ -56,16 +56,19 @@ import {
   updateSeasonGroupSettings,
   type GroupSlot,
   type SeasonGroup,
+  type StandingRules,
 } from "@/lib/api/admin/leagues";
+import { IntegrityCard, StandingRulesCard } from "@/components/admin/league/StandingRulesCard";
 import { isArchived, seasonBelongsToLeague, teamOptionsLoader } from "@/lib/api/admin/lookups";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
 const PERMS = ["groups.view", "groups.create", "groups.update", "groups.delete"];
 
-const NEEDS_GROUP = new Set(["GROUP_RANK", "MATCH_WINNER", "MATCH_LOSER"]);
-const NEEDS_RANK = new Set(["OVERALL_RANK", "GROUP_RANK"]);
-const NEEDS_MATCHUP = new Set(["MATCH_WINNER", "MATCH_LOSER"]);
+const NEEDS_GROUP = new Set(["GROUP_RANK", "MATCH_WINNER", "MATCH_LOSER", "BEST_RANKED"]);
+const NEEDS_RANK = new Set(["OVERALL_RANK", "GROUP_RANK", "BEST_RANKED"]);
+// BEST_RANKED'te "kaçıncı en iyi" de eşleşme alanında tutulur.
+const NEEDS_MATCHUP = new Set(["MATCH_WINNER", "MATCH_LOSER", "BEST_RANKED"]);
 
 export default function LeagueStructureScreen() {
   const auth = useAuth();
@@ -117,7 +120,7 @@ export default function LeagueStructureScreen() {
   /* ---------- mutasyonlar ---------- */
 
   const saveSettings = useAdminMutation(
-    (body: { showOverallStandings?: boolean; groupDisplayMode?: string; playerStatsScope?: "sezon" | "grup" }) =>
+    (body: { showOverallStandings?: boolean; groupDisplayMode?: string; playerStatsScope?: "sezon" | "grup"; standingRules?: StandingRules | null }) =>
       updateSeasonGroupSettings(seasonId!, body),
     /* Ziyaretçi ekranlarının grup kurgusu ve oyuncu sıralamaları da tazelenir. */
     { success: "Görünüm ayarı kaydedildi.", invalidate: [KEY, ["season-groups"], ["players", "rankings"]] }
@@ -137,6 +140,9 @@ export default function LeagueStructureScreen() {
         groupFormat: String(v.groupFormat ?? "serbest"),
         doubleRound: Boolean(v.doubleRound),
         showInBracket: v.showInBracket !== false,
+        // Boş aşama: bağlantılardan türetilir. Boş yarışma: ana lig.
+        stageNo: v.stageNo === "" || v.stageNo == null ? null : Number(v.stageNo),
+        competition: String(v.competition ?? "").trim() || null,
       };
       const units = Math.max(0, Number(v.unitCount) || 0);
       if (groupForm === "new") return createSeasonGroup(seasonId!, { ...body, slotCount: units });
@@ -162,6 +168,25 @@ export default function LeagueStructureScreen() {
    * Maçı olan grupta kutu değişikliği sunucuda onay ister (GROUP_HAS_MATCHES):
    * fikstür yeniden kurulur ve eski maçların eşleşme bağı kopabilir.
    */
+  /**
+   * Takım aynı aşamada başka bir gruptaysa sunucu 409 TEAM_STAGE_CONFLICT
+   * döner; onaylanırsa takım oradan taşınır (eski kutu boşalır, maçlar kalır).
+   */
+  async function withStageMove<T>(send: (moveTeam: boolean) => Promise<T | undefined>): Promise<T | undefined> {
+    try {
+      return await send(false);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== "TEAM_STAGE_CONFLICT") throw error;
+      const ok = await confirmAction({
+        title: "Takım başka grupta",
+        message: `${error.message}\n\nEski kutusu boş kalır; o gruptaki maçlar ve skorlar silinmez.`,
+        confirmLabel: "Buraya taşı",
+      });
+      if (!ok) return undefined;
+      return send(true);
+    }
+  }
+
   async function withMatchesConfirm<T>(send: (force: boolean) => Promise<T>): Promise<T | undefined> {
     try {
       return await send(false);
@@ -184,14 +209,19 @@ export default function LeagueStructureScreen() {
       if (!v.mode) throw new Error("Kutunun kaynağını seç.");
       const mode = String(v.mode);
       if (mode === "TEAM") {
-        return withMatchesConfirm((force) => updateGroupSlot(group.id, slot.id, { source_type: "TEAM", team_id: Number(v.team_id) }, force));
+        return withStageMove((moveTeam) =>
+          withMatchesConfirm((force) =>
+            updateGroupSlot(group.id, slot.id, { source_type: "TEAM", team_id: Number(v.team_id), ...(moveTeam ? { moveTeam: true } : {}) }, force)
+          )
+        );
       }
+      const best = mode === "BEST_RANKED";
       return withMatchesConfirm((force) =>
         updateGroupSlot(group.id, slot.id, {
           source_type: mode,
-          source_group_id: NEEDS_GROUP.has(mode) ? Number(v.source_group_id) : null,
+          source_group_id: NEEDS_GROUP.has(mode) ? Number(best ? v.best_group_id : v.source_group_id) : null,
           source_rank: NEEDS_RANK.has(mode) ? Number(v.source_rank) : null,
-          source_matchup: NEEDS_MATCHUP.has(mode) ? Number(v.source_matchup) : null,
+          source_matchup: NEEDS_MATCHUP.has(mode) ? Number(best ? v.best_nth : v.source_matchup) : null,
         }, force)
       );
     },
@@ -297,6 +327,8 @@ export default function LeagueStructureScreen() {
     { key: "doubleRound", label: "Rövanşlı", kind: "toggle" },
     { key: "showInBracket", label: "Ağaç şemasında göster", kind: "toggle", hint: "Sekmeli görünümü etkilemez." },
     { key: "groupPriority", label: "Sıra", kind: "number" },
+    { key: "stageNo", label: "Aşama", kind: "number", hint: "Boş bırakılırsa bağlantılardan türetilir. Bir takım aynı aşamada tek grupta olabilir." },
+    { key: "competition", label: "Yarışma", kind: "text", placeholder: "lig", hint: "Boş: lig. Kupa gibi ayrı yarışmalar için ad yaz (ör. kupa)." },
   ];
 
   const otherGroups = slotEdit ? groups.filter((g) => g.id !== slotEdit.group.id) : [];
@@ -308,7 +340,10 @@ export default function LeagueStructureScreen() {
       key: "mode",
       label: "Bu kutuyu ne dolduracak?",
       kind: "chips",
-      options: ["TEAM", "OVERALL_RANK", "GROUP_RANK", "MATCH_WINNER", "MATCH_LOSER"].map((k) => ({ value: k, label: SLOT_SOURCE_LABELS[k] })),
+      options: ["TEAM", "OVERALL_RANK", "GROUP_RANK", "MATCH_WINNER", "MATCH_LOSER", "BEST_RANKED", ...(slotEdit?.group.group_kind === "etap" ? ["BYE"] : [])].map((k) => ({
+        value: k,
+        label: SLOT_SOURCE_LABELS[k],
+      })),
     },
     {
       key: "team_id",
@@ -327,8 +362,18 @@ export default function LeagueStructureScreen() {
       kind: "select",
       required: true,
       options: otherGroups.map((g) => ({ value: g.id, label: g.group_name, hint: g.group_kind === "etap" ? `${g.matchup_count} eşleşme` : null })),
-      hidden: (v) => !NEEDS_GROUP.has(String(v.mode)),
+      hidden: (v) => !NEEDS_GROUP.has(String(v.mode)) || v.mode === "BEST_RANKED",
       hint: otherGroups.length ? undefined : "Bağlanacak başka grup yok.",
+    },
+    {
+      // "En iyi sıralılar" yalnız puan tablolu gruplardan: aynı aşamadaki gruplar karşılaştırılır.
+      key: "best_group_id",
+      label: "Aşamayı gösteren grup",
+      kind: "select",
+      required: true,
+      options: otherGroups.filter((g) => g.group_kind !== "etap").map((g) => ({ value: g.id, label: g.group_name, hint: g.stage ? `${g.stage}. aşama` : null })),
+      hidden: (v) => v.mode !== "BEST_RANKED",
+      hint: "Bu grupla aynı aşamadaki tüm grupların seçilen sıradakileri karşılaştırılır.",
     },
     {
       key: "source_rank",
@@ -344,7 +389,15 @@ export default function LeagueStructureScreen() {
       kind: "number",
       required: true,
       hint: "Kaynak etabın kaçıncı eşleşmesi",
-      hidden: (v) => !NEEDS_MATCHUP.has(String(v.mode)),
+      hidden: (v) => !NEEDS_MATCHUP.has(String(v.mode)) || v.mode === "BEST_RANKED",
+    },
+    {
+      key: "best_nth",
+      label: "Kaçıncı en iyi",
+      kind: "number",
+      required: true,
+      hint: "Örn. sıra 3, kaçıncı 1 = en iyi üçüncü",
+      hidden: (v) => v.mode !== "BEST_RANKED",
     },
   ];
 
@@ -430,7 +483,7 @@ export default function LeagueStructureScreen() {
           {can.create || can.update ? (
             <View style={styles.tiles}>
               {can.create ? (
-                <TileButton icon="construct-outline" tone="signature" title="Hazır statü" hint="Grup + eleme tek adımda" onPress={() => setBuilder(true)} style={styles.tile} />
+                <TileButton icon="construct-outline" tone="signature" title="Statü sihirbazı" hint="Lig, gruplar, eleme, kupa" onPress={() => setBuilder(true)} style={styles.tile} />
               ) : null}
               {can.create ? <TileButton icon="add-circle-outline" tone="violet" title="Grup ekle" hint="Grup ya da etap" onPress={() => setGroupForm("new")} style={styles.tile} /> : null}
               {can.create && groups.length ? (
@@ -477,12 +530,22 @@ export default function LeagueStructureScreen() {
             />
           </OpsGroup>
 
+          {settings ? (
+            <StandingRulesCard
+              settings={settings}
+              disabled={!can.update || saveSettings.isPending}
+              onSave={(standingRules) => saveSettings.mutate({ standingRules })}
+            />
+          ) : null}
+
+          {groups.length && seasonId != null ? <IntegrityCard seasonId={seasonId} canRepair={can.update} onRepaired={refresh} /> : null}
+
           {!groups.length ? (
             <EmptyState
               icon="git-network-outline"
               variant="inline"
               title="Bu sezonda grup yok"
-              body={can.create ? "Hazır statü ile tek adımda grup ve eleme turlarını kur ya da tek tek grup ekle." : "Bu sezon tek tablolu."}
+              body={can.create ? "Statü sihirbazıyla tek adımda lig, grup, eleme ya da kupa kur veya tek tek grup ekle." : "Bu sezon tek tablolu."}
             />
           ) : (
             <>
@@ -582,6 +645,8 @@ export default function LeagueStructureScreen() {
                 showInBracket: groupForm.show_in_bracket !== false,
                 groupPriority: groupForm.group_priority ?? "",
                 unitCount: String(groupForm.unit_count ?? 0),
+                stageNo: groupForm.stage_no ?? "",
+                competition: groupForm.competition && groupForm.competition !== "lig" ? groupForm.competition : "",
               }
             : { groupKind: "grup", groupFormat: "fikstur", doubleRound: false, showInBracket: true, unitCount: "4" }
         }
@@ -608,6 +673,11 @@ export default function LeagueStructureScreen() {
                 source_group_id: slotEdit.slot.source_group_id ?? otherGroups[0]?.id ?? null,
                 source_rank: slotEdit.slot.source_rank ?? "",
                 source_matchup: slotEdit.slot.source_matchup ?? "",
+                best_group_id:
+                  (slotEdit.slot.source_type === "BEST_RANKED" ? slotEdit.slot.source_group_id : null) ??
+                  otherGroups.find((g) => g.group_kind !== "etap")?.id ??
+                  null,
+                best_nth: slotEdit.slot.source_type === "BEST_RANKED" ? slotEdit.slot.source_matchup ?? 1 : 1,
               }
             : {}
         }

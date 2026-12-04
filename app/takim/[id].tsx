@@ -79,6 +79,7 @@ import { StatsTab } from "@/components/teampage/StatsTab";
 import { TeamHero } from "@/components/teampage/TeamHero";
 import { TransfersTab } from "@/components/teampage/TransfersTab";
 import { useTeamLogos } from "@/hooks/useTeamLogos";
+import { getTeamMarketValue } from "@/lib/api/marketValue";
 import { getMatchKadro, getTeamMatches } from "@/lib/api/matches";
 import { getNewsFeed } from "@/lib/api/news";
 import { getPlayerRankings, getPlayersByCity } from "@/lib/api/players";
@@ -285,6 +286,15 @@ export default function TeamDetailScreen() {
     queryFn: () => getTeamFollowerCount(teamId),
     enabled: validId,
     staleTime: 5 * 60_000,
+  });
+
+  /** Kadro toplam piyasa değeri (₺) — yalnız Kadro segmentinde. */
+  const squadValueQuery = useQuery({
+    queryKey: ["teams", "market-value", teamId] as const,
+    queryFn: () => getTeamMarketValue(teamId),
+    enabled: validId && tab === "kadro",
+    staleTime: 30 * 60_000,
+    retry: false,
   });
 
   /** Transfer kaydı yalnız haber akışında yayımlanıyor (bkz. TransfersTab). */
@@ -819,6 +829,7 @@ export default function TeamDetailScreen() {
           loading={(rosterQuery.isLoading || rankingsQuery.isLoading) && squad.length === 0}
           seasonLabel={seasonLabel}
           onOpenPlayer={openPlayer}
+          squadValue={squadValueQuery.data ?? null}
         />
       ) : tab === "istatistik" ? (
         <StatsTab

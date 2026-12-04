@@ -181,20 +181,31 @@ export function progressOf(task: TodoTask): { done: number; total: number } | nu
 
 /* ═══════════════════════════ AKILLI LİSTELER ═══════════════════════════ */
 
-export type ListKey = "today" | "upcoming" | "all" | "assigned_to_me" | "assigned_by_me" | "system" | "done" | "team" | `label:${string}`;
+export type ListKey = "today" | "week" | "late" | "self" | "upcoming" | "all" | "assigned_to_me" | "assigned_by_me" | "system" | "done" | "team" | `label:${string}`;
 
 export const VIEWS: Record<string, { title: string; icon: keyof typeof Ionicons.glyphMap; hint: string }> = {
   today: { title: "Bugün", icon: "sunny-outline", hint: "Gecikenler ve bugün bitmesi gerekenler" },
+  week: { title: "Bu hafta", icon: "calendar-number-outline", hint: "Pazar gününe kadar bitmesi gerekenler" },
+  late: { title: "Gecikmiş", icon: "alert-circle-outline", hint: "Son tarihi geçmiş, bitmemiş işler" },
   upcoming: { title: "Yaklaşan", icon: "calendar-outline", hint: "Tarihi olan işlerin gün gün planı" },
   all: { title: "Tüm işler", icon: "layers-outline", hint: "Kendi işlerin, sana atananlar ve takip ettiklerin" },
   assigned_to_me: { title: "Bana atananlar", icon: "file-tray-outline", hint: "Ekipten sana gelen görevler" },
   assigned_by_me: { title: "Atadıklarım", icon: "paper-plane-outline", hint: "Ekibe verdiğin görevler, kişi kişi" },
+  self: { title: "Kendime", icon: "person-outline", hint: "Kendi eklediğin işler" },
   system: { title: "Maç görevleri", icon: "mic-outline", hint: "Sistemin açtığı maç, ödül ve an kartları" },
   done: { title: "Tamamlanan", icon: "checkmark-done-outline", hint: "Son 30 günde bitenler" },
   team: { title: "Ekip takibi", icon: "people-outline", hint: "Kim neyi yaptı, ne kaldı" },
 };
 
-export const PERSONAL_VIEWS = ["today", "upcoming", "all"] as const;
+export const PERSONAL_VIEWS = ["today", "week", "late", "upcoming", "self", "all"] as const;
+
+/** Bu haftanın (Pazartesi–Pazar) son anı. */
+export const endOfWeek = (now = new Date()) => {
+  const date = startOfDay(now);
+  date.setDate(date.getDate() + ((7 - date.getDay()) % 7));
+  date.setHours(23, 59, 59, 999);
+  return date;
+};
 export const TEAM_VIEWS = ["assigned_to_me", "assigned_by_me", "system"] as const;
 
 export const labelView = (text: string): ListKey => `label:${text}`;
@@ -217,6 +228,15 @@ export function inView(task: TodoTask, view: string, now = new Date()): boolean 
       if (isDelegated(task)) return false;
       if (task.status === "done") return Boolean(task.completedAt) && sameDay(new Date(task.completedAt!), now);
       return isLate(task) || isDueToday(task, now);
+    case "week": {
+      if (isDelegated(task) || task.status === "done") return false;
+      const iso = dueOf(task);
+      return Boolean(iso) && new Date(iso!).getTime() <= endOfWeek(now).getTime();
+    }
+    case "late":
+      return !isDelegated(task) && isLate(task);
+    case "self":
+      return task.source === "own";
     case "upcoming":
       if (isDelegated(task) || task.status === "done" || !dueOf(task)) return false;
       return !isLate(task) && !isDueToday(task, now);

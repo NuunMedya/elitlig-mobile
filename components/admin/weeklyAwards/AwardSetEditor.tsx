@@ -1,63 +1,73 @@
 /**
- * Haftanın enleri seti düzenleyici — dört adım tek akışta.
+ * Haftanın enleri — TEK EKRANDA hafta kaydı (web: weeklyAwards/WeekEditor.js).
  *
- * Web: weeklyAwards/WeeklyAwards.js (düzenleme akışı).
- *   1 Kapsam            başlık, lig + sezon (zorunlu), tarih aralığı, not
- *   2 Bireysel ödüller  oyuncu, kaleci, defans, orta saha, forvet,
- *                       centilmen ve takım — her biri tek seçim
- *   3 Haftanın kadrosu  en fazla 11 oyuncu; mevki grubu ve sıra elle
- *                       ayarlanır, formasyon kendiliğinden hesaplanır
- *   4 Önizleme          özet + yayın doğrulama uyarıları; taslak kaydet,
- *                       yayınla, yayından al, taslağa al
+ *   1. Hafta      lig + sezon, "Geçen hafta / Bu hafta" kısayolları, tarih
+ *                 aralığı; ad OTOMATİK ("2026 · 49. Hafta — 1–7 Aralık").
+ *   2. Sitede     ne kadar kalacağı: yeni hafta gelene kadar / N gün /
+ *                 belirli güne kadar; ileri tarihte başlama. Altında
+ *                 "Sitede şu tarihe kadar görünür" cümlesi.
+ *   3. Kategoriler yöneticinin tanımladığı tüm aktif kategoriler alt alta;
+ *                 her birinde o haftanın maç verisinden öneriler ve arama.
+ *   4. Eylemler   taslak kaydet, yayınla, arşive al, taslağa al, sonraki
+ *                 haftaya kopyala.
  * Lig ve sezon seçilmeden kaydetme / yayınlama yapılmaz (sunucu kuralı).
  */
 
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { DateField, InfoLine, Panel, SelectField, confirmAction } from "@/components/admin";
-import { Avatar, Badge, Button, Chip, ChipGroup, Input, TeamLogo, Touchable, useToast } from "@/components/ui";
-import { StepRail } from "@/components/admin/matches/opsKit";
+import { ChipsField, DateField, Panel, SegmentField, SelectField, ToggleField, confirmAction } from "@/components/admin";
+import { Badge, Button, Chip, ChipGroup, Input, useToast, type Tone } from "@/components/ui";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { errorText } from "@/lib/admin/errors";
-import { formatDate } from "@/lib/admin/format";
 import {
-  AWARD_LABELS,
-  computeFormation,
+  catKey,
   createAwardSet,
-  formatEtl,
+  duplicateAwardSet,
+  entryFilled,
+  entryFromSuggestion,
+  formFromSet,
   getAwardLeagues,
   getAwardSeasons,
-  INDIVIDUAL,
-  MAX_SQUAD,
+  getAwardSuggestions,
+  listCategories,
   payloadFromForm,
-  POS_GROUPS,
+  PHASE_LABELS,
+  phaseOf,
   publishAwardSet,
-  searchAwardPlayers,
-  searchAwardTeams,
-  SET_STATUS_LABELS,
+  searchAwardStaff,
+  shiftDay,
+  todayKey,
   unpublishAwardSet,
   updateAwardSet,
+  visibilityPayload,
+  visibilityPreview,
   warningText,
+  weekBounds,
   withdrawAwardSet,
+  type AwardCategory,
   type AwardForm,
-  type AwardPlayer,
-  type AwardTeam,
-  type PositionGroup,
+  type PickEntry,
   type PublishWarning,
+  type VisForm,
+  type VisMode,
 } from "@/lib/api/admin/weeklyAwards";
-import type { WeeklyAwardType } from "@/lib/api/weeklyAwards";
-import { mediaUrl } from "@/lib/format";
+import { weekName } from "@/lib/api/weeklyAwards";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, radius, space, textScale, type } from "@/theme";
 
 import { PlayerPickerSheet, TeamPickerSheet } from "./AwardPickers";
+import { CategoryPicks } from "./CategoryPicks";
 
-type Step = "scope" | "awards" | "squad" | "preview";
+export const PHASE_TONE: Record<string, Tone> = { DRAFT: "neutral", SCHEDULED: "info", LIVE: "win", ARCHIVED: "warn" };
 
-export function AwardSetEditor({ initial, onClose }: { initial: AwardForm; onClose: () => void }) {
+type PickerState =
+  | null
+  | { kind: "player"; category: AwardCategory; add: (e: PickEntry) => void; exclude: number[] }
+  | { kind: "team"; add: (e: PickEntry) => void };
+
+export function AwardSetEditor({ initial, onClose, onOpen }: { initial: AwardForm; onClose: () => void; onOpen?: (form: AwardForm) => void }) {
   const auth = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -67,36 +77,111 @@ export function AwardSetEditor({ initial, onClose }: { initial: AwardForm; onClo
   const canUnpublish = hasAnyPermission(auth.user, ["weekly_awards.unpublish"]);
 
   const [f, setF] = useState<AwardForm>(initial);
-  const [step, setStep] = useState<Step>("scope");
-  const [busy, setBusy] = useState<string>("");
+  const [busy, setBusy] = useState("");
+  const [dirty, setDirty] = useState(false);
   const [warnings, setWarnings] = useState<PublishWarning[]>([]);
-  const [players, setPlayers] = useState<Record<number, AwardPlayer>>({});
-  const [teams, setTeams] = useState<Record<number, AwardTeam>>({});
-  const [picker, setPicker] = useState<null | { kind: "individual"; type: WeeklyAwardType; pos: PositionGroup | null } | { kind: "squad" } | { kind: "team" }>(null);
-  const set = (v: Partial<AwardForm>) => setF((p) => ({ ...p, ...v }));
+  const [picker, setPicker] = useState<PickerState>(null);
+  const set = (v: Partial<AwardForm>) => {
+    setF((p) => ({ ...p, ...v }));
+    setDirty(true);
+  };
+  const setVis = (v: Partial<VisForm>) => set({ vis: { ...f.vis, ...v } });
   const editable = f.id ? canUpdate : canCreate;
 
-  const leagues = useQuery({ queryKey: ["admin", "weeklyAwards", "leagues", f.city_id ?? null], queryFn: () => getAwardLeagues(f.city_id) });
+  const leagues = useQuery({
+    queryKey: ["admin", "weeklyAwards", "leagues", f.id ? f.city_id ?? null : null],
+    queryFn: () => getAwardLeagues(f.id ? f.city_id : null),
+  });
+  const league = leagues.data?.find((l) => l.id === f.league_id);
+  const cityId = f.city_id ?? league?.cityId ?? null;
+
   const seasons = useQuery({
-    queryKey: ["admin", "weeklyAwards", "seasons", f.league_id, f.city_id ?? null],
-    queryFn: () => getAwardSeasons(f.league_id!, f.city_id),
+    queryKey: ["admin", "weeklyAwards", "seasons", f.league_id, cityId],
+    queryFn: () => getAwardSeasons(f.league_id!, cityId),
     enabled: f.league_id != null,
   });
-
-  const mergePlayers = useCallback((list: AwardPlayer[]) => setPlayers((prev) => ({ ...prev, ...Object.fromEntries(list.map((p) => [Number(p.playerId), p])) })), []);
-
-  // Kayıtlı setin oyuncu / takım gösterim bilgileri hidratlanır.
+  // Yeni kayıtta en güncel sezon kendiliğinden seçilsin.
   useEffect(() => {
-    const ids = [...Object.values(initial.individual), ...initial.squad.map((s) => s.playerId)].filter(Boolean) as number[];
-    if (ids.length) void searchAwardPlayers({ ids }).then(mergePlayers).catch(() => undefined);
-    if (initial.teamId) void searchAwardTeams({ ids: [initial.teamId] }).then((list) => setTeams((p) => ({ ...p, ...Object.fromEntries(list.map((t) => [t.teamId, t])) }))).catch(() => undefined);
-  }, [initial, mergePlayers]);
+    if (!f.season_id && seasons.data?.length) setF((p) => ({ ...p, season_id: seasons.data[0].id }));
+  }, [seasons.data, f.season_id]);
 
-  const ensureScope = () => {
-    if (f.league_id && f.season_id) return true;
-    toast.show({ message: !f.league_id ? "Lig seçimi zorunludur. Kapsam adımından bir lig seç." : "Sezon seçimi zorunludur. Kapsam adımından bir sezon seç.", tone: "danger" });
-    setStep("scope");
-    return false;
+  // Bu kapsam için aktif kategoriler + sette seçimi olan eski / pasif olanlar.
+  const cats = useQuery({
+    queryKey: ["admin", "weeklyAwards", "categories", "active", cityId, f.league_id, f.season_id],
+    queryFn: () => listCategories({ cityId, leagueId: f.league_id, seasonId: f.season_id, active: true }),
+  });
+  useEffect(() => {
+    if (!cats.data) return;
+    setF((p) => {
+      const keys = new Set(cats.data.map(catKey));
+      const keep = p.categories.filter((c) => !keys.has(catKey(c)) && (p.picks[catKey(c)] ?? []).length > 0);
+      return { ...p, categories: [...cats.data, ...keep].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)) };
+    });
+  }, [cats.data]);
+
+  const needsStaff = f.categories.some((c) => c.kind === "REFEREE");
+  const staff = useQuery({
+    queryKey: ["admin", "weeklyAwards", "staff", "hakem", cityId],
+    queryFn: () => searchAwardStaff({ duty: "hakem", cityId }),
+    enabled: needsStaff,
+    staleTime: 5 * 60_000,
+  });
+
+  const rangeOk = Boolean(f.start_date && f.end_date && f.start_date <= f.end_date);
+  const suggestions = useQuery({
+    queryKey: ["admin", "weeklyAwards", "suggestions", cityId, f.league_id, f.season_id, f.start_date, f.end_date, f.id ?? null],
+    queryFn: () => getAwardSuggestions({ cityId, leagueId: f.league_id!, seasonId: f.season_id, startDate: f.start_date, endDate: f.end_date, setId: f.id }),
+    enabled: f.league_id != null && rangeOk,
+    staleTime: 2 * 60_000,
+  });
+  const suggestMap = useMemo(() => {
+    const map: Record<string, NonNullable<typeof suggestions.data>["categories"][number]["suggestions"]> = {};
+    for (const c of suggestions.data?.categories ?? []) map[c.category_id != null ? `id:${c.category_id}` : `code:${c.code}`] = c.suggestions ?? [];
+    return map;
+  }, [suggestions.data]);
+
+  const setEntries = (c: AwardCategory, list: PickEntry[]) => {
+    setF((p) => ({ ...p, picks: { ...p.picks, [catKey(c)]: list } }));
+    setDirty(true);
+  };
+
+  /** Boş tek kişilik kategorileri ilk öneriyle doldur (aynı oyuncu iki kez önerilmez). */
+  const fillEmpty = () => {
+    const used = new Set<number>();
+    Object.values(f.picks).flat().forEach((e) => e.player_id && used.add(Number(e.player_id)));
+    const next = { ...f.picks };
+    let n = 0;
+    for (const c of f.categories) {
+      const k = catKey(c);
+      if ((next[k] ?? []).length || c.display === "LINEUP" || !["PLAYER", "TEAM", "REFEREE"].includes(c.kind)) continue;
+      const s = (suggestMap[k] ?? []).find((x) => x.kind !== "PLAYER" || !used.has(Number(x.player_id)));
+      if (!s) continue;
+      if (s.player_id) used.add(Number(s.player_id));
+      next[k] = [entryFromSuggestion(s, c)];
+      n += 1;
+    }
+    set({ picks: next });
+    toast.show({ message: n ? `${n} kategori önerilerle dolduruldu. Kontrol edip kaydet.` : "Doldurulacak boş kategori ya da öneri yok.", tone: n ? "success" : "neutral" });
+  };
+
+  const autoName = weekName(f.start_date, f.end_date);
+  const filledCats = f.categories.filter((c) => (f.picks[catKey(c)] ?? []).some((e) => entryFilled(e, c.kind))).length;
+  const totalPicks = f.categories.reduce((n, c) => n + (f.picks[catKey(c)] ?? []).filter((e) => entryFilled(e, c.kind)).length, 0);
+  const phase = phaseOf(f.visibility ? { visibility: f.visibility } : { status: f.status });
+  const status = f.status ?? "DRAFT";
+
+  const ensureReady = () => {
+    let msg = "";
+    if (!f.league_id) msg = "Lig seçimi zorunludur.";
+    else if (!f.season_id) msg = "Sezon seçimi zorunludur.";
+    else if (!rangeOk) msg = "Başlangıç tarihi bitiş tarihinden sonra olamaz.";
+    else if (f.vis.mode === "until" && !f.vis.until) msg = "Sitede kalacağı son günü seç ya da başka bir süre seçeneği belirle.";
+    else {
+      const half = f.categories.find((c) => (f.picks[catKey(c)] ?? []).some((e) => !entryFilled(e, c.kind)));
+      if (half) msg = `“${half.name}” kutusunda yarım kalan bir seçim var. Doldur ya da kaldır.`;
+    }
+    if (msg) toast.show({ message: msg, tone: "danger" });
+    return !msg;
   };
 
   const run = async (name: string, task: () => Promise<void>) => {
@@ -111,95 +196,104 @@ export function AwardSetEditor({ initial, onClose }: { initial: AwardForm; onClo
     }
   };
 
+  const persist = async () => {
+    const body = payloadFromForm({ ...f, city_id: cityId });
+    const saved = f.id ? await updateAwardSet(f.id, body) : await createAwardSet(body);
+    const id = saved.id ?? f.id!;
+    setF((p) => ({ ...p, id, status: saved.status ?? p.status, city_id: saved.city_id ?? p.city_id, visibility: saved.visibility ?? p.visibility }));
+    setDirty(false);
+    return id;
+  };
+
   const saveDraft = () =>
-    ensureScope() &&
+    ensureReady() &&
     run("save", async () => {
-      const body = payloadFromForm(f);
-      const saved = f.id ? await updateAwardSet(f.id, body) : await createAwardSet(body);
-      set({ id: saved.id ?? f.id, status: saved.status ?? f.status });
-      toast.show({ message: "Taslak kaydedildi.", tone: "success" });
+      await persist();
+      toast.show({ message: status === "PUBLISHED" ? "Kaydedildi; sitede de güncellendi." : "Taslak kaydedildi.", tone: "success" });
     });
 
   const publish = async () => {
-    if (!ensureScope()) return;
-    if (!(await confirmAction({ title: "Set yayınlansın mı?", message: "Anasayfada kartlar şeklinde görünür; oyuncuların piyasa değerleri güncellenir.", confirmLabel: "Yayınla" }))) return;
+    if (!ensureReady()) return;
+    if (!totalPicks) {
+      toast.show({ message: "Yayınlamak için en az bir kategoride seçim yap.", tone: "danger" });
+      return;
+    }
+    if (!(await confirmAction({ title: `${autoName} yayınlansın mı?`, message: `${visibilityPreview(f.vis)} Oyuncuların piyasa değerleri güncellenir.`, confirmLabel: "Yayınla" }))) return;
     await run("publish", async () => {
-      let id = f.id;
-      if (!id) id = (await createAwardSet(payloadFromForm(f))).id;
-      else await updateAwardSet(id, payloadFromForm(f));
-      const res = await publishAwardSet(id);
+      const id = await persist();
+      const res = await publishAwardSet(id, visibilityPayload(f.vis));
       setWarnings(res.warnings ?? []);
-      set({ id, status: "PUBLISHED" });
-      toast.show({ message: "Yayınlandı. Piyasa değerleri güncelleniyor.", tone: "success" });
+      setF((p) => ({ ...p, id, status: "PUBLISHED", visibility: res.set?.visibility ?? p.visibility }));
+      toast.show({ message: `Yayınlandı. ${res.set?.visibility?.label ?? ""}`.trim(), tone: "success" });
     });
   };
 
   const withdraw = async () => {
     if (!f.id) return;
-    if (!(await confirmAction({ title: "Yayından alınsın mı?", message: "Set görünmez olur; oyuncuların piyasa değeri korunur.", confirmLabel: "Yayından al" }))) return;
+    if (!(await confirmAction({ title: "Arşive alınsın mı?", message: "Siteden ve uygulamadan kalkar; oyuncuların ödülleri ve piyasa değeri korunur.", confirmLabel: "Arşive al" }))) return;
     await run("withdraw", async () => {
-      await withdrawAwardSet(f.id!);
-      set({ status: "UNPUBLISHED" });
-      toast.show({ message: "Yayından alındı. Oyuncuların piyasa değeri korunuyor.", tone: "success" });
+      const res = await withdrawAwardSet(f.id!);
+      setF((p) => ({ ...p, status: res?.status ?? "UNPUBLISHED", visibility: res?.visibility ?? p.visibility }));
+      toast.show({ message: "Arşive alındı. Ödüller ve piyasa değeri korunuyor.", tone: "success" });
     });
   };
   const unpublish = async () => {
     if (!f.id) return;
-    if (!(await confirmAction({ title: "Taslağa alınsın mı?", message: "Set yayından kalkar ve piyasa değeri etkisi geri alınır.", confirmLabel: "Taslağa al", destructive: true }))) return;
+    if (!(await confirmAction({ title: "Taslağa alınsın mı?", message: "Siteden kalkar ve piyasa değeri etkisi geri alınır.", confirmLabel: "Taslağa al", destructive: true }))) return;
     await run("unpublish", async () => {
-      await unpublishAwardSet(f.id!);
-      set({ status: "DRAFT" });
-      toast.show({ message: "Taslağa alındı. Ödülün piyasa değeri etkisi geri alındı.", tone: "success" });
+      const res = await unpublishAwardSet(f.id!);
+      setF((p) => ({ ...p, status: "DRAFT", visibility: res?.visibility ?? undefined }));
+      toast.show({ message: "Taslağa alındı. Piyasa değeri etkisi geri alındı.", tone: "success" });
     });
   };
+  const duplicate = () =>
+    f.id &&
+    run("copy", async () => {
+      if (dirty) await persist();
+      const copy = await duplicateAwardSet(f.id!, true);
+      toast.show({ message: `Kopyalandı: ${copy.display_name ?? weekName(copy.start_date, copy.end_date)} taslak olarak açıldı.`, tone: "success" });
+      onOpen?.(formFromSet(copy));
+    });
 
-  const squadIds = f.squad.map((s) => s.playerId);
-  const playerName = (id?: number | null) => (id ? players[id]?.playerName ?? `Oyuncu #${id}` : null);
-  const moveSquad = (i: number, d: number) => {
-    const t = i + d;
-    if (t < 0 || t >= f.squad.length) return;
-    const next = [...f.squad];
-    [next[i], next[t]] = [next[t], next[i]];
-    set({ squad: next });
-  };
-
-  const onPick = (p: AwardPlayer) => {
-    mergePlayers([p]);
-    if (picker?.kind === "individual") set({ individual: { ...f.individual, [picker.type]: p.playerId } });
-    if (picker?.kind === "squad" && f.squad.length < MAX_SQUAD && !squadIds.includes(p.playerId)) {
-      set({ squad: [...f.squad, { playerId: Number(p.playerId), group: p.positionGroup || "MIDFIELDER" }] });
-    }
-  };
-
-  const status = f.status ?? "DRAFT";
-  const team = f.teamId ? teams[f.teamId] : null;
+  const quick = [
+    { label: "Geçen hafta", range: weekBounds(shiftDay(todayKey(), -7)) },
+    { label: "Bu hafta", range: weekBounds(todayKey()) },
+  ];
+  const visText = visibilityPreview(f.vis);
+  const liveLabel = f.visibility?.label;
 
   return (
     <View style={styles.wrap}>
       <View style={styles.rowBetween}>
-        <Button label="Set listesi" icon="chevron-back" variant="ghost" size="sm" onPress={onClose} disabled={Boolean(busy)} />
-        <Badge label={SET_STATUS_LABELS[status] ?? status} tone={status === "PUBLISHED" ? "win" : status === "UNPUBLISHED" ? "warn" : "neutral"} />
+        <Button label="Haftalar" icon="chevron-back" variant="ghost" size="sm" onPress={onClose} disabled={Boolean(busy)} />
+        <Badge label={PHASE_LABELS[phase] ?? phase} tone={PHASE_TONE[phase] ?? "neutral"} dot={phase === "LIVE"} />
       </View>
-      <StepRail<Step>
-        items={[
-          { key: "scope", label: "Kapsam", icon: "options-outline", done: Boolean(f.league_id && f.season_id && f.start_date && f.end_date) },
-          { key: "awards", label: "Ödüller", icon: "ribbon-outline", done: Boolean(f.teamId) && INDIVIDUAL.every(({ type: t }) => f.individual[t]) },
-          { key: "squad", label: "Kadro", icon: "people-outline", done: f.squad.length >= MAX_SQUAD, meta: `${f.squad.length}/${MAX_SQUAD}` },
-          { key: "preview", label: "Önizleme", icon: "eye-outline" },
-        ]}
-        value={step}
-        onChange={setStep}
-      />
+      <View>
+        <Text style={styles.eyebrow} {...textScale.badge}>
+          {f.id ? "HAFTA KAYDI" : "YENİ HAFTA"}
+        </Text>
+        <Text style={styles.name} accessibilityRole="header" {...textScale.dense}>
+          {autoName}
+        </Text>
+        {f.title ? (
+          <Text style={styles.hint} {...textScale.dense}>
+            {f.title}
+          </Text>
+        ) : null}
+      </View>
 
-      {step === "scope" ? (
+      {/* ───── HAFTA ───── */}
+      <Panel title="Hafta">
         <View style={styles.wrap}>
-          <Input label="Başlık" value={f.title} onChangeText={(t) => set({ title: t })} editable={editable} placeholder="Örn. 12. Hafta" />
           <SelectField<number>
             label="Lig"
             required
             value={f.league_id}
             options={(leagues.data ?? []).map((l) => ({ value: l.id, label: l.label }))}
-            onChange={(v) => set({ league_id: v, season_id: null })}
+            onChange={(v) => {
+              const l = leagues.data?.find((x) => x.id === v);
+              set({ league_id: v, season_id: null, ...(f.id ? {} : { city_id: l?.cityId ?? null }) });
+            }}
             disabled={!editable}
           />
           <SelectField<number>
@@ -211,233 +305,172 @@ export function AwardSetEditor({ initial, onClose }: { initial: AwardForm; onClo
             onChange={(v) => set({ season_id: v })}
             disabled={!editable || !f.league_id}
           />
-          <DateField label="Başlangıç" required value={f.start_date} onChange={(v) => set({ start_date: v ?? f.start_date })} />
-          <DateField label="Bitiş" required value={f.end_date} onChange={(v) => set({ end_date: v ?? f.end_date })} hint="Yayın doğrulaması oyuncuların bu aralıkta oynayıp oynamadığına bakar." />
-          <Input label="Not" value={f.notes} onChangeText={(t) => set({ notes: t })} multiline editable={editable} />
-          <Button label="Ödüllere geç" icon="arrow-forward" iconPosition="right" variant="secondary" onPress={() => setStep("awards")} />
-        </View>
-      ) : null}
-
-      {step === "awards" ? (
-        <View style={styles.wrap}>
-          {INDIVIDUAL.map(({ type: t, pos }) => {
-            const id = f.individual[t] ?? null;
-            const p = id ? players[id] : null;
-            return (
-              <SlotRow
-                key={t}
-                label={AWARD_LABELS[t]}
-                value={playerName(id)}
-                meta={p ? [p.teamName, p.marketValue != null ? formatEtl(p.marketValue) : null].filter(Boolean).join(" · ") : null}
-                image={p?.playerImg}
+          <ChipGroup scrollable contentPadding={0}>
+            {quick.map((o) => (
+              <Chip
+                key={o.label}
+                size="sm"
+                label={o.label}
+                selected={f.start_date === o.range.start_date && f.end_date === o.range.end_date}
                 disabled={!editable}
-                onPress={() => setPicker({ kind: "individual", type: t, pos })}
-                onClear={id ? () => set({ individual: { ...f.individual, [t]: null } }) : undefined}
+                onPress={() => set({ start_date: o.range.start_date, end_date: o.range.end_date })}
               />
-            );
-          })}
-          <SlotRow
-            label={AWARD_LABELS.WEEKLY_TEAM}
-            value={f.teamId ? team?.teamName ?? `Takım #${f.teamId}` : null}
-            team
-            image={team?.teamLogo}
-            disabled={!editable}
-            onPress={() => setPicker({ kind: "team" })}
-            onClear={f.teamId ? () => set({ teamId: null }) : undefined}
-          />
-        </View>
-      ) : null}
-
-      {step === "squad" ? (
-        <View style={styles.wrap}>
-          <Text style={styles.hint} {...textScale.long}>
-            Formasyon: {computeFormation(f.squad)} · en fazla {MAX_SQUAD} oyuncu. Mevki çipine dokunarak oyuncunun dizilişteki yerini değiştir.
-          </Text>
-          {f.squad.map((s, i) => {
-            const p = players[s.playerId];
-            return (
-              <View key={s.playerId} style={styles.squadRow}>
-                <View style={styles.order}>
-                  <Touchable onPress={() => moveSquad(i, -1)} disabled={i === 0} accessibilityLabel="Yukarı taşı" accessibilityRole="button" hitSlop={6}>
-                    <Ionicons name="chevron-up" size={18} color={i === 0 ? colors.textDisabled : colors.textSecondary} />
-                  </Touchable>
-                  <Touchable onPress={() => moveSquad(i, 1)} disabled={i === f.squad.length - 1} accessibilityLabel="Aşağı taşı" accessibilityRole="button" hitSlop={6}>
-                    <Ionicons name="chevron-down" size={18} color={i === f.squad.length - 1 ? colors.textDisabled : colors.textSecondary} />
-                  </Touchable>
-                </View>
-                <Avatar name={playerName(s.playerId)} image={mediaUrl(p?.playerImg)} size={36} />
-                <View style={styles.flex}>
-                  <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-                    {playerName(s.playerId)}
-                  </Text>
-                  <ChipGroup scrollable contentPadding={0}>
-                    {POS_GROUPS.map((g) => (
-                      <Chip
-                        key={g.value}
-                        size="sm"
-                        label={g.label}
-                        selected={s.group === g.value}
-                        onPress={() => set({ squad: f.squad.map((x, idx) => (idx === i ? { ...x, group: g.value } : x)) })}
-                      />
-                    ))}
-                  </ChipGroup>
-                </View>
-                <Touchable
-                  onPress={() => set({ squad: f.squad.filter((x) => x.playerId !== s.playerId) })}
-                  accessibilityLabel={`${playerName(s.playerId)} oyuncusunu kadrodan kaldır`}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                >
-                  <Ionicons name="close-circle-outline" size={22} color={colors.danger} />
-                </Touchable>
-              </View>
-            );
-          })}
-          {editable && f.squad.length < MAX_SQUAD ? <Button label="Oyuncu ekle" icon="add" variant="secondary" onPress={() => setPicker({ kind: "squad" })} /> : null}
-        </View>
-      ) : null}
-
-      {step === "preview" ? (
-        <View style={styles.wrap}>
-          <Panel title="Kapsam">
-            <InfoLine label="Başlık" value={f.title || "—"} />
-            <InfoLine label="Lig" value={leagues.data?.find((l) => l.id === f.league_id)?.label ?? "Seçilmedi"} tone={f.league_id ? undefined : "danger"} />
-            <InfoLine label="Sezon" value={seasons.data?.find((s) => s.id === f.season_id)?.label ?? "Seçilmedi"} tone={f.season_id ? undefined : "danger"} />
-            <InfoLine label="Tarih" value={`${formatDate(f.start_date)} – ${formatDate(f.end_date)}`} />
-          </Panel>
-          <Panel title="Bireysel ödüller">
-            {INDIVIDUAL.map(({ type: t }) => (
-              <InfoLine key={t} label={AWARD_LABELS[t]} value={playerName(f.individual[t]) ?? "—"} />
             ))}
-            <InfoLine label={AWARD_LABELS.WEEKLY_TEAM} value={f.teamId ? team?.teamName ?? `Takım #${f.teamId}` : "—"} />
-          </Panel>
-          <Panel title={`Haftanın kadrosu · ${computeFormation(f.squad)}`}>
-            {POS_GROUPS.map((g) => {
-              const names = f.squad.filter((s) => s.group === g.value).map((s) => playerName(s.playerId));
-              return <InfoLine key={g.value} label={g.label} value={names.join(", ") || "—"} />;
-            })}
-          </Panel>
-          {warnings.length ? (
-            <Panel title="Yayın doğrulama uyarıları">
-              {warnings.map((w, i) => (
-                // eslint-disable-next-line react/no-array-index-key
-                <Text key={i} style={styles.warn} {...textScale.long}>
-                  {warningText(w, w.playerId ? players[w.playerId]?.playerName : null)}
-                </Text>
-              ))}
-            </Panel>
-          ) : null}
+            <Chip size="sm" icon="chevron-back" label="1 hafta geri" disabled={!editable} onPress={() => set({ start_date: shiftDay(f.start_date, -7), end_date: shiftDay(f.end_date, -7) })} />
+            <Chip size="sm" icon="chevron-forward" label="1 hafta ileri" disabled={!editable} onPress={() => set({ start_date: shiftDay(f.start_date, 7), end_date: shiftDay(f.end_date, 7) })} />
+          </ChipGroup>
+          <View style={styles.pair}>
+            <View style={styles.flex}>
+              <DateField label="Başlangıç" required value={f.start_date} onChange={(v) => v && set({ start_date: v })} />
+            </View>
+            <View style={styles.flex}>
+              <DateField label="Bitiş" required value={f.end_date} onChange={(v) => v && set({ end_date: v })} />
+            </View>
+          </View>
+          <Text style={styles.hint} {...textScale.long}>
+            Ad tarihten otomatik oluşur. Öneriler bu tarihlerdeki maçlardan gelir.
+          </Text>
+          <Input label="Özel başlık (isteğe bağlı)" value={f.title} onChangeText={(t) => set({ title: t })} editable={editable} placeholder="Ör. Derbi haftası" />
+          <Input label="Not (yalnız yönetimde görünür)" value={f.notes} onChangeText={(t) => set({ notes: t })} multiline editable={editable} />
         </View>
+      </Panel>
+
+      {/* ───── SİTEDE NE KADAR KALSIN ───── */}
+      <Panel title="Sitede ne kadar kalsın?">
+        <View style={styles.wrap}>
+          <SegmentField<VisMode>
+            value={f.vis.mode}
+            onChange={(m) => setVis(m === "until" ? { mode: m, until: f.vis.until || shiftDay(f.end_date || todayKey(), 7) } : { mode: m })}
+            options={[
+              { key: "next", label: "Yeni hafta gelene kadar" },
+              { key: "days", label: "Belirli süre" },
+              { key: "until", label: "Belirli güne kadar" },
+            ]}
+          />
+          {f.vis.mode === "days" ? (
+            <ChipsField<string>
+              label="Kaç gün?"
+              value={String(f.vis.days)}
+              onChange={(v) => v && !Array.isArray(v) && setVis({ days: Number(v) })}
+              options={[3, 5, 7, 10, 14, 21, 30].map((d) => ({ key: String(d), label: `${d} gün` }))}
+            />
+          ) : null}
+          {f.vis.mode === "until" ? <DateField label="Sitede kalacağı son gün" value={f.vis.until} onChange={(v) => setVis({ until: v ?? "" })} /> : null}
+          {f.vis.mode !== "next" ? <ToggleField label="Yeni hafta yayınlanınca daha erken kalksın" value={f.vis.replace} onChange={(v) => setVis({ replace: v })} /> : null}
+          <DateField label="Görünmeye başlayacağı gün (boşsa hemen)" value={f.vis.from || null} clearable onChange={(v) => setVis({ from: v ?? "" })} />
+          <View style={styles.visline}>
+            <Text style={styles.vistext} {...textScale.long}>
+              {phase === "DRAFT" || dirty ? visText : liveLabel || visText}
+            </Text>
+            {liveLabel && phase !== "DRAFT" && dirty ? (
+              <Text style={styles.hint} {...textScale.long}>
+                Şu an: {liveLabel}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </Panel>
+
+      {/* ───── KATEGORİLER ───── */}
+      <View style={styles.rowBetween}>
+        <View style={styles.flex}>
+          <Text style={styles.section} {...textScale.dense}>
+            Bu haftanın enleri
+          </Text>
+          <Text style={styles.hint} {...textScale.dense}>
+            {filledCats}/{f.categories.length} kategori dolu
+            {suggestions.data ? ` · ${suggestions.data.match_count} maç, ${suggestions.data.player_count} oyuncu verisi` : ""}
+          </Text>
+        </View>
+      </View>
+      {editable && Object.keys(suggestMap).length ? <Button label="Boş kategorileri önerilerle doldur" icon="sparkles-outline" variant="secondary" size="sm" onPress={fillEmpty} /> : null}
+      {!f.league_id ? (
+        <Text style={styles.hint} {...textScale.long}>
+          Lig seçince o haftanın maçlarından öneriler gelir.
+        </Text>
+      ) : null}
+      {f.categories.length === 0 && !cats.isLoading ? (
+        <Text style={styles.hint} {...textScale.long}>
+          Bu kapsamda aktif kategori yok. “Kategoriler” sekmesinden ekleyebilir ya da aktifleştirebilirsin.
+        </Text>
+      ) : null}
+      {f.categories.map((c) => (
+        <CategoryPicks
+          key={catKey(c)}
+          category={c}
+          entries={f.picks[catKey(c)] ?? []}
+          onChange={(list) => setEntries(c, list)}
+          suggestions={suggestMap[catKey(c)] ?? []}
+          staff={staff.data ?? []}
+          editable={editable}
+          onPickPlayer={(add, exclude) => setPicker({ kind: "player", category: c, add, exclude })}
+          onPickTeam={(add) => setPicker({ kind: "team", add })}
+        />
+      ))}
+
+      {warnings.length ? (
+        <Panel title="Yayın uyarıları">
+          {warnings.map((w, i) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <Text key={i} style={styles.warn} {...textScale.long}>
+              {warningText(w, f.categories.find((c) => c.code === w.category)?.name)}
+            </Text>
+          ))}
+        </Panel>
       ) : null}
 
       <View style={styles.actions}>
-        {editable ? <Button label="Taslak kaydet" icon="save-outline" variant="secondary" loading={busy === "save"} disabled={Boolean(busy)} onPress={() => void saveDraft()} /> : null}
+        {editable ? <Button label={status === "DRAFT" ? "Taslak kaydet" : "Kaydet"} icon="save-outline" variant="secondary" loading={busy === "save"} disabled={Boolean(busy)} onPress={() => void saveDraft()} /> : null}
         {canPublish && editable && status !== "PUBLISHED" ? (
-          <Button label={status === "UNPUBLISHED" ? "Yeniden yayınla" : "Yayınla"} icon="megaphone-outline" loading={busy === "publish"} disabled={Boolean(busy)} onPress={() => void publish()} haptic="success" />
+          <Button label={status === "DRAFT" ? "Yayınla" : "Yeniden yayınla"} icon="megaphone-outline" loading={busy === "publish"} disabled={Boolean(busy)} onPress={() => void publish()} haptic="success" />
         ) : null}
-        {canUnpublish && f.id && status === "PUBLISHED" ? <Button label="Yayından al" variant="secondary" loading={busy === "withdraw"} disabled={Boolean(busy)} onPress={() => void withdraw()} /> : null}
-        {canUnpublish && f.id && (status === "PUBLISHED" || status === "UNPUBLISHED") ? (
-          <Button label="Taslağa al" variant="ghost" loading={busy === "unpublish"} disabled={Boolean(busy)} onPress={() => void unpublish()} />
-        ) : null}
+        {canCreate && f.id ? <Button label="Sonraki haftaya kopyala" icon="copy-outline" variant="ghost" loading={busy === "copy"} disabled={Boolean(busy)} onPress={() => void duplicate()} /> : null}
+        {canUnpublish && f.id && status === "PUBLISHED" ? <Button label="Arşive al" icon="archive-outline" variant="secondary" loading={busy === "withdraw"} disabled={Boolean(busy)} onPress={() => void withdraw()} /> : null}
+        {canUnpublish && f.id && status !== "DRAFT" ? <Button label="Taslağa al" variant="ghost" loading={busy === "unpublish"} disabled={Boolean(busy)} onPress={() => void unpublish()} /> : null}
       </View>
 
       <PlayerPickerSheet
-        visible={picker?.kind === "individual" || picker?.kind === "squad"}
+        visible={picker?.kind === "player"}
         onClose={() => setPicker(null)}
-        title={picker?.kind === "individual" ? AWARD_LABELS[picker.type] : "Kadroya oyuncu ekle"}
-        position={picker?.kind === "individual" ? picker.pos : null}
-        cityId={f.city_id}
-        exclude={picker?.kind === "squad" ? squadIds : []}
-        onPick={onPick}
+        title={picker?.kind === "player" ? picker.category.name : "Oyuncu seç"}
+        position={picker?.kind === "player" && picker.category.display !== "LINEUP" ? picker.category.position_group : null}
+        cityId={cityId}
+        exclude={picker?.kind === "player" ? picker.exclude : []}
+        onPick={(p) => {
+          if (picker?.kind !== "player") return;
+          const lineup = picker.category.display === "LINEUP";
+          picker.add({
+            key: `p${Date.now().toString(36)}${p.playerId}`,
+            player_id: Number(p.playerId),
+            group: lineup ? (p.positionKnown !== false && p.positionGroup) || "MIDFIELDER" : undefined,
+            view: { name: p.playerName, img: p.playerImg, sub: p.teamName || "" },
+          });
+        }}
       />
       <TeamPickerSheet
         visible={picker?.kind === "team"}
         onClose={() => setPicker(null)}
-        cityId={f.city_id}
+        cityId={cityId}
         onPick={(t) => {
-          setTeams((p) => ({ ...p, [t.teamId]: t }));
-          set({ teamId: t.teamId });
+          if (picker?.kind !== "team") return;
+          picker.add({ key: `t${Date.now().toString(36)}${t.teamId}`, team_id: t.teamId, view: { name: t.teamName, img: t.teamLogo, sub: "" } });
         }}
       />
     </View>
   );
 }
 
-function SlotRow({
-  label,
-  value,
-  meta,
-  image,
-  team,
-  disabled,
-  onPress,
-  onClear,
-}: {
-  label: string;
-  value: string | null;
-  meta?: string | null;
-  image?: string | null;
-  team?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-  onClear?: () => void;
-}) {
-  return (
-    <Touchable style={styles.slot} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}: ${value || "seçilmedi"}`}>
-      {team ? <TeamLogo name={value} logo={mediaUrl(image)} size={40} /> : <Avatar name={value} image={mediaUrl(image)} size={40} />}
-      <View style={styles.flex}>
-        <Text style={styles.slotLabel} {...textScale.dense}>
-          {label}
-        </Text>
-        <Text style={[styles.name, !value ? styles.placeholder : null]} numberOfLines={1} {...textScale.dense}>
-          {value || "Seçilmedi"}
-        </Text>
-        {meta ? (
-          <Text style={styles.hint} numberOfLines={1} {...textScale.dense}>
-            {meta}
-          </Text>
-        ) : null}
-      </View>
-      {onClear && !disabled ? (
-        <Touchable onPress={onClear} accessibilityLabel={`${label} seçimini kaldır`} accessibilityRole="button" hitSlop={8}>
-          <Ionicons name="close-circle-outline" size={22} color={colors.textTertiary} />
-        </Touchable>
-      ) : (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-      )}
-    </Touchable>
-  );
-}
-
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
-  flex: { flex: 1, gap: 2 },
-  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  flex: { flex: 1, minWidth: 0 },
+  pair: { flexDirection: "row", gap: space.sm },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  eyebrow: { ...type.overline, color: colors.textTertiary },
+  name: { ...type.h2, color: colors.textPrimary },
+  section: { ...type.h3, color: colors.textPrimary },
   hint: { ...type.caption, color: colors.textSecondary },
   warn: { ...type.bodySm, color: colors.warn },
-  name: { ...type.h4, color: colors.textPrimary },
-  placeholder: { color: colors.textDisabled },
-  slot: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface1,
-    borderWidth: hairline,
-    borderColor: colors.border,
-  },
-  slotLabel: { ...type.overline, color: colors.textTertiary },
-  squadRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    padding: space.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface1,
-    borderWidth: hairline,
-    borderColor: colors.border,
-  },
-  order: { gap: 2 },
+  visline: { gap: space.xxs, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.brandDim },
+  vistext: { ...type.bodySm, color: colors.textPrimary },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });
