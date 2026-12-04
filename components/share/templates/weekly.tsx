@@ -45,7 +45,7 @@ export interface WeeklyShareData {
 }
 
 const statText = (p: WeeklyPerson) =>
-  [p.goals ? `${p.goals} gol` : null, p.assists ? `${p.assists} asist` : null, p.rating ? `${p.rating.toFixed(1)} puan` : null]
+  [p.goals ? `${p.goals} gol` : null, p.rating ? `${p.rating.toFixed(1)} puan` : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -97,7 +97,6 @@ function WeeklyStar({ f, d }: { f: ShareFrame; d: WeeklyShareData }) {
       </View>
       <View style={{ flexDirection: "row", gap: u(8), marginTop: u(story ? 22 : 12) }}>
         <StatTile f={f} value={p.goals} label="Gol" scale={story ? 1 : 0.78} />
-        <StatTile f={f} value={p.assists} label="Asist" scale={story ? 1 : 0.78} />
         <StatTile f={f} value={p.rating ? p.rating.toFixed(1) : "–"} label="Reyting" accent={t.goldText} scale={story ? 1 : 0.78} />
       </View>
       <Spacer f={f} />

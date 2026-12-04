@@ -3,7 +3,7 @@
  *
  *   Puan       → puan durumu (10 takımlık pencere: takımın varsa onu
  *                ortalayan dilim, yoksa "kaçıncı sıradan kaçıncı sıraya?")
- *   Oyuncular  → gol krallığı / asist krallığı / … (aynı pencere mantığı;
+ *   Oyuncular  → gol krallığı / en değerliler / … (aynı pencere mantığı;
  *                kendin ya da takımından en iyi sıradaki oyuncu odaktır)
  *   Fikstür    → seçilen günün maç programı / sonuçları
  *
@@ -38,14 +38,12 @@ export type LeagueShareTab = "puan" | "oyuncular" | "fikstur";
 
 /* Oyuncular bölmesindeki ölçütlerin paylaşılabilir olanları — sıralama
    kuralları bölmedekiyle aynı (değer, sonra gol, sonra maç). */
-type MetricKey = "topScorers" | "mostAssists" | "mostValuable" | "mostMatches" | "goalsPerMatch";
+type MetricKey = "topScorers" | "mostValuable" | "mostMatches" | "goalsPerMatch";
 const goals = (r: PlayerRankRow) => num(r.goals);
-const assists = (r: PlayerRankRow) => num(r.assists);
 const matches = (r: PlayerRankRow) => num(r.matches);
 const points = (r: PlayerRankRow) => num(r.points);
 const METRICS: { key: MetricKey; label: string; unit: string; value: (r: PlayerRankRow) => number; text: (r: PlayerRankRow) => string; tie: ((r: PlayerRankRow) => number)[] }[] = [
-  { key: "topScorers", label: "Gol krallığı", unit: "gol", value: goals, text: (r) => String(goals(r)), tie: [assists, matches] },
-  { key: "mostAssists", label: "Asist krallığı", unit: "asist", value: assists, text: (r) => String(assists(r)), tie: [goals, matches] },
+  { key: "topScorers", label: "Gol krallığı", unit: "gol", value: goals, text: (r) => String(goals(r)), tie: [matches] },
   { key: "mostValuable", label: "En değerliler", unit: "puan", value: points, text: (r) => String(points(r)), tie: [goals, matches] },
   { key: "mostMatches", label: "En çok maç", unit: "maç", value: matches, text: (r) => String(matches(r)), tie: [goals] },
   {

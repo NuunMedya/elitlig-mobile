@@ -1,5 +1,5 @@
 /**
- * OYUNCU SIRALAMASI ŞABLONLARI — gol krallığı, asist krallığı ve diğer
+ * OYUNCU SIRALAMASI ŞABLONLARI — gol krallığı ve diğer
  * ölçütler (Oyuncular sekmesindeki seçili ölçüt).
  *
  *   Lider · Podyum (pencere 1. sıradan başlıyorsa) · Liste
@@ -28,7 +28,7 @@ export interface RankedPlayer {
   value: string;
   /** Çubuk oranı için sayı. */
   amount: number;
-  /** Satır altı bilgi ("18 maç · 6 asist"). */
+  /** Satır altı bilgi ("18 maç · 24 gol"). */
   sub: string | null;
 }
 

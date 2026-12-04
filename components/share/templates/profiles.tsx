@@ -237,7 +237,6 @@ function PlayerCard({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
         <View style={{ flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around" }}>
           <CardStat f={f} value={d.matches} label="Maç" />
           <CardStat f={f} value={d.goals} label="Gol" accent />
-          {d.assists != null ? <CardStat f={f} value={d.assists} label="Asist" /> : null}
           {d.average != null ? <CardStat f={f} value={d.average.toFixed(1)} label="Ort. puan" gold /> : null}
         </View>
       </FillBox>
@@ -289,7 +288,7 @@ function PlayerPoster({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
         <RecordBar f={f} w={d.wins} d={d.draws} l={d.losses} />
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: u(10) }}>
           <CText f={f} k="body" color={t.inkSoft}>
-            {d.wins}G · {d.draws}B · {d.losses}M{d.assists != null ? `  ·  ${d.assists} asist` : ""}
+            {d.wins}G · {d.draws}B · {d.losses}M
           </CText>
           {d.teamName ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), flexShrink: 1 }}>
@@ -306,7 +305,7 @@ function PlayerPoster({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
 /**
  * Yıldız kartı — koleksiyon kartı biçimi: altın çerçeveli dikey kart; sol
  * üstte ortalama puan ve mevki, ortada portre, ad bandı ve altı rakamlık
- * ızgara (maç · gol · asist · galibiyet · gol/maç · galibiyet %).
+ * ızgara (maç · gol · beraberlik · galibiyet · gol/maç · galibiyet %).
  * Rakamlar oyuncu sayfasının kariyer toplamlarıdır; yeni puan uydurulmaz.
  */
 function PlayerCollectible({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
@@ -327,7 +326,7 @@ function PlayerCollectible({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
   const stats: [string, string | number][] = [
     ["Maç", d.matches],
     ["Gol", d.goals],
-    ["Asist", d.assists ?? "—"],
+    ["Beraberlik", d.draws],
     ["Galibiyet", d.wins],
     ["Gol/maç", gpm.toFixed(1).replace(".", ",")],
     ["Gal. %", decided > 0 ? `%${Math.round((d.wins / decided) * 100)}` : "—"],

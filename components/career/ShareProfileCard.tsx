@@ -73,7 +73,6 @@ export function ShareProfileCard({
   const stats: [string, string][] = [
     [String(data.matches), "MAÇ"],
     [String(data.goals), "GOL"],
-    [String(data.assists), "ASİST"],
     [data.rating, "PUAN"],
   ];
 

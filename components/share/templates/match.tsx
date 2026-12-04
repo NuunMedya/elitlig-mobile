@@ -435,12 +435,12 @@ function ResultScorers({ f, d }: { f: ShareFrame; d: MatchShareData }) {
   );
 }
 
-const STAT_ORDER = ["Goller", "Asistler", "Kurtarışlar", "Sarı Kart", "Kırmızı Kart"];
+const STAT_ORDER = ["Goller", "Kurtarışlar", "Sarı Kart", "Kırmızı Kart"];
 const LOWER_IS_BETTER = new Set(["Sarı Kart", "Kırmızı Kart"]);
 
 function keyStats(d: MatchShareData, cap: number) {
   return d.stats
-    .filter((row) => row.home + row.away > 0)
+    .filter((row) => row.home + row.away > 0 && !/asist/i.test(row.label))
     .sort((a, b) => {
       const ia = STAT_ORDER.indexOf(a.label);
       const ib = STAT_ORDER.indexOf(b.label);
@@ -479,7 +479,6 @@ function ResultDetail({ f, d }: { f: ShareFrame; d: MatchShareData }) {
             <CText f={f} k="body" color={t.inkSoft} style={{ marginTop: u(3) }}>
               {[
                 d.mvp.goals ? `${d.mvp.goals} gol` : null,
-                d.mvp.assists ? `${d.mvp.assists} asist` : null,
                 d.mvp.rating ? `${d.mvp.rating.toFixed(1)} puan` : null,
                 d.mvp.team?.name ?? null,
               ]
@@ -664,11 +663,14 @@ function ResultStar({ f, d }: { f: ShareFrame; d: MatchShareData }) {
       p={mvp}
       badge="Maçın yıldızı"
       tone="gold"
-      tiles={[
-        { value: mvp.goals, label: "Gol" },
-        { value: mvp.assists, label: "Asist" },
-        mvp.rating ? { value: mvp.rating.toFixed(1), label: "Puan", accent: true } : { value: mvp.goals + mvp.assists, label: "Gol + Asist", accent: true },
-      ]}
+      tiles={
+        mvp.rating
+          ? [
+              { value: mvp.goals, label: "Gol" },
+              { value: mvp.rating.toFixed(1), label: "Puan", accent: true },
+            ]
+          : [{ value: mvp.goals, label: "Gol", accent: true }]
+      }
     />
   );
 }
