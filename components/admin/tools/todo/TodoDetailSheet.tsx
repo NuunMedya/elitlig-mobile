@@ -1,10 +1,12 @@
 /**
  * KART AYRINTISI — web todos/TodoDrawer.js'in alt sayfa karşılığı.
  *
- * Durum (Yapılacak / Sürüyor / Tamamlandı — yalnız sahibi), açıklama,
+ * Durum (Yapılacak / Sürüyor / Tamamlandı — sahibi ve atayan), açıklama,
  * bağlantılar, türüne göre iş alanı (maç görevi → maç masası, maç anı →
  * dakika ve tür, paylaşılan tablo → tabloyu aç), etiketler, aşamalar ve
- * atanmış kartta cevap. Altta: düzenle, sabitle, arşivle (bitmişse), sil.
+ * atanmış kartta cevap, hatırlatma, tekrar ve geçmiş. Altta: düzenle,
+ * sabitle, arşivle (bitmişse), sil. Durumu kartın sahibi ve kartı atayan
+ * değiştirir (sunucu permissions.canChangeStatus).
  *
  * Haftanın enleri aday önerisi ve koordinasyon kartlarında öneriler salt
  * okunur listelenir; aday seçme ve yayına alma "Haftanın enleri" ekranında
@@ -25,6 +27,7 @@ import { colors, hairline, radius, space, textScale, touchSlop, type } from "@/t
 
 import { COLUMNS, KIND_ICONS, formatDue } from "./boardUtils";
 import { MatchDeskPanel } from "./MatchDeskPanel";
+import { TodoActivity, TodoPlanning } from "./TodoPlanning";
 
 const PERIOD_LABELS: Record<number, string> = { 1: "1. devre", 2: "2. devre", 3: "Uzatma" };
 
@@ -135,7 +138,7 @@ export function TodoDetailSheet({
           />
         ) : (
           <Text style={styles.muted} {...textScale.long}>
-            {task.statusLabel} · {task.owner?.name} yürütüyor; durumu yalnızca o değiştirir.
+            {task.statusLabel} · {task.owner?.name} yürütüyor; durumu o değiştirir.
           </Text>
         )}
 
@@ -213,6 +216,7 @@ export function TodoDetailSheet({
 
         <LabelEditor task={task} knownLabels={knownLabels} busy={busy} onSave={(labels) => void patch({ labels })} />
         <ChecklistBlock task={task} busy={busy} onSave={(checklist) => void patch({ checklist })} />
+        <TodoPlanning task={task} busy={busy} onPatch={(payload) => void patch(payload)} />
 
         {showResponse ? (
           <View style={styles.block}>
@@ -237,6 +241,7 @@ export function TodoDetailSheet({
             {error}
           </Text>
         ) : null}
+        <TodoActivity task={task} />
       </View>
     </BottomSheet>
   );

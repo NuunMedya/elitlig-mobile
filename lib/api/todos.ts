@@ -4,8 +4,10 @@ import { del, get, patch, post } from "../http";
  * Yapılacaklar (yönetim görevleri) — elitlig-server routes/todos.js.
  *
  * Her kart tek bir yönetim kullanıcısına aittir; başkası atadıysa
- * `assignedBy` doludur. Durumu yalnız kartın sahibi değiştirir, içeriği
- * oluşturan kişi. Maç görevi kartları (match_duty) sistemden gelir.
+ * `assignedBy` doludur. Durumu kartın sahibi ve (proje kartı değilse)
+ * kartı atayan kişi değiştirir; içeriği oluşturan kişi düzenler. Değişiklik
+ * karşı tarafa bildirilir ve kartın geçmişine yazılır. Maç görevi kartları
+ * (match_duty) sistemden gelir.
  */
 
 export type TodoStatus = "open" | "in_progress" | "done";
@@ -52,7 +54,20 @@ export interface TodoTask {
   completedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
-  permissions: { isOwner: boolean; canEdit: boolean; canDelete: boolean; canChangeStatus: boolean };
+  permissions: {
+    isOwner: boolean;
+    canEdit: boolean;
+    canDelete: boolean;
+    canChangeStatus: boolean;
+    /** Hatırlatma kurabilir (eski sunucuda yok). */
+    canRemind?: boolean;
+    /** Tekrar ayarlayabilir (eski sunucuda yok). */
+    canRepeat?: boolean;
+  };
+  /** Hatırlatma anı (bildirim). */
+  remindAt?: string | null;
+  /** Tekrar: tamamlanınca sonraki kart açılır. */
+  repeat?: TodoRepeat | null;
   /** Panodaki elle verilen sıra (yoksa null). */
   position?: number | null;
   archived?: boolean;
@@ -64,6 +79,14 @@ export interface TodoTask {
   sheet?: { id: number; title: string | null; role: string; sharedBy: string | null } | null;
   categories?: { key: string; label: string }[];
   nominations?: { category: string | null; categoryLabel: string | null; note: string | null; player: { id: number; name: string } | null }[];
+}
+
+export type TodoRepeatEvery = "day" | "weekday" | "week" | "month";
+
+export interface TodoRepeat {
+  every: TodoRepeatEvery;
+  interval: number;
+  label: string;
 }
 
 /** Maç görevi aşaması (elitlig-server services/todo/matchWorkflow.js). */
@@ -142,6 +165,8 @@ export interface TodoCreateInput {
   player_id?: number | null;
   team_id?: number | null;
   match_id?: number | null;
+  repeat?: { every: TodoRepeatEvery; interval?: number } | null;
+  remind_at?: string | null;
 }
 
 export const createTodo = (input: TodoCreateInput) =>
@@ -163,10 +188,43 @@ export interface TodoPatch {
   match_id?: number | null;
   /** Maç görevi: takımın gol müziği bağlantısı. */
   goal_music?: { team_id: number; url: string };
+  remind_at?: string | null;
+  repeat?: { every: TodoRepeatEvery; interval?: number } | null;
 }
 
 export const updateTodo = (id: number, body: TodoPatch) =>
   patch<{ item: TodoTask }>(`/api/todos/${id}`, body).then((data) => data.item);
+
+/** Güncelleme + tekrar eden kart tamamlanınca açılan sonraki kart. */
+export const updateTodoFull = (id: number, body: TodoPatch) =>
+  patch<{ item: TodoTask; spawned?: TodoTask | null }>(`/api/todos/${id}`, body);
+
+/* ═══════════════ TOPLU İŞLEM VE GEÇMİŞ ═══════════════ */
+
+export type TodoBulkAction = "status" | "priority" | "due" | "pin" | "archive" | "delete";
+
+export interface TodoBulkResult {
+  items: TodoTask[];
+  deleted: number[];
+  failed: { id: number; code: string; message: string }[];
+  message?: string;
+}
+
+/** Seçili kartlara tek işlem; yetkinin yetmediği kartlar `failed` içinde döner. */
+export const bulkTodos = (body: { ids: number[]; action: TodoBulkAction; value?: unknown }) =>
+  post<TodoBulkResult>("/api/todos/bulk", body);
+
+export interface TodoActivityEntry {
+  id: number;
+  type: string;
+  actor: TodoUserRef | null;
+  text: string;
+  at: string | null;
+}
+
+/** Kartın etkinlik geçmişi (yeniden eskiye). */
+export const getTodoActivity = (id: number) =>
+  get<{ items: TodoActivityEntry[] }>(`/api/todos/${id}/activity`).then((data) => data.items ?? []);
 
 export const deleteTodo = (id: number) => del<{ deleted: boolean }>(`/api/todos/${id}`);
 
@@ -255,4 +313,5 @@ export const todoKeys = {
   board: () => ["admin", "todos", "board"] as const,
   overview: (params: Record<string, unknown>) => ["admin", "todos", "overview", params] as const,
   desk: (id: number) => ["admin", "todos", "desk", id] as const,
+  activity: (id: number) => ["admin", "todos", "activity", id] as const,
 };

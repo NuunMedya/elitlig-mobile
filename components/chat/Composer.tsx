@@ -34,6 +34,8 @@ import { MAX_VOICE_MS, useVoiceRecorder, type VoiceRecording } from "@/lib/chatM
 import { chatPalette, colors, senderColor, wa } from "@/lib/chatPalette";
 import { emitTyping } from "@/lib/chatSocket";
 import { extractMentions, insertMention, mentionQuery, messageSummary } from "@/lib/chatUtils";
+import type { QuickReply } from "@/lib/memberInbox";
+import { QuickReplies } from "@/components/chat/MemberInbox";
 import { easing, glowStyle, hairline, palette, radius, space, spring, textScale, type } from "@/theme";
 
 /** Degrade yönü: sağdan sola (açık uç sağda). */
@@ -82,9 +84,11 @@ export interface ComposerProps {
   onVoice: (recording: VoiceRecording) => void;
   /** Üye mesajları kutusu: yönetim adına yazarken "yazıyor" yayınlanmaz. */
   noTyping?: boolean;
+  /** Yazı kutusu boşken gösterilen hazır yanıtlar (üye mesajları). */
+  quickReplies?: QuickReply[];
 }
 
-export const Composer = memo(function Composer({ conversationId, placeholder, participants, reply, edit, onCancelReply, onCancelEdit, onSendText, onSaveEdit, onAttach, onCamera, onVoice, noTyping }: ComposerProps) {
+export const Composer = memo(function Composer({ conversationId, placeholder, participants, reply, edit, onCancelReply, onCancelEdit, onSendText, onSaveEdit, onAttach, onCamera, onVoice, noTyping, quickReplies }: ComposerProps) {
   const toast = useToast();
   const recorder = useVoiceRecorder();
   const inputRef = useRef<TextInput>(null);
@@ -310,6 +314,16 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
             <Ionicons name="close" size={20} color={wa.composerIcon} />
           </Touchable>
         </View>
+      ) : null}
+
+      {quickReplies?.length && !text && !editing && !recording ? (
+        <QuickReplies
+          items={quickReplies}
+          onPick={(value) => {
+            onChangeText(value);
+            inputRef.current?.focus();
+          }}
+        />
       ) : null}
 
       <View style={styles.bar}>
