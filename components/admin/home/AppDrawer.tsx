@@ -20,7 +20,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { BottomSheet, EmptyState, Input, Touchable } from "@/components/ui";
 import type { AdminCounters } from "@/hooks/useAdminCounters";
-import { FEATURED_ADMIN_APPS, MORE_ADMIN_APPS, visibleAdminApps, type AdminApp } from "@/lib/adminApps";
+import { FEATURED_ADMIN_APPS, MANAGEMENT_ADMIN_APPS, MORE_ADMIN_APPS, REPORT_ADMIN_APPS, visibleAdminApps, type AdminApp } from "@/lib/adminApps";
 import { useAdminMode } from "@/providers/AdminModeProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
@@ -82,14 +82,17 @@ export function AppDrawer({
   const ops = useMemo(() => more.filter((app) => OPS_KEYS.has(app.key)), [more]);
   const tools = useMemo(() => more.filter((app) => !OPS_KEYS.has(app.key)), [more]);
 
+  const management = useMemo(() => visibleAdminApps(auth.user, MANAGEMENT_ADMIN_APPS), [auth.user]);
+  const reports = useMemo(() => visibleAdminApps(auth.user, REPORT_ADMIN_APPS), [auth.user]);
+
   const results = useMemo(() => {
     const words = fold(query).split(/\s+/).filter(Boolean);
     if (!words.length) return null;
-    return [...featured, ...more].filter((app) => {
+    return [...featured, ...more, ...management, ...reports].filter((app) => {
       const hay = fold(`${app.title} ${app.shortTitle} ${app.tagline}`);
       return words.every((w) => hay.includes(w));
     });
-  }, [featured, more, query]);
+  }, [featured, more, management, reports, query]);
 
   const open = useCallback(
     (app: AdminApp) => {
@@ -168,6 +171,28 @@ export function AppDrawer({
                 <View style={styles.group}>
                   {tools.map((app, index) => (
                     <AppListRow key={app.key} app={app} badge={appBadge(app.key, counters)} onPress={open} last={index === tools.length - 1} />
+                  ))}
+                </View>
+              </Rise>
+            ) : null}
+
+            {management.length ? (
+              <Rise index={6}>
+                <Overline label="Yönetim" />
+                <View style={styles.group}>
+                  {management.map((app, index) => (
+                    <AppListRow key={app.key} app={app} badge={appBadge(app.key, counters)} onPress={open} last={index === management.length - 1} />
+                  ))}
+                </View>
+              </Rise>
+            ) : null}
+
+            {reports.length ? (
+              <Rise index={7}>
+                <Overline label="Raporlar" />
+                <View style={styles.group}>
+                  {reports.map((app, index) => (
+                    <AppListRow key={app.key} app={app} badge={appBadge(app.key, counters)} onPress={open} last={index === reports.length - 1} />
                   ))}
                 </View>
               </Rise>

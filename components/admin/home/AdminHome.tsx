@@ -275,7 +275,7 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
         title: "Okunmamış mesaj",
         subtitle: counters.memberUnread ? `${counters.memberUnread} üye yazışması dahil` : "Ekip sohbetleri",
         count: counters.messages,
-        route: "/yonetim/mesajlar",
+        route: "/mesajlar",
       });
     }
     if (counters.todo?.today) {

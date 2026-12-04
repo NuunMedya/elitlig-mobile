@@ -75,7 +75,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "mesajlar", title: "Mesajlar", description: "WhatsApp gibi doğrudan yazışma; üyelerin Elitlig Yönetimi mesajları", icon: "chatbubbles-outline", route: "/mesajlar", keywords: "sohbet chat üye mesajları" },
       { key: "bildirimler", title: "Bildirimler", description: "Transfer, disiplin, maç, istek ve hesap bildirimleri", icon: "notifications-outline", route: "/bildirimler", keywords: "bildirim zil uyarı" },
       { key: "gorevler", title: "Yapılacaklar", description: "Görevlerin, hatırlatmaların ve maç görevlerin", icon: "checkbox-outline", route: "/yonetim/gorevler" },
-      { key: "kayitlar", title: "Arama kayıtları", description: "Yönetimle yapılan sesli aramaların kayıtları", icon: "recording-outline", route: "/yonetim/kayitlar", permission: ["messages.calls_view"] },
+      { key: "kayitlar", title: "Arama kayıtları", description: "Yönetimle yapılan sesli aramaların kayıtları", icon: "recording-outline", route: "/yonetim/kayitlar", permission: ["messages.calls_view"], keywords: "arama kayıt çağrı ses kayıtları" },
     ],
   },
   {
@@ -104,6 +104,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "ligler", title: "Ligler", description: "Lig oluştur, düzenle, arşivle", icon: "trophy-outline", route: "/yonetim/ligler", permission: ["leagues.create", "leagues.update", "leagues.delete", "leagues.archive"] },
       { key: "sezonlar", title: "Sezonlar", description: "Sezon oluştur, düzenle, arşivle", icon: "calendar-outline", route: "/yonetim/sezonlar", permission: ["seasons.create", "seasons.update", "seasons.delete", "seasons.archive", "seasons.rule_set"] },
       { key: "lig-ayarlari", title: "Lig ayarları ve kurallar", description: "Gruplar, lig statüsü, kural kitapçıkları, puanlama ve kadro kuralları", icon: "book-outline", route: "/yonetim/lig-ayarlari", permission: LEAGUE_SETTINGS_PERMS },
+      { key: "lig-statu", title: "Lig statüsü ve gruplar", description: "Gruplar, lig statüsü ve kademeler", icon: "layers-outline", route: "/yonetim/lig-ayarlari/statu", permission: ["groups.view", "groups.create", "groups.update", "groups.delete"], keywords: "statü statu grup kademe lig yapısı" },
+      { key: "kural-kitapciklari", title: "Kural kitapçıkları", description: "Lig kural kitapçıklarını oluştur ve düzenle", icon: "book-outline", route: "/yonetim/lig-ayarlari/kural-kitapciklari", permission: ["rule_books.create", "rule_books.update"], keywords: "kural kitapçık talimat yönetmelik" },
       { key: "puan-durumu", title: "Puan durumu", description: "Puan tablosu düzeltmeleri ve yeniden hesaplama", icon: "podium-outline", route: "/yonetim/puan-durumu", permission: ["standings.update"] },
       { key: "kura", title: "Kura çekimi", description: "Torbalar, grup ve eleme kuraları", icon: "shuffle-outline", route: "/yonetim/kura", permission: ["draws.view", "draws.run"] },
       { key: "junior-cup", title: "Junior Cup", description: "Lig portalları ve turnuva sayfaları", icon: "star-outline", route: "/yonetim/junior-cup", permission: ["league_portals.view", "league_portals.manage"] },
@@ -131,6 +133,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "oyuncular", title: "Oyuncular", description: "Oyuncu kayıtları ve profilleri", icon: "people-outline", route: "/yonetim/oyuncular", permission: ["players.create", "players.update", "players.delete"] },
       { key: "transfer-onaylari", title: "Transfer onayları", description: "Yönetim onayı bekleyen transferler", icon: "swap-horizontal-outline", route: "/yonetim/transfer-onaylari", permission: ["transfers.view", "transfers.review"] },
       { key: "piyasa-degeri", title: "Piyasa değeri", description: "Değer formülü, yeniden hesaplama ve sıralama", icon: "trending-up-outline", route: "/yonetim/piyasa-degeri", permission: ["market_value.view", "market_value.recalculate", "market_value.settings"] },
+      { key: "piyasa-degeri-siralama", title: "Piyasa değeri sıralaması", description: "En değerli oyuncular; değere göre sıralı liste", icon: "podium-outline", route: "/yonetim/piyasa-degeri?sekme=siralama", permission: ["market_value.view", "market_value.recalculate", "market_value.settings"], keywords: "değer sıralama en değerli oyuncu liste" },
       { key: "oyuncu-birlestirme", title: "Oyuncu birleştirme", description: "Mükerrer oyuncu kayıtlarını birleştir", icon: "git-merge-outline", route: "/yonetim/oyuncu-birlestirme", permission: ["players.merge"] },
     ],
   },
@@ -173,8 +176,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
   },
   {
     key: "yonetim",
-    title: "Yönetim ve ayarlar",
-    description: "Yönetim hesapları, yetkiler, şehirler ve sistem kayıtları",
+    title: "Yönetim ve raporlar",
+    description: "Yönetim hesapları, yetkiler, şehirler, analizler ve sistem kayıtları",
     icon: "key-outline",
     modules: [
       { key: "yonetim-kullanicilari", title: "Yönetim kullanıcıları", description: "Yönetim hesapları ve roller", icon: "id-card-outline", route: "/yonetim/yonetim-kullanicilari", permission: ["management_users.view"] },
@@ -197,6 +200,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
     modules: [
       { key: "araclar", title: "Araçlar merkezi", description: "Tüm araçlar ve bugünün özeti", icon: "construct-outline", route: "/yonetim/araclar" },
       ...TOOL_MODULES.filter((m) => m.key !== "gorevler" && m.key !== "mesajlar"),
+      { key: "muhasebe-turkiye", title: "Muhasebe: Türkiye geneli", description: "İl borçları, tahsilat ve ülke geneli muhasebe özeti", icon: "earth-outline", route: "/yonetim/araclar/muhasebe/turkiye", permission: ["national_accounting.view", "national_accounting.manage"], keywords: "türkiye muhasebe il borçları borç tahsilat türkiye geneli ülke geneli" },
+      { key: "sesli-not", title: "Sesli not", description: "Siri ile hızlı not ve maç talebi kaydı kurulumu", icon: "mic-outline", route: "/yonetim/araclar/sesli-not", keywords: "sesli hızlı not siri kestirme maç talebi anahtar" },
     ],
   },
 ];

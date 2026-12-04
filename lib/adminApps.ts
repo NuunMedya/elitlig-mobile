@@ -115,6 +115,58 @@ export const MORE_ADMIN_APPS: AdminApp[] = [
   fromTool(TOOL_APPS["odak-sayaci"]),
 ];
 
+/* ───────── Yönetim ve Raporlar bölümleri (çekmecenin son iki bölümü) ───────── */
+
+interface AppPalette {
+  accent: string;
+  accentSoft: string;
+}
+
+const MANAGEMENT_PALETTE: AppPalette = {
+  accent: isDark ? "#FDBA74" : "#C2410C",
+  accentSoft: isDark ? "#4A2410" : "#FFEDD5",
+};
+
+const REPORT_PALETTE: AppPalette = {
+  accent: isDark ? "#7DD3FC" : "#0369A1",
+  accentSoft: isDark ? "#0C3A57" : "#E0F2FE",
+};
+
+const makeApp = (
+  palette: AppPalette,
+  key: string,
+  title: string,
+  shortTitle: string,
+  icon: AdminApp["icon"],
+  route: string,
+  tagline: string,
+  permission?: string[],
+): AdminApp => ({ key, title, shortTitle, icon, route, tagline, permission, ...palette, onAccent: on });
+
+/** "Yönetim" bölümü: hesaplar, yetkiler, şehirler ve sistem kayıtları (web: Yönetim ve ayarlar). */
+export const MANAGEMENT_ADMIN_APPS: AdminApp[] = [
+  makeApp(MANAGEMENT_PALETTE, "yonetim-kullanicilari", "Yönetim kullanıcıları", "Kullanıcılar", "id-card-outline", "/yonetim/yonetim-kullanicilari", "Yönetim hesapları ve roller", ["management_users.view"]),
+  makeApp(MANAGEMENT_PALETTE, "yetkilendirme", "Yetkilendirme", "Yetkiler", "key-outline", "/yonetim/yetkilendirme", "Rol ve kişi bazlı yetkiler", ["permissions.view", "permissions.manage"]),
+  makeApp(MANAGEMENT_PALETTE, "sehirler", "Şehirler", "Şehirler", "map-outline", "/yonetim/sehirler", "Sisteme il ekle, il sayfaları", ["city_pages.manage"]),
+  makeApp(MANAGEMENT_PALETTE, "sehir-iletisim", "Şehir iletişim", "İl iletişim", "mail-outline", "/yonetim/sehir-iletisim", "İl iletişim bilgileri ve sosyal medya", ["city_pages.contacts"]),
+  makeApp(MANAGEMENT_PALETTE, "cop-kutusu", "Çöp kutusu", "Çöp kutusu", "trash-outline", "/yonetim/cop-kutusu", "Silinen kayıtları geri al", ["trash.view"]),
+  makeApp(MANAGEMENT_PALETTE, "kayitlar", "Kayıtlar", "Kayıtlar", "recording-outline", "/yonetim/kayitlar", "Yönetimle yapılan sesli aramaların kayıtları", ["messages.calls_view"]),
+];
+
+/**
+ * "Raporlar" bölümü. Rapor merkezi, Görev raporu, Elit Lira raporları, Panel
+ * hareketleri ve Açık oturumlar ekranları başka bir çalışmada yazılıyor; rotaları
+ * (app/yonetim altında) oluştuğunda buraya satır eklenir:
+ *   /yonetim/raporlar · /yonetim/gorev-raporu · /yonetim/elit-lira ·
+ *   /yonetim/panel-hareketleri · /yonetim/acik-oturumlar
+ */
+export const REPORT_ADMIN_APPS: AdminApp[] = [
+  makeApp(REPORT_PALETTE, "ziyaretci-analizi", "Ziyaretçi analizi", "Ziyaretçi", "analytics-outline", "/yonetim/ziyaretci-analizi", "Site trafiği ve kaynaklar", ["analytics.view"]),
+  makeApp(REPORT_PALETTE, "uygulama-analizi", "Uygulama analizi", "Uygulama", "phone-portrait-outline", "/yonetim/uygulama-analizi", "Mobilde geçen süre, ekranlar ve oyunlar", ["analytics.view"]),
+  makeApp(REPORT_PALETTE, "wrapped-analizi", "Wrapped analizi", "Wrapped", "sparkles-outline", "/yonetim/wrapped-analizi", "Yılın Özeti: gören, izleyen, paylaşan", ["analytics.view"]),
+  makeApp(REPORT_PALETTE, "islem-kayitlari", "İşlem kayıtları", "İşlemler", "list-outline", "/yonetim/islem-kayitlari", "Kim, ne zaman, ne yaptı", ["activity_logs.view"]),
+];
+
 export const ADMIN_APP_KEYS = { league: LEAGUE_APP.key, studio: STUDIO_APP.key } as const;
 
 /** Yetkiye göre süz (yalnız görünürlük; asıl denetim sunucuda). */

@@ -362,6 +362,14 @@ export default function MenuTabScreen() {
         onPress: () => go("/turkiye"),
       },
       {
+        key: "tum-oyuncular",
+        icon: "people",
+        tone: "violet",
+        title: "Tüm oyuncular",
+        subtitle: "Oyuncu listesi: ara, süz, profiline git",
+        onPress: () => go("/oyuncular"),
+      },
+      {
         key: "borsa",
         icon: "storefront",
         tone: "mint",

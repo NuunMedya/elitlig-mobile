@@ -71,12 +71,15 @@ import { colors, duration, easing, hairline, layout, radius, space, textScale, t
 /* ═══════════════════════════ SABİTLER ═══════════════════════════ */
 
 /** Lig yönetiminin kapsadığı gruplar (lib/adminModules.ts anahtarları), sırasıyla. */
-const LEAGUE_GROUP_KEYS = ["maclar", "ligler", "takimlar", "oyuncular", "disiplin", "icerik", "uyeler"] as const;
+const LEAGUE_GROUP_KEYS = ["maclar", "ligler", "takimlar", "oyuncular", "disiplin", "icerik", "uyeler", "yonetim"] as const;
 
-/** Kapı: bu gruplardaki modüllerden herhangi birinin yetkisi yeterlidir. */
+/**
+ * Kapı: bu gruplardaki modüllerden herhangi birinin yetkisi yeterlidir.
+ * "Yönetim ve raporlar" grubu kapıya katılmaz (yalnız yetkisi olana görünür).
+ */
 export const LEAGUE_OPS_PERMISSIONS: string[] = Array.from(
   new Set(
-    ADMIN_MODULE_GROUPS.filter((g) => (LEAGUE_GROUP_KEYS as readonly string[]).includes(g.key)).flatMap((g) =>
+    ADMIN_MODULE_GROUPS.filter((g) => g.key !== "yonetim" && (LEAGUE_GROUP_KEYS as readonly string[]).includes(g.key)).flatMap((g) =>
       g.modules.flatMap((m) => m.permission ?? [])
     )
   )
@@ -91,6 +94,7 @@ const GROUP_TONE: Record<string, IconTileTone> = {
   disiplin: "red",
   icerik: "gold",
   uyeler: "pink",
+  yonetim: "neutral",
 };
 
 const MATCH_PERMS = ["matches.view", "matches.create", "matches.update", "matches.lineup", "matches.live", "matches.stats"];
