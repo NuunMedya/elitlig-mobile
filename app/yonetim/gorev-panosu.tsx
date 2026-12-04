@@ -28,7 +28,7 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimens
 
 import { ActionSheet, AdminScreen, SegmentField, confirmAction, type SheetAction } from "@/components/admin";
 import { ToolFab, ToolSummary, ToolTabs } from "@/components/admin/tools/ToolApp";
-import { QuickAddBar } from "@/components/admin/tools/todo/QuickAddBar";
+import { QuickAddBar, type QuickAddPayload } from "@/components/admin/tools/todo/QuickAddBar";
 import { TeamOverview } from "@/components/admin/tools/todo/TeamOverview";
 import { TodoComposerSheet, type ComposerState } from "@/components/admin/tools/todo/TodoComposerSheet";
 import { BoardCard, PersonDot, ProgressBar, TodoRow } from "@/components/admin/tools/todo/TodoCards";
@@ -43,6 +43,7 @@ import {
   VIEWS,
   buildGroups,
   endOfDay,
+  formatDue,
   inView,
   isDelegated,
   isDueToday,
@@ -77,10 +78,11 @@ import {
   createTodo,
   deleteTodo,
   getBoardTodos,
+  getTodoAssignees,
   getTodoCatalog,
   reorderTodos,
   todoKeys,
-  updateTodo,
+  updateTodoFull,
   type TodoCreateInput,
   type TodoPatch,
   type TodoStatus,
@@ -98,6 +100,9 @@ const COLLAPSE_KEY = "todo:collapsed";
 const EMPTY: Record<string, { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }> = {
   today: { icon: "sunny-outline", title: "Bugün için planlı iş yok", text: "Yukarıya yazdığın iş bugüne eklenir. İleriye dönük işler Yaklaşan listesinde." },
   upcoming: { icon: "calendar-outline", title: "Tarihli iş yok", text: "Bir işe gün verdiğinde burada gün gün sıralanır." },
+  week: { icon: "calendar-number-outline", title: "Bu hafta bitecek iş yok", text: "Pazar gününe kadar son tarihi olan işler burada toplanır." },
+  late: { icon: "checkmark-circle-outline", title: "Geciken iş yok", text: "Son tarihi geçen işler burada toplanır; şu an hepsi yolunda." },
+  self: { icon: "person-outline", title: "Kendine eklediğin iş yok", text: "Yukarıya yazdığın iş kendi listene eklenir." },
   all: { icon: "clipboard-outline", title: "Listen boş", text: "İlk işini yukarıdaki kutuya yaz. Sana atanan görevler ve maç görevlerin de burada belirir." },
   assigned_to_me: { icon: "file-tray-outline", title: "Sana atanmış görev yok", text: "Ekipten biri sana görev verdiğinde burada belirir." },
   assigned_by_me: { icon: "paper-plane-outline", title: "Henüz kimseye görev vermedin", text: "Ekibe verdiğin görevleri burada kişi kişi, ne kadarının bittiğiyle izlersin." },
@@ -158,6 +163,13 @@ export default function TodoBoardScreen() {
   const boardKey = todoKeys.board();
   const boardQuery = useQuery({ queryKey: boardKey, queryFn: getBoardTodos, staleTime: 15_000, refetchInterval: appActive ? 60_000 : false });
   const catalogQuery = useQuery({ queryKey: todoKeys.catalog(), queryFn: getTodoCatalog, staleTime: 5 * 60_000 });
+  const peopleQuery = useQuery({
+    queryKey: todoKeys.assignees(""),
+    queryFn: () => getTodoAssignees(""),
+    staleTime: 5 * 60_000,
+    enabled: Boolean(catalogQuery.data?.canAssign),
+  });
+  const people = peopleQuery.data ?? [];
   const catalog = catalogQuery.data;
   const canAssign = Boolean(catalog?.canAssign);
   const canOversee = Boolean(catalog?.canOversee);
@@ -203,10 +215,10 @@ export default function TodoBoardScreen() {
         )
       );
       try {
-        const saved = await updateTodo(task.id, { status });
-        upsert(saved);
+        const { item: saved, spawned } = await updateTodoFull(task.id, { status });
+        upsert(spawned ? [saved, spawned] : saved);
         if (status === "done") {
-          toast.show({ message: `“${task.title}” tamamlandı.`, tone: "success", action: { label: "Geri al", onPress: () => void handleStatus(saved, task.status) } });
+          toast.show({ message: spawned ? `“${task.title}” tamamlandı; sonraki tekrar ${formatDue(spawned.dueAt) || "eklendi"}.` : `“${task.title}” tamamlandı.`, tone: "success", action: { label: "Geri al", onPress: () => void handleStatus(saved, task.status) } });
         }
       } catch (error) {
         upsert(task);
@@ -237,9 +249,10 @@ export default function TodoBoardScreen() {
 
   const patchTask = useCallback(
     async (task: TodoTask, payload: TodoPatch) => {
-      const saved = await updateTodo(task.id, payload);
-      upsert(saved);
+      const { item: saved, spawned } = await updateTodoFull(task.id, payload);
+      upsert(spawned ? [saved, spawned] : saved);
       if (payload.archived) toast.show({ message: "Kart arşivlendi.", tone: "success" });
+      else if (spawned) toast.show({ message: `Tekrar eden iş: sonraki kart ${formatDue(spawned.dueAt) || "eklendi"}.`, tone: "success" });
       return saved;
     },
     [upsert, toast]
@@ -313,12 +326,20 @@ export default function TodoBoardScreen() {
     return created;
   };
 
-  const handleQuickAdd = async (payload: { title: string; due_at: string | null; priority: "low" | "normal" | "high" }) => {
-    const extra = currentLabelEntry ? { labels: [{ text: currentLabelEntry.text, color: currentLabelEntry.color }] } : {};
+  const handleQuickAdd = async ({ labels: typed = [], ...payload }: QuickAddPayload) => {
+    const labelColor = (text: string) => knownLabels.find((entry) => entry.text === text)?.color || "gray";
+    const labels = [
+      ...(currentLabelEntry ? [{ text: currentLabelEntry.text, color: currentLabelEntry.color }] : []),
+      ...typed.filter((text) => text !== currentLabelEntry?.text).map((text) => ({ text, color: labelColor(text) })),
+    ];
     try {
-      const created = await create({ kind: "task", ...payload, ...extra });
+      const created = await create({ kind: "task", ...payload, ...(labels.length ? { labels } : {}) });
       const hidden = created.some((item) => !inView(item, current)) || (kind && created.some((item) => item.kind !== kind)) || search;
-      toast.show({ message: hidden ? "Eklendi; şu anki liste ya da süzgeç yüzünden burada görünmüyor olabilir." : "Listene eklendi.", tone: "success" });
+      const assigned = payload.assignee_ids?.length ? created.map((item) => item.owner?.name).filter(Boolean).join(", ") : "";
+      toast.show({
+        message: assigned ? `${assigned} kişisine görev atandı.` : hidden ? "Eklendi; şu anki liste ya da süzgeç yüzünden burada görünmüyor olabilir." : "Listene eklendi.",
+        tone: "success",
+      });
       return true;
     } catch (error) {
       fail(error, "Kart eklenemedi.");
@@ -474,7 +495,7 @@ export default function TodoBoardScreen() {
     });
 
   const quickAdd =
-    current === "assigned_to_me" || current === "system" || current === "done" || current === "team"
+    current === "assigned_to_me" || current === "system" || current === "done" || current === "team" || current === "late"
       ? null
       : current === "assigned_by_me"
         ? "assign"
@@ -554,6 +575,7 @@ export default function TodoBoardScreen() {
           defaultWhen={quickAdd.defaultWhen}
           placeholder={quickAdd.placeholder}
           hint={quickAdd.hint}
+          people={canAssign ? people : undefined}
         />
       ) : null}
     </View>
@@ -677,7 +699,7 @@ export default function TodoBoardScreen() {
   }
 
   const listChips = [
-    ...PERSONAL_VIEWS.map((key) => ({ key: key as string, label: VIEWS[key].title, icon: VIEWS[key].icon, count: counts[key], alert: key === "today" && counts.overdue > 0 })),
+    ...PERSONAL_VIEWS.map((key) => ({ key: key as string, label: VIEWS[key].title, icon: VIEWS[key].icon, count: counts[key], alert: (key === "today" || key === "late") && counts.overdue > 0 })),
     ...TEAM_VIEWS.filter((key) => key !== "system" || showSystem).map((key) => ({ key: key as string, label: VIEWS[key].title, icon: VIEWS[key].icon, count: counts[key], alert: false })),
     ...(canOversee ? [{ key: "team", label: VIEWS.team.title, icon: VIEWS.team.icon, count: 0, alert: false }] : []),
     ...knownLabels.map((label) => ({ key: labelView(label.text) as string, label: label.text, icon: "pricetag" as const, count: label.count, alert: false })),
