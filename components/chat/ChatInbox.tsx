@@ -22,7 +22,11 @@
  *     arama kayıtları.
  *
  * ÜYE MESAJLARI: üyelerin "ElitLig Yönetimi" sohbetleri ortak gelen kutusudur
- * (/api/admin/chat); Takımlar / Oyuncular / Üyeler alt süzgeci. Eski talep
+ * (/api/admin/chat); Yanıt bekleyen / Okunmamış / Takımlar / Oyuncular /
+ * Üyeler alt süzgeci. Satırda gönderen (kişi / takım · il) ve "Bekliyor · 3 sa"
+ * rozeti; okunmamış ve en uzun bekleyen üstte. Sohbetlerim listesinin başında
+ * okunmamış ya da yanıt bekleyen varsa göze çarpan "Üye mesajları" satırı
+ * durur. Eski talep
  * kartıyla biten ve ekip (staff) sohbetleri burada listelenmez — ekip
  * sohbetleri zaten kişisel listededir (masaüstü `inboxThreads` kuralı).
  *
@@ -44,6 +48,7 @@ import { PresenceBridge } from "@/components/chat/inboxPresence";
 import {
   ArchiveRow,
   ConversationRow,
+  MemberInboxRow,
   HitRow,
   INBOX_ARCHIVE_HEIGHT,
   INBOX_NOTE_HEIGHT,
@@ -66,15 +71,25 @@ import { useAdminConversations, useConversations } from "@/hooks/useChat";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { adminChat, getDirectory, openConversation, searchMessages, type ChatConversation, type ChatSearchHit, type ChatUser } from "@/lib/api/chat";
 import { chatCounts, filterChats, isUnread, sortChats, type ChatFilter } from "@/lib/chatUtils";
+import { isAwaiting, sortMemberThreads } from "@/lib/memberInbox";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors } from "@/lib/chatPalette";
 import { duration, easing, space, upperTR } from "@/theme";
 
 type Filter = ChatFilter | "inbox";
-type InboxKind = "all" | "team" | "player" | "member";
+export type InboxKind = "all" | "awaiting" | "unread" | "team" | "player" | "member";
 
-const INBOX_KINDS: [InboxKind, string][] = [["all", "Tümü"], ["team", "Takımlar"], ["player", "Oyuncular"], ["member", "Üyeler"]];
+const INBOX_KINDS: [InboxKind, string][] = [
+  ["all", "Tümü"],
+  ["awaiting", "Yanıt bekleyen"],
+  ["unread", "Okunmamış"],
+  ["team", "Takımlar"],
+  ["player", "Oyuncular"],
+  ["member", "Üyeler"],
+];
+const inKind = (item: ChatConversation, kind: InboxKind) =>
+  kind === "all" ? true : kind === "awaiting" ? isAwaiting(item) : kind === "unread" ? isUnread(item) : (item.entity?.kind ?? "member") === kind;
 const INBOX_SUB_HEIGHT = FILTER_BAR_HEIGHT - space.sm;
 const MAX_PEOPLE = 8;
 const MAX_HITS = 40;
@@ -82,6 +97,7 @@ const normalize = (value: string) => value.toLocaleLowerCase("tr-TR");
 
 type Row =
   | { type: "archive"; key: string; count: number; unread: number }
+  | { type: "members"; key: string; unread: number; awaiting: number }
   | { type: "chat"; key: string; conversation: ChatConversation; inbox: boolean; position?: RowPosition }
   | { type: "section"; key: string; title: string; count?: number }
   | { type: "hit"; key: string; hit: ChatSearchHit; position?: RowPosition }
@@ -107,11 +123,13 @@ function withPositions(rows: Row[]): Row[] {
 }
 
 const rowHeight = (row: Row): number =>
-  row.type === "archive" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : INBOX_ROW_HEIGHT;
+  row.type === "archive" || row.type === "members" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : INBOX_ROW_HEIGHT;
 
 export interface ChatInboxProps {
   /** Açılışta "Üye mesajları" süzgeci seçili gelir (messages.view gerekir). */
   admin?: boolean;
+  /** Üye mesajlarında açılış alt süzgeci (ör. "awaiting": yanıt bekleyenler). */
+  inboxView?: InboxKind;
   /** Sekme kökünde çizilir: geri oku yoktur, güvenli alanı ekran verir. */
   embedded?: boolean;
   /** Başlıkta "yeni sohbet" ve menüden ÖNCE duran eylemler (ör. bildirim zili). */
@@ -120,7 +138,7 @@ export interface ChatInboxProps {
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
-export function ChatInbox({ admin = false, embedded = false, headerActions, onScroll }: ChatInboxProps) {
+export function ChatInbox({ admin = false, inboxView, embedded = false, headerActions, onScroll }: ChatInboxProps) {
   const auth = useAuth();
   const router = useRouter();
   const toast = useToast();
@@ -135,7 +153,7 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   const canInbox = auth.isManagement && hasAnyPermission(auth.user, ["messages.view"]);
   const canCalls = auth.isManagement && hasAnyPermission(auth.user, ["messages.calls_view"]);
   const [filter, setFilter] = useState<Filter>(admin && canInbox ? "inbox" : "all");
-  const [inboxKind, setInboxKind] = useState<InboxKind>("all");
+  const [inboxKind, setInboxKind] = useState<InboxKind>(inboxView ?? "all");
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -146,6 +164,9 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   useEffect(() => {
     if (admin && canInbox) setFilter("inbox");
   }, [admin, canInbox]);
+  useEffect(() => {
+    if (inboxView) setInboxKind(inboxView);
+  }, [inboxView]);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
@@ -190,6 +211,7 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   );
   const counts = useMemo(() => chatCounts(conversations), [conversations]);
   const inboxUnread = useMemo(() => inboxList.filter(isUnread).length, [inboxList]);
+  const inboxAwaiting = useMemo(() => inboxList.filter(isAwaiting).length, [inboxList]);
   const byId = useMemo(() => new Map(conversations.map((item) => [item.id, item])), [conversations]);
 
   const deepSearch = Boolean(auth.user) && searching && query.length >= 2 && filter !== "inbox";
@@ -226,15 +248,16 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   }, [deepSearch, directory.data, meId, presenceIds]);
 
   const rows = useMemo<Row[]>(() => withPositions(buildRows()), // eslint-disable-next-line react-hooks/exhaustive-deps
-  [conversations, counts.archive, counts.archiveUnread, filter, hits.data, hits.isFetching, inboxKind, inboxList, people, query, searching]);
+  [conversations, counts.archive, counts.archiveUnread, filter, hits.data, hits.isFetching, inboxAwaiting, inboxKind, inboxList, inboxUnread, people, query, searching]);
   function buildRows(): Row[] {
     const out: Row[] = [];
     const needle = normalize(query);
     const inboxRows = () =>
-      inboxList
-        .filter((item) => inboxKind === "all" || (item.entity?.kind ?? "member") === inboxKind)
-        .filter((item) => !needle || normalize(`${item.title} ${item.subtitle ?? ""} ${item.entity?.name ?? ""} ${item.last_message?.body ?? ""}`).includes(needle))
-        .sort((a, b) => Number(isUnread(b)) - Number(isUnread(a)) || new Date(b.last_message_at ?? 0).getTime() - new Date(a.last_message_at ?? 0).getTime());
+      sortMemberThreads(
+        inboxList
+          .filter((item) => inKind(item, inboxKind))
+          .filter((item) => !needle || normalize(`${item.title} ${item.subtitle ?? ""} ${item.entity?.name ?? ""} ${item.member?.person_name ?? ""} ${item.member?.city ?? ""} ${item.last_message?.body ?? ""}`).includes(needle)),
+      );
 
     if (searching) {
       if (!needle) return out;
@@ -267,6 +290,7 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
       inboxRows().forEach((conversation) => out.push({ type: "chat", key: `i${conversation.id}`, conversation, inbox: true }));
       return out;
     }
+    if (filter === "all" && (inboxUnread > 0 || inboxAwaiting > 0)) out.push({ type: "members", key: "members", unread: inboxUnread, awaiting: inboxAwaiting });
     if (filter === "all" && counts.archive > 0) out.push({ type: "archive", key: "archive", count: counts.archive, unread: counts.archiveUnread });
     filterChats(conversations, filter, "").forEach((conversation) => out.push({ type: "chat", key: `p${conversation.id}`, conversation, inbox: false }));
     return out;
@@ -321,6 +345,10 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   const onLongPress = useCallback((conversation: ChatConversation, inbox: boolean) => setRowMenu({ conversation, inbox }), []);
   const compose = useCallback(() => router.push((filter === "inbox" ? "/yonetim/sohbet/yeni" : "/sohbet/yeni") as never), [filter, router]);
   const showArchive = useCallback(() => setFilter("archive"), []);
+  const showMembers = useCallback(() => {
+    setFilter("inbox");
+    setInboxKind(inboxAwaiting > 0 ? "awaiting" : "unread");
+  }, [inboxAwaiting]);
 
   const opening = useRef(false);
   const openPerson = useCallback(
@@ -363,6 +391,8 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
       switch (item.type) {
         case "archive":
           return <ArchiveRow count={item.count} unread={item.unread} onPress={showArchive} />;
+        case "members":
+          return <MemberInboxRow unread={item.unread} awaiting={item.awaiting} onPress={showMembers} />;
         case "section":
           return <InboxSection title={upperTR(item.title)} count={item.count} />;
         case "note":
@@ -375,7 +405,7 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
           return <ConversationRow conversation={item.conversation} inbox={item.inbox} meId={meId} onPress={open} onLongPress={onLongPress} position={item.position} onSwipe={item.inbox ? undefined : onSwipe} />;
       }
     },
-    [byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query, showArchive],
+    [byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query, showArchive, showMembers],
   );
   /* İlk 8 satır sırayla aşağıdan belirir; süzgeç değişince yeniden oynar. */
   const renderItem = useCallback(
@@ -452,18 +482,23 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
       { key: "unread", label: "Okunmamış", count: counts.unread || undefined },
       (counts.pinned > 0 || filter === "pinned") && { key: "pinned", label: "Sabitlenen", count: counts.pinned || undefined },
       { key: "groups", label: "Gruplar", count: counts.groups || undefined },
-      canInbox && { key: "inbox", label: "Üye mesajları", icon: "file-tray-full-outline", count: inboxUnread || undefined },
+      canInbox && { key: "inbox", label: "Üye mesajları", icon: "file-tray-full-outline", count: inboxUnread || inboxAwaiting || undefined },
       (counts.archive > 0 || filter === "archive") && { key: "archive", label: "Arşiv", count: counts.archive || undefined },
     ];
     return items.filter(Boolean) as FilterPillItem<Filter>[];
-  }, [canInbox, counts.archive, counts.groups, counts.pinned, counts.unread, filter, inboxUnread]);
+  }, [canInbox, counts.archive, counts.groups, counts.pinned, counts.unread, filter, inboxAwaiting, inboxUnread]);
 
   const kindItems = useMemo<FilterPillItem<InboxKind>[]>(
     () =>
       INBOX_KINDS.map(([key, label]) => ({
         key,
         label,
-        count: key === "all" ? undefined : inboxList.filter((item) => (item.entity?.kind ?? "member") === key && isUnread(item)).length || undefined,
+        count:
+          key === "all"
+            ? undefined
+            : key === "awaiting" || key === "unread"
+              ? inboxList.filter((item) => inKind(item, key)).length || undefined
+              : inboxList.filter((item) => inKind(item, key) && isUnread(item)).length || undefined,
       })),
     [inboxList],
   );
@@ -514,7 +549,7 @@ export function ChatInbox({ admin = false, embedded = false, headerActions, onSc
   const searchBusy = searching && Boolean(query) && (search.trim() !== query || (deepSearch && (hits.isFetching || directory.isFetching)));
   const emptyTitle = searching
     ? "Sonuç bulunamadı"
-    : filter === "inbox" ? "Üye mesajı yok"
+    : filter === "inbox" ? (inboxKind === "awaiting" ? "Yanıt bekleyen üye mesajı yok" : inboxKind === "unread" ? "Okunmamış üye mesajı yok" : "Üye mesajı yok")
       : filter === "archive" ? "Arşiv boş"
         : filter === "unread" ? "Okunmamış sohbet yok"
           : filter === "groups" ? "Henüz grup yok"
