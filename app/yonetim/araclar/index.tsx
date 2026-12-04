@@ -32,6 +32,7 @@ import { matchToolApps, readRecentTools, type RecentTool } from "@/components/ad
 import { formatClock, relativeDayLocal } from "@/components/admin/tools/agendaUtils";
 import { readTodayFocus, type FocusStats } from "@/components/admin/tools/focusUtils";
 import { EmptyState, IconTile, Input, Reveal, SectionHeader, Skeleton, Touchable, withAlpha } from "@/components/ui";
+import { hasAnyPermission } from "@/lib/admin/access";
 import { formatMoney } from "@/lib/admin/format";
 import { TOOL_APP_LIST, toolApp } from "@/lib/admin/toolApps";
 import { eventColor } from "@/lib/admin/toolPalette";
@@ -63,6 +64,7 @@ const TOOL_KEYWORDS: Record<string, string> = {
   rehber: "kişi telefon cari kartvizit",
   "hesap-araclari": "kdv yüzde taksit faiz bölüştür hesap makinesi",
   "odak-sayaci": "pomodoro kronometre zamanlayıcı",
+  ekipman: "demirbaş envanter zimmet kamera barkod etiket bakım rezervasyon",
   mesajlar: "sohbet mesaj",
   talepler: "istek talep destek",
 };
@@ -144,7 +146,7 @@ export default function ToolsHubScreen() {
 
   const name = (auth.user?.fullName || auth.user?.username || "").split(" ")[0];
   // Mesajlar ve Talepler de birer uygulamadır; sayıları kendi rozetlerinde (sekme çubuğu, zil) görünür.
-  const tools = useMemo(() => matchToolApps(TOOL_APP_LIST, query, TOOL_KEYWORDS), [query]);
+  const tools = useMemo(() => matchToolApps(TOOL_APP_LIST.filter((app) => hasAnyPermission(auth.user, app.permission)), query, TOOL_KEYWORDS), [query, auth.user]);
   const searching = query.trim().length > 0;
   const recentApps = recents.map((r) => ({ recent: r, app: toolApp(r.key) })).filter((r) => r.app).slice(0, 4);
 
