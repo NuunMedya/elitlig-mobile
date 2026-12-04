@@ -236,14 +236,14 @@ export function MatchTableTab({
             label: "Maç",
             width: 150,
             sortDir: "desc",
-            render: (r) => <CellText title={r.label} sub={[formatDay(r.day, false), r.time, showCity ? r.city : r.league].filter(Boolean).join(" · ")} strong />,
+            render: (r) => <CellText title={r.label} sub={[formatDay(r.day, false), r.time, showCity ? r.city : r.league].filter(Boolean).join(" · ")} strong lines={2} />,
           }}
           columns={columns}
           sort={sort}
           onSort={setSort}
           onRowPress={canSubmit ? (r) => openCell(r, Object.values(r.cells).find((c) => c.status === "pending")?.area) : undefined}
           rowLabel={(r) => `${r.label}, ${formatDay(r.day)}, ${r.doneCount}/${r.expectedCount} form, ortalama ${formatPct(r.averageScore)}`}
-          rowHeight={62}
+          rowHeight={76}
         />
       ) : (
         paged.visible.map((r) => (

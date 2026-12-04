@@ -160,7 +160,7 @@ export function AvailabilityWeekView({ top }: { top?: React.ReactNode }) {
           items={[
             { key: "filled", label: "Dolduran", value: data.totals.filled, tone: "win", icon: "checkmark-done-outline" },
             { key: "missing", label: "Doldurmayan", value: data.totals.missing, tone: "warn", icon: "hourglass-outline" },
-            { key: "reminded", label: "Hatırlatılan", value: data.totals.reminded, tone: "info", icon: "notifications-outline" },
+            { key: "reminded", label: "Hatırlatma", value: data.totals.reminded, tone: "info", icon: "notifications-outline" },
           ]}
         />
 

@@ -254,10 +254,12 @@ export function DataTable<T>({
 }
 
 /** Tablo hücresinde iki satırlık metin (üst kalın, alt soluk). */
-export function CellText({ title, sub, strong, align }: { title: React.ReactNode; sub?: string | null; strong?: boolean; align?: "left" | "right" }) {
+export function CellText({ title, sub, strong, align, lines = 1 }: { title: React.ReactNode; sub?: string | null; strong?: boolean; align?: "left" | "right"; lines?: number }) {
+  /* Hücre genişliğine sabitlenir: aksi hâlde uzun metin sütunu taşıp
+     üç noktasız kesiliyordu ("Eryaman Spor – Batıkent"). */
   return (
-    <View style={align === "right" ? styles.cellRight : null}>
-      <Text style={strong ? styles.cellStrong : styles.cell} numberOfLines={1} {...textScale.dense}>
+    <View style={[styles.cellBox, align === "right" ? styles.cellRight : null]}>
+      <Text style={strong ? styles.cellStrong : styles.cell} numberOfLines={lines} {...textScale.dense}>
         {title}
       </Text>
       {sub ? (
@@ -305,6 +307,7 @@ const styles = StyleSheet.create({
   rowFirst: { borderBottomWidth: hairline, borderBottomColor: colors.separator, paddingLeft: space.xs },
   zebra: { backgroundColor: colors.surface2 },
   td: { justifyContent: "center", paddingHorizontal: space.sm },
+  cellBox: { alignSelf: "stretch" },
   cell: { ...type.bodySm, color: colors.textPrimary },
   cellStrong: { ...type.labelSm, color: colors.textPrimary },
   cellSub: { ...type.meta, color: colors.textTertiary },

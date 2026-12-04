@@ -19,7 +19,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { memo } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 
 import { Aurora, Badge, IconTile, Odometer, TeamLogo, Touchable, type IconTileTone, type Tone } from "@/components/ui";
 import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
@@ -117,24 +117,30 @@ export function StatusTiles<K extends string>({
   onChange?: (key: K | null) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  /* Dar ekranda dört ve üstü karo tek sıraya sığmaz (etiketler "BEKLİ…" diye
+     kesiliyordu): iki sütunlu ızgaraya geçilir. */
+  const { width } = useWindowDimensions();
+  const grid = items.length >= 4 && width < 480;
   return (
-    <View style={[styles.tiles, style]}>
+    <View style={[styles.tiles, grid ? styles.tilesGrid : null, style]}>
       {items.map((item) => {
         const on = value === item.key;
         const fg = toneColor(item.tone);
+        /* Etiket karonun tüm genişliğini kullanır (gerekirse iki satır); simge
+           sayının yanına iner. */
         const body = (
           <>
-            <View style={styles.tileHead}>
+            <Text style={[styles.tileLabel, on ? styles.tileLabelOn : null]} numberOfLines={2} {...textScale.badge}>
+              {upperTR(item.label)}
+            </Text>
+            <View style={styles.tileValueRow}>
+              <Odometer value={item.value} style={[styles.tileValue, item.value > 0 && item.tone === "live" ? { color: colors.live } : null]} />
               {item.icon ? (
-                <Ionicons name={item.icon} size={12} color={fg} />
+                <Ionicons name={item.icon} size={14} color={fg} />
               ) : (
                 <View style={[styles.tileDot, { backgroundColor: fg }]} />
               )}
-              <Text style={[styles.tileLabel, on ? styles.tileLabelOn : null]} numberOfLines={1} {...textScale.badge}>
-                {upperTR(item.label)}
-              </Text>
             </View>
-            <Odometer value={item.value} style={[styles.tileValue, item.value > 0 && item.tone === "live" ? { color: colors.live } : null]} />
             {on ? <View style={[styles.tileUnder, { backgroundColor: fg }]} /> : null}
           </>
         );
@@ -144,7 +150,7 @@ export function StatusTiles<K extends string>({
             feedback="card"
             haptic="selection"
             onPress={() => onChange(on ? null : item.key)}
-            style={[styles.tile, on ? [styles.tileOn, { borderColor: fg }] : null]}
+            style={[styles.tile, grid ? styles.tileGrid : null, on ? [styles.tileOn, { borderColor: fg }] : null]}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${item.label}: ${item.value}${on ? ", seçili süzgeç" : ""}`}
@@ -152,7 +158,7 @@ export function StatusTiles<K extends string>({
             {body}
           </Touchable>
         ) : (
-          <View key={item.key} style={styles.tile} accessible accessibilityLabel={`${item.label}: ${item.value}`}>
+          <View key={item.key} style={[styles.tile, grid ? styles.tileGrid : null]} accessible accessibilityLabel={`${item.label}: ${item.value}`}>
             {body}
           </View>
         );
@@ -713,6 +719,9 @@ const styles = StyleSheet.create({
   stageTileValue: { ...type.metricSm, color: colors.onDark },
 
   tiles: { flexDirection: "row", gap: space.sm },
+  tilesGrid: { flexWrap: "wrap" },
+  tileGrid: { flexBasis: "45%" },
+  tileValueRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.xs },
   tile: {
     flex: 1,
     minWidth: 0,
@@ -727,9 +736,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tileOn: { backgroundColor: colors.brandDim, borderWidth: 1 },
-  tileHead: { flexDirection: "row", alignItems: "center", gap: space.xs },
   tileDot: { width: 6, height: 6, borderRadius: 3 },
-  tileLabel: { ...type.overline, color: colors.textTertiary, flexShrink: 1 },
+  tileLabel: { ...type.overline, letterSpacing: 0.3, color: colors.textTertiary },
   tileLabelOn: { color: colors.textPrimary },
   tileValue: { ...type.metric, color: colors.textPrimary },
   tileUnder: { position: "absolute", left: 0, right: 0, bottom: 0, height: 3 },
