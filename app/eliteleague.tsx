@@ -23,7 +23,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, BackHandler, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, BackHandler, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HudPauseButton, OVERLAY_PAUSE, PAUSE_HUD_INSET } from "@/components/game/HudPauseButton";
@@ -169,10 +169,22 @@ export default function EliteLeagueScreen() {
   /* ── config: ses, hareket, güvenli alan, durdur düğmesi payı ── */
   const safeTop = Math.round(insets.top);
   const safeBottom = Math.round(insets.bottom);
+  const safeLeft = Math.round(insets.left);
+  const safeRight = Math.round(insets.right);
+  const win = useWindowDimensions();
+  const landscape = win.width > win.height;
   useEffect(() => {
     if (!ready) return;
-    game.current?.send({ type: "config", sound, reduceMotion, hudInset: phase === "playing" ? PAUSE_HUD_INSET : { top: 0, right: 0 }, safeArea: { top: safeTop, bottom: safeBottom } });
-  }, [ready, sound, reduceMotion, safeTop, safeBottom, phase]);
+    game.current?.send({
+      type: "config",
+      sound,
+      reduceMotion,
+      hudInset: phase === "playing" ? { top: PAUSE_HUD_INSET.top, right: PAUSE_HUD_INSET.right + safeRight } : { top: 0, right: 0 },
+      safeArea: { top: safeTop, bottom: safeBottom },
+    });
+    // Yatay ekranda çentik / yuvarlak köşe: kontroller ve skor tablosu içeri alınır.
+    game.current?.send({ type: "insets", left: safeLeft, right: safeRight });
+  }, [ready, sound, reduceMotion, safeTop, safeBottom, safeLeft, safeRight, phase]);
 
   /* ── ekran açık kalsın (maç sırasında) ── */
   useEffect(() => {
@@ -330,13 +342,15 @@ export default function EliteLeagueScreen() {
       <WebGame ref={game} game="eliteleague" onReady={() => setReady(true)} onOver={onOver} onEvent={onEvent} accessibilityLabel="ELITELEAGUE maç alanı" />
 
       {phase === "playing" ? (
-        <HudPauseButton onPress={openMenu} style={[styles.pause, { top: safeTop + OVERLAY_PAUSE.top, right: OVERLAY_PAUSE.right }]} />
+        <HudPauseButton onPress={openMenu} style={[styles.pause, { top: safeTop + OVERLAY_PAUSE.top, right: OVERLAY_PAUSE.right + safeRight }]} />
       ) : null}
 
       {phase === "menu" ? (
         <MenuOverlay
           top={safeTop}
           bottom={safeBottom}
+          right={safeRight}
+          landscape={landscape}
           loading={query.isLoading}
           failed={query.isError || (!query.isLoading && teams.length === 0)}
           scope={query.data?.scope}
@@ -471,6 +485,8 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 function MenuOverlay(props: {
   top: number;
   bottom: number;
+  right: number;
+  landscape: boolean;
   loading: boolean;
   failed: boolean;
   scope?: "city" | "all";
@@ -515,7 +531,9 @@ function MenuOverlay(props: {
 
       <View style={{ flex: 1 }} pointerEvents="none" />
 
-      <ScrollView style={styles.menuScroll} contentContainerStyle={[styles.menuBody, { paddingBottom: props.bottom + space.lg }]} showsVerticalScrollIndicator={false} bounces={false}>
+      <ScrollView
+        style={props.landscape ? [styles.menuSide, { top: props.top + 64, right: props.right + space.sm }] : styles.menuScroll}
+        contentContainerStyle={[styles.menuBody, { paddingBottom: props.bottom + space.lg }]} showsVerticalScrollIndicator={false} bounces={false}>
         {/* Takımım */}
         <Touchable onPress={props.onPickTeam} feedback="card" style={styles.teamCard} accessibilityRole="button" accessibilityLabel={`Takımın ${myTeam?.name ?? "yükleniyor"}, değiştir`}>
           <Crest team={myTeam} size={52} />
@@ -627,7 +645,7 @@ function MenuOverlay(props: {
           <CareerStat label="Kupa" value={career.titles} icon="trophy" />
         </View>
         <Text style={styles.help} {...textScale.dense}>
-          Sol: analog çubuk · ŞUT basılı tut = güç (topsuzken müdahale) · PAS dokun = yerden, basılı tut = ara pası (topsuzken oyuncu değiştir) · HIZ = depar
+          Sol: analog çubuk · ŞUT basılı tut = güç (topsuzken müdahale) · PAS dokun = yerden, basılı tut = havadan (topsuzken oyuncu değiştir) · ARA PAS = koşu yoluna pas (topsuzken arkadaşın baskı yapar) · HIZ = depar · Telefonu yan çevir: geniş saha
         </Text>
       </ScrollView>
     </View>
@@ -654,7 +672,7 @@ function SheetFrame({ top, bottom, title, onClose, children }: { top: number; bo
   return (
     <View style={[styles.dim, { justifyContent: "flex-end" }]}>
       <Touchable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Kapat" feedback="none" />
-      <View style={[styles.sheet, { marginTop: top + 40, paddingBottom: bottom + space.lg }]}>
+      <View style={[styles.sheet, styles.sheetWide, { marginTop: top + 40, paddingBottom: bottom + space.lg }]}>
         <View style={styles.sheetHead}>
           <Text style={styles.sheetTitle} {...textScale.dense}>
             {title}
@@ -919,6 +937,8 @@ const styles = StyleSheet.create({
   brandAccent: { color: CARTOON.star },
   brandSub: { ...type.labelSm, fontFamily: fonts.semibold, color: CARTOON.white, opacity: 0.85, marginTop: 2 },
   menuScroll: { flexGrow: 0, maxHeight: "72%" },
+  /** Yatay: menü sağ sütunda, solda vitrin maçı görünür. */
+  menuSide: { position: "absolute", bottom: 0, width: 380, maxWidth: "52%" },
   menuBody: { paddingHorizontal: space.lg, paddingTop: space.md },
   teamCard: { flexDirection: "row", alignItems: "center", backgroundColor: CARTOON.card, borderRadius: radius.xl, padding: space.md, shadowColor: CARTOON.softShadow, shadowOpacity: 1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   cardKicker: { ...type.caption, fontFamily: fonts.bold, letterSpacing: 1, color: CARTOON.purple[1] },
@@ -954,6 +974,7 @@ const styles = StyleSheet.create({
   pauseSub: { ...type.label, fontFamily: fonts.medium, color: CARTOON.cardMuted, textAlign: "center", marginTop: space.xs, marginBottom: space.lg },
   soundRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: space.md, paddingVertical: space.sm },
   soundText: { ...type.label, fontFamily: fonts.semibold, color: CARTOON.cardInk, marginLeft: space.s },
+  sheetWide: { width: "100%", maxWidth: 620, alignSelf: "center" },
   sheet: { backgroundColor: CARTOON.card, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, maxHeight: "86%" },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: space.lg },
   sheetTitle: { ...type.h1, fontFamily: fonts.heading, color: CARTOON.cardInk },

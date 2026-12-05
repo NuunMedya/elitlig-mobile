@@ -16,7 +16,11 @@
  *   ŞUT        basılı tut = güç; bırak = şut. Topsuzken: MÜDAHALE (kayarak top kapma)
  *   PAS        dokun = yerden pas; basılı tutup bırak = ara pası (havadan)
  *              Topsuzken: OYUNCU DEĞİŞTİR (topa en yakın oyuncu)
+ *   ARA PAS    koşu yolunun önüne pas (basılı tut = havadan). Topsuzken BASKI:
+ *              en yakın takım arkadaşın 2 sn topa basar
  *   HIZ        basılı tut = depar
+ * Yatay ekranda iki başparmak düzeni: çubuk sol altta, dört düğme sağ alt
+ * köşenin çevresinde yay şeklinde; çentik payı {type:"insets", left, right}.
  * Pas/şut yönü çubuğun yönüdür; çubuk boşsa oyuncunun baktığı yön.
  *
  * KÖPRÜ (RN → oyun, window.ArenaCmd):
@@ -851,6 +855,13 @@
         continue;
       }
       if (owner && owner.team !== team && (p === c1 || (p === c2 && ownX(team, ball.x) < L * 0.45))) {
+        if (humanTeam && pressT > 0) {
+          var helper = c1 === ctrl ? c2 : c1;
+          if (p === helper) {
+            pressAI(p, owner, team, dt, true);
+            continue;
+          }
+        }
         if (humanTeam && p === c1 && ctrl && hyp(ctrl.x - owner.x, ctrl.y - owner.y) < 6) {
           // insan baskı yapıyor: bu oyuncu pas yolunu kapatır
           defendAI(p, team, opp);
@@ -1038,11 +1049,44 @@
     shoot: { id: null, t0: 0, x: 0, y: 0, r: 40, label: "ŞUT", alt: "MÜDAHALE", color: "#ef4444" },
     pass: { id: null, t0: 0, x: 0, y: 0, r: 33, label: "PAS", alt: "DEĞİŞTİR", color: "#3b82f6" },
     sprint: { id: null, t0: 0, x: 0, y: 0, r: 27, label: "HIZ", alt: "HIZ", color: "#22c55e" },
+    through: { id: null, t0: 0, x: 0, y: 0, r: 30, label: "ARA PAS", alt: "BASKI", color: "#0ea5e9" },
   };
   var JOY_R = 52;
+  /** Yatay ekranda çentik / yuvarlak köşe payı (RN {type:"insets"}), CSS px. */
+  var padL = 0, padR = 0;
+  /** Takım arkadaşına "baskı yap" komutu (topsuzken ARA PAS düğmesi). */
+  var pressT = 0;
 
   function layoutControls() {
+    if (!portrait) {
+      // YATAY: iki başparmak düzeni. Sol başparmak analog çubuk (ekranın sol
+      // alt çeyreği), sağ başparmak köşenin çevresinde yay şeklinde dört düğme:
+      // ŞUT köşede en büyük, PAS solunda, ARA PAS ve HIZ üstünde.
+      var bl = Math.min(1.25, Math.max(0.95, H / 360));
+      var rx = W - padR, lx = padL;
+      btns.shoot.r = 46 * bl;
+      btns.pass.r = 38 * bl;
+      btns.through.r = 32 * bl;
+      btns.sprint.r = 31 * bl;
+      JOY_R = 62 * bl;
+      btns.shoot.x = rx - 76 * bl;
+      btns.shoot.y = H - 78 * bl;
+      btns.pass.x = rx - 182 * bl;
+      btns.pass.y = H - 50 * bl;
+      btns.through.x = rx - 170 * bl;
+      btns.through.y = H - 146 * bl;
+      btns.sprint.x = rx - 70 * bl;
+      btns.sprint.y = H - 190 * bl;
+      if (joy.id == null) {
+        joy.ox = lx + 104 * bl;
+        joy.oy = H - 96 * bl;
+      }
+      return;
+    }
     var b = Math.min(1.15, Math.max(0.85, Math.min(W, H) / 390));
+    btns.through.r = 28 * b;
+    btns.through.x = W - 146 * b;
+    btns.through.y = H - 146 * b;
     btns.shoot.r = 40 * b;
     btns.pass.r = 33 * b;
     btns.sprint.r = 27 * b;
@@ -1095,7 +1139,8 @@
       if (k === "sprint") A.haptic("light");
       return;
     }
-    if (q.x < W * 0.55 && joy.id == null) {
+    var joyZone = portrait ? q.x < W * 0.55 : q.x < W * 0.46 && q.y > H * 0.18;
+    if (joyZone && joy.id == null) {
       joy.id = e.pointerId;
       joy.ox = q.x;
       joy.oy = q.y;
@@ -1136,6 +1181,7 @@
       var held = (performance.now() - b.t0) / 1000;
       if (k === "shoot") actions.push({ type: "shoot", held: held });
       else if (k === "pass") actions.push({ type: "pass", held: held });
+      else if (k === "through") actions.push({ type: "through", held: held });
     }
   }
   A.canvas.addEventListener("pointerdown", onDown);
@@ -1171,6 +1217,7 @@
       var act = actions.shift();
       if (state !== "play") continue;
       if (act.type === "shoot") humanShoot(p, clamp(act.held / 0.9, 0.12, 1), jw);
+      else if (act.type === "through") humanThrough(p, act.held, jw);
       else humanPass(p, act.held, jw);
     }
   }
@@ -1232,6 +1279,32 @@
       ctrl = n;
       A.sound("pop");
     }
+  }
+
+  /** ARA PAS: topluyken koşu yolunun önüne pas (basılı tut = havadan); topsuzken baskı. */
+  function humanThrough(p, held, jw) {
+    if (ball.owner === p) {
+      var team = p.team;
+      var hint = jw || { x: team.dir, y: 0 };
+      var best = null, bs = -1e9;
+      for (var i = 1; i < 7; i++) {
+        var q = team.players[i];
+        if (q === p) continue;
+        var dx = q.x - p.x, dy = q.y - p.y, d = hyp(dx, dy) || 1;
+        var fwd = (dx * team.dir) / 20;
+        var align = (dx * hint.x + dy * hint.y) / d;
+        var sc = fwd * 1.4 + align * 1.6 - d / 60;
+        if (sc > bs) {
+          bs = sc;
+          best = q;
+        }
+      }
+      if (best) doPass(p, best, held > 0.25, true);
+      return;
+    }
+    pressT = 2.2;
+    showToast("Baskı!");
+    A.sound("pop");
   }
 
   /** Topsuzken insan takımında kontrolü topa yakın oyuncuya kendiliğinden geçir. */
@@ -1302,6 +1375,7 @@
       if (stateT <= 0) kickoff(1 - celebrate.side, true);
       return;
     }
+    if (pressT > 0) pressT -= dt;
     if (state === "play") {
       clock += dt;
       if (ball.owner) possT[ball.owner.team.side] += dt;
@@ -1450,7 +1524,8 @@
     var visL = alongPx / s, visW = acrossPx / s;
     // Kontroller ekranın altını kapatır: kamera topu ekranın biraz üstünde
     // tutar ve alt kenarda kontrollerin payı kadar sahanın dışına taşabilir.
-    var pad = human >= 0 && (state === "play" || state === "kickoff") ? 170 / s : 0;
+    // Yatayda kontroller köşelerdedir: kamera topu daha az kaydırır.
+    var pad = human >= 0 && (state === "play" || state === "kickoff") ? (portrait ? 170 : 80) / s : 0;
     var minX = visL / 2 - 5, maxX = L - visL / 2 + 5;
     var minY = visW / 2 - 6, maxY = WD - visW / 2 + 6;
     if (portrait) {
@@ -2056,7 +2131,7 @@
   }
 
   function drawScoreboard(c) {
-    var slotH = A.hudSlot(10);
+    var slotH = A.hudSlot(10 + padL);
     var x = slotH.x0, y = 10;
     var h0 = teams[0], h1 = teams[1];
     var demo = human < 0;
@@ -2123,6 +2198,11 @@
       rh = 52;
     }
     var x = sb.x, y = sb.y + sb.h + 8;
+    if (!portrait) {
+      // yatay: skor tablosunun sağında, aynı satırda
+      x = Math.min(sb.x + sb.w + 10, W - padR - 74 - rw);
+      y = sb.y;
+    }
     c.fillStyle = "rgba(8,10,30,0.6)";
     A.roundRect(c, x, y, rw, rh, 6);
     c.fill();
@@ -2181,8 +2261,8 @@
     for (var k in btns) {
       var b = btns[k];
       var pressed = b.id != null;
-      var label = k === "shoot" ? (attack ? b.label : b.alt) : k === "pass" ? (ourBall ? b.label : b.alt) : b.label;
-      var col = k === "shoot" && !attack ? "#f97316" : k === "pass" && !ourBall ? "#8b5cf6" : b.color;
+      var label = k === "shoot" ? (attack ? b.label : b.alt) : k === "pass" || k === "through" ? (ourBall ? b.label : b.alt) : b.label;
+      var col = k === "shoot" && !attack ? "#f97316" : k === "pass" && !ourBall ? "#8b5cf6" : k === "through" && !ourBall ? "#e11d48" : b.color;
       c.save();
       c.globalAlpha = pressed ? 1 : 0.82;
       var g = c.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r);
@@ -2283,7 +2363,8 @@
     W = w;
     H = h;
     portrait = h >= w;
-    s = clamp(Math.min(w, h) / VIEW, 8, 26);
+    // Yatayda dikey alan dar: biraz uzaklaşılır (enine 30 birim görünür).
+    s = clamp(Math.min(w, h) / (portrait ? VIEW : 30), 8, 26);
     layoutControls();
     buildVignette();
   }
@@ -2302,6 +2383,12 @@
       }
     },
     command: function (cmd) {
+      if (cmd.type === "insets") {
+        padL = clamp(Number(cmd.left) || 0, 0, 80);
+        padR = clamp(Number(cmd.right) || 0, 0, 80);
+        layoutControls();
+        return;
+      }
       if (cmd.type === "match") {
         setupMatch(cmd.home, cmd.away, { minutes: cmd.minutes, difficulty: cmd.difficulty });
         layerKey = "";

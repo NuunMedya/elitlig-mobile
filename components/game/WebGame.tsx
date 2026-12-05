@@ -66,6 +66,8 @@ export type GameCommand =
   /** ELITELEAGUE (games/eliteleague.js): maçı kur (insan = ev sahibi) / vitrin maçı. */
   | { type: "match"; home?: unknown; away?: unknown; minutes?: number; difficulty?: number }
   | { type: "demo"; home?: unknown; away?: unknown }
+  /** ELITELEAGUE: yatay ekranda sol / sağ güvenli alan payı (CSS px). */
+  | { type: "insets"; left: number; right: number }
   /** Penaltı düellosu: sunucu durumu (lib/api/duels.ts Duel) her değişiklikte. */
   | { type: "duelState"; duel: unknown }
   /** Penaltı düellosu: oyunun gönderdiği seçim sunucuda reddedildi. */
