@@ -56,6 +56,8 @@ export interface Duel {
   game: DuelGame;
   /** ELITELEAGUE: kurucunun seçtiği kişi sayısı ve süre. */
   setup?: { size: number; minutes: number } | null;
+  /** ELITELEAGUE: telefondan telefona bağlantı için STUN/TURN (yalnız taraflara, açık maçta). */
+  ice_servers?: { urls: string | string[]; username?: string; credential?: string }[];
   status: DuelStatus;
   via: DuelVia;
   /** Yalnız bekleyen düelloda ve görme hakkı olana dolu. */
