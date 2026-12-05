@@ -13,7 +13,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { ActionSheet, OptionSheet, RecordCard, SelectField } from "@/components/admin";
+import { ActionSheet, OptionSheet, RecordCard, SelectField, confirmAction } from "@/components/admin";
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
 import { Badge, Button, Chip, ChipGroup, EmptyState, Input, SegmentedControl, Touchable, withAlpha } from "@/components/ui";
 import { formatMoney } from "@/lib/admin/format";
 import {
@@ -34,13 +35,14 @@ import {
   whenLabel,
 } from "@/lib/admin/projectUtils";
 import type { Lead, LeadKind, LeadStage } from "@/lib/api/admin/projects";
-import { colors, radius, space, textScale, type } from "@/theme";
+import { colors, haptics, radius, space, textScale, type } from "@/theme";
 
 import { DirectoryImportSheet } from "./DirectoryImport";
 import { ImportLeadsSheet } from "./ImportSheets";
 import { CloseSupplierSheet, LostSheet, WinSheet } from "./LeadDialogs";
 import { useProject } from "./ProjectContext";
 import { ContactActions, Dot, shareCsv, useChunk } from "./ui";
+import { SelectMark, useBulkBar, useSelection } from "./shell/useBulkBar";
 
 type DueFilter = "" | "due" | "overdue";
 
@@ -61,6 +63,9 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
   const [winning, setWinning] = useState<Lead | null>(null);
   const [losing, setLosing] = useState<Lead | null>(null);
   const [moving, setMoving] = useState<Lead | null>(null);
+  const picked = useSelection<number>();
+  const [bulkStage, setBulkStage] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Başka sekmeden süzgeçle gelindiyse (huni, "bugün aranacak") süzgeçleri yeniden kur.
   useEffect(() => {
@@ -129,6 +134,58 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
       toCsv(supplier ? SUPPLIER_EXPORT(settings, personName) : LEAD_EXPORT(settings, personName), sorted)
     );
 
+  const nextStage = (lead: Lead): LeadStage | null => {
+    const list = stagesOf(settings, lead.kind === "supplier" ? "supplier" : "customer");
+    const i = list.findIndex((x) => x.key === lead.stage);
+    const cand = list.slice(i + 1).find((x) => !x.won && !x.lost) ?? null;
+    return i >= 0 ? cand : null;
+  };
+  const runBulk = async (label: string, fn: (id: number) => Promise<unknown>) => {
+    const ids = [...(picked.sel ?? [])];
+    setBulkBusy(true);
+    try {
+      for (const id of ids) await fn(id);
+      haptics.success();
+      notify(`${ids.length} kayıt: ${label}`);
+      picked.clear();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  useBulkBar(
+    picked.sel && canEdit
+      ? {
+          count: picked.sel.size,
+          busy: bulkBusy,
+          onClose: picked.clear,
+          onAll: () => picked.setAll(sorted.map((l) => l.id)),
+          actions: [
+            { key: "stage", icon: "swap-horizontal-outline", label: "Aşama", primary: true, onPress: () => setBulkStage(true) },
+            {
+              key: "del",
+              icon: "trash-outline",
+              label: "Sil",
+              danger: true,
+              onPress: async () => {
+                if (await confirmAction({ title: `${picked.sel?.size} kayıt silinsin mi?`, confirmLabel: "Sil", destructive: true })) void runBulk("silindi.", (id) => ops.removeLead(id));
+              },
+            },
+          ],
+        }
+      : null
+  );
+
+  const rowProps = (l: Lead): SelProps => ({
+    selecting: picked.active,
+    selected: picked.has(l.id),
+    onStart: () => picked.start(l.id),
+    onToggle: () => picked.toggle(l.id),
+    onAdvance: () => {
+      const n = nextStage(l);
+      if (n) toStage(l, n);
+    },
+    canAdvance: Boolean(nextStage(l)),
+  });
   return (
     <View style={styles.wrap}>
       {!fixedKind ? (
@@ -224,15 +281,15 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
       ) : (
         <>
           {chunk.shown.map((l) => (supplier ? (
-            <SupplierRow key={l.id} lead={l} best={bestIds.has(l.id) && priceComparison(mine, l).length > 1} onMove={() => setMoving(l)} />
+            <SupplierRow key={l.id} lead={l} best={bestIds.has(l.id) && priceComparison(mine, l).length > 1} onMove={() => setMoving(l)} {...rowProps(l)} />
           ) : (
-            <LeadRow key={l.id} lead={l} onMove={() => setMoving(l)} />
+            <LeadRow key={l.id} lead={l} onMove={() => setMoving(l)} {...rowProps(l)} />
           )))}
           {chunk.more ? <Button label={`${chunk.more} kayıt daha göster`} variant="ghost" onPress={chunk.showMore} /> : null}
           <Text style={styles.foot} {...textScale.dense}>
             {sorted.length} {supplier ? "tedarikçi · konuya ve fiyata göre sıralı" : "kişi · sıralama: sonraki aksiyon tarihi"}
             {nav.toolStep ? " · bu adımın aracından" : ""}
-            {canEdit ? " · aşama için basılı tutun" : ""}
+            {canEdit ? " · basılı tutun: çoklu seçim" : ""}
           </Text>
         </>
       )}
@@ -246,6 +303,16 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
           { label: "Tablodan aktar", hint: "Excel / CSV satırlarını yapıştırın", icon: "clipboard-outline", hidden: !canEdit, onPress: () => setImporting(true) },
           { label: "Listeyi CSV olarak paylaş", icon: "share-outline", disabled: !sorted.length, onPress: exportCsv },
         ]}
+      />
+      <OptionSheet<string>
+        visible={bulkStage}
+        onClose={() => setBulkStage(false)}
+        title="Seçililerin aşaması"
+        options={stages.filter((x) => !x.won && !x.lost).map((x) => ({ value: x.key, label: x.label }))}
+        onSelect={(v) => {
+          setBulkStage(false);
+          void runBulk("aşama değişti.", (id) => ops.saveLead(id, { stage: String(v) }));
+        }}
       />
       <OptionSheet<string>
         visible={moving != null}
@@ -270,12 +337,27 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
 
 /* --------------------------------- satırlar --------------------------------- */
 
-function LeadRow({ lead, onMove }: { lead: Lead; onMove: () => void }) {
+type SelProps = { selecting: boolean; selected: boolean; onStart: () => void; onToggle: () => void; onAdvance: () => void; canAdvance: boolean };
+
+/** Satırı seçim vurgusu ve kaydırma eylemleriyle sarar: sağa = sonraki aşama, sola = aşama seç. */
+function RowShell({ lead, onMove, sel, children }: { lead: Lead; onMove: () => void; sel: SelProps; children: React.ReactNode }) {
+  const { canEdit } = useProject();
+  const body = <View style={sel.selected ? shellStyles.picked : null}>{children}</View>;
+  if (!canEdit || sel.selecting) return body;
+  return (
+    <SwipeRow rounded right={sel.canAdvance ? { label: "Sonraki aşama", icon: "arrow-forward-circle-outline", color: colors.win, onTrigger: sel.onAdvance } : undefined} left={{ label: "Aşama", icon: "swap-horizontal-outline", color: colors.brandAccent, onTrigger: onMove }}>
+      {body}
+    </SwipeRow>
+  );
+}
+
+function LeadRow({ lead, onMove, ...sel }: { lead: Lead; onMove: () => void } & SelProps) {
   const { settings, closed, nav, canEdit, personName } = useProject();
   const st = stageOf(settings, lead.stage, "customer");
   const overdue = isLeadOverdue(lead, closed);
   const due = isLeadDue(lead, closed);
   return (
+    <RowShell lead={lead} onMove={onMove} sel={sel}>
     <RecordCard
       avatar={{ name: lead.name }}
       accentColor={st.color}
@@ -295,19 +377,21 @@ function LeadRow({ lead, onMove }: { lead: Lead; onMove: () => void }) {
         lead.portfolio_id ? { label: "Portföyde", tone: "win", icon: "briefcase-outline" } : null,
         lead.owner_id ? { label: personName(lead.owner_id).split(" ")[0], tone: "neutral", icon: "person-outline" } : null,
       ]}
-      onPress={() => nav.openLead(lead.id)}
-      onLongPress={canEdit ? onMove : undefined}
+      onPress={() => (sel.selecting ? sel.onToggle() : nav.openLead(lead.id))}
+      onLongPress={canEdit ? (sel.selecting ? sel.onToggle : sel.onStart) : undefined}
       trailing={<ContactActions phone={lead.phone} email={lead.email} name={lead.name} />}
     />
+    </RowShell>
   );
 }
 
-function SupplierRow({ lead, best, onMove }: { lead: Lead; best: boolean; onMove: () => void }) {
+function SupplierRow({ lead, best, onMove, ...sel }: { lead: Lead; best: boolean; onMove: () => void } & SelProps) {
   const { settings, closed, nav, canEdit } = useProject();
   const st = stageOf(settings, lead.stage, "supplier");
   const overdue = isLeadOverdue(lead, closed);
   const due = isLeadDue(lead, closed);
   return (
+    <RowShell lead={lead} onMove={onMove} sel={sel}>
     <RecordCard
       avatar={{ name: lead.company || lead.name }}
       accentColor={st.color}
@@ -321,10 +405,11 @@ function SupplierRow({ lead, best, onMove }: { lead: Lead; best: boolean; onMove
         best ? { label: "En uygun teklif", tone: "win", icon: "ribbon-outline" } : null,
         overdue ? { label: "Gecikti", tone: "danger" } : due ? { label: "Bugün", tone: "warn" } : null,
       ]}
-      onPress={() => nav.openLead(lead.id)}
-      onLongPress={canEdit ? onMove : undefined}
+      onPress={() => (sel.selecting ? sel.onToggle() : nav.openLead(lead.id))}
+      onLongPress={canEdit ? (sel.selecting ? sel.onToggle : sel.onStart) : undefined}
       trailing={<ContactActions phone={lead.phone} name={lead.company || lead.name} />}
     />
+    </RowShell>
   );
 }
 
@@ -442,6 +527,10 @@ function QuickAdd({ stage, kind }: { stage: string; kind: LeadKind }) {
     </View>
   );
 }
+
+const shellStyles = StyleSheet.create({
+  picked: { borderRadius: radius.xl, borderWidth: 2, borderColor: colors.brandAccent },
+});
 
 const styles = StyleSheet.create({
   wrap: { gap: space.md },
