@@ -1,186 +1,283 @@
 /**
  * NOT DEFTERİ — kişisel renkli notlar (web: /yonetim/araclar/not-defteri).
  *
- * NE: serbest metin ya da işaretlenebilir liste notları. Aracın kendi alt
- * menüsü vardır: Tümü · Sabitlenen · Son · Listeler · Etiketler · Paylaşılan ·
- * Arşiv · Çöp. Silinen not çöp kutusuna gider (30 gün sonra sunucu kalıcı
- * siler); çöpten geri alınır ya da kalıcı silinir, çöp tek dokunuşla boşalır.
- * Sabitlenenler "Tümü"nde üstte ayrı bölümde durur; arama ve sıralama vardır. Karta
- * dokununca alt sayfada düzenleyici açılır (yazarken kaydedilir); basılı
- * tutunca ya da "…" ile seçenekler: kopyala, çoğalt, paylaş, arşivle, sil.
- * Listedeki maddeler kartın üstünden de işaretlenebilir.
+ * Aracın kendi alt çubuğu vardır: Notlar · Sabit · (+) · Defterler · Menü.
  *
- * DIŞA AKTARIM: web Markdown dosyası indirir; mobilde aynı Markdown metni
- * paylaşım sayfasıyla (Share) gönderilir.
+ *   NOTLAR     giriş özeti (görev halkası, sayılar, 14 günlük eğilim), dikkat
+ *              şeridi, arama, defter çipleri, etiket çipleri ve akıcı renkli
+ *              kart ızgarası (ya da liste). Sabitlenenler üstte ayrı bölümde.
+ *   SABİT      yalnız sabitlenen notlar.
+ *   (+)        hızlı not sayfası: yaz, #etiket, renk, defter, şablon; Notlar'da
+ *              yeni not, Defterler sekmesinde yeni defter.
+ *   DEFTERLER  defter ağacı (simge, renk, en çok 3 düzey), etiket bulutu, Arşiv /
+ *              Çöp / Paylaşılan kısayolları.
+ *   MENÜ       web'deki bütün akıllı listeler (Tüm notlar, Sabitlenenler, Son
+ *              düzenlenenler, Görev içerenler, Benimle paylaşılanlar, Arşiv, Çöp
+ *              kutusu), şablonlar, yeni liste / defter, görünüm ve sıralama,
+ *              dışa aktarma, sesli hızlı not (Siri), çöpü boşaltma.
  *
- * UÇLAR: GET/POST/PATCH/DELETE /api/tools/notes (lib/api/admin/tools.ts).
+ * KART: işaretlenebilir maddeler karttan TEK dokunuşla işaretlenir; sabitle
+ * iğnesi kartta; liste görünümünde sağa kaydır = sabitle, sola kaydır =
+ * arşivle; basılı tut = çoklu seçim (toplu sabitle / renk / etiket / arşivle /
+ * çöpe taşı / deftere taşı / Markdown paylaş; hepsi "Geri al" ile geri alınır).
+ * Silinen not çöp kutusuna gider (30 gün); çöpten geri alınır ya da kalıcı silinir.
+ *
+ * NOT AÇIKKEN: Markdown benzeri yazım + önizleme, biçim çubuğu, [[not bağlantısı]],
+ * sürüm geçmişi, paylaşım (görüntüler / düzenler), proje ve kişi bağlama,
+ * göreve çevirme, ajandaya ekleme, çoğaltma, Markdown / metin paylaşma.
+ *
+ * DERİN BAĞLANTI: ?not=<id> o notu açar; ?bolum= (all, pinned, recent, tasks,
+ * shared, archived, trash) ve eski ?liste= (cop, arsiv…) ilgili listeyi açar.
+ * UÇLAR: /api/tools/notes ve /api/tools/notes/notebooks (lib/api/admin/tools.ts).
  */
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, RefreshControl, Share, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Share, StyleSheet, Text, View } from "react-native";
 
-import { ActionSheet, AdminScreen, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
-import { ToolSectionBar, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
-import { NoteCard } from "@/components/admin/tools/NoteParts";
-import { NoteEditorSheet, draftFromNote, emptyDraft, type NoteDraft } from "@/components/admin/tools/NoteEditorSheet";
+import { ActionSheet, AdminScreen, confirmAction, type SheetAction } from "@/components/admin";
+import { PillTabBar } from "@/components/admin/tools/PillTabBar";
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
+import { NoteEditor, type EditorAction } from "@/components/admin/tools/notes/NoteEditor";
+import { NoteSelectionBar } from "@/components/admin/tools/notes/NoteSelectionBar";
+import { Masonry, NoteTile, useColumns, type TileTask } from "@/components/admin/tools/notes/NoteTile";
+import { NotesAttention, NotesHero, notesStats } from "@/components/admin/tools/notes/NotesHero";
+import { NotesMenu, type NoteLayout } from "@/components/admin/tools/notes/NotesMenu";
+import { NotesBrowse } from "@/components/admin/tools/notes/NotesBrowse";
 import {
-  Chip,
-  ChipGroup,
-  EmptyState,
-  ErrorState,
-  Input,
-  SectionHeader,
-  SkeletonCard,
-  Touchable,
-  refreshControlProps,
-  useRefresh,
-  useToast,
-} from "@/components/ui";
+  ColorSheet,
+  EventSheet,
+  LinksSheet,
+  NotebookPicker,
+  NotebookSheet,
+  ShareSheet,
+  TagSheet,
+  TaskSheet,
+  VersionsSheet,
+  notebookDeleteCopy,
+} from "@/components/admin/tools/notes/NoteSheets";
+import { QuickNoteSheet, type QuickNotePayload } from "@/components/admin/tools/notes/QuickNoteSheet";
+import {
+  SMART_LISTS,
+  filterNotes,
+  fromTemplate,
+  isMine,
+  isSmartList,
+  listFromSlug,
+  noteText,
+  noteToMarkdown,
+  notebookPath,
+  notebookTree,
+  notesToMarkdownFull,
+  renameLinks,
+  searchNotes,
+  sortNotes,
+  toggleTaskLine,
+  findByTitle,
+  type SmartList,
+  type Sort,
+} from "@/components/admin/tools/notes/noteUtils";
+import { Chip, ChipGroup, EmptyState, ErrorState, Input, Reveal, SectionHeader, SkeletonCard, Touchable, useToast, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
   createNote,
   deleteNote,
   destroyNote,
   emptyNoteTrash,
-  listNotes,
+  leaveNote,
+  listNotesFull,
   listNotesView,
+  removeNotebook,
   restoreNote,
-  noteText,
-  notesToMarkdown,
   toolKeys,
   updateNote,
+  type Notebook,
   type NoteInput,
   type ToolNote,
 } from "@/lib/api/admin/tools";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { useAuth } from "@/providers/AuthProvider";
+import { colors, hairline, radius, space, textScale, type } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
-type Sort = "updated" | "created" | "title";
-const SORTS: { key: Sort; label: string }[] = [
-  { key: "updated", label: "Son düzenlenen" },
-  { key: "created", label: "Oluşturulma" },
-  { key: "title", label: "Başlık (A-Z)" },
-];
+const APP = TOOL_APPS["not-defteri"];
+const LAYOUT_KEY = "elitlig:notes-layout";
+const SORT_KEY = "elitlig:notes-sort";
+const PAGE = 60;
 
-type Row =
-  | { type: "header"; key: string; title: string; meta?: string }
-  | { type: "note"; key: string; note: ToolNote }
-  | { type: "tag"; key: string; tag: string; count: number };
+type Tab = "notes" | "browse";
+interface Scope {
+  list: SmartList;
+  notebookId: number | null;
+  tag: string;
+}
+const BASE: Scope = { list: "all", notebookId: null, tag: "" };
 
-/** Aracın alt menüsü (web Not Defteri'nin akıllı listeleriyle aynı adlar). */
-type Section = "all" | "pinned" | "recent" | "lists" | "tags" | "shared" | "archive" | "trash";
-const SECTION_KEY = "notes.section";
+interface FullData {
+  items: ToolNote[];
+  notebooks: Notebook[];
+  trashCount: number;
+}
 
-const isList = (note: ToolNote) => note.kind === "checklist" || note.checklist.length > 0;
-const isShared = (note: ToolNote) => (note.access != null && note.access !== "owner") || (note.share_count ?? 0) > 0;
-/** "Son": son 7 günde düzenlenen notlar. */
-const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
-const isRecent = (note: ToolNote) => Date.now() - Date.parse(note.updatedAt || "") < RECENT_MS;
-const isMine = (note: ToolNote) => !note.access || note.access === "owner";
-
-const matchesQuery = (note: ToolNote, query: string) => {
-  const q = query.trim().toLocaleLowerCase("tr-TR");
-  if (!q) return true;
-  return `${noteText(note)} ${(note.tags || []).join(" ")}`.toLocaleLowerCase("tr-TR").includes(q);
-};
+/** Editörden açılan sayfa: kapanınca düzenleyiciye dönülür. */
+type SheetKind = "versions" | "share" | "links" | "task" | "event";
+interface OpenSheet {
+  kind: SheetKind;
+  noteId: number;
+  selection?: string;
+  returnToEditor: boolean;
+}
 
 export default function NotebookScreen() {
   const router = useRouter();
   const toast = useToast();
+  const auth = useAuth();
   const queryClient = useQueryClient();
-  const [section, setSectionState] = useState<Section>("all");
-  const archived = section === "archive";
+  const columns = useColumns();
+  const params = useLocalSearchParams<{ not?: string; bolum?: string; liste?: string; defter?: string }>();
+
+  const [tab, setTab] = useState<Tab>("notes");
+  const [scope, setScope] = useState<Scope>(() => ({ ...BASE, list: isSmartList(params.bolum) ? params.bolum : params.liste ? listFromSlug(params.liste) : "all" }));
   const [query, setQuery] = useState("");
-  const [tag, setTag] = useState("");
   const [sort, setSort] = useState<Sort>("updated");
-  const [editor, setEditor] = useState<NoteDraft | null>(null);
-  const [menu, setMenu] = useState<ToolNote | null>(null);
-  const [trashMenu, setTrashMenu] = useState<ToolNote | null>(null);
+  const [layout, setLayout] = useState<NoteLayout>("grid");
+  const [shown, setShown] = useState(PAGE);
+  const [selection, setSelection] = useState<Set<number> | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMore, setBulkMore] = useState(false);
+  const [editorId, setEditorId] = useState<number | null>(null);
+  const [justCreated, setJustCreated] = useState<number | null>(null);
+  const [quick, setQuick] = useState<{ open: boolean; nonce: number; kind: "text" | "checklist" }>({ open: false, nonce: 0, kind: "text" });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cardMenu, setCardMenu] = useState<ToolNote | null>(null);
+  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [notebookSheet, setNotebookSheet] = useState<{ initial: Partial<Notebook> } | null>(null);
+  const [picker, setPicker] = useState<{ kind: "notebook" | "color" | "tag"; ids: number[] } | null>(null);
+  const [reopenAfterNotebook, setReopenAfterNotebook] = useState<number | null>(null);
 
-  const setSection = useCallback((next: Section) => {
-    setSectionState(next);
-    setTag("");
-  }, []);
-
-  const key = toolKeys.notes(archived);
-  const notesQuery = useQuery({ queryKey: key, queryFn: () => listNotes(archived ? "1" : "0"), enabled: section !== "trash" });
-  // Çöp: sekme sayacı için her zaman okunur (küçük liste).
-  const trashKey = toolKeys.notesView("trash");
-  const trashQuery = useQuery({ queryKey: trashKey, queryFn: () => listNotesView("trash"), staleTime: 30_000 });
-  const trash = useMemo(() => trashQuery.data?.items ?? [], [trashQuery.data]);
-  const notes = useMemo(() => notesQuery.data ?? [], [notesQuery.data]);
-
-  // Site bağlantısı / derin bağlantı: ?not=<id> o notu bir kez açar.
-  const { not: linkedNote } = useLocalSearchParams<{ not?: string }>();
-  const openedLink = useRef<string | null>(null);
+  /* Kalıcı tercihler (görünüm ve sıralama). */
   useEffect(() => {
-    if (!linkedNote || openedLink.current === linkedNote || !notesQuery.data) return;
-    const found = notesQuery.data.find((n) => String(n.id) === linkedNote);
-    if (found) {
-      openedLink.current = linkedNote;
-      setEditor(draftFromNote(found));
-    } else if (!archived) {
-      setSectionState("archive"); // arşivdeki bir not olabilir
-    } else {
-      openedLink.current = linkedNote; // bulunamadı (silinmiş ya da yetki yok): listeye dön
-      setSectionState("all");
-    }
-  }, [linkedNote, notesQuery.data, archived]);
+    void Promise.all([AsyncStorage.getItem(LAYOUT_KEY), AsyncStorage.getItem(SORT_KEY)]).then(([l, s]) => {
+      if (l === "grid" || l === "list") setLayout(l);
+      if (s === "updated" || s === "created" || s === "title") setSort(s);
+    });
+  }, []);
+  const chooseLayout = (next: NoteLayout) => {
+    setLayout(next);
+    void AsyncStorage.setItem(LAYOUT_KEY, next);
+  };
+  const chooseSort = (next: Sort) => {
+    setSort(next);
+    void AsyncStorage.setItem(SORT_KEY, next);
+  };
 
-  const refresh = useRefresh(
-    () => {
-      void trashQuery.refetch();
-      if (section !== "trash") void notesQuery.refetch();
-    },
-    { refreshing: notesQuery.isRefetching || trashQuery.isRefetching }
-  );
+  /* ───────────── veri ───────────── */
+  const fullKey = toolKeys.notesFull();
+  const full = useQuery({ queryKey: fullKey, queryFn: listNotesFull });
+  const trashKey = toolKeys.notesView("trash");
+  const trashQuery = useQuery({ queryKey: trashKey, queryFn: () => listNotesView("trash"), enabled: scope.list === "trash" && tab === "notes" });
+  const items = useMemo(() => full.data?.items ?? [], [full.data]);
+  const notebooks = useMemo(() => full.data?.notebooks ?? [], [full.data]);
+  const trashItems = useMemo(() => trashQuery.data?.items ?? [], [trashQuery.data]);
+  const trashCount = scope.list === "trash" && trashQuery.data ? trashItems.length : (full.data?.trashCount ?? 0);
+  const stats = useMemo(() => notesStats(items, trashCount), [items, trashCount]);
 
-  /** Önbellekteki notu yerinde değiştirir (anlık geri bildirim). */
-  const replaceLocal = useCallback(
-    (item: ToolNote) => queryClient.setQueryData<ToolNote[]>(key, (list) => list?.map((n) => (n.id === item.id ? item : n))),
-    [queryClient, key]
+  const setFull = useCallback(
+    (fn: (d: FullData) => FullData) => queryClient.setQueryData<FullData>(fullKey, (d) => (d ? fn(d) : d)),
+    [queryClient, fullKey]
   );
-  const invalidate = useCallback(() => {
+  const replaceLocal = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: d.items.map((n) => (n.id === item.id ? { ...n, ...item } : n)) })), [setFull]);
+  const refetchAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: toolKeys.notesAll() });
     void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
   }, [queryClient]);
 
-  const create = useAdminMutation((input: NoteInput) => createNote(input), {
-    success: "Not kaydedildi.",
-    invalidate: [toolKeys.notesAll(), toolKeys.overview()],
-  });
-  const remove = useAdminMutation((id: number) => deleteNote(id), {
-    success: "Not çöp kutusuna taşındı.",
-    invalidate: [toolKeys.notesAll(), toolKeys.overview()],
-  });
-  const restore = useAdminMutation((id: number) => restoreNote(id), {
-    success: "Not geri alındı.",
-    invalidate: [toolKeys.notesAll(), toolKeys.overview()],
-  });
-  const destroy = useAdminMutation((id: number) => destroyNote(id), {
-    success: "Not kalıcı olarak silindi.",
-    invalidate: [toolKeys.notesAll()],
-  });
-  const empty = useAdminMutation(() => emptyNoteTrash(), {
-    success: "Çöp kutusu boşaltıldı.",
-    invalidate: [toolKeys.notesAll()],
-  });
-  const archiveMut = useAdminMutation((note: ToolNote) => updateNote(note.id, { archived: !note.archived }), {
-    success: (_r, note) => (note.archived ? "Not arşivden çıkarıldı." : "Not arşivlendi."),
-    invalidate: [toolKeys.notesAll(), toolKeys.overview()],
-  });
+  const findNote = useCallback((id: number | null) => (id == null ? null : (items.find((n) => n.id === id) ?? trashItems.find((n) => n.id === id) ?? null)), [items, trashItems]);
+  const editorNote = findNote(editorId);
+  const sheetNote = sheet ? findNote(sheet.noteId) : null;
 
-  /** Kart üstü küçük değişiklik: önce ekranda, hata olursa geri al. */
+  /* ───────────── derin bağlantı: ?not= ───────────── */
+  const openedLink = useRef<string | null>(null);
+  useEffect(() => {
+    const id = params.not;
+    if (!id || openedLink.current === id || !full.data) return;
+    openedLink.current = id;
+    const found = items.find((n) => String(n.id) === id);
+    if (found) setEditorId(found.id);
+    else toast.show({ message: "Not bulunamadı ya da erişimin yok.", tone: "warn" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.not, full.data]);
+  /* ?defter=<kimlik ya da ad> (ör. Sesli not'un "Maç talepleri" defteri) o defteri açar. */
+  const openedNotebook = useRef<string | null>(null);
+  useEffect(() => {
+    const want = params.defter;
+    if (!want || openedNotebook.current === want || !full.data) return;
+    openedNotebook.current = want;
+    const key = want.toLocaleLowerCase("tr-TR");
+    const nb = notebooks.find((n) => String(n.id) === want || n.name.toLocaleLowerCase("tr-TR") === key);
+    if (nb) setScope({ ...BASE, notebookId: nb.id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.defter, full.data]);
+  useEffect(() => {
+    if (isSmartList(params.bolum)) setScope({ ...BASE, list: params.bolum });
+    else if (params.liste) setScope({ ...BASE, list: listFromSlug(params.liste) });
+  }, [params.bolum, params.liste]);
+
+  /* ───────────── kapsam, arama, sıralama ───────────── */
+  const source = scope.list === "trash" ? trashItems : items;
+  const scoped = useMemo(() => filterNotes(source, { ...scope, notebooks }), [source, scope, notebooks]);
+  const results = useMemo(() => {
+    if (query.trim()) return searchNotes(scoped, query);
+    return sortNotes(scoped, sort, scope.list !== "trash").map((note) => ({ note, snippet: null as string | null }));
+  }, [scoped, query, sort, scope.list]);
+  useEffect(() => setShown(PAGE), [scope, query, sort]);
+
+  const allTags = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const n of items) if (!n.deleted_at && !n.archived) for (const t of n.tags || []) map.set(t, (map.get(t) || 0) + 1);
+    return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
+  }, [items]);
+  const tagNames = useMemo(() => allTags.map(([t]) => t), [allTags]);
+  const nbCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const n of items) if (!n.archived && !n.deleted_at && n.notebook_id != null) map.set(Number(n.notebook_id), (map.get(Number(n.notebook_id)) || 0) + 1);
+    return map;
+  }, [items]);
+  const tree = useMemo(() => notebookTree(notebooks), [notebooks]);
+
+  const counts = useMemo(() => {
+    const out = {} as Record<SmartList, number>;
+    for (const l of SMART_LISTS) out[l.key] = l.key === "trash" ? trashCount : filterNotes(items, { ...BASE, list: l.key, notebooks }).length;
+    return out;
+  }, [items, notebooks, trashCount]);
+
+  const isBase = scope.list === "all" && scope.notebookId == null && !scope.tag;
+  const inTrash = scope.list === "trash";
+  const filtered = Boolean(query.trim());
+
+  const openList = useCallback((key: SmartList) => {
+    setScope({ ...BASE, list: key });
+    setQuery("");
+    setTab("notes");
+    setMenuOpen(false);
+    setSelection(null);
+  }, []);
+  const openFilter = useCallback((values: Partial<Scope>) => {
+    setScope({ ...BASE, ...values });
+    setQuery("");
+    setTab("notes");
+    setSelection(null);
+  }, []);
+
+  /* ───────────── tek not işlemleri ───────────── */
   const patchNote = useCallback(
     async (note: ToolNote, values: NoteInput) => {
       replaceLocal({ ...note, ...values } as ToolNote);
       try {
-        const saved = await updateNote(note.id, values);
-        replaceLocal(saved);
+        replaceLocal(await updateNote(note.id, values));
         void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
       } catch (error) {
         replaceLocal(note);
@@ -190,381 +287,978 @@ export default function NotebookScreen() {
     [replaceLocal, queryClient, toast]
   );
 
-  const update = useCallback(
+  /** Düzenleyici kaydı: yeniden adlandırılan notun [[bağlantıları]] diğer notlarda güncellenir. */
+  const saveNote = useCallback(
     async (id: number, input: NoteInput) => {
+      const before = items.find((n) => n.id === id);
       const saved = await updateNote(id, input);
       replaceLocal(saved);
       void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
+      if (before?.title && saved.title && before.title !== saved.title) {
+        const affected = items.filter((n) => n.id !== id && n.access !== "viewer" && !n.deleted_at && renameLinks(n.body || "", before.title!, saved.title!) !== (n.body || ""));
+        affected.forEach((n) => {
+          const body = renameLinks(n.body || "", before.title!, saved.title!);
+          replaceLocal({ ...n, body });
+          void updateNote(n.id, { body }).then(replaceLocal).catch(() => undefined);
+        });
+        if (affected.length) toast.show({ message: `${affected.length} nottaki bağlantı yeni ada güncellendi.`, tone: "success" });
+      }
       return saved;
     },
-    [replaceLocal, queryClient]
+    [items, replaceLocal, queryClient, toast]
   );
 
-  const askDelete = useCallback(
-    async (id: number) => {
-      const ok = await confirmAction({
-        title: "Not çöpe taşınsın mı?",
-        message: "Not çöp kutusuna gider; 30 gün içinde Çöp sekmesinden geri alabilirsiniz.",
-        confirmLabel: "Çöpe taşı",
-        destructive: true,
-      });
-      if (!ok) return;
-      await remove.mutateAsync(id).catch(() => undefined);
-      setEditor(null);
+  const toggleTask = useCallback(
+    (note: ToolNote, task: TileTask, checklist: boolean) => {
+      if (checklist) void patchNote(note, { checklist: note.checklist.map((c, i) => (i === task.index ? { ...c, done: !c.done } : c)) });
+      else void patchNote(note, { body: toggleTaskLine(note.body || "", task.index) });
     },
-    [remove]
+    [patchNote]
   );
 
-  const allTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const note of notes) for (const t of note.tags) counts.set(t, (counts.get(t) || 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [notes]);
-  const tagNames = useMemo(() => allTags.map(([name]) => name), [allTags]);
+  const addToTop = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: [item, ...d.items.filter((n) => n.id !== item.id)] })), [setFull]);
 
-  const rows = useMemo<Row[]>(() => {
-    if (section === "tags" && !tag) {
-      return allTags
-        .filter(([name]) => !query.trim() || name.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")))
-        .map(([name, count]) => ({ type: "tag" as const, key: `t-${name}`, tag: name, count }));
-    }
-    const source = section === "trash" ? trash : notes;
-    const list = source.filter(
-      (note) =>
-        matchesQuery(note, query) &&
-        (!tag || note.tags.includes(tag)) &&
-        (section !== "pinned" || note.pinned) &&
-        (section !== "recent" || isRecent(note)) &&
-        (section !== "lists" || isList(note)) &&
-        (section !== "shared" || isShared(note))
-    );
-    const sorted = [...list].sort((a, b) => {
-      if (sort === "title") return (a.title || "").localeCompare(b.title || "", "tr");
-      const k = sort === "created" ? "createdAt" : "updatedAt";
-      return String(b[k]).localeCompare(String(a[k]));
-    });
-    if (section !== "all") return sorted.map((note) => ({ type: "note" as const, key: `n${note.id}`, note }));
-    const pinned = sorted.filter((n) => n.pinned);
-    const others = sorted.filter((n) => !n.pinned);
-    const out: Row[] = [];
-    if (pinned.length) {
-      out.push({ type: "header", key: "h-pinned", title: "Sabitlenenler", meta: String(pinned.length) });
-      pinned.forEach((note) => out.push({ type: "note", key: `n${note.id}`, note }));
-      if (others.length) out.push({ type: "header", key: "h-others", title: "Diğer notlar", meta: String(others.length) });
-    }
-    others.forEach((note) => out.push({ type: "note", key: `n${note.id}`, note }));
-    return out;
-  }, [notes, trash, section, allTags, query, tag, sort]);
-
-  const counts = useMemo(
-    () => ({
-      all: notes.length,
-      pinned: notes.filter((n) => n.pinned).length,
-      recent: notes.filter(isRecent).length,
-      lists: notes.filter(isList).length,
-      tags: allTags.length,
-      shared: notes.filter(isShared).length,
-    }),
-    [notes, allTags]
+  const trashOne = useCallback(
+    async (note: ToolNote) => {
+      try {
+        await deleteNote(note.id);
+        setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== note.id), trashCount: d.trashCount + 1 }));
+        void queryClient.invalidateQueries({ queryKey: trashKey });
+        toast.show({
+          message: "Not çöp kutusuna taşındı.",
+          tone: "success",
+          action: {
+            label: "Geri al",
+            onPress: () =>
+              void restoreNote(note.id)
+                .then(refetchAll)
+                .catch((e) => toast.show({ message: errorText(e), tone: "danger" })),
+          },
+        });
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not silinemedi."), tone: "danger" });
+      }
+    },
+    [setFull, queryClient, trashKey, toast, refetchAll]
   );
-  const tabs: ToolSectionDef<Section>[] = [
-    { key: "all", label: "Tümü", icon: "documents-outline", badge: archived ? undefined : counts.all },
-    { key: "pinned", label: "Sabitlenen", icon: "pin-outline", badge: archived ? undefined : counts.pinned },
-    { key: "recent", label: "Son", icon: "time-outline", badge: archived ? undefined : counts.recent },
-    { key: "lists", label: "Listeler", icon: "checkbox-outline", badge: archived ? undefined : counts.lists },
-    { key: "tags", label: "Etiketler", icon: "pricetags-outline", badge: archived ? undefined : counts.tags },
-    { key: "shared", label: "Paylaşılan", icon: "people-outline", badge: archived ? undefined : counts.shared },
-    { key: "archive", label: "Arşiv", icon: "archive-outline" },
-    { key: "trash", label: "Çöp", icon: "trash-outline", badge: trash.length },
-  ];
 
-  const askEmptyTrash = async () => {
-    if (!trash.length) return;
-    const ok = await confirmAction({
-      title: "Çöp kutusu boşaltılsın mı?",
-      message: `${trash.length} not kalıcı olarak silinir. Bu işlem geri alınamaz.`,
-      confirmLabel: "Boşalt",
-      destructive: true,
-    });
-    if (ok) empty.mutate(undefined);
-  };
-  const askDestroy = async (note: ToolNote) => {
-    const ok = await confirmAction({ title: "Kalıcı olarak silinsin mi?", message: "Bu not geri alınamaz.", confirmLabel: "Kalıcı sil", destructive: true });
-    if (ok) destroy.mutate(note.id);
-  };
+  const archiveOne = useCallback(
+    async (note: ToolNote) => {
+      const next = !note.archived;
+      await patchNote(note, { archived: next });
+      toast.show({
+        message: next ? "Not arşivlendi." : "Not arşivden çıkarıldı.",
+        tone: "success",
+        action: { label: "Geri al", onPress: () => void patchNote({ ...note, archived: next }, { archived: !next }) },
+      });
+    },
+    [patchNote, toast]
+  );
 
-  const exportAll = async () => {
-    if (!notes.length) return;
+  const restoreOne = useCallback(
+    async (note: ToolNote) => {
+      try {
+        await restoreNote(note.id);
+        toast.show({ message: "Not geri alındı.", tone: "success" });
+        refetchAll();
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not geri alınamadı."), tone: "danger" });
+      }
+    },
+    [toast, refetchAll]
+  );
+
+  const destroyOne = useCallback(
+    async (note: ToolNote) => {
+      const ok = await confirmAction({ title: "Kalıcı olarak silinsin mi?", message: `“${note.title || "Başlıksız not"}” geri alınamaz.`, confirmLabel: "Kalıcı sil", destructive: true });
+      if (!ok) return;
+      try {
+        await destroyNote(note.id);
+        toast.show({ message: "Not kalıcı olarak silindi.", tone: "success" });
+        refetchAll();
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not silinemedi."), tone: "danger" });
+      }
+    },
+    [toast, refetchAll]
+  );
+
+  const emptyTrash = useCallback(async () => {
+    if (!trashCount) return;
+    const ok = await confirmAction({ title: "Çöp kutusu boşaltılsın mı?", message: `${trashCount} not kalıcı olarak silinir. Bu işlem geri alınamaz.`, confirmLabel: "Boşalt", destructive: true });
+    if (!ok) return;
     try {
-      await Share.share({ title: "Elitlig notlar", message: notesToMarkdown(notes) });
-    } catch {
-      toast.show({ message: "Paylaşım açılamadı.", tone: "danger" });
+      await emptyNoteTrash();
+      toast.show({ message: "Çöp kutusu boşaltıldı.", tone: "success" });
+      refetchAll();
+    } catch (error) {
+      toast.show({ message: errorText(error, "Çöp kutusu boşaltılamadı."), tone: "danger" });
     }
-  };
+  }, [trashCount, toast, refetchAll]);
 
-  const mine = menu ? isMine(menu) : true;
-  const menuActions: SheetAction[] = menu
-    ? [
-        { label: "Düzenle", icon: "create-outline", hidden: menu.access === "viewer", onPress: () => setEditor(draftFromNote(menu)) },
-        { label: menu.pinned ? "Sabitlemeyi kaldır" : "Sabitle", icon: "pin-outline", hidden: !mine, onPress: () => void patchNote(menu, { pinned: !menu.pinned }) },
-        {
-          label: "Metni kopyala",
-          icon: "copy-outline",
-          onPress: async () => {
-            await Clipboard.setStringAsync(noteText(menu));
-            toast.show({ message: "Not panoya kopyalandı.", tone: "success" });
+  const duplicate = useCallback(
+    async (note: ToolNote) => {
+      try {
+        const copy = await createNote({
+          kind: note.kind,
+          title: note.title ? `${note.title} (kopya)` : "",
+          body: note.body || "",
+          checklist: note.checklist,
+          tags: note.tags,
+          color: note.color,
+          emoji: note.emoji,
+          notebook_id: note.notebook_id ?? null,
+          pinned: false,
+        });
+        addToTop(copy);
+        toast.show({ message: "Not çoğaltıldı.", tone: "success" });
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not çoğaltılamadı."), tone: "danger" });
+      }
+    },
+    [addToTop, toast]
+  );
+
+  const copyText = useCallback(
+    async (note: ToolNote) => {
+      await Clipboard.setStringAsync(noteText(note));
+      toast.show({ message: "Not panoya kopyalandı.", tone: "success" });
+    },
+    [toast]
+  );
+  const shareMarkdown = useCallback(
+    (list: ToolNote[]) => {
+      if (!list.length) return;
+      const message = list.length === 1 ? noteToMarkdown(list[0], notebooks) : notesToMarkdownFull(list, notebooks);
+      Share.share({ title: list.length === 1 ? list[0].title || "Not" : "Elitlig notlar", message }).catch(() => toast.show({ message: "Paylaşım açılamadı.", tone: "danger" }));
+    },
+    [notebooks, toast]
+  );
+
+  const leave = useCallback(
+    async (note: ToolNote) => {
+      const ok = await confirmAction({ title: "Paylaşımdan ayrılınsın mı?", message: "Bu not listenden kalkar.", confirmLabel: "Ayrıl", destructive: true });
+      if (!ok) return;
+      try {
+        await leaveNote(note.id);
+        setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== note.id) }));
+        toast.show({ message: "Paylaşımdan ayrıldınız.", tone: "success" });
+      } catch (error) {
+        toast.show({ message: errorText(error, "Ayrılamadınız."), tone: "danger" });
+      }
+    },
+    [setFull, toast]
+  );
+
+  /* ───────────── oluşturma ───────────── */
+  const openCreated = useCallback(
+    (item: ToolNote) => {
+      addToTop(item);
+      if (["archived", "trash", "shared"].includes(scope.list)) setScope(BASE);
+      setQuery("");
+      setJustCreated(item.id);
+      setEditorId(item.id);
+    },
+    [addToTop, scope.list]
+  );
+
+  const defaults = useCallback(
+    (extra: QuickNotePayload): QuickNotePayload => ({
+      ...extra,
+      notebook_id: extra.notebook_id !== undefined ? extra.notebook_id : scope.notebookId,
+      tags: scope.tag && !(extra.tags ?? []).some((t) => t.toLocaleLowerCase("tr-TR") === scope.tag.toLocaleLowerCase("tr-TR")) ? [...(extra.tags ?? []), scope.tag] : extra.tags,
+    }),
+    [scope.notebookId, scope.tag]
+  );
+
+  const saveQuick = useCallback(
+    async (input: QuickNotePayload) => {
+      const item = await createNote(defaults(input));
+      addToTop(item);
+      if (["archived", "trash", "shared"].includes(scope.list)) setScope(BASE);
+      setQuick((q) => ({ ...q, open: false }));
+      toast.show({ message: "Not kaydedildi.", tone: "success" });
+      void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
+      return true;
+    },
+    [defaults, addToTop, scope.list, toast, queryClient]
+  );
+
+  const createFromTemplate = useCallback(
+    async (key: string) => {
+      setQuick((q) => ({ ...q, open: false }));
+      setMenuOpen(false);
+      try {
+        const draft = fromTemplate(key);
+        const item = await createNote(defaults({ ...draft, title: draft.title || "Yeni not" }));
+        openCreated(item);
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not oluşturulamadı."), tone: "danger" });
+      }
+    },
+    [defaults, openCreated, toast]
+  );
+
+  const openQuick = useCallback((kind: "text" | "checklist" = "text") => setQuick((q) => ({ open: true, nonce: q.nonce + 1, kind })), []);
+
+  const openByTitle = useCallback(
+    async (title: string) => {
+      const target = findByTitle(items, title);
+      if (target) {
+        setEditorId(null);
+        setTimeout(() => setEditorId(target.id), 120);
+        return;
+      }
+      if (!title.trim()) return;
+      try {
+        const item = await createNote({ title: title.trim(), body: "" });
+        addToTop(item);
+        toast.show({ message: `“${title.trim()}” notu oluşturuldu.`, tone: "success" });
+        setEditorId(null);
+        setTimeout(() => setEditorId(item.id), 120);
+      } catch (error) {
+        toast.show({ message: errorText(error, "Not oluşturulamadı."), tone: "danger" });
+      }
+    },
+    [items, addToTop, toast]
+  );
+
+  /* ───────────── düzenleyici eylemleri ───────────── */
+  const closeEditor = useCallback(
+    (empty: boolean) => {
+      const id = editorId;
+      setEditorId(null);
+      if (id != null && justCreated === id) {
+        setJustCreated(null);
+        if (empty) {
+          setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== id) }));
+          void destroyNote(id).catch(() => undefined);
+        }
+      }
+      void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
+    },
+    [editorId, justCreated, setFull, queryClient]
+  );
+
+  const openSheet = useCallback((kind: SheetKind, note: ToolNote, selectionText?: string) => {
+    setSheet({ kind, noteId: note.id, selection: selectionText, returnToEditor: true });
+    setEditorId(null);
+  }, []);
+  const closeSheet = useCallback(() => {
+    const back = sheet?.returnToEditor ? sheet.noteId : null;
+    setSheet(null);
+    if (back != null) setTimeout(() => setEditorId(back), 150);
+  }, [sheet]);
+
+  const onEditorAction = useCallback(
+    async (kind: EditorAction, note: ToolNote, extra?: string) => {
+      if (kind === "versions" || kind === "share" || kind === "links" || kind === "task" || kind === "event") return openSheet(kind, note, extra);
+      if (kind === "duplicate") return void duplicate(note);
+      if (kind === "markdown") return shareMarkdown([note]);
+      if (kind === "copy") return void copyText(note);
+      if (kind === "archive") {
+        setEditorId(null);
+        return void archiveOne(note);
+      }
+      if (kind === "trash") {
+        const ok = await confirmAction({ title: "Not çöpe taşınsın mı?", message: "Not çöp kutusuna gider; 30 gün içinde geri alabilirsin.", confirmLabel: "Çöpe taşı", destructive: true });
+        if (!ok) return;
+        setEditorId(null);
+        return void trashOne(note);
+      }
+      if (kind === "restore") {
+        setEditorId(null);
+        return void restoreOne(note);
+      }
+      if (kind === "destroy") {
+        setEditorId(null);
+        return void destroyOne(note);
+      }
+      if (kind === "leave") {
+        setEditorId(null);
+        return void leave(note);
+      }
+      return undefined;
+    },
+    [openSheet, duplicate, shareMarkdown, copyText, archiveOne, trashOne, restoreOne, destroyOne, leave]
+  );
+
+  /* ───────────── toplu işlemler ───────────── */
+  const selected = useMemo(() => (selection ? items.concat(trashItems).filter((n) => selection.has(n.id)) : []), [selection, items, trashItems]);
+  const mine = useMemo(() => selected.filter(isMine), [selected]);
+
+  const toggleSelect = useCallback((note: ToolNote) => {
+    setSelection((prev) => {
+      const next = new Set(prev ?? []);
+      if (next.has(note.id)) next.delete(note.id);
+      else next.add(note.id);
+      return next;
+    });
+  }, []);
+
+  /** Seçili kendi notlarına değer uygular; "Geri al" öncekini yazar. */
+  const bulkPatch = useCallback(
+    async (label: string, make: (n: ToolNote) => NoteInput, undo: (n: ToolNote) => NoteInput) => {
+      const targets = mine;
+      if (!targets.length) {
+        toast.show({ message: "Seçilen notlar sana ait değil.", tone: "warn" });
+        return;
+      }
+      setBulkBusy(true);
+      targets.forEach((n) => replaceLocal({ ...n, ...make(n) } as ToolNote));
+      const done = await Promise.allSettled(targets.map((n) => updateNote(n.id, make(n))));
+      const failed = done.filter((r) => r.status === "rejected").length;
+      done.forEach((r) => r.status === "fulfilled" && replaceLocal(r.value));
+      setBulkBusy(false);
+      refetchAll();
+      toast.show({
+        message: failed ? `${targets.length - failed} not güncellendi, ${failed} güncellenemedi.` : `${label} (${targets.length} not)`,
+        tone: failed ? "warn" : "success",
+        action: {
+          label: "Geri al",
+          onPress: () => {
+            targets.forEach((n) => replaceLocal(n));
+            void Promise.allSettled(targets.map((n) => updateNote(n.id, undo(n)))).then(refetchAll);
           },
         },
-        {
-          label: "Çoğalt",
-          icon: "duplicate-outline",
-          onPress: () =>
-            create.mutate({
-              kind: menu.kind,
-              title: menu.title ? `${menu.title} (kopya)` : "",
-              body: menu.body || "",
-              checklist: menu.checklist,
-              tags: menu.tags,
-              color: menu.color,
-              pinned: false,
-            }),
-        },
-        { label: "Paylaş", icon: "share-outline", onPress: () => void Share.share({ message: noteText(menu) }).catch(() => undefined) },
-        {
-          label: menu.archived ? "Arşivden çıkar" : "Arşivle",
-          icon: menu.archived ? "arrow-undo-outline" : "archive-outline",
-          hidden: !mine,
-          onPress: () => archiveMut.mutate(menu),
-        },
-        { label: "Çöpe taşı", icon: "trash-outline", danger: true, hidden: !mine, onPress: () => void askDelete(menu.id) },
-      ]
-    : [];
-  const trashActions: SheetAction[] = trashMenu
-    ? [
-        { label: "Geri al", icon: "arrow-undo-outline", onPress: () => restore.mutate(trashMenu.id) },
-        { label: "Metni kopyala", icon: "copy-outline", onPress: () => void Clipboard.setStringAsync(noteText(trashMenu)).then(() => toast.show({ message: "Not panoya kopyalandı.", tone: "success" })) },
-        { label: "Kalıcı sil", icon: "close-circle-outline", danger: true, onPress: () => void askDestroy(trashMenu) },
-      ]
-    : [];
-  const inTrash = section === "trash";
-  const openNote = (note: ToolNote) => {
-    if (inTrash) setTrashMenu(note);
-    else if (note.access === "viewer") setMenu(note);
-    else setEditor(draftFromNote(note));
-  };
+      });
+    },
+    [mine, replaceLocal, refetchAll, toast]
+  );
 
-  const filtered = Boolean(query || tag);
-  const loading = inTrash ? trashQuery.isLoading : notesQuery.isLoading;
-  const loadError = inTrash ? trashQuery.error : notesQuery.error;
-  const emptyCopy: Record<Section, { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = {
-    all: { icon: "bulb-outline", title: "İlk notunuzu yazın", body: "Yukarıdaki kutuya ya da + düğmesine dokunun." },
+  const bulkTrash = useCallback(async () => {
+    const targets = mine;
+    if (!targets.length) return;
+    setBulkBusy(true);
+    await Promise.allSettled(targets.map((n) => deleteNote(n.id)));
+    setBulkBusy(false);
+    setSelection(null);
+    refetchAll();
+    toast.show({
+      message: `${targets.length} not çöp kutusuna taşındı.`,
+      tone: "success",
+      action: { label: "Geri al", onPress: () => void Promise.allSettled(targets.map((n) => restoreNote(n.id))).then(refetchAll) },
+    });
+  }, [mine, refetchAll, toast]);
+
+  const bulkRestore = useCallback(async () => {
+    setBulkBusy(true);
+    await Promise.allSettled(selected.map((n) => restoreNote(n.id)));
+    setBulkBusy(false);
+    setSelection(null);
+    refetchAll();
+    toast.show({ message: `${selected.length} not geri alındı.`, tone: "success" });
+  }, [selected, refetchAll, toast]);
+
+  const bulkDestroy = useCallback(async () => {
+    const ok = await confirmAction({ title: "Kalıcı olarak silinsin mi?", message: `${selected.length} not geri alınamaz.`, confirmLabel: "Kalıcı sil", destructive: true });
+    if (!ok) return;
+    setBulkBusy(true);
+    await Promise.allSettled(selected.map((n) => destroyNote(n.id)));
+    setBulkBusy(false);
+    setSelection(null);
+    refetchAll();
+    toast.show({ message: "Seçilen notlar kalıcı olarak silindi.", tone: "success" });
+  }, [selected, refetchAll, toast]);
+
+  /* ───────────── defter işlemleri ───────────── */
+  const deleteNotebook = useCallback(
+    async (nb: Notebook) => {
+      const copy = notebookDeleteCopy(nb, notebooks);
+      const ok = await confirmAction({ title: copy.title, message: copy.message, confirmLabel: "Sil", destructive: true });
+      if (!ok) return;
+      try {
+        await removeNotebook(nb.id);
+        setNotebookSheet(null);
+        if (scope.notebookId === nb.id) setScope(BASE);
+        refetchAll();
+        toast.show({ message: "Defter silindi.", tone: "success" });
+      } catch (error) {
+        toast.show({ message: errorText(error, "Defter silinemedi."), tone: "danger" });
+      }
+    },
+    [notebooks, scope.notebookId, refetchAll, toast]
+  );
+
+  /* ───────────── kart menüsü ───────────── */
+  const cardActions: SheetAction[] = cardMenu
+    ? inTrash || cardMenu.deleted_at
+      ? [
+          { label: "Geri al", icon: "arrow-undo-outline", onPress: () => void restoreOne(cardMenu) },
+          { label: "Metni kopyala", icon: "copy-outline", onPress: () => void copyText(cardMenu) },
+          { label: "Kalıcı sil", icon: "close-circle-outline", danger: true, onPress: () => void destroyOne(cardMenu) },
+        ]
+      : [
+          { label: "Aç", icon: "create-outline", onPress: () => setEditorId(cardMenu.id) },
+          { label: cardMenu.pinned ? "Sabitlemeyi kaldır" : "Sabitle", icon: "pin-outline", hidden: !isMine(cardMenu), onPress: () => void patchNote(cardMenu, { pinned: !cardMenu.pinned }) },
+          { label: "Renk ver", icon: "color-palette-outline", hidden: cardMenu.access === "viewer", onPress: () => setPicker({ kind: "color", ids: [cardMenu.id] }) },
+          { label: "Deftere taşı", icon: "folder-outline", hidden: !isMine(cardMenu), onPress: () => setPicker({ kind: "notebook", ids: [cardMenu.id] }) },
+          { label: "Paylaş…", icon: "person-add-outline", hidden: !isMine(cardMenu), onPress: () => setSheet({ kind: "share", noteId: cardMenu.id, returnToEditor: false }) },
+          { label: "Yapılacaklar'a görev ekle", icon: "checkmark-circle-outline", onPress: () => setSheet({ kind: "task", noteId: cardMenu.id, returnToEditor: false }) },
+          { label: "Ajandaya etkinlik ekle", icon: "calendar-outline", onPress: () => setSheet({ kind: "event", noteId: cardMenu.id, returnToEditor: false }) },
+          { label: "Metni kopyala", icon: "copy-outline", onPress: () => void copyText(cardMenu) },
+          { label: "Markdown olarak paylaş", icon: "share-outline", onPress: () => shareMarkdown([cardMenu]) },
+          { label: "Çoğalt", icon: "duplicate-outline", hidden: !isMine(cardMenu), onPress: () => void duplicate(cardMenu) },
+          { label: cardMenu.archived ? "Arşivden çıkar" : "Arşivle", icon: cardMenu.archived ? "arrow-undo-outline" : "archive-outline", hidden: !isMine(cardMenu), onPress: () => void archiveOne(cardMenu) },
+          { label: "Çöpe taşı", icon: "trash-outline", danger: true, hidden: !isMine(cardMenu), onPress: () => void trashOne(cardMenu) },
+          { label: "Paylaşımdan ayrıl", icon: "log-out-outline", danger: true, hidden: isMine(cardMenu), onPress: () => void leave(cardMenu) },
+        ]
+    : [];
+
+  const bulkMoreActions: SheetAction[] = [
+    { label: "Deftere taşı", icon: "folder-outline", onPress: () => setPicker({ kind: "notebook", ids: mine.map((n) => n.id) }) },
+    { label: "Markdown olarak paylaş", icon: "share-outline", onPress: () => shareMarkdown(selected) },
+  ];
+
+  /* ───────────── çizim ───────────── */
+  const loadingFirst = full.isLoading;
+  const loadError = full.error && !full.data;
+  const visible = results.slice(0, shown);
+  const scopeTitle =
+    scope.notebookId != null ? notebookPath(notebooks, scope.notebookId) || "Defter" : scope.tag ? `#${scope.tag}` : (SMART_LISTS.find((l) => l.key === scope.list)?.label ?? "Notlar");
+  const emptyCopy: Record<SmartList, { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = {
+    all: { icon: "bulb-outline", title: "İlk notunu yaz", body: "(+) ile saniyeler içinde not al; ya da bir şablonla başla." },
+    pinned: { icon: "pin-outline", title: "Sabitlenen not yok", body: "Kartın iğnesine dokun ya da kartı sağa kaydır; burada ve listenin en üstünde durur." },
     recent: { icon: "time-outline", title: "Son 7 günde not yok", body: "Yakın zamanda düzenlediğin notlar burada, en yenisi üstte." },
-    pinned: { icon: "pin-outline", title: "Sabitlenen not yok", body: "Bir notu basılı tutup Sabitle'ye dokunun; burada ve listenin en üstünde durur." },
-    lists: { icon: "checkbox-outline", title: "Liste yok", body: "İşaretlenebilir liste için kutudaki onay kutusu simgesine dokunun." },
-    tags: { icon: "pricetags-outline", title: "Etiket yok", body: "Notlara #etiket ekleyin; burada konularına göre gruplanır." },
-    shared: { icon: "people-outline", title: "Paylaşılan not yok", body: "Web'deki Not defterinden bir notu ekip arkadaşlarınızla paylaşabilirsiniz." },
-    archive: { icon: "archive-outline", title: "Arşiv boş", body: "Arşivlediğiniz notlar burada saklanır." },
+    tasks: { icon: "checkbox-outline", title: "Açık görevi olan not yok", body: "Nota “- [ ] görev” satırı ya da liste ekle; açık görevler burada toplanır." },
+    shared: { icon: "people-outline", title: "Seninle paylaşılan not yok", body: "Ekip arkadaşların bir notu seninle paylaşınca burada görünür." },
+    archived: { icon: "archive-outline", title: "Arşiv boş", body: "Arşivlediğin notlar burada saklanır; kartı sola kaydırarak arşivle." },
     trash: { icon: "trash-outline", title: "Çöp kutusu boş", body: "Silinen notlar 30 gün burada kalır, sonra kalıcı silinir." },
   };
+  const trashLoading = inTrash && trashQuery.isLoading;
+
+  const renderTile = (hit: { note: ToolNote; snippet: string | null }, index: number) => {
+    const note = hit.note;
+    const tile = (
+      <NoteTile
+        note={note}
+        layout={layout}
+        query={query.trim() || undefined}
+        snippet={hit.snippet}
+        notebooks={notebooks}
+        selecting={selection != null}
+        selected={selection?.has(note.id)}
+        onOpen={(n) => setEditorId(n.id)}
+        onSelect={toggleSelect}
+        onToggleTask={toggleTask}
+        onTogglePin={inTrash ? undefined : (n) => void patchNote(n, { pinned: !n.pinned })}
+        onMore={(n) => (selection ? toggleSelect(n) : setCardMenu(n))}
+        onTag={(t) => openFilter({ tag: t })}
+      />
+    );
+    const swipeable = layout === "list" && !selection && !inTrash && isMine(note);
+    return (
+      <Reveal key={note.id} index={index} limit={8} distance={14}>
+        {swipeable ? (
+          <SwipeRow
+            rounded
+            right={{ label: note.pinned ? "Sabiti kaldır" : "Sabitle", icon: "pin", color: APP.accent, onTrigger: () => void patchNote(note, { pinned: !note.pinned }) }}
+            left={{ label: note.archived ? "Arşivden çıkar" : "Arşivle", icon: "archive", color: colors.brandAccent, onTrigger: () => void archiveOne(note) }}
+          >
+            {tile}
+          </SwipeRow>
+        ) : (
+          tile
+        )}
+      </Reveal>
+    );
+  };
+
+  const renderGroup = (list: typeof visible, offset = 0) =>
+    layout === "grid" ? (
+      <Masonry items={list} columns={columns} render={(hit, i) => renderTile(hit, offset + i)} />
+    ) : (
+      <View style={styles.listGap}>{list.map((hit, i) => renderTile(hit, offset + i))}</View>
+    );
+
+  const showGroups = scope.list === "all" && !filtered && scope.notebookId == null && !scope.tag;
+  const pinnedHits = showGroups ? visible.filter((h) => h.note.pinned) : [];
+  const otherHits = showGroups && pinnedHits.length ? visible.filter((h) => !h.note.pinned) : visible;
+
+  const notesBody = (
+    <>
+      {isBase && !filtered ? (
+        <>
+          {loadingFirst ? null : (
+            <>
+              <Reveal index={0}>
+                <NotesHero stats={stats} dateText={new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })} onList={openList} />
+              </Reveal>
+              <Reveal index={1}>
+                <NotesAttention stats={stats} onList={openList} onOpen={(n) => setEditorId(n.id)} />
+              </Reveal>
+            </>
+          )}
+        </>
+      ) : null}
+
+      <Input
+        variant="search"
+        value={query}
+        onChangeText={setQuery}
+        placeholder={inTrash ? "Çöpte ara" : "Notlarda ara (başlık, metin, #etiket)"}
+        leadingIcon="search"
+        returnKeyType="search"
+      />
+
+      {tree.length && !inTrash ? (
+        <ChipGroup contentPadding={0}>
+          <Chip label="Tüm defterler" size="sm" icon="albums-outline" selected={scope.notebookId == null} onPress={() => setScope((s) => ({ ...s, notebookId: null }))} />
+          {tree.map((nb) => (
+            <Chip
+              key={nb.id}
+              label={`${nb.emoji ? `${nb.emoji} ` : ""}${"· ".repeat(nb.depth)}${nb.name}`}
+              size="sm"
+              icon={nb.emoji ? undefined : "folder-outline"}
+              selected={scope.notebookId === nb.id}
+              onPress={() => setScope((s) => ({ ...s, notebookId: s.notebookId === nb.id ? null : nb.id }))}
+            />
+          ))}
+        </ChipGroup>
+      ) : null}
+
+      {allTags.length && !inTrash ? (
+        <ChipGroup contentPadding={0}>
+          {allTags.slice(0, 24).map(([name, count]) => (
+            <Chip key={name} label={`#${name}`} count={count} size="sm" selected={scope.tag === name} onPress={() => setScope((s) => ({ ...s, tag: s.tag === name ? "" : name }))} />
+          ))}
+        </ChipGroup>
+      ) : null}
+
+      {!isBase ? (
+        <View style={styles.scopeRow}>
+          <Ionicons name={scope.notebookId != null ? "folder-open-outline" : scope.tag ? "pricetag-outline" : (SMART_LISTS.find((l) => l.key === scope.list)?.icon ?? "documents-outline")} size={20} color={APP.accent} />
+          <Text style={styles.scopeTitle} numberOfLines={1} {...textScale.dense}>
+            {scopeTitle}
+          </Text>
+          <Text style={styles.scopeCount} {...textScale.badge}>
+            {results.length} not
+          </Text>
+          <Touchable feedback="chip" haptic="light" onPress={() => openFilter({})} style={styles.scopeClear} accessibilityRole="button" accessibilityLabel="Süzgeci temizle, tüm notlara dön">
+            <Text style={styles.scopeClearText} {...textScale.dense}>
+              Tüm notlar
+            </Text>
+          </Touchable>
+        </View>
+      ) : null}
+
+      {inTrash ? (
+        <View style={styles.info}>
+          <Ionicons name="time-outline" size={16} color={colors.textTertiary} />
+          <Text style={styles.infoText} {...textScale.dense}>
+            Çöpteki notlar 30 gün sonra kalıcı silinir. Geri almak için nota dokun ya da basılı tutup seç.
+          </Text>
+        </View>
+      ) : null}
+
+      {loadingFirst || trashLoading ? (
+        <View style={styles.listGap}>
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </View>
+      ) : loadError ? (
+        <ErrorState error={full.error} onRetry={full.refetch} />
+      ) : results.length === 0 ? (
+        <EmptyState
+          variant="inline"
+          icon={filtered ? "search-outline" : emptyCopy[scope.list].icon}
+          title={filtered ? "Aramaya uyan not yok" : scope.notebookId != null || scope.tag ? "Bu süzgeçte not yok" : emptyCopy[scope.list].title}
+          body={filtered ? "Farklı kelimeler dene; tüm kelimeler notta geçmelidir." : scope.notebookId != null || scope.tag ? "Süzgeci temizleyip tüm notlara dön ya da buraya yeni not ekle." : emptyCopy[scope.list].body}
+          action={
+            filtered
+              ? { label: "Aramayı temizle", onPress: () => setQuery("") }
+              : !["trash", "archived", "shared"].includes(scope.list)
+                ? { label: "Yeni not", onPress: () => openQuick() }
+                : undefined
+          }
+          secondaryAction={!filtered && !["trash", "archived", "shared"].includes(scope.list) ? { label: "Şablonla başla", onPress: () => setMenuOpen(true) } : undefined}
+        />
+      ) : (
+        <>
+          {pinnedHits.length ? (
+            <View style={styles.group}>
+              <SectionHeader title="Sabitlenenler" meta={String(pinnedHits.length)} size="group" inset="flush" />
+              {renderGroup(pinnedHits)}
+            </View>
+          ) : null}
+          <View style={styles.group}>
+            {pinnedHits.length && otherHits.length ? <SectionHeader title="Diğer notlar" meta={String(otherHits.length)} size="group" inset="flush" /> : null}
+            {otherHits.length ? renderGroup(otherHits, pinnedHits.length) : null}
+          </View>
+          {results.length > shown ? (
+            <Touchable feedback="card" haptic="light" onPress={() => setShown((n) => n + PAGE)} style={styles.more} accessibilityRole="button" accessibilityLabel="Daha fazla not göster">
+              <Text style={styles.moreText} {...textScale.dense}>
+                {results.length - shown} not daha göster
+              </Text>
+            </Touchable>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+
+  const browseBody = (
+    <NotesBrowse
+      tree={tree}
+      counts={nbCounts}
+      tags={allTags}
+      shortcuts={[
+        { key: "archived", label: "Arşiv", icon: "archive-outline", count: counts.archived },
+        { key: "trash", label: "Çöp", icon: "trash-outline", count: counts.trash },
+        { key: "shared", label: "Paylaşılan", icon: "people-outline", count: counts.shared },
+      ]}
+      activeNotebook={scope.notebookId}
+      activeTag={scope.tag}
+      onOpenNotebook={(id) => openFilter({ notebookId: id })}
+      onEditNotebook={(nb) => setNotebookSheet({ initial: nb })}
+      onNewNotebook={() => setNotebookSheet({ initial: {} })}
+      onOpenTag={(t) => openFilter({ tag: t })}
+      onList={openList}
+    />
+  );
+
+  const subtitle = inTrash
+    ? trashCount
+      ? `${trashCount} not çöpte`
+      : undefined
+    : stats.total
+      ? [`${stats.total} not`, stats.tasksOpen ? `${stats.tasksOpen} açık görev` : null].filter(Boolean).join(" · ")
+      : undefined;
+
+  const actions =
+    tab === "browse"
+      ? [{ icon: "folder-open-outline" as const, onPress: () => setNotebookSheet({ initial: {} }), accessibilityLabel: "Yeni defter" }]
+      : inTrash
+        ? trashCount
+          ? [{ icon: "trash-bin-outline" as const, onPress: () => void emptyTrash(), accessibilityLabel: "Çöp kutusunu boşalt", tone: "danger" as const }]
+          : []
+        : [
+            { icon: (layout === "grid" ? "list-outline" : "grid-outline") as keyof typeof Ionicons.glyphMap, onPress: () => chooseLayout(layout === "grid" ? "list" : "grid"), accessibilityLabel: layout === "grid" ? "Liste görünümü" : "Izgara görünümü" },
+            { icon: "mic-outline" as const, onPress: () => router.push("/yonetim/araclar/sesli-not"), accessibilityLabel: "Sesli hızlı not (Siri)" },
+          ];
+
+  const barValue = menuOpen ? "menu" : tab === "browse" ? "browse" : scope.list === "pinned" && scope.notebookId == null && !scope.tag ? "pinned" : isBase ? "notes" : null;
+  const barTabs = {
+    left: [
+      { key: "notes" as const, label: "Notlar", icon: "documents-outline" as const, iconOn: "documents" as const },
+      { key: "pinned" as const, label: "Sabit", icon: "pin-outline" as const, iconOn: "pin" as const },
+    ],
+    right: [
+      { key: "browse" as const, label: "Defterler", icon: "folder-open-outline" as const, iconOn: "folder-open" as const },
+      { key: "menu" as const, label: "Menü", icon: "grid-outline" as const, iconOn: "grid" as const },
+    ],
+  };
+
+  const pickerNotes = picker ? items.filter((n) => picker.ids.includes(n.id)) : [];
 
   return (
-    <AdminScreen
-      app="not-defteri"
-      title="Not defteri"
-      scroll={false}
-      subtitle={inTrash ? (trash.length ? `${trash.length} not çöpte` : undefined) : notes.length ? `${notes.length} not` : undefined}
-      actions={
-        inTrash
-          ? trash.length
-            ? [{ icon: "trash-bin-outline", onPress: () => void askEmptyTrash(), accessibilityLabel: "Çöp kutusunu boşalt", tone: "danger" as const }]
-            : []
-          : [
-              { icon: "mic-outline", onPress: () => router.push("/yonetim/araclar/sesli-not"), accessibilityLabel: "Sesli hızlı not (Siri)" },
-              { icon: "share-outline", onPress: exportAll, accessibilityLabel: "Notları dışa aktar" },
-            ]
-      }
-      appTabs={<ToolSectionBar app="not-defteri" sections={tabs} value={section} onChange={setSection} />}
-      overlay={
-        archived || inTrash ? null : (
-          <ToolFab
+    <View style={styles.root}>
+      <AdminScreen
+        app="not-defteri"
+        title="Not defteri"
+        subtitle={subtitle}
+        actions={actions}
+        onRefresh={() => {
+          void full.refetch();
+          if (inTrash) void trashQuery.refetch();
+        }}
+        refreshing={full.isRefetching}
+      >
+        {tab === "browse" ? browseBody : notesBody}
+      </AdminScreen>
+
+      {auth.user ? (
+        selection ? (
+          <NoteSelectionBar
+            count={selection.size}
+            busy={bulkBusy}
+            mode={inTrash ? "trash" : "normal"}
+            allPinned={mine.length > 0 && mine.every((n) => n.pinned)}
+            archivedView={scope.list === "archived"}
+            onClose={() => setSelection(null)}
+            onAll={() => setSelection(new Set(results.map((r) => r.note.id)))}
+            onPin={() => {
+              const pin = !mine.every((n) => n.pinned);
+              void bulkPatch(pin ? "Sabitlendi" : "Sabitleme kaldırıldı", () => ({ pinned: pin }), (n) => ({ pinned: n.pinned }));
+            }}
+            onColor={() => setPicker({ kind: "color", ids: mine.map((n) => n.id) })}
+            onTag={() => setPicker({ kind: "tag", ids: mine.map((n) => n.id) })}
+            onArchive={() => {
+              const next = scope.list !== "archived";
+              void bulkPatch(next ? "Arşivlendi" : "Arşivden çıkarıldı", () => ({ archived: next }), (n) => ({ archived: n.archived })).then(() => setSelection(null));
+            }}
+            onTrash={() => void bulkTrash()}
+            onMore={() => setBulkMore(true)}
+            onRestore={() => void bulkRestore()}
+            onDestroy={() => void bulkDestroy()}
+          />
+        ) : (
+          <PillTabBar
             app="not-defteri"
-            label={section === "lists" ? "Liste" : "Not"}
-            onPress={() => setEditor(emptyDraft(section === "lists" ? "checklist" : undefined))}
-            accessibilityLabel={section === "lists" ? "Yeni liste" : "Yeni not"}
+            left={barTabs.left}
+            right={barTabs.right}
+            value={barValue}
+            onSelect={(key) => {
+              if (key === "menu") setMenuOpen(true);
+              else if (key === "browse") {
+                setTab("browse");
+                setSelection(null);
+              } else if (key === "pinned") openList("pinned");
+              else openList("all");
+            }}
+            onAdd={() => (tab === "browse" ? setNotebookSheet({ initial: {} }) : openQuick())}
+            addLabel={tab === "browse" ? "Yeni defter" : "Yeni not"}
           />
         )
-      }
-    >
-      <FlatList
-        data={rows}
-        keyExtractor={(row) => row.key}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} />}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <Input
-              variant="search"
-              value={query}
-              onChangeText={setQuery}
-              placeholder={section === "tags" && !tag ? "Etiketlerde ara" : inTrash ? "Çöpte ara" : "Notlarda ara"}
-              leadingIcon="search"
-              returnKeyType="search"
-            />
-            {inTrash ? (
-              <View style={styles.trashInfo}>
-                <Ionicons name="time-outline" size={16} color={colors.textTertiary} />
-                <Text style={styles.trashText} {...textScale.dense}>
-                  Çöpteki notlar 30 gün sonra kalıcı silinir. Geri almak için nota dokunun.
-                </Text>
-              </View>
-            ) : null}
-            {section === "tags" && tag ? (
-              <ChipGroup contentPadding={0}>
-                <Chip label={`#${tag}`} size="md" selected onDismiss={() => setTag("")} icon="pricetag" />
-              </ChipGroup>
-            ) : null}
-            {section === "tags" && !tag ? null : (
-              <ChipGroup contentPadding={0}>
-                {SORTS.map((s) => (
-                  <Chip key={s.key} label={s.label} size="sm" selected={sort === s.key} onPress={() => setSort(s.key)} icon={sort === s.key ? "swap-vertical" : undefined} />
-                ))}
-              </ChipGroup>
-            )}
-            {allTags.length && (section === "all" || section === "archive" || section === "lists" || section === "pinned" || section === "recent") ? (
-              <ChipGroup contentPadding={0}>
-                <Chip label="Tümü" size="sm" selected={!tag} onPress={() => setTag("")} />
-                {allTags.map(([name, count]) => (
-                  <Chip key={name} label={`#${name}`} count={count} size="sm" selected={tag === name} onPress={() => setTag(tag === name ? "" : name)} />
-                ))}
-              </ChipGroup>
-            ) : null}
-            {section === "all" || section === "lists" ? (
-              <View style={styles.quick}>
-                <Touchable feedback="card" onPress={() => setEditor(emptyDraft())} style={styles.quickMain} accessibilityRole="button" accessibilityLabel="Yeni not">
-                  <Text style={styles.quickText} {...textScale.dense}>
-                    Not alın…
-                  </Text>
-                </Touchable>
-                <Touchable feedback="icon" onPress={() => setEditor(emptyDraft("checklist"))} style={styles.quickIcon} accessibilityLabel="Yeni liste">
-                  <Ionicons name="checkbox-outline" size={22} color={colors.textSecondary} />
-                </Touchable>
-              </View>
-            ) : null}
-          </View>
-        }
-        ListEmptyComponent={
-          loading ? (
-            <View style={styles.gap}>
-              <SkeletonCard />
-              <SkeletonCard />
-              <SkeletonCard />
-            </View>
-          ) : loadError ? (
-            <ErrorState error={loadError} onRetry={inTrash ? trashQuery.refetch : notesQuery.refetch} />
-          ) : (
-            <EmptyState
-              variant="inline"
-              icon={filtered ? "search-outline" : emptyCopy[section].icon}
-              title={filtered ? "Aramaya uyan not yok" : emptyCopy[section].title}
-              body={filtered ? "Farklı bir kelime ya da etiket deneyin." : emptyCopy[section].body}
-              action={filtered ? { label: "Aramayı temizle", onPress: () => { setQuery(""); setTag(""); } } : undefined}
-            />
-          )
-        }
-        renderItem={({ item }) =>
-          item.type === "header" ? (
-            <SectionHeader title={item.title} meta={item.meta} size="group" inset="flush" />
-          ) : item.type === "tag" ? (
-            <Touchable
-              feedback="row"
-              onPress={() => setTag(item.tag)}
-              accessibilityRole="button"
-              accessibilityLabel={`#${item.tag}, ${item.count} not`}
-              style={styles.tagRow}
-            >
-              <Ionicons name="pricetag-outline" size={18} color={colors.textSecondary} />
-              <Text style={styles.tagName} numberOfLines={1} {...textScale.dense}>
-                #{item.tag}
-              </Text>
-              <Text style={styles.tagCount} {...textScale.badge}>
-                {item.count}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-            </Touchable>
-          ) : (
-            <NoteCard
-              note={item.note}
-              onOpen={openNote}
-              onToggleItem={(n, index) =>
-                void patchNote(n, { checklist: n.checklist.map((entry, i) => (i === index ? { ...entry, done: !entry.done } : entry)) })
-              }
-              onTogglePin={inTrash ? undefined : (n) => (isMine(n) ? void patchNote(n, { pinned: !n.pinned }) : setMenu(n))}
-              onMore={inTrash ? setTrashMenu : setMenu}
-              onTag={(t) => {
-                if (inTrash) return;
-                if (section !== "archive") setSectionState("tags");
-                setTag(t);
-              }}
-            />
-          )
-        }
-        ItemSeparatorComponent={() => <View style={styles.sep} />}
+      ) : null}
+
+      <QuickNoteSheet
+        visible={quick.open}
+        nonce={quick.nonce}
+        initialKind={quick.kind}
+        notebooks={notebooks}
+        defaultNotebook={scope.notebookId}
+        defaultTag={scope.tag}
+        onClose={() => setQuick((q) => ({ ...q, open: false }))}
+        onSave={saveQuick}
+        onDetailed={async (input) => {
+          const item = await createNote(defaults(input));
+          setQuick((q) => ({ ...q, open: false }));
+          openCreated(item);
+        }}
+        onTemplate={(key) => void createFromTemplate(key)}
       />
 
-      <NoteEditorSheet
-        visible={editor != null}
-        initial={editor}
+      <NotesMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        current={tab === "notes" && scope.notebookId == null && !scope.tag ? scope.list : null}
+        counts={counts}
+        layout={layout}
+        sort={sort}
+        notebookCount={notebooks.length}
+        onList={openList}
+        onBrowse={() => {
+          setMenuOpen(false);
+          setTab("browse");
+        }}
+        onLayout={chooseLayout}
+        onSort={chooseSort}
+        onTemplates={() => {
+          setMenuOpen(false);
+          setTimeout(() => openQuick(), 200);
+        }}
+        onNewList={() => {
+          setMenuOpen(false);
+          setTimeout(() => openQuick("checklist"), 200);
+        }}
+        onNewNotebook={() => {
+          setMenuOpen(false);
+          setTimeout(() => setNotebookSheet({ initial: {} }), 200);
+        }}
+        onExport={() => {
+          setMenuOpen(false);
+          shareMarkdown(results.map((r) => r.note));
+        }}
+        onVoice={() => {
+          setMenuOpen(false);
+          router.push("/yonetim/araclar/sesli-not");
+        }}
+        onEmptyTrash={() => {
+          setMenuOpen(false);
+          void emptyTrash();
+        }}
+      />
+
+      <NoteEditor
+        visible={editorId != null && editorNote != null}
+        note={editorNote}
+        notes={items}
+        notebooks={notebooks}
         tagSuggestions={tagNames}
-        onClose={() => {
-          setEditor(null);
-          invalidate();
-        }}
-        onCreate={(input) => create.mutateAsync(input)}
-        onUpdate={update}
-        onDelete={(id) => void askDelete(id)}
-        onArchive={(id) => {
-          const note = notes.find((n) => n.id === id);
-          if (note) archiveMut.mutate(note);
-          setEditor(null);
+        onClose={closeEditor}
+        onUpdate={saveNote}
+        onAction={(kind, note, extra) => void onEditorAction(kind, note, extra)}
+        onOpenTitle={(title) => void openByTitle(title)}
+        onCreateNotebook={() => {
+          setReopenAfterNotebook(editorId);
+          setEditorId(null);
+          setTimeout(() => setNotebookSheet({ initial: {} }), 150);
         }}
       />
 
-      <ActionSheet visible={menu != null} onClose={() => setMenu(null)} title={menu?.title || "Not"} actions={menuActions} />
-      <ActionSheet visible={trashMenu != null} onClose={() => setTrashMenu(null)} title={trashMenu?.title || "Çöpteki not"} actions={trashActions} />
-    </AdminScreen>
+      <ShareSheet
+        visible={sheet?.kind === "share"}
+        note={sheetNote}
+        onClose={closeSheet}
+        onSaved={(shares) => {
+          if (sheetNote) replaceLocal({ ...sheetNote, share_count: shares.length });
+          closeSheet();
+        }}
+      />
+      <VersionsSheet
+        visible={sheet?.kind === "versions"}
+        note={sheetNote}
+        onClose={closeSheet}
+        onRestored={(item) => {
+          replaceLocal(item);
+          toast.show({ message: "Sürüm geri yüklendi.", tone: "success" });
+          setSheet(null);
+          setEditorId(null);
+          setTimeout(() => setEditorId(item.id), 200);
+        }}
+      />
+      <TaskSheet
+        visible={sheet?.kind === "task"}
+        note={sheetNote}
+        selection={sheet?.selection}
+        onClose={closeSheet}
+        onDone={(message) => {
+          toast.show({ message, tone: "success" });
+          closeSheet();
+        }}
+      />
+      <EventSheet
+        visible={sheet?.kind === "event"}
+        note={sheetNote}
+        onClose={closeSheet}
+        onDone={(message) => {
+          toast.show({ message, tone: "success" });
+          closeSheet();
+        }}
+      />
+      <LinksSheet
+        visible={sheet?.kind === "links"}
+        note={sheetNote}
+        onClose={closeSheet}
+        onSave={(values) => {
+          if (sheetNote) void patchNote(sheetNote, values);
+          toast.show({ message: "Bağlantılar kaydedildi.", tone: "success" });
+          closeSheet();
+        }}
+      />
+
+      <NotebookSheet
+        visible={notebookSheet != null}
+        initial={notebookSheet?.initial ?? null}
+        notebooks={notebooks}
+        onClose={() => {
+          setNotebookSheet(null);
+          if (reopenAfterNotebook != null) {
+            const id = reopenAfterNotebook;
+            setReopenAfterNotebook(null);
+            setTimeout(() => setEditorId(id), 150);
+          }
+        }}
+        onSaved={(item, edited) => {
+          setFull((d) => ({ ...d, notebooks: edited ? d.notebooks.map((n) => (n.id === item.id ? { ...n, ...item } : n)) : [...d.notebooks, item] }));
+          setNotebookSheet(null);
+          toast.show({ message: edited ? "Defter kaydedildi." : "Defter oluşturuldu.", tone: "success" });
+          if (!edited && reopenAfterNotebook == null) openFilter({ notebookId: item.id });
+          if (reopenAfterNotebook != null) {
+            const id = reopenAfterNotebook;
+            setReopenAfterNotebook(null);
+            const target = items.find((n) => n.id === id);
+            if (target) void patchNote(target, { notebook_id: item.id });
+            setTimeout(() => setEditorId(id), 150);
+          }
+        }}
+        onDeleted={(nb) => void deleteNotebook(nb)}
+      />
+
+      <NotebookPicker
+        visible={picker?.kind === "notebook"}
+        notebooks={notebooks}
+        value={pickerNotes.length === 1 ? (pickerNotes[0].notebook_id ?? null) : undefined}
+        onClose={() => setPicker(null)}
+        onPick={(id) => {
+          const ids = picker?.ids ?? [];
+          setPicker(null);
+          const targets = items.filter((n) => ids.includes(n.id));
+          if (targets.length === 1) void patchNote(targets[0], { notebook_id: id });
+          else
+            void bulkPatchTargets(targets, "Deftere taşındı", () => ({ notebook_id: id }), (n) => ({ notebook_id: n.notebook_id ?? null }));
+          setSelection(null);
+        }}
+        onCreate={() => {
+          setPicker(null);
+          setTimeout(() => setNotebookSheet({ initial: {} }), 150);
+        }}
+      />
+      <ColorSheet
+        visible={picker?.kind === "color"}
+        count={picker?.ids.length ?? 0}
+        onClose={() => setPicker(null)}
+        onPick={(color) => {
+          const ids = picker?.ids ?? [];
+          setPicker(null);
+          const targets = items.filter((n) => ids.includes(n.id));
+          if (targets.length === 1) void patchNote(targets[0], { color: color || null });
+          else void bulkPatchTargets(targets, "Renk verildi", () => ({ color: color || null }), (n) => ({ color: n.color }));
+          setSelection(null);
+        }}
+      />
+      <TagSheet
+        visible={picker?.kind === "tag"}
+        count={picker?.ids.length ?? 0}
+        suggestions={tagNames}
+        onClose={() => setPicker(null)}
+        onAdd={(tag) => {
+          const ids = picker?.ids ?? [];
+          setPicker(null);
+          const targets = items.filter((n) => ids.includes(n.id));
+          void bulkPatchTargets(
+            targets,
+            "Etiket eklendi",
+            (n) => ({ tags: n.tags.some((t) => t.toLocaleLowerCase("tr-TR") === tag.toLocaleLowerCase("tr-TR")) ? n.tags : [...n.tags, tag].slice(0, 12) }),
+            (n) => ({ tags: n.tags })
+          );
+          setSelection(null);
+        }}
+      />
+
+      <ActionSheet visible={cardMenu != null} onClose={() => setCardMenu(null)} title={cardMenu?.title || "Not"} actions={cardActions} />
+      <ActionSheet visible={bulkMore} onClose={() => setBulkMore(false)} title={`${selection?.size ?? 0} not`} actions={bulkMoreActions} />
+    </View>
   );
+
+  /** Seçimden bağımsız hedef listesiyle toplu yazma (renk / etiket / defter seçicileri). */
+  async function bulkPatchTargets(targets: ToolNote[], label: string, make: (n: ToolNote) => NoteInput, undo: (n: ToolNote) => NoteInput) {
+    const own = targets.filter(isMine);
+    const list = own.length ? own : targets.filter((n) => n.access !== "viewer");
+    if (!list.length) return;
+    list.forEach((n) => replaceLocal({ ...n, ...make(n) } as ToolNote));
+    const done = await Promise.allSettled(list.map((n) => updateNote(n.id, make(n))));
+    done.forEach((r) => r.status === "fulfilled" && replaceLocal(r.value));
+    refetchAll();
+    const failed = done.filter((r) => r.status === "rejected").length;
+    toast.show({
+      message: failed ? `${list.length - failed} not güncellendi, ${failed} güncellenemedi.` : `${label} (${list.length} not)`,
+      tone: failed ? "warn" : "success",
+      action: {
+        label: "Geri al",
+        onPress: () => {
+          list.forEach((n) => replaceLocal(n));
+          void Promise.allSettled(list.map((n) => updateNote(n.id, undo(n)))).then(refetchAll);
+        },
+      },
+    });
+  }
 }
 
 const styles = StyleSheet.create({
-  trashInfo: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface2 },
-  trashText: { ...type.caption, color: colors.textSecondary, flex: 1 },
-  tagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    minHeight: 52,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.surface1,
-  },
-  tagName: { ...type.label, color: colors.textPrimary, flex: 1 },
-  tagCount: { ...type.labelSm, color: colors.textTertiary },
-  list: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, flexGrow: 1 },
-  header: { gap: space.md, marginBottom: space.md },
-  gap: { gap: space.md },
-  sep: { height: space.sm },
-  quick: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: radius.xl,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    backgroundColor: colors.surface1,
-  },
-  quickMain: { flex: 1, paddingHorizontal: space.lg, paddingVertical: space.md },
-  quickText: { ...type.body, color: colors.textTertiary },
-  quickIcon: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  root: { flex: 1, backgroundColor: colors.bg },
+  listGap: { gap: space.sm },
+  group: { gap: space.sm },
+  scopeRow: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
+  scopeTitle: { ...type.h2, color: colors.textPrimary, flexShrink: 1 },
+  scopeCount: { ...type.numSmStrong, color: colors.textTertiary, flex: 1 },
+  scopeClear: { minHeight: 44, justifyContent: "center", paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
+  scopeClearText: { ...type.labelSm, color: APP.accent },
+  info: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface2 },
+  infoText: { ...type.caption, color: colors.textSecondary, flex: 1 },
+  more: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: withAlpha(colors.surface1, 1) },
+  moreText: { ...type.label, color: APP.accent },
 });
+

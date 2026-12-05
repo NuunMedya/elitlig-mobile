@@ -2,19 +2,23 @@
  * ARAÇLAR MERKEZİ — kişisel çalışma araçlarının vitrini (web: /yonetim/araclar).
  *
  * TASARIM: en üstte gece sahnesi (saat Odometer ile döner, selam, üç cam
- * sayaç), hızlı kayıt, uygulama karoları (degrade IconTile + canlı özet),
- * tarih karolu 7 günlük akış ve yatay renkli not kartları.
+ * sayaç), arama, son kullanılanlar, hızlı kayıt, ARAÇ KARTLARI ızgarası (her
+ * kartta aracın canlı rakamı sayarak gelir, uyarı sayacı kırmızı; kartlar
+ * kademeli belirir), tarih karolu 7 günlük akış ve yatay renkli not kartları.
  *
  * NE: selamlama ve saat, üç sayaç (açık iş, 7 günde etkinlik, bekleyen
- * alacak), her aracın CANLI özetini taşıyan kartlar (lib/adminModules.ts
- * TOOL_MODULES), önümüzdeki 7 gün, hızlı not kutusu (ilk satır başlık olur)
- * ve son notlar. Arama (Türkçe harf duyarsız, anahtar sözcüklerle) ve "son
- * kullanılanlar" şeridi (components/admin/tools/toolRecents) tek dokunuşta açar.
+ * alacak), her aracın CANLI özeti (components/admin/tools/hub/ToolCard),
+ * önümüzdeki 7 gün (etkinlikler + proje öğeleri tek akışta), hızlı not kutusu
+ * (ilk satır başlık olur) ve son notlar. Arama (Türkçe harf duyarsız, anahtar
+ * sözcüklerle) ve "son kullanılanlar" şeridi (components/admin/tools/toolRecents)
+ * tek dokunuşta açar.
  *
- * VERİ: /api/tools/overview (ajanda, notlar, muhasebe, rehber, tablo
- * sayıları), /api/todos/summary (açık iş), /api/tools/projects (proje
- * sayısı, bugünkü aramalar). Odak sayacının günlük istatistiği cihazdadır.
- * Üç sorgu bağımsızdır: biri düşerse diğer kartlar yine dolar.
+ * VERİ: /api/tools/overview (ajanda, notlar, muhasebe + düzenli ödemeler,
+ * rehber, tablo sayıları, proje öğeleri), /api/todos/summary (açık iş),
+ * /api/tools/projects (proje sayısı, bugünkü aramalar), ekipman özeti
+ * (yalnız equipment.view yetkisine). Odak sayacının günlük istatistiği ve hesap
+ * araçlarının son sonucu cihazdadır. Sorgular bağımsızdır: biri düşerse diğer
+ * kartlar yine dolar.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,9 +28,13 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 
-import { AdminScreen, type BadgeSpec } from "@/components/admin";
-import { Pop, appTone } from "@/components/admin/home/AppTiles";
-import { LineRow, Lines, TileButton, ToolStage } from "@/components/admin/tools/ToolKit";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { AdminScreen } from "@/components/admin";
+import { appTone } from "@/components/admin/home/AppTiles";
+import { LineRow, Lines, ToolStage } from "@/components/admin/tools/ToolKit";
+import { ToolCard, type ToolLive } from "@/components/admin/tools/hub/ToolCard";
+import { CALC_LOG_KEY, cleanLog } from "@/components/admin/tools/calc/calcLog";
 import { QuickCapture } from "@/components/admin/tools/QuickCapture";
 import { matchToolApps, readRecentTools, type RecentTool } from "@/components/admin/tools/toolRecents";
 import { formatClock, relativeDayLocal } from "@/components/admin/tools/agendaUtils";
@@ -36,7 +44,8 @@ import { hasAnyPermission } from "@/lib/admin/access";
 import { formatMoney } from "@/lib/admin/format";
 import { TOOL_APP_LIST, toolApp } from "@/lib/admin/toolApps";
 import { eventColor } from "@/lib/admin/toolPalette";
-import { getProjectSummaries, getToolsOverview, toolKeys } from "@/lib/api/admin/tools";
+import { eqKeys, getEqDashboard } from "@/lib/api/admin/equipment";
+import { getProjectSummaries, getToolsOverview, toolKeys, type AgendaOccurrence } from "@/lib/api/admin/tools";
 import { getTodoSummary, todoKeys } from "@/lib/api/todos";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
@@ -81,6 +90,30 @@ const relativeAgo = (at: number, now: number) => {
 
 const routeOf = (key: string) => toolApp(key)?.route ?? "/yonetim/araclar";
 
+/** Ajandadaki proje öğesi (sunucu: upcoming_projects); `source: "project"`. */
+type UpcomingItem = AgendaOccurrence;
+const PROJECT_KIND: Record<string, string> = {
+  project_start: "Proje başlangıcı",
+  project_end: "Proje bitişi",
+  step: "Proje adımı",
+  deadline: "Adım son günü",
+  question: "Soru son tarihi",
+  lead: "Görüşme takibi",
+};
+
+/** Dokununca gidilecek yer: proje öğesi → projenin ilgili sekmesi, diğerleri → ajanda. */
+function upcomingHref(item: UpcomingItem): string {
+  const link = item.link;
+  if (item.source !== "project" || !link?.project_id) return routeOf("ajanda");
+  const q = new URLSearchParams();
+  if (link.tab) q.set("sekme", link.tab);
+  if (link.step_id) q.set("adim", String(link.step_id));
+  if (link.question_id) q.set("soru", String(link.question_id));
+  if (link.lead_id) q.set("kisi", String(link.lead_id));
+  const qs = q.toString();
+  return `${routeOf("projeler")}/${link.project_id}${qs ? `?${qs}` : ""}`;
+}
+
 export default function ToolsHubScreen() {
   const router = useRouter();
   const auth = useAuth();
@@ -88,17 +121,27 @@ export default function ToolsHubScreen() {
   const now = useClock();
   const [focus, setFocus] = useState<FocusStats | null>(null);
   const [recents, setRecents] = useState<RecentTool[]>([]);
+  const [lastCalc, setLastCalc] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
   const overview = useQuery({ queryKey: toolKeys.overview(), queryFn: getToolsOverview });
   const todos = useQuery({ queryKey: todoKeys.summary(), queryFn: getTodoSummary, retry: false });
   const projects = useQuery({ queryKey: toolKeys.projects(), queryFn: getProjectSummaries, retry: false });
+  // Ekipman özeti yalnız görme yetkisi olana (kart da yalnız ona görünür).
+  const canEquipment = hasAnyPermission(auth.user, ["equipment.view"]);
+  const equipment = useQuery({ queryKey: [...eqKeys.all, "dashboard"], queryFn: getEqDashboard, enabled: canEquipment, retry: false });
 
   // Odak sayacından dönünce bugünün turları tazelensin.
   useFocusEffect(
     useCallback(() => {
       void readTodayFocus().then(setFocus);
       void readRecentTools().then(setRecents);
+      void AsyncStorage.getItem(CALC_LOG_KEY)
+        .then((raw) => {
+          const last = raw ? cleanLog(JSON.parse(raw))[0] : null;
+          setLastCalc(last ? `Son: ${last.title} ${last.result}` : null);
+        })
+        .catch(() => undefined);
     }, [])
   );
 
@@ -106,6 +149,7 @@ export default function ToolsHubScreen() {
     void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
     void queryClient.invalidateQueries({ queryKey: todoKeys.summary() });
     void queryClient.invalidateQueries({ queryKey: toolKeys.projects() });
+    void queryClient.invalidateQueries({ queryKey: eqKeys.all });
     void readTodayFocus().then(setFocus);
   };
 
@@ -114,35 +158,49 @@ export default function ToolsHubScreen() {
   const nextEvent = data?.upcoming?.[0];
   const summary = todos.data;
 
-  const previews = useMemo<Record<string, { text: string; badge?: BadgeSpec | null }>>(() => {
+  const lives = useMemo<Record<string, ToolLive>>(() => {
     const list = projects.data ?? [];
     const calls = list.reduce((n, p) => n + (p.stats?.leads?.due || 0), 0);
     const late = list.reduce((n, p) => n + (p.stats?.steps?.overdue || 0), 0);
+    const bills = data?.recurring;
+    const eq = equipment.data?.totals;
+    const overviewLoading = overview.isLoading;
     return {
       projeler: list.length
-        ? { text: `${list.length} proje`, badge: calls ? { label: `${calls} arama bugün`, tone: "warn" } : late ? { label: `${late} geciken adım`, tone: "danger" } : null }
-        : { text: "Süreç, kişiler, sorular ve portföy" },
+        ? { figure: { n: list.length }, caption: calls ? `proje · ${calls} arama bugün` : late ? `proje · ${late} geciken adım` : "proje", alert: calls + late }
+        : { caption: "Süreç, kişiler, sorular ve portföy", loading: projects.isLoading },
       gorevler: summary
+        ? { figure: { n: Number(summary.open || 0) }, caption: `açık iş${summary.overdue ? ` · ${summary.overdue} geciken` : summary.today ? ` · ${summary.today} bugün` : ""}`, alert: Number(summary.overdue || 0) }
+        : { caption: "Görevlerinizi planlayın", loading: todos.isLoading },
+      ajanda: data
         ? {
-            text: `${summary.open || 0} açık iş`,
-            badge: summary.overdue ? { label: `${summary.overdue} geciken`, tone: "danger" } : summary.today ? { label: `${summary.today} bugün`, tone: "info" } : null,
+            figure: { n: data.upcoming?.length ?? 0 },
+            caption: nextEvent ? `7 günde · sıradaki: ${nextEvent.title}, ${relativeDayLocal(nextEvent.occurrence_start)}` : "Önümüzdeki 7 gün boş",
           }
-        : { text: "Görevlerinizi planlayın" },
-      ajanda: nextEvent
-        ? { text: `${nextEvent.title} · ${relativeDayLocal(nextEvent.occurrence_start)}${nextEvent.all_day ? "" : ` ${formatClock(nextEvent.occurrence_start)}`}` }
-        : { text: data ? "Önümüzdeki 7 gün boş" : "Ay, hafta ve gün görünümü" },
+        : { caption: "Ay, hafta ve gün görünümü", loading: overviewLoading },
       "not-defteri": data?.counts
-        ? { text: `${data.counts.notes} not${data.notes?.[0]?.title ? ` · son: ${data.notes[0].title}` : ""}` }
-        : { text: "Fikirlerinizi kaydedin" },
+        ? { figure: { n: data.counts.notes }, caption: data.notes?.[0]?.title ? `not · son: ${data.notes[0].title}` : "not" }
+        : { caption: "Fikirlerinizi kaydedin", loading: overviewLoading },
       muhasebe: ledger
-        ? { text: `Bu ay net ${formatMoney(ledger.net)}`, badge: ledger.overdue ? { label: `${ledger.overdue} vadesi geçen`, tone: "danger" } : null }
-        : { text: "Hesaplar, virman ve defterler" },
-      tablolar: data?.counts?.sheets != null ? { text: `${data.counts.sheets} tablo dosyası` } : { text: "Formüllü tablolar ve şablonlar" },
-      rehber: data?.counts ? { text: `${data.counts.contacts} kişi kayıtlı` } : { text: "Kişi ve cari kartları" },
-      "hesap-araclari": { text: "KDV · yüzde · bölüştürme · taksit" },
-      "odak-sayaci": focus?.sessions ? { text: `Bugün ${focus.sessions} tur · ${focus.minutes} dk` } : { text: "Pomodoro ve kronometre" },
+        ? {
+            figure: { money: ledger.net },
+            caption: bills?.overdue ? `bu ay net · ${bills.overdue} geciken ödeme` : ledger.overdue ? `bu ay net · ${ledger.overdue} vadesi geçen` : bills?.due_week ? `bu ay net · 7 günde ${bills.due_week} ödeme` : "bu ay net",
+            alert: (bills?.overdue || 0) + (ledger.overdue || 0),
+          }
+        : { caption: "Hesaplar, virman ve defterler", loading: overviewLoading },
+      tablolar: data?.counts?.sheets != null ? { figure: { n: data.counts.sheets }, caption: "tablo dosyası" } : { caption: "Formüllü tablolar ve şablonlar", loading: overviewLoading },
+      rehber: data?.counts ? { figure: { n: data.counts.contacts }, caption: "kişi kayıtlı" } : { caption: "Kişi ve cari kartları", loading: overviewLoading },
+      ekipman: eq
+        ? {
+            figure: { n: Number(eq.items ?? 0) },
+            caption: eq.overdue_returns ? `ekipman · ${eq.overdue_returns} geciken iade` : eq.maintenance_due ? `ekipman · ${eq.maintenance_due} bakım` : eq.assigned ? `ekipman · ${eq.assigned} zimmetli` : "ekipman",
+            alert: Number(eq.overdue_returns || 0) + Number(eq.maintenance_due || 0),
+          }
+        : { caption: "Envanter, zimmet ve bakım", loading: equipment.isLoading },
+      "hesap-araclari": { figure: { n: 7 }, caption: lastCalc ?? "hesaplayıcı · KDV, yüzde, taksit" },
+      "odak-sayaci": focus?.sessions ? { figure: { n: focus.sessions }, caption: `tur bugün · ${focus.minutes} dk` } : { caption: "Pomodoro, geri sayım ve maç süresi" },
     };
-  }, [projects.data, summary, nextEvent, data, ledger, focus]);
+  }, [projects.data, projects.isLoading, summary, todos.isLoading, nextEvent, data, ledger, focus, equipment.data, equipment.isLoading, overview.isLoading, lastCalc]);
 
   const name = (auth.user?.fullName || auth.user?.username || "").split(" ")[0];
   // Mesajlar ve Talepler de birer uygulamadır; sayıları kendi rozetlerinde (sekme çubuğu, zil) görünür.
@@ -150,7 +208,11 @@ export default function ToolsHubScreen() {
   const searching = query.trim().length > 0;
   const recentApps = recents.map((r) => ({ recent: r, app: toolApp(r.key) })).filter((r) => r.app).slice(0, 4);
 
-  const upcoming = data?.upcoming ?? [];
+  // Etkinlikler ve proje öğeleri zamana göre tek akışta (web mergeUpcoming).
+  const upcoming = useMemo<UpcomingItem[]>(
+    () => [...(data?.upcoming ?? []), ...(data?.upcoming_projects ?? [])].sort((a, b) => String(a.occurrence_start).localeCompare(String(b.occurrence_start))).slice(0, 8),
+    [data]
+  );
   const notes = data?.notes ?? [];
 
   return (
@@ -231,22 +293,9 @@ export default function ToolsHubScreen() {
           <EmptyState compact variant="inline" icon="search-outline" title="Eşleşen araç yok" body="Başka bir sözcük deneyin: muhasebe, tablo, not…" />
         ) : null}
         <View style={styles.grid}>
-          {tools.map((tool, index) => {
-            const preview = previews[tool.key] ?? { text: tool.tagline };
-            return (
-              <Pop key={tool.key} index={index} style={styles.cell}>
-                <TileButton
-                  icon={tool.icon}
-                  tone={appTone(tool.key)}
-                  title={tool.shortTitle}
-                  hint={preview.text}
-                  badge={preview.badge ? { label: preview.badge.label, tone: preview.badge.tone } : null}
-                  onPress={() => router.push(tool.route as never)}
-                  style={styles.tile}
-                />
-              </Pop>
-            );
-          })}
+          {tools.map((tool, index) => (
+            <ToolCard key={tool.key} app={tool} live={lives[tool.key] ?? { caption: tool.tagline }} index={index} onPress={() => router.push(tool.route as never)} />
+          ))}
         </View>
       </View>
 
@@ -263,7 +312,7 @@ export default function ToolsHubScreen() {
           <Lines inset={72}>
             {upcoming.map((item, index) => {
               const date = new Date(item.occurrence_start);
-              const color = eventColor(item);
+              const color = eventColor({ color: item.color, category: item.category, source: item.source });
               return (
                 <Reveal key={item.occurrence_key} index={index}>
                   <LineRow
@@ -278,11 +327,17 @@ export default function ToolsHubScreen() {
                       </View>
                     }
                     title={item.title}
-                    meta={[relativeDayLocal(item.occurrence_start), item.all_day ? "Tüm gün" : formatClock(item.occurrence_start), item.location].filter(Boolean).join(" · ")}
-                    metaIcon="time-outline"
+                    meta={[
+                      relativeDayLocal(item.occurrence_start),
+                      item.all_day ? "Tüm gün" : formatClock(item.occurrence_start),
+                      item.source === "project" ? [PROJECT_KIND[item.kind ?? ""], item.project?.name].filter(Boolean).join(" · ") : item.location,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    metaIcon={item.source === "project" ? "git-branch-outline" : "time-outline"}
                     stripe={color}
                     chevron
-                    onPress={() => router.push(routeOf("ajanda") as never)}
+                    onPress={() => router.push(upcomingHref(item) as never)}
                     accessibilityLabel={`${relativeDayLocal(item.occurrence_start)} ${item.all_day ? "tüm gün" : formatClock(item.occurrence_start)}: ${item.title}`}
                   />
                 </Reveal>

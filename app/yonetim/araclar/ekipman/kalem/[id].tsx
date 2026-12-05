@@ -1,28 +1,39 @@
 /**
- * EKİPMAN KARTI (web ItemDrawer.js) — özet, değer ve amortisman, zimmet,
- * rezervasyon, bakım ve hareket geçmişi; zimmetle / iade al / rezerve et /
- * bakım / arıza. Düğmeler yetkiye göre açılır (assign / manage) ve başka
- * ilin kaydında (`can_edit` yok) yalnız görüntüleme ve arıza bildirimi kalır.
+ * EKİPMAN KARTI (web ItemDrawer.js) — koyu başlık (ad, etiket, durum, değer ve
+ * zimmet göstergeleri), tek dokunuşluk ana eylem (zimmet ver / iade al) ve
+ * ikincil eylem sırası; altında Genel, Zimmet, Rezervasyon, Bakım ve Hareket
+ * sekmeleri. Hareketler dikey zaman çizelgesidir; Genel sekmesinde etiket
+ * barkodu çizilir. Düğmeler yetkiye göre açılır (assign / manage) ve başka ilin
+ * kaydında (`can_edit` yok) yalnız görüntüleme ve arıza bildirimi kalır.
  */
 
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
-import { Linking, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import { Image, Linking, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
-import { AdminScreen, InfoLine, Panel, RecordCard, StatRow, confirmAction, useAdminMutation } from "@/components/admin";
+import { ActionSheet, AdminScreen, InfoLine, Panel, RecordCard, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
 import { EqProvider, EQ_ROUTE, itemFlags, useEq, type EqApi } from "@/components/admin/equipment/EqKit";
 import { useEqRefresh } from "@/components/admin/equipment/EqSheets";
-import { Badge, Button, EmptyState, ErrorState, Skeleton, Tabs, refreshControlProps } from "@/components/ui";
+import { EqBarcode, labelsText } from "@/components/admin/equipment/shell/barcode";
+import { EqHead, TimelineRow } from "@/components/admin/equipment/shell/parts";
+import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
+import { STAGE_TONE } from "@/components/admin/tools/ToolKit";
+import { Aurora, Badge, Button, EmptyState, ErrorState, Reveal, Skeleton, Tabs, Touchable, refreshControlProps } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/admin/format";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
-  CONDITIONS, CONDITION_TONES, EVENT_ICONS, EVENT_LABELS, LOCATION_KINDS, STATUS_META, daysLabel, duplicateEqItem, eqKeys, eqMoney, eqNum, eqQty, getEqItem, getEqMeta, removeEqItem,
-  type EqItemDetail,
+  CONDITIONS, CONDITION_TONES, LOCATION_KINDS, STATUS_META, daysLabel, duplicateEqItem, eqKeys, eqMoney, eqNum, eqQty, getEqItem, getEqMeta, removeEqItem,
+  type EqEvent, type EqItemDetail,
 } from "@/lib/api/admin/equipment";
 import { ApiError } from "@/lib/http";
-import { colors, layout, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 type Tab = "info" | "assign" | "res" | "maint" | "log";
+type IconName = keyof typeof Ionicons.glyphMap;
+const APP = TOOL_APPS.ekipman;
 
 export default function EquipmentItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +45,10 @@ export default function EquipmentItemScreen() {
   return (
     <AdminScreen app="ekipman" title="Ekipman kartı" subtitle="Konum, zimmet, rezervasyon ve bakım" permission={["equipment.view"]} scroll={false}>
       {meta.isLoading ? (
-        <Skeleton height={140} style={styles.pad} />
+        <View style={styles.pad}>
+          <Skeleton height={236} />
+          <Skeleton height={90} />
+        </View>
       ) : forbidden ? (
         <EmptyState icon="lock-closed-outline" title="Ekipman aracına erişiminiz yok" />
       ) : meta.error || !meta.data ? (
@@ -48,11 +62,64 @@ export default function EquipmentItemScreen() {
   );
 }
 
+/** Güne göre gruplanmış hareket zaman çizelgesi. */
+function Timeline({ events }: { events: EqEvent[] }) {
+  const groups = useMemo(() => {
+    const out: { day: string; items: EqEvent[] }[] = [];
+    events.forEach((e) => {
+      const day = String(e.created_at).slice(0, 10);
+      const last = out[out.length - 1];
+      if (last && last.day === day) last.items.push(e);
+      else out.push({ day, items: [e] });
+    });
+    return out;
+  }, [events]);
+  return (
+    <View>
+      {groups.map((g) => (
+        <View key={g.day}>
+          <EqHead title={formatDate(g.day)} />
+          {g.items.map((e, i) => (
+            <TimelineRow key={e.id} event={e} last={i === g.items.length - 1} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function QuickBtn({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) {
+  return (
+    <Touchable feedback="chip" haptic="light" onPress={onPress} style={styles.qbtn} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={[styles.qicon, danger ? { backgroundColor: colors.dangerDim } : null]}>
+        <Ionicons name={icon} size={20} color={danger ? colors.danger : APP.accent} />
+      </View>
+      <Text style={styles.qlabel} numberOfLines={1} {...textScale.badge}>
+        {label}
+      </Text>
+    </Touchable>
+  );
+}
+
+function HeroStat({ label, value, color, divided, wide }: { label: string; value: string; color?: string; divided?: boolean; wide?: boolean }) {
+  return (
+    <View style={[styles.stat, wide ? styles.statWide : null, divided ? styles.statDivided : null]} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={[styles.statValue, color ? { color } : null]} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
+        {value}
+      </Text>
+      <Text style={styles.statLabel} numberOfLines={1} {...textScale.badge}>
+        {upperTR(label)}
+      </Text>
+    </View>
+  );
+}
+
 function ItemBody({ id }: { id: number }) {
   const eq = useEq();
   const router = useRouter();
   const refresh = useEqRefresh();
   const [tab, setTab] = useState<Tab>("info");
+  const [more, setMore] = useState(false);
   const query = useQuery({ queryKey: [...eqKeys.all, "item", id], queryFn: () => getEqItem(id), enabled: Number.isFinite(id) });
   const remove = useAdminMutation((_: void) => removeEqItem(id), { success: "Ekipman silindi.", onSuccess: () => { void refresh(); router.back(); } });
   const duplicate = useAdminMutation((_: void) => duplicateEqItem(id, 1), {
@@ -60,7 +127,7 @@ function ItemBody({ id }: { id: number }) {
     onSuccess: (r) => { void refresh(); if (r.items[0]) eq.openItem(r.items[0].id); },
   });
 
-  if (query.isLoading) return <Skeleton height={200} style={styles.pad} />;
+  if (query.isLoading) return <View style={styles.pad}><Skeleton height={236} /><Skeleton height={90} /></View>;
   if (query.error || !query.data) return <ErrorState error={query.error ?? new Error("Ekipman bilgisi alınamadı.")} onRetry={() => query.refetch()} />;
   const data = query.data;
   const item = data.item;
@@ -70,10 +137,27 @@ function ItemBody({ id }: { id: number }) {
   const available = item.tracking === "bulk" ? (item.available_quantity ?? 0) > 0 : item.status === "in_stock";
   const status = STATUS_META[item.status];
   const groupOf = (gid?: string | null, fallback = [] as typeof data.assignments) => (gid ? data.assignments.filter((x) => x.group_id === gid) : fallback);
+  const flags = itemFlags(item);
+  const category = item.category_path ? item.category_path.split(" › ").pop() : null;
+  const statusColor = status.tone === "danger" ? STAGE_TONE.danger : status.tone === "warn" ? STAGE_TONE.warn : status.tone === "win" ? STAGE_TONE.win : STAGE_TONE.accent;
+  const shareLabel = () => void Share.share({ message: labelsText([item]) });
 
   const counts: Record<Tab, number> = {
     info: 0, assign: data.assignments.length, res: data.reservations.filter((r) => r.status === "active").length, maint: data.maintenance.length, log: data.events.length,
   };
+
+  const moreActions: SheetAction[] = [
+    { label: "Etiketi paylaş", icon: "barcode-outline", onPress: shareLabel },
+    { label: "Düzenle", icon: "create-outline", hidden: !canManage, onPress: () => eq.edit(item) },
+    { label: "Kopyala", icon: "copy-outline", hidden: !canManage, onPress: () => duplicate.mutate() },
+    {
+      label: "Sil", icon: "trash-outline", danger: true, hidden: !canManage,
+      onPress: async () => {
+        const ok = await confirmAction({ title: "Ekipmanı sil", message: `${item.asset_tag} · ${item.name} kalıcı olarak silinsin mi? Zimmet, rezervasyon ve bakım kayıtları da silinir; hareket geçmişinde iz kalır. Kullanılmayan ekipman için "Emekli / hurda" durumu önerilir.`, confirmLabel: "Sil", destructive: true });
+        if (ok) remove.mutate();
+      },
+    },
+  ];
 
   return (
     <ScrollView
@@ -81,38 +165,92 @@ function ItemBody({ id }: { id: number }) {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl {...refreshControlProps(query.isRefetching, () => void query.refetch())} />}
     >
-      <RecordCard
-        title={item.name}
-        subtitle={`${item.asset_tag}${item.tracking === "bulk" ? ` · ${eqNum(item.available_quantity)} / ${eqQty(item)} depoda` : ""}`}
-        meta={[item.category_path, item.location_path].filter(Boolean).join(" · ") || null}
-        icon={status.icon}
-        iconTone={status.tone}
-        badges={[{ label: status.label, tone: status.tone }, item.condition ? { label: CONDITIONS[item.condition], tone: CONDITION_TONES[item.condition] } : null, ...itemFlags(item)]}
-        numberOfLines={3}
-      />
+      <Reveal index={0}>
+        <View style={styles.stage}>
+          <LinearGradient colors={colors.gradientAdminStage} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <Aurora variant="stage" />
+          <View style={styles.heroTop}>
+            {item.photo_url ? (
+              <Image source={{ uri: item.photo_url }} style={styles.photo} accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={styles.heroIcon}>
+                <Ionicons name={item.tracking === "bulk" ? "layers-outline" : status.icon} size={26} color={statusColor} />
+              </View>
+            )}
+            <View style={styles.flex}>
+              <Text style={styles.overline} numberOfLines={1} {...textScale.badge}>
+                {upperTR(`${item.asset_tag}${category ? ` · ${category}` : ""}`)}
+              </Text>
+              <Text style={styles.name} numberOfLines={3} {...textScale.dense}>
+                {item.name}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.pills}>
+            <View style={styles.pill}>
+              <View style={[styles.dot, { backgroundColor: statusColor }]} />
+              <Text style={styles.pillText} {...textScale.badge}>
+                {status.label}
+              </Text>
+            </View>
+            {item.condition ? (
+              <View style={styles.pill}>
+                <Text style={styles.pillText} {...textScale.badge}>
+                  Kondisyon: {CONDITIONS[item.condition]}
+                </Text>
+              </View>
+            ) : null}
+            {item.location_path ? (
+              <View style={styles.pill}>
+                <Ionicons name="location-outline" size={12} color={colors.onDarkMuted} />
+                <Text style={styles.pillText} numberOfLines={1} {...textScale.badge}>
+                  {item.location_path}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.stats}>
+            <HeroStat label="Güncel" value={eqMoney(item.book_value, item.currency)} />
+            <HeroStat label="Alış" value={eqMoney(item.purchase_value, item.currency)} divided />
+            <HeroStat
+              label={item.tracking === "bulk" ? "Depoda" : "Kimde"}
+              value={item.tracking === "bulk" ? `${eqNum(item.available_quantity)}/${eqQty(item)}` : openAsg[0] ? openAsg[0].holder_name : "Depoda"}
+              color={openAsg[0]?.overdue ? STAGE_TONE.danger : undefined}
+              divided
+              wide
+            />
+            <HeroStat
+              label="Bakım"
+              value={item.maintenance?.next_at ? formatDate(item.maintenance.next_at, false) : "—"}
+              color={item.maintenance?.state === "overdue" ? STAGE_TONE.danger : undefined}
+              divided
+            />
+          </View>
+        </View>
+      </Reveal>
 
-      <View style={styles.actions}>
-        {canAssign && available ? <Button label="Zimmetle / çıkış" icon="person-add-outline" size="sm" onPress={() => eq.assign([item])} /> : null}
-        {canAssign && openAsg.length === 1 ? <Button label="İade al" icon="arrow-undo-outline" size="sm" onPress={() => eq.returnA(openAsg[0])} /> : null}
-        {canAssign ? <Button label="Rezerve et" icon="calendar-outline" size="sm" variant="secondary" onPress={() => eq.reserve([item])} /> : null}
-        {canAssign ? <Button label="Bakım kaydı" icon="construct-outline" size="sm" variant="secondary" onPress={() => eq.maintain(item)} /> : null}
-        <Button label="Arıza bildir" icon="warning-outline" size="sm" variant="secondary" onPress={() => eq.fault(item)} />
-        <Button label="Etiketi paylaş" icon="share-outline" size="sm" variant="ghost" onPress={() => void Share.share({ message: `${item.asset_tag} · ${item.name}\n${EQ_ROUTE}/${item.asset_tag}` })} />
-        {canManage ? <Button label="Düzenle" icon="create-outline" size="sm" variant="ghost" onPress={() => eq.edit(item)} /> : null}
-        {canManage ? <Button label="Kopyala" icon="copy-outline" size="sm" variant="ghost" onPress={() => duplicate.mutate()} /> : null}
-        {canManage ? (
-          <Button
-            label="Sil"
-            icon="trash-outline"
-            size="sm"
-            variant="danger"
-            onPress={async () => {
-              const ok = await confirmAction({ title: "Ekipmanı sil", message: `${item.asset_tag} · ${item.name} kalıcı olarak silinsin mi? Zimmet, rezervasyon ve bakım kayıtları da silinir; hareket geçmişinde iz kalır. Kullanılmayan ekipman için "Emekli / hurda" durumu önerilir.`, confirmLabel: "Sil", destructive: true });
-              if (ok) remove.mutate();
-            }}
-          />
-        ) : null}
-      </View>
+      {flags.length ? (
+        <View style={styles.flags}>
+          {flags.map((f) => (
+            <Badge key={f.label} label={f.label} tone={f.tone} size="sm" />
+          ))}
+        </View>
+      ) : null}
+
+      <Reveal index={1}>
+        <View style={styles.actions}>
+          {canAssign && available ? <Button label="Zimmet ver" icon="person-add-outline" fullWidth onPress={() => eq.assign([item])} /> : null}
+          {canAssign && openAsg.length === 1 ? <Button label="İade al" icon="arrow-undo-outline" fullWidth onPress={() => eq.returnA(openAsg[0])} /> : null}
+          <View style={styles.qrow}>
+            {canAssign ? <QuickBtn icon="calendar-outline" label="Rezerve" onPress={() => eq.reserve([item])} /> : null}
+            {canAssign ? <QuickBtn icon="construct-outline" label="Bakım" onPress={() => eq.maintain(item)} /> : null}
+            <QuickBtn icon="warning-outline" label="Arıza" danger onPress={() => eq.fault(item)} />
+            <QuickBtn icon="barcode-outline" label="Etiket" onPress={shareLabel} />
+            {canManage ? <QuickBtn icon="create-outline" label="Düzenle" onPress={() => eq.edit(item)} /> : null}
+            <QuickBtn icon="ellipsis-horizontal" label="Diğer" onPress={() => setMore(true)} />
+          </View>
+        </View>
+      </Reveal>
       {!item.can_edit ? <Text style={styles.hint} {...textScale.dense}>Bu ekipman başka bir ilin ya da genel envanterin kaydı; yalnız görüntüleyebilir ve arıza bildirebilirsiniz.</Text> : null}
 
       {openAsg.map((a) => (
@@ -121,7 +259,7 @@ function ItemBody({ id }: { id: number }) {
           title={`${a.holder_name}${item.tracking === "bulk" ? ` · ${eqNum(a.quantity)} ${item.unit ?? ""}` : ""}`}
           subtitle={`${a.kind_label ?? ""} · ${formatDate(a.start_at, false)}${a.due_at ? ` → ${formatDate(a.due_at, false)}` : " · süresiz"}${a.holder_phone ? ` · ${a.holder_phone}` : ""}`}
           icon={a.kind === "checkout" ? "exit-outline" : "person-outline"}
-          iconTone="brand"
+          iconTone={a.overdue ? "danger" : "brand"}
           badges={[a.overdue ? { label: "İade gecikti", tone: "danger" } : null]}
           onPress={a.holder_phone ? () => void Linking.openURL(`tel:${a.holder_phone}`) : undefined}
         >
@@ -140,7 +278,7 @@ function ItemBody({ id }: { id: number }) {
         value={tab}
         onChange={setTab}
         surface={colors.bg}
-        distribute="equal"
+        distribute="auto"
       />
 
       {tab === "info" ? <InfoTab data={data} /> : null}
@@ -193,16 +331,10 @@ function ItemBody({ id }: { id: number }) {
         </>
       ) : null}
       {tab === "log" ? (
-        data.events.length ? data.events.map((e) => (
-          <RecordCard
-            key={e.id}
-            title={EVENT_LABELS[e.action] ?? e.action}
-            subtitle={e.summary}
-            meta={`${e.user_name ?? ""} · ${formatDateTime(e.created_at)}`}
-            icon={EVENT_ICONS[e.action] ?? "ellipse-outline"}
-          />
-        )) : <EmptyState icon="time-outline" title="Hareket yok" variant="inline" />
+        data.events.length ? <Timeline events={data.events} /> : <EmptyState icon="time-outline" title="Hareket yok" body="Zimmet, iade, bakım ve durum değişiklikleri burada zaman çizelgesi olarak görünür." variant="inline" />
       ) : null}
+
+      <ActionSheet visible={more} onClose={() => setMore(false)} title={`${item.asset_tag} · ${item.name}`} actions={moreActions} />
     </ScrollView>
   );
 }
@@ -214,11 +346,24 @@ function InfoTab({ data }: { data: EqItemDetail }) {
   const loc = eq.meta.locations.find((l) => l.id === item.location_id);
   return (
     <>
-      <StatRow items={[
-        { label: "Güncel değer", value: eqMoney(item.book_value, item.currency) },
-        { label: "Alış değeri", value: eqMoney(item.purchase_value, item.currency) },
-        ...(item.effective_life_years ? [{ label: `Ömür ${eqNum(item.effective_life_years)} yıl`, value: `%${eqNum(ratio)}`, tone: item.fully_depreciated ? ("warn" as const) : ("neutral" as const) }] : []),
-      ]} />
+      {item.effective_life_years ? (
+        <View style={styles.valueCard}>
+          <View style={styles.valueRow}>
+            <Text style={styles.valueTitle} {...textScale.dense}>
+              Amortisman · {eqNum(item.effective_life_years)} yıl ömür
+            </Text>
+            <Text style={[styles.valuePct, item.fully_depreciated ? { color: colors.warn } : null]} {...textScale.badge}>
+              %{eqNum(ratio)}
+            </Text>
+          </View>
+          <GrowBar ratio={ratio / 100} color={item.fully_depreciated ? colors.warn : colors.brand} height={10} replayKey={`dep-${item.id}-${ratio}`} />
+          <Text style={styles.hint} {...textScale.dense}>
+            {item.fully_depreciated ? "Tam amortismana uğradı." : "Doğrusal amortismanla güncel değer hesaplanır."}
+          </Text>
+        </View>
+      ) : (
+        <Text style={styles.hint} {...textScale.dense}>Amortisman ömrü girilmemiş; güncel değer alış fiyatına eşit.</Text>
+      )}
       <Panel title="Ayrıntılar">
         <InfoLine label="Kategori" value={item.category_path || "—"} />
         <InfoLine label="Konum" value={item.location_path ? `${item.location_path}${loc?.kind ? ` · ${LOCATION_KINDS[loc.kind] ?? ""}` : ""}` : "—"} />
@@ -251,16 +396,44 @@ function InfoTab({ data }: { data: EqItemDetail }) {
           ))}
         </Panel>
       ) : null}
+      <Panel title="Etiket barkodu">
+        <EqBarcode value={item.asset_tag} />
+      </Panel>
       <Text style={styles.hint} {...textScale.dense}>Eklendi {formatDateTime(item.created_at)} · son değişiklik {formatDateTime(item.updated_at)}</Text>
-      <View style={styles.row}><Badge label={item.asset_tag} tone="neutral" /></View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { margin: layout.screenPadding },
+  pad: { margin: layout.screenPadding, gap: space.md },
+  flex: { flex: 1, minWidth: 0, gap: space.xs },
   scroll: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  stage: { borderRadius: radius.xxl, overflow: "hidden", backgroundColor: colors.adminBar, padding: space.lg, gap: space.md, borderWidth: hairline, borderColor: colors.inkTileBorder },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: space.md },
+  heroIcon: { width: 56, height: 56, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: colors.inkPill, borderWidth: hairline, borderColor: colors.inkPillBorder },
+  photo: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: colors.inkPill },
+  overline: { ...type.overline, color: colors.onDarkMuted },
+  name: { ...type.h1, color: colors.onDark },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
+  pill: { flexDirection: "row", alignItems: "center", gap: space.xs, maxWidth: "100%", paddingHorizontal: space.md, minHeight: 28, borderRadius: radius.pill, backgroundColor: colors.inkPill, borderWidth: hairline, borderColor: colors.inkPillBorder },
+  dot: { width: 8, height: 8, borderRadius: radius.pill },
+  pillText: { ...type.labelSm, color: colors.onDark, flexShrink: 1 },
+  stats: { flexDirection: "row", borderRadius: radius.lg, backgroundColor: colors.inkTile, borderWidth: hairline, borderColor: colors.inkTileBorder },
+  stat: { flex: 1, alignItems: "center", gap: space.xxs, paddingVertical: space.md, paddingHorizontal: space.xs, minHeight: 64, justifyContent: "center" },
+  statWide: { flex: 1.6 },
+  statDivided: { borderLeftWidth: hairline, borderLeftColor: colors.inkTileBorder },
+  statValue: { ...type.tableNumStrong, color: colors.onDark },
+  statLabel: { ...type.nano, color: colors.onDarkMuted },
+  flags: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
+  actions: { gap: space.sm },
+  qrow: { flexDirection: "row", gap: space.xs },
+  qbtn: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: space.xs },
+  qicon: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: APP.accentSoft },
+  qlabel: { ...type.labelXs, color: colors.textSecondary },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
   hint: { ...type.caption, color: colors.textTertiary },
+  valueCard: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  valueRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  valueTitle: { ...type.h4, color: colors.textPrimary, flex: 1 },
+  valuePct: { ...type.metricSm, color: colors.textPrimary },
 });

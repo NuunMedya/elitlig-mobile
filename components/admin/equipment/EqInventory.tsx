@@ -1,46 +1,60 @@
 /**
  * EKİPMAN → ENVANTER (web Inventory.js): arama, alttan açılan süzgeç sayfası,
- * durum çipleri, seçerek toplu işlem (kartı uzun bas → seç), CSV dışa
- * aktarma. Excel'den içe aktarma telefonda sunulmaz (bkz. rapor): dosya
- * seçici ve tablo ayrıştırıcı paketi yok; toplu giriş masaüstünde yapılır.
+ * durum çipleri, toplam satırı (kalem · birim · alış · güncel değer), kalem
+ * kartında tek dokunuş zimmet ver / iade al, kaydırarak iade / bakım, basılı
+ * tutarak çoklu seçim ve alt çubuğun yerini alan toplu işlem çubuğu.
+ *
+ * Süzgeç durumu ekranda (index) tutulur: Pano'daki sayılar, halka dilimleri ve
+ * menü aynı süzgeci doğrudan kurar. Excel'den içe aktarma telefonda sunulmaz:
+ * dosya seçici ve tablo ayrıştırıcı yerel paket gerektirir; toplu giriş web'de.
  */
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Share, StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, AdminList, SelectField, confirmAction, useAdminMutation, type SheetAction } from "@/components/admin";
-import { BottomSheet, Button, Chip, ChipGroup, useToast } from "@/components/ui";
-import { shareCsv } from "@/components/admin/evaluations/shareCsv";
-import { errorText } from "@/lib/admin/errors";
+import { BottomSheet, Button, Chip, ChipGroup, Reveal, useToast } from "@/components/ui";
 import {
-  ALERTS, CONDITIONS, EMPTY_EQ_FILTER, SORTS, STATUS_META, bulkEqItems, eqActiveFilterCount, eqFilterParams, eqItemsCsv, eqKeys, listEqHolders, listEqItems,
+  ALERTS, CONDITIONS, EMPTY_EQ_FILTER, SORTS, STATUS_META, bulkEqItems, eqActiveFilterCount, eqFilterParams, eqKeys, eqMoney, eqNum, listEqHolders, listEqItems,
   type EqFilter, type EqItem,
 } from "@/lib/api/admin/equipment";
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { colors, layout, space, textScale, type } from "@/theme";
 
-import { ItemCard, useEq } from "./EqKit";
+import { useEq } from "./EqKit";
 import { BulkValueSheet, useEqRefresh } from "./EqSheets";
+import { EqItemRow, isAvailable, useQuickReturn } from "./shell/EqItemRow";
+import { useEqBulk, type EqBulkSpec } from "./shell/EqSelectionBar";
+import { labelsText } from "./shell/barcode";
+import { eqStyles } from "./shell/parts";
 
 const PAGE = 60;
 const DEFAULT_STATUS_CHIPS = ["in_stock", "assigned", "in_use", "maintenance", "broken"] as const;
 
-export function EqInventorySection({ preset, presetKey }: { preset: Partial<EqFilter> | null; presetKey: number }) {
+export function EqInventorySection({
+  filter,
+  setFilter,
+  filterSignal,
+  publishBulk,
+}: {
+  filter: EqFilter;
+  setFilter: (next: EqFilter | ((cur: EqFilter) => EqFilter)) => void;
+  /** Her artışta süzgeç sayfası açılır (menü → "Süzgeçler"). */
+  filterSignal: number;
+  publishBulk: (spec: EqBulkSpec | null) => void;
+}) {
   const eq = useEq();
   const toast = useToast();
   const refresh = useEqRefresh();
-  const [filter, setFilter] = useState<EqFilter>(EMPTY_EQ_FILTER);
+  const quickReturn = useQuickReturn();
   const [sheet, setSheet] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
-  const [bulkMenu, setBulkMenu] = useState(false);
   const [bulkAction, setBulkAction] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [menuFor, setMenuFor] = useState<EqItem | null>(null);
 
   useEffect(() => {
-    if (preset) setFilter({ ...EMPTY_EQ_FILTER, ...preset });
-    // yalnız yeni bir hazır süzgeç geldiğinde
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetKey]);
+    if (filterSignal > 0) setSheet(true);
+  }, [filterSignal]);
 
   const params = useMemo(() => eqFilterParams(filter), [filter]);
   const query = useInfiniteQuery({
@@ -52,49 +66,83 @@ export function EqInventorySection({ preset, presetKey }: { preset: Partial<EqFi
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
   const total = query.data?.pages[0]?.total ?? 0;
   const tags = query.data?.pages[0]?.tags ?? [];
+  const totals = query.data?.pages[0]?.totals ?? null;
   const picked = items.filter((i) => selected.includes(i.id));
   const selecting = selected.length > 0;
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const clear = () => setSelected([]);
+
+  // Yenilenen listede olmayan kalemler seçimden düşer.
+  useEffect(() => {
+    if (query.data) setSelected((s) => (s.length ? s.filter((id) => items.some((i) => i.id === id)) : s));
+  }, [items, query.data]);
 
   const runBulk = useAdminMutation((v: { action: string; value?: unknown }) => bulkEqItems({ ids: selected, action: v.action, value: v.value }), {
-    onSuccess: (r, v) => {
+    onSuccess: (r) => {
       toast.show({ message: `${r.updated} ekipman güncellendi${r.skipped?.length ? `, ${r.skipped.length} atlandı (${r.skipped[0].message})` : ""}.`, tone: r.skipped?.length ? "warn" : "success" });
-      if (v.action === "delete") setSelected([]);
+      clear();
       void refresh();
     },
   });
 
-  const assignable = picked.filter((i) => i.can_edit && (i.tracking === "bulk" ? (i.available_quantity ?? 0) > 0 : i.status === "in_stock"));
-  const bulkActions: SheetAction[] = [
-    { label: `Zimmetle / çıkış (${assignable.length})`, icon: "person-add-outline", hidden: !eq.perms.assign || !assignable.length, onPress: () => eq.assign(assignable) },
-    { label: "Rezerve et", icon: "calendar-outline", hidden: !eq.perms.assign, onPress: () => eq.reserve(picked) },
-    { label: "Konum değiştir", icon: "location-outline", hidden: !eq.perms.manage, onPress: () => setBulkAction("location") },
-    { label: "Durum değiştir", icon: "sync-outline", hidden: !eq.perms.manage, onPress: () => setBulkAction("status") },
-    { label: "Kategori değiştir", icon: "layers-outline", hidden: !eq.perms.manage, onPress: () => setBulkAction("category") },
-    { label: "Kondisyon değiştir", icon: "pulse-outline", hidden: !eq.perms.manage, onPress: () => setBulkAction("condition") },
-    { label: "Etiket ekle", icon: "pricetag-outline", hidden: !eq.perms.manage, onPress: () => setBulkAction("tags_add") },
-    {
-      label: `${selected.length} ekipmanı sil`, icon: "trash-outline", danger: true, hidden: !eq.perms.manage,
-      onPress: async () => {
-        if (await confirmAction({ title: `${selected.length} ekipmanı sil`, message: "Seçilen kartlar kalıcı olarak silinir. Zimmetteki ekipman atlanır.", confirmLabel: "Sil", destructive: true })) runBulk.mutate({ action: "delete" });
-      },
-    },
-  ];
+  const assignable = picked.filter((i) => i.can_edit !== false && isAvailable(i));
+  const pickedValue = picked.reduce((s, i) => s + Number(i.book_value ?? 0), 0);
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      const data = await listEqItems({ ...params, export: 1 });
-      await shareCsv(`ekipman-envanteri-${new Date().toISOString().slice(0, 10)}.csv`, eqItemsCsv(data.items));
-    } catch (e) {
-      toast.show({ message: errorText(e, "Dışa aktarılamadı."), tone: "danger" });
-    } finally {
-      setExporting(false);
-    }
-  };
+  const bulk: EqBulkSpec | null = selecting
+    ? {
+        count: selected.length,
+        summary: pickedValue ? `güncel değer ${eqMoney(pickedValue)}` : undefined,
+        busy: runBulk.isPending,
+        onClose: clear,
+        onAll: () => setSelected(items.map((i) => i.id)),
+        actions: [
+          ...(eq.perms.assign && assignable.length
+            ? [{ key: "assign", icon: "person-add-outline" as const, label: `Zimmetle${assignable.length !== selected.length ? ` (${assignable.length})` : ""}`, primary: true, onPress: () => { eq.assign(assignable); clear(); } }]
+            : []),
+          ...(eq.perms.assign ? [{ key: "reserve", icon: "calendar-outline" as const, label: "Rezerve et", onPress: () => { eq.reserve(picked); clear(); } }] : []),
+          ...(eq.perms.manage
+            ? [
+                { key: "location", icon: "location-outline" as const, label: "Konum", onPress: () => setBulkAction("location") },
+                { key: "status", icon: "sync-outline" as const, label: "Durum", onPress: () => setBulkAction("status") },
+                { key: "category", icon: "layers-outline" as const, label: "Kategori", onPress: () => setBulkAction("category") },
+                { key: "condition", icon: "pulse-outline" as const, label: "Kondisyon", onPress: () => setBulkAction("condition") },
+                { key: "tags", icon: "pricetag-outline" as const, label: "Etiket ekle", onPress: () => setBulkAction("tags_add") },
+              ]
+            : []),
+          { key: "labels", icon: "barcode-outline" as const, label: "Etiketleri paylaş", onPress: () => void Share.share({ title: "Ekipman etiketleri", message: labelsText(picked) }) },
+          ...(eq.perms.manage
+            ? [
+                {
+                  key: "delete", icon: "trash-outline" as const, label: "Sil", danger: true,
+                  onPress: async () => {
+                    if (await confirmAction({ title: `${selected.length} ekipmanı sil`, message: "Seçilen kartlar kalıcı olarak silinir. Zimmetteki ekipman atlanır.", confirmLabel: "Sil", destructive: true })) runBulk.mutate({ action: "delete" });
+                  },
+                },
+              ]
+            : []),
+        ],
+      }
+    : null;
+  useEqBulk(bulk, publishBulk);
 
   const activeCount = eqActiveFilterCount(filter);
   const set = (patch: Partial<EqFilter>) => setFilter((f) => ({ ...f, ...patch }));
+
+  const menuActions = (item: EqItem): SheetAction[] => {
+    const canAssign = eq.perms.assign && item.can_edit !== false;
+    const canManage = eq.perms.manage && item.can_edit !== false;
+    return [
+      { label: "Kartı aç", icon: "arrow-forward", onPress: () => eq.openItem(item.id) },
+      { label: "Zimmet ver", icon: "person-add-outline", hidden: !canAssign || !isAvailable(item), onPress: () => eq.assign([item]) },
+      { label: "İade al", icon: "arrow-undo-outline", hidden: !canAssign || item.tracking !== "unit" || !item.holder, onPress: () => void quickReturn(item) },
+      { label: "Rezerve et", icon: "calendar-outline", hidden: !canAssign, onPress: () => eq.reserve([item]) },
+      { label: "Bakım kaydı", icon: "construct-outline", hidden: !canAssign, onPress: () => eq.maintain(item) },
+      { label: "Arıza bildir", icon: "warning-outline", onPress: () => eq.fault(item) },
+      { label: "Etiketi paylaş", icon: "barcode-outline", onPress: () => void Share.share({ message: labelsText([item]) }) },
+      { label: "Seç", icon: "checkmark-circle-outline", onPress: () => toggle(item.id) },
+      { label: "Düzenle", icon: "create-outline", hidden: !canManage, onPress: () => eq.edit(item) },
+    ];
+  };
 
   return (
     <>
@@ -125,31 +173,37 @@ export function EqInventorySection({ preset, presetKey }: { preset: Partial<EqFi
                 />
               ))}
               {activeCount || filter.q ? <Chip label="Temizle" icon="close" size="sm" onPress={() => setFilter(EMPTY_EQ_FILTER)} /> : null}
-              <Chip label={exporting ? "Hazırlanıyor…" : "CSV paylaş"} icon="share-outline" size="sm" disabled={exporting || !total} onPress={() => void exportCsv()} />
             </ChipGroup>
-            {selecting ? (
-              <View style={styles.bulkBar}>
-                <Text style={styles.bulkText} {...textScale.dense}>{selected.length} seçildi</Text>
-                <Button label="İşlem" size="sm" icon="ellipsis-horizontal" onPress={() => setBulkMenu(true)} />
-                <Button label="Vazgeç" size="sm" variant="ghost" onPress={() => setSelected([])} />
-              </View>
+            {totals && query.data ? (
+              <Text style={styles.totals} {...textScale.dense} accessibilityLiveRegion="polite">
+                <Text style={styles.totalsStrong}>{eqNum(total)}</Text> kalem · <Text style={styles.totalsStrong}>{eqNum(totals.units)}</Text> birim · alış {eqMoney(totals.purchase_value)} · güncel <Text style={styles.totalsStrong}>{eqMoney(totals.book_value)}</Text>
+              </Text>
             ) : null}
           </View>
         }
-        summary={query.data ? `${total} ekipman${selecting ? "" : " · seçmek için karta uzun bas"}` : null}
+        summary={query.data ? (selecting ? `${selected.length} seçili` : "Basılı tut: seç · sağa kaydır: iade · sola: bakım") : null}
         keyExtractor={(i) => String(i.id)}
         emptyIcon="cube-outline"
         emptyTitle={activeCount || filter.q ? "Süzgeçlere uyan ekipman yok" : "Envanter boş"}
-        emptyBody={activeCount || filter.q ? undefined : "Sağ üstteki + ile ilk ekipmanı ekleyin."}
+        emptyBody={activeCount || filter.q ? undefined : "Alt çubuktaki + ile ilk ekipmanı ekleyin."}
         emptyAction={eq.perms.manage && !activeCount && !filter.q ? { label: "Yeni ekipman", onPress: () => eq.edit(null) } : undefined}
-        contentStyle={styles.listPad}
-        renderItem={({ item }) => (
-          <ItemCard item={item} selected={selected.includes(item.id)} onPress={() => (selecting ? toggle(item.id) : eq.openItem(item.id))} onLongPress={() => toggle(item.id)} />
+        contentStyle={eqStyles.listPad}
+        renderItem={({ item, index }) => (
+          <Reveal index={Math.min(index, 6)}>
+            <EqItemRow item={item} selecting={selecting} selected={selected.includes(item.id)} onOpen={() => eq.openItem(item.id)} onToggle={() => toggle(item.id)} onMore={() => setMenuFor(item)} />
+          </Reveal>
         )}
+        ListFooterComponent={
+          !filter.include_retired && query.data && !query.hasNextPage ? (
+            <View style={styles.foot}>
+              <Button label="Kayıp ve emekli olanları da göster" variant="ghost" size="sm" onPress={() => set({ include_retired: true })} />
+            </View>
+          ) : null
+        }
       />
 
-      <FilterSheet visible={sheet} onClose={() => setSheet(false)} filter={filter} onChange={setFilter} tags={tags} />
-      <ActionSheet visible={bulkMenu} onClose={() => setBulkMenu(false)} title={`${selected.length} ekipman`} actions={bulkActions} />
+      <FilterSheet visible={sheet} onClose={() => setSheet(false)} filter={filter} onChange={setFilter} tags={tags} count={total} />
+      <ActionSheet visible={menuFor != null} onClose={() => setMenuFor(null)} title={menuFor ? `${menuFor.asset_tag} · ${menuFor.name}` : undefined} actions={menuFor ? menuActions(menuFor) : []} />
       <BulkValueSheet
         visible={bulkAction != null}
         onClose={() => setBulkAction(null)}
@@ -164,7 +218,7 @@ export function EqInventorySection({ preset, presetKey }: { preset: Partial<EqFi
   );
 }
 
-function FilterSheet({ visible, onClose, filter, onChange, tags }: { visible: boolean; onClose: () => void; filter: EqFilter; onChange: (f: EqFilter) => void; tags: string[] }) {
+function FilterSheet({ visible, onClose, filter, onChange, tags, count }: { visible: boolean; onClose: () => void; filter: EqFilter; onChange: (f: EqFilter) => void; tags: string[]; count: number }) {
   const eq = useEq();
   const holders = useQuery({
     queryKey: [...eqKeys.all, "holder-options"],
@@ -182,7 +236,7 @@ function FilterSheet({ visible, onClose, filter, onChange, tags }: { visible: bo
       footer={
         <View style={styles.footer}>
           <Button label="Temizle" variant="ghost" onPress={() => onChange({ ...EMPTY_EQ_FILTER, q: filter.q })} />
-          <Button label="Uygula" onPress={onClose} />
+          <Button label={`${count} ekipmanı göster`} onPress={onClose} />
         </View>
       }
     >
@@ -220,9 +274,9 @@ function FilterSheet({ visible, onClose, filter, onChange, tags }: { visible: bo
 
 const styles = StyleSheet.create({
   head: { gap: space.sm },
-  listPad: { paddingBottom: space.giant * 2 },
-  bulkBar: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.sm, borderRadius: radius.lg, backgroundColor: colors.brandDim },
-  bulkText: { ...type.h4, color: colors.textPrimary, flex: 1 },
+  totals: { ...type.caption, color: colors.textSecondary },
+  totalsStrong: { ...type.label, color: colors.textPrimary },
+  foot: { alignItems: "center", paddingTop: space.md },
   footer: { flexDirection: "row", justifyContent: "space-between", gap: space.md, paddingHorizontal: layout.screenPadding, paddingVertical: space.md },
   sheetBody: { gap: space.md, paddingBottom: space.xl },
   label: { ...type.label, color: colors.textSecondary },

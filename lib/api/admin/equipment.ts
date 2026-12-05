@@ -132,6 +132,7 @@ export interface EqItem {
   parent_id?: number | null;
   child_count?: number;
   photo_url?: string | null;
+  category_color?: string | null;
   holder?: EqHolderRef | null;
   holders?: EqHolderRef[];
   low_stock?: boolean;
@@ -352,10 +353,18 @@ export async function getEqDashboard(): Promise<EqDashboard> {
   };
 }
 
+/** Liste yanıtındaki toplamlar (web "kart · birim · alış · güncel" satırı). */
+export interface EqListTotals {
+  units?: number;
+  purchase_value?: number;
+  book_value?: number;
+}
+
 export async function listEqItems(params: EqListParams) {
-  const data = await get<{ items?: EqItem[]; total?: number; tags?: string[] } | EqItem[]>(`${BASE}/items`, params as Record<string, string | number>);
+  const data = await get<{ items?: EqItem[]; total?: number; tags?: string[]; totals?: EqListTotals } | EqItem[]>(`${BASE}/items`, params as Record<string, string | number>);
   const list = Array.isArray(data) ? { items: data } : data ?? {};
-  return { items: arr<EqItem>(list.items), total: Number((list as { total?: number }).total ?? 0), tags: arr<string>((list as { tags?: string[] }).tags) };
+  const totals = (list as { totals?: EqListTotals }).totals;
+  return { items: arr<EqItem>(list.items), total: Number((list as { total?: number }).total ?? 0), tags: arr<string>((list as { tags?: string[] }).tags), totals: totals ?? null };
 }
 
 export const getEqItem = async (id: number): Promise<EqItemDetail> => {

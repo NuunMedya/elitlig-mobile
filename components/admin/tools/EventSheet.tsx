@@ -34,6 +34,7 @@ export function EventSheet({
   onSubmit,
   onDelete,
   onExport,
+  onPostpone,
 }: {
   visible: boolean;
   initial: EventForm | null;
@@ -41,6 +42,8 @@ export function EventSheet({
   onSubmit: (payload: EventInput, id?: number) => Promise<unknown>;
   onDelete: (form: EventForm) => void;
   onExport: (payload: EventInput) => void;
+  /** Verilirse düzenlerken "Yarına ertele" düğmesi görünür (kaydırma hareketinin yedeği). */
+  onPostpone?: (form: EventForm) => void;
 }) {
   const [form, setForm] = useState<EventForm | null>(initial);
   const [busy, setBusy] = useState(false);
@@ -173,6 +176,10 @@ export function EventSheet({
           <Text style={styles.hint} {...textScale.long}>
             Değişiklik tüm tekrarlara uygulanır.
           </Text>
+        ) : null}
+
+        {editing && onPostpone ? (
+          <Button label="Yarına ertele" icon="arrow-redo-outline" variant="secondary" size="sm" onPress={() => onPostpone(form)} style={styles.export} />
         ) : null}
 
         {editing ? (

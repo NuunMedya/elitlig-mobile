@@ -115,8 +115,8 @@ function adminPath(pathname: string, search: string): string | null {
     return withQuery("/yonetim/araclar/projeler", q, ["gorunum"]);
   }
 
-  // Not defteri: ?not=<id> notu açar.
-  if (pathname === "/yonetim/araclar/not-defteri") return withQuery(pathname, q, ["not"]);
+  // Not defteri: ?not=<id> notu, ?bolum=<liste> akıllı listeyi açar.
+  if (pathname === "/yonetim/araclar/not-defteri") return withQuery(pathname, q, ["not", "bolum"]);
 
   // Rehber: ?kisi=<üye id> → üye kartı; diğer görünümler rehberin kendisi.
   if (pathname === "/yonetim/araclar/rehber") {

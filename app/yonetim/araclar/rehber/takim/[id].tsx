@@ -19,7 +19,9 @@ import { ActionSheet, AdminScreen, Panel, StatRow, useAdminMutation } from "@/co
 import { ContactButtons } from "@/components/admin/contacts/ContactButtons";
 import { pushRecentTeam } from "@/components/admin/contacts/recentTeams";
 import { RecordPills } from "@/components/admin/contacts/TeamDirectoryCard";
-import { useContactActions } from "@/components/admin/contacts/useContactActions";
+import { cardToWho, teamWho } from "@/components/admin/contacts/person";
+import { ActionTiles, ProfileHero, TimelinePanel } from "@/components/admin/contacts/shell/ProfileParts";
+import { useRehberActions } from "@/components/admin/contacts/shell/useRehberActions";
 import { shareCsv, shareVcard } from "@/components/admin/sheets/shareFile";
 import {
   Avatar,
@@ -55,7 +57,7 @@ export default function TeamCardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const teamId = Number(id);
   const router = useRouter();
-  const actions = useContactActions();
+  const { actions, noteSheet, openNote } = useRehberActions();
   const [tab, setTab] = useState<Tab>("kadro");
   const [waOpen, setWaOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -88,27 +90,31 @@ export default function TeamCardScreen() {
   };
 
   const personRow = (p: PersonCard, sub: string, key: string) => (
-    <View key={key} style={styles.person}>
-      <Avatar name={p.name} size={36} />
-      <View style={styles.personMain}>
-        <Text style={styles.personName} numberOfLines={1} {...textScale.dense}>
-          {p.name}
-        </Text>
-        <Text style={styles.personSub} numberOfLines={1} {...textScale.dense}>
-          {sub}
-        </Text>
+    <View key={key} style={styles.personBlock}>
+      <View style={styles.person}>
+        <Avatar name={p.name} size={40} />
+        <View style={styles.personMain}>
+          <Text style={styles.personName} numberOfLines={1} {...textScale.dense}>
+            {p.name}
+          </Text>
+          <Text style={styles.personSub} numberOfLines={1} {...textScale.dense}>
+            {sub}
+          </Text>
+        </View>
       </View>
-      <ContactButtons name={p.name} phone={p.phone} email={p.email} userId={p.id} actions={actions} only={["tel", "wa", "mail", "chat"]} />
-      <Touchable
-        onPress={() => add.mutate(p)}
-        disabled={add.isPending}
-        hitSlop={6}
-        feedback="icon"
-        accessibilityLabel={`${p.name} rehberime ekle`}
-        style={styles.addBtn}
-      >
-        <Ionicons name="person-add-outline" size={16} color={colors.textSecondary} />
-      </Touchable>
+      <View style={styles.personActions}>
+        <ContactButtons name={p.name} phone={p.phone} email={p.email} userId={p.id} actions={actions} only={["tel", "wa", "mail", "chat", "note"]} who={cardToWho(p, t?.team_name)} />
+        <Touchable
+          onPress={() => add.mutate(p)}
+          disabled={add.isPending}
+          hitSlop={4}
+          feedback="icon"
+          accessibilityLabel={`${p.name} rehberime ekle`}
+          style={styles.addBtn}
+        >
+          <Ionicons name="person-add-outline" size={16} color={colors.textSecondary} />
+        </Touchable>
+      </View>
     </View>
   );
 
@@ -130,21 +136,26 @@ export default function TeamCardScreen() {
         <ErrorState error={query.error} onRetry={() => void query.refetch()} variant="inline" />
       ) : (
         <>
-          <View style={styles.hero}>
-            <TeamLogo name={t.team_name} logo={mediaUrl(t.logo)} size={72} />
-            <View style={styles.heroMain}>
-              <Text style={styles.teamName} {...textScale.dense}>
-                {t.team_name}
-              </Text>
-              <Text style={styles.teamMeta} {...textScale.dense}>
-                {[t.city, t.league, t.season].filter(Boolean).join(" · ") || "İl ve lig bilgisi yok"}
-              </Text>
-              <View style={styles.heroBadges}>
+          <ProfileHero
+            name={t.team_name}
+            subtitle={[t.city, t.league, t.season].filter(Boolean).join(" · ") || "İl ve lig bilgisi yok"}
+            image={<TeamLogo name={t.team_name} logo={mediaUrl(t.logo)} size={72} />}
+            badges={
+              <>
                 <RecordPills record={t.record} />
                 {!t.active ? <Badge label="Pasif" size="xs" /> : null}
-              </View>
-            </View>
-          </View>
+              </>
+            }
+          >
+            <ActionTiles
+              name={t.team_name}
+              phone={card.captains[0]?.phone}
+              email={card.captains[0]?.email}
+              userId={card.captains[0]?.id}
+              who={teamWho(t, card.captains[0])}
+              actions={actions}
+            />
+          </ProfileHero>
 
           <StatRow
             items={[
@@ -175,6 +186,8 @@ export default function TeamCardScreen() {
               style={styles.flex}
             />
           </View>
+
+          <TimelinePanel logKey={`t${t.team_id}`} who={teamWho(t, card.captains[0])} openNote={openNote} />
 
           <Panel title={`BAŞKANLAR · ${card.captains.length}`}>
             {card.captains.length === 0 ? (
@@ -266,6 +279,7 @@ export default function TeamCardScreen() {
         </>
       )}
 
+      {noteSheet}
       <BottomSheet visible={waOpen} onClose={() => setWaOpen(false)} title="WhatsApp bağlantıları">
         <View>
           {withPhone.map((p, i) => (
@@ -339,22 +353,19 @@ function MatchLine({ m, played, onPress }: { m: TeamMatch; played?: boolean; onP
 }
 
 const styles = StyleSheet.create({
-  hero: { flexDirection: "row", gap: space.md, alignItems: "center" },
-  heroMain: { flex: 1, gap: space.xxs },
-  teamName: { ...type.display, color: colors.textPrimary },
-  teamMeta: { ...type.bodySm, color: colors.textSecondary },
-  heroBadges: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.xs },
   actions: { flexDirection: "row", gap: space.sm },
   flex: { flex: 1 },
   muted: { ...type.bodySm, color: colors.textTertiary },
   person: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs },
+  personBlock: { gap: space.xs, paddingVertical: space.xs },
+  personActions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space.s },
   noAccount: { opacity: 0.7 },
   personMain: { flex: 1, gap: 2 },
   personName: { ...type.label, color: colors.textPrimary },
   personSub: { ...type.caption, color: colors.textTertiary },
   addBtn: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
