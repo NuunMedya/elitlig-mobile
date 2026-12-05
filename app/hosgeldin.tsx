@@ -8,9 +8,11 @@
  *     KENDİNE İLERLEMEZ: okuma hızı kişiseldir ve otomatik geçen bir tanıtım,
  *     okumaya çalışan kullanıcıyla güreşir.
  *
- *  2. SONRAKİ AÇILIŞLAR → 2,2 saniyelik tek kare, otomatik geçiş. Tanıtımı bir
- *     kez gören kullanıcıya her açılışta üç slayt tıklatmak, tanıtımı
- *     tanıtımdan çok bir gişeye çevirirdi.
+ *  2. SONRAKİ AÇILIŞLAR → hiçbir şey göstermeden doğrudan sekmelere geçer.
+ *     Eskiden burada 2,2 saniyelik ikinci bir yükleme karesi ("Ligin
+ *     başlıyor") vardı; açılış animasyonunun (IntroSplash) hemen ardından
+ *     gelen ikinci bir yükleme ekranı vakit kaybıydı ve kaldırıldı
+ *     (kullanıcı isteği, Aralık 2026).
  *
  * SON DÜĞMENİN ADI SONUCUN ADIDIR: "Başlayalım" değil **"Ligini seç"** —
  * çünkü düğmeye basınca gerçekten şehir/lig seçim ekranı açılır. Butonun adı
@@ -37,27 +39,16 @@
  *     sönükleşir, metin biraz daha hızlı kayar (derinlik hissi); sayfa
  *     noktaları kaydırma konumundan beslenir (`PagerDots`).
  *   · İlk slayt açılışta aşağıdan belirir; düğme metni slayta göre değişir.
- *   · Hızlı yolda ekranın HERHANGİ bir yerine dokunmak beklemeyi keser —
- *     2,2 saniyelik kare bir karşılamadır, gişe değil.
- *
- * NEDEN ODAĞA BAĞLI ZAMANLAYICI (hızlı yol): "Hesabım var, giriş yap" giriş
- * modalını yığına PUSH eder; hosgeldin unmount OLMAZ, dolayısıyla sıradan bir
- * `useEffect` temizliği koşmaz ve zamanlayıcı ateşlenmeye devam ederdi.
- * Ateşlendiğinde `router.replace` giriş modalının KENDİSİNİ `(tabs)` ile
- * değiştirir — kullanıcı formu doldururken ekran elinden alınır. Odak
- * kaybında iptal ediyor, geri dönüldüğünde sıfırdan kuruyoruz.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Easing,
   type FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -70,16 +61,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Aurora, BrandMark, Button, ChalkArc, PagerDots, Reveal, Touchable, useReduceMotion } from "@/components/ui";
 import { INTRO_SEEN_KEY } from "@/lib/storage";
 import { colors, glowStyle, radius, space, textScale, type, upperTR } from "@/theme";
-
-/** Hızlı yolun süresi. İlerleme çubuğu bu süreyi birebir çizer. */
-const AUTO_ADVANCE_MS = 2200;
-
-/**
- * Açılış sahnesindeki tebeşir yayının yüksekliğini türeten ölçü — marka
- * karosunun (`BrandMark size="lg"`) kenarına denk gelir. Yay karodan belirgin
- * biçimde büyük olmalı, yoksa logonun etrafında bir çerçeve gibi görünür.
- */
-const LOGO_SIZE = 36;
 
 /**
  * Üç slayt — üç cümle.
@@ -110,9 +91,7 @@ const SLIDES = [
 
 export default function HosgeldinScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const { width } = useWindowDimensions();
-  const reduceMotion = useReduceMotion();
 
   /** null = henüz okunmadı; ekran o an hiçbir şey çizmez (tek kare). */
   const [intro, setIntro] = useState<boolean | null>(null);
@@ -124,7 +103,15 @@ export default function HosgeldinScreen() {
       .catch(() => setIntro(false));
   }, []);
 
-  const finish = useCallback(() => router.replace("/(tabs)"), [router]);
+  /*
+   * SONRAKİ AÇILIŞLAR: ikinci bir yükleme karesi ("Ligin başlıyor") YOK.
+   * Açılış animasyonu (IntroSplash) uygulamanın üstünde oynarken burası
+   * doğrudan sekmelere geçer; kullanıcı logo animasyonundan sonra
+   * bekletilmeden ana ekranı görür. Tanıtım yalnız ilk açılışta gösterilir.
+   */
+  useEffect(() => {
+    if (intro === false) router.replace("/(tabs)");
+  }, [intro, router]);
   /** "Geç": tanıtım bayrağı yazılmazsa sekmeler yeniden şehir seçimine yönlendirir. */
   const skip = useCallback(() => {
     void AsyncStorage.setItem(INTRO_SEEN_KEY, "1")
@@ -146,13 +133,9 @@ export default function HosgeldinScreen() {
       onLogin={() => router.push("/giris")}
     />
   ) : (
-    <FastSplash
-      width={width}
-      reduceMotion={reduceMotion}
-      navigation={navigation}
-      onFinish={finish}
-      onLogin={() => router.push("/giris")}
-    />
+    // Tanıtımı görmüş kullanıcı: yukarıdaki etki sekmelere geçer; bu kare
+    // açılış animasyonunun altında kalır, görünmez.
+    <SafeAreaView style={styles.screen} />
   );
 }
 
@@ -364,146 +347,6 @@ function Slide({
   );
 }
 
-/* ============================== HIZLI YOL ============================== */
-
-/** Tanıtımı görmüş kullanıcı: 2,2 saniyelik tek kare, otomatik geçiş. */
-function FastSplash({
-  width,
-  reduceMotion,
-  navigation,
-  onFinish,
-  onLogin,
-}: {
-  width: number;
-  reduceMotion: boolean;
-  /** Yalnız odak sorgusu için; tam gezinme tipi burada gerekmiyor. */
-  navigation: { isFocused: () => boolean };
-  onFinish: () => void;
-  onLogin: () => void;
-}) {
-  const logoAnim = useRef(new Animated.Value(0)).current;
-  const textAnim = useRef(new Animated.Value(0)).current;
-  const progress = useRef(new Animated.Value(0)).current;
-
-  /**
-   * Çubuğun piksel genişliği. `scaleX` görünümü MERKEZDEN büyütür; sola
-   * yaslamak için aynı ilerlemeden türetilen bir `translateX` ile telafi
-   * edilir (ikisi de yerel sürücüde çalışır, JS iş parçacığı boşta kalır).
-   */
-  const barWidth = Math.max(1, width - space.xl * 2);
-
-  useFocusEffect(
-    useCallback(() => {
-      progress.setValue(0);
-      const bar = Animated.timing(progress, {
-        toValue: 1,
-        duration: AUTO_ADVANCE_MS,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      });
-      bar.start();
-
-      const timer = setTimeout(() => {
-        // Odak olayı gezinmeden bir kare sonra düşebilir; son kontrol canlı
-        // durumdan okunur.
-        if (!navigation.isFocused()) return;
-        onFinish();
-      }, AUTO_ADVANCE_MS);
-
-      return () => {
-        clearTimeout(timer);
-        bar.stop();
-      };
-    }, [navigation, progress, onFinish]),
-  );
-
-  useEffect(() => {
-    if (reduceMotion) {
-      logoAnim.setValue(1);
-      textAnim.setValue(1);
-      return;
-    }
-    const entrance = Animated.sequence([
-      Animated.timing(logoAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
-      Animated.timing(textAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
-    ]);
-    entrance.start();
-    return () => entrance.stop();
-  }, [reduceMotion, logoAnim, textAnim]);
-
-  const logoStyle = {
-    opacity: logoAnim,
-    transform: [{ scale: logoAnim.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
-  };
-  const textStyle = {
-    opacity: textAnim,
-    transform: [
-      { translateY: textAnim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
-    ],
-  };
-  const barStyle = {
-    transform: [
-      { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-barWidth / 2, 0] }) },
-      { scaleX: progress },
-    ],
-  };
-
-  return (
-    <SafeAreaView style={[styles.screen, styles.dark]} edges={["top", "bottom"]}>
-      <Aurora variant="stage" style={StyleSheet.absoluteFill} />
-      {/* Ekranın tamamı "devam"dır: bekleme isteğe bağlı, dokunan hemen geçer. */}
-      <Pressable
-        style={styles.fast}
-        onPress={onFinish}
-        accessibilityRole="button"
-        accessibilityLabel="Devam et"
-        accessibilityHint="Beklemeden maçlara geçer"
-      >
-        {/* İmza geometrisi markanın ARKASINDA: tebeşir yayı sahneyi
-            "bir futbol sahasının orta yuvarlağı" yapar, logo o sahnenin
-            ortasında durur. */}
-        <ChalkArc
-          width={barWidth}
-          height={LOGO_SIZE * 4}
-          color={colors.onDarkMuted}
-          thickness={1}
-        />
-
-        <Animated.View style={logoStyle}>
-          <BrandMark size="lg" glow />
-        </Animated.View>
-
-        <Animated.View style={[styles.fastTexts, textStyle]}>
-          <Text style={styles.fastOverline} {...textScale.badge}>
-            {upperTR("Elitlig")}
-          </Text>
-          <Text style={styles.fastTitle} {...textScale.dense}>
-            Ligin başlıyor
-          </Text>
-        </Animated.View>
-      </Pressable>
-
-      <View style={styles.fastFooter}>
-        <View style={[styles.barTrack, { width: barWidth }]}>
-          <Animated.View style={[styles.barFill, { width: barWidth }, barStyle]} />
-        </View>
-
-        <Touchable
-          feedback="button"
-          haptic="none"
-          onPress={onLogin}
-          accessibilityRole="button"
-          accessibilityLabel="Giriş yap"
-        >
-          <Text style={styles.fastLink} {...textScale.dense}>
-            Hesabım var, giriş yap
-          </Text>
-        </Touchable>
-      </View>
-    </SafeAreaView>
-  );
-}
-
 /* ================================ STİLLER ================================ */
 
 const styles = StyleSheet.create({
@@ -589,46 +432,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
 
-  /* — Hızlı yol —
-     Zemin koyu mordur (bkz. dosya başı): işletim sisteminin splash karesiyle
-     aynı alan. Bu yüzden buradaki her metin `onDark` ailesindendir; kâğıt
-     üstü tokenları (textPrimary/textTertiary) koyu blokta okunmaz. */
-  fast: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.xl,
-  },
-  fastTexts: {
-    alignItems: "center",
-    gap: space.xs,
-  },
-  fastOverline: {
-    ...type.overline,
-    color: colors.brandOnDark,
-  },
-  fastTitle: {
-    ...type.h1,
-    color: colors.onDark,
-  },
-  fastFooter: {
-    alignItems: "center",
-    gap: space.lg,
-    paddingBottom: space.xl,
-  },
-  /* Ray koyu blokta `border` ile çizilemez (kâğıt için ayarlı, morun üstünde
-     kaybolur); yarı saydam beyaz hem açık hem koyu temada aynı görünür. */
-  barTrack: {
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.borderOnDark,
-    overflow: "hidden",
-  },
-  barFill: {
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.brandOnDark,
-  },
   fastLink: {
     ...type.label,
     color: colors.brandOnDark,
