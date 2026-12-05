@@ -237,6 +237,10 @@ export interface ToolsOverview {
   notes: ToolNote[];
   counts: { notes: number; contacts: number; sheets: number };
   ledger: { income: number; expense: number; net: number; receivable: number; payable: number; overdue: number };
+  /** Önümüzdeki 7 günün proje öğeleri (ajanda ile birleşik akış). */
+  upcoming_projects?: AgendaOccurrence[];
+  /** Düzenli ödeme özeti (geciken ve 7 gün içinde gelen). */
+  recurring?: { count: number; overdue: number; due_week: number; due_week_amount: number; next: { name: string; due_date: string; amount: number } | null } | null;
 }
 
 export const getToolsOverview = () => get<ToolsOverview>("/api/tools/overview");

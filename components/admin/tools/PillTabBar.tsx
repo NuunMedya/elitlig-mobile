@@ -42,6 +42,7 @@ export function PillTabBar<K extends string>({
   onSelect,
   onAdd,
   addLabel,
+  addIcon = "add",
 }: {
   app: ToolAppKey;
   left: PillTab<K>[];
@@ -51,6 +52,8 @@ export function PillTabBar<K extends string>({
   onSelect: (key: K) => void;
   onAdd: () => void;
   addLabel: string;
+  /** Ortadaki düğmenin simgesi (varsayılan: artı). */
+  addIcon?: IconName;
 }) {
   const identity = TOOL_APPS[app];
   const insets = useSafeAreaInsets();
@@ -120,7 +123,7 @@ export function PillTabBar<K extends string>({
             accessibilityLabel={addLabel}
             style={[styles.add, elevate(3), glowStyle(identity.accent, 2), { backgroundColor: identity.accent }]}
           >
-            <Ionicons name="add" size={30} color={identity.onAccent} />
+            <Ionicons name={addIcon} size={addIcon === "add" ? 30 : 26} color={identity.onAccent} />
           </Touchable>
         </View>
         {right.map(renderTab)}

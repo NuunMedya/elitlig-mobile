@@ -10,7 +10,8 @@ export function num(value: unknown): number {
   if (typeof value === "number") return value;
   const raw = String(value ?? "").trim().replace(/\s/g, "");
   if (!raw) return 0;
-  const thousands = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw);
+  // "1.500" / "-1.500,75" Türkçe binlik ayraçlı yazımdır (işaretli de olabilir).
+  const thousands = /^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw);
   const normalized = raw.includes(",") || thousands ? raw.replace(/\./g, "").replace(",", ".") : raw;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : 0;
@@ -68,6 +69,40 @@ export function installment(principal: unknown, months: unknown, monthlyRate: un
   return { monthly: r2(monthly), total: r2(monthly * n), interest: r2(monthly * n - P) };
 }
 
+/**
+ * Taksit ödeme planı (web installmentPlan ile aynı): her ay için taksit, faiz,
+ * anapara ve kalan borç. Son taksit kuruş farkını kapatır (kalan tam sıfır).
+ * En çok 360 satır.
+ */
+export interface InstallmentRow {
+  n: number;
+  payment: number;
+  interest: number;
+  principal: number;
+  balance: number;
+}
+export function installmentPlan(principal: unknown, months: unknown, monthlyRate: unknown = 0): InstallmentRow[] {
+  const P = num(principal);
+  const n = Math.min(360, Math.max(0, Math.floor(num(months))));
+  const i = num(monthlyRate) / 100;
+  if (!n || P <= 0) return [];
+  const { monthly } = installment(P, n, monthlyRate);
+  const rows: InstallmentRow[] = [];
+  let balance = P;
+  for (let k = 1; k <= n; k += 1) {
+    const interest = r2(balance * i);
+    let principalPart = r2(monthly - interest);
+    let payment = monthly;
+    if (k === n) {
+      principalPart = r2(balance);
+      payment = r2(principalPart + interest);
+    }
+    balance = r2(balance - principalPart);
+    rows.push({ n: k, payment, interest, principal: principalPart, balance: Math.max(0, balance) });
+  }
+  return rows;
+}
+
 const dayMs = 86400000;
 const parseDay = (iso: string | null | undefined) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -102,7 +137,9 @@ export function addDaysIso(iso: string, days: unknown): string {
 
 /**
  * + − × ÷ % ve parantez içeren ifadeyi eval kullanmadan hesaplar.
- * "%" bir önceki sayıyı yüzdeye çevirir (50% → 0.5). Hatalıysa null.
+ * "%" bir önceki sayıyı yüzdeye çevirir (50% → 0.5, 200×15% → 30); toplama /
+ * çıkarmada hesap makinesi gibi davranır: 200+18% → 236, 200−10% → 180
+ * (web calcUtils.js ile aynı). Hatalıysa null.
  */
 export function evaluate(expression: string): number | null {
   const src = String(expression)
@@ -129,8 +166,12 @@ export function evaluate(expression: string): number | null {
     if (!Number.isFinite(value)) throw new Error("geçersiz sayı");
     return value;
   }
-  function factor(): number {
-    if (eat("-")) return -factor();
+  // factor / term: { v: değer, pct: yalın yüzde mi (ör. "18%") }.
+  function factor(): { v: number; pct: boolean } {
+    if (eat("-")) {
+      const f = factor();
+      return { v: -f.v, pct: f.pct };
+    }
     if (eat("+")) return factor();
     let value: number;
     if (eat("(")) {
@@ -139,26 +180,39 @@ export function evaluate(expression: string): number | null {
     } else {
       value = number();
     }
-    while (eat("%")) value /= 100;
-    return value;
+    let pct = false;
+    while (eat("%")) {
+      value /= 100;
+      pct = true;
+    }
+    return { v: value, pct };
   }
-  function term(): number {
-    let value = factor();
+  function term(): { v: number; pct: boolean } {
+    const first = factor();
+    let value = first.v;
+    let pct = first.pct;
     for (;;) {
-      if (eat("*")) value *= factor();
-      else if (eat("/")) {
-        const d = factor();
+      if (eat("*")) {
+        value *= factor().v;
+        pct = false;
+      } else if (eat("/")) {
+        const d = factor().v;
         if (d === 0) throw new Error("sıfıra bölme");
         value /= d;
-      } else return value;
+        pct = false;
+      } else return { v: value, pct };
     }
   }
   function expr(): number {
-    let value = term();
+    let value = term().v;
     for (;;) {
-      if (eat("+")) value += term();
-      else if (eat("-")) value -= term();
-      else return value;
+      if (eat("+")) {
+        const t = term();
+        value += t.pct ? value * t.v : t.v;
+      } else if (eat("-")) {
+        const t = term();
+        value -= t.pct ? value * t.v : t.v;
+      } else return value;
     }
   }
   try {
