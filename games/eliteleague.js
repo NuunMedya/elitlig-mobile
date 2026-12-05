@@ -1,15 +1,22 @@
 /*
- * ELITELEAGUE — ElitLig takımlarıyla 7'ye 7 halı saha maçı.
+ * ELITELEAGUE — ElitLig takımlarıyla 5'e 5'ten 11'e 11'e futbol maçı.
  *
  * WebView içinde Canvas 2D (games/core.js çalışma zamanı). Saha üstten
  * yayın açısıyla çizilir, oyuncular ve top ayakta duran 2.5B figürlerdir:
  * dikey telefonda saha boyuna (ev sahibi YUKARI hücum eder), yatayda enine
  * (ev sahibi SAĞA hücum eder) döner.
  *
- * SAHA: 96 × 60 birim halı saha; kenarlar ve kale arkaları ağ/bandla
- * çevrili, top dışarı çıkmaz, bandlardan seker (taç / korner yok). Kale
- * 12 birim genişlik, 2.5 birim yükseklik. Takımlar 1 kaleci + 6 saha
- * oyuncusu (2-3-1); devrede taraf değişmez.
+ * SAHA: kişi sayısına göre büyür (PITCH: 5'e 5'te 80 × 50, 7'ye 7'de 96 × 60,
+ * 11'e 11'de 130 × 84 birim); kale ve ceza sahası da onunla. Kenarlar ve kale
+ * arkaları ağ/bandla çevrili, top dışarı çıkmaz, bandlardan seker (taç /
+ * korner yok). Diziliş takımın `formation` kodundan ("2-3-1", "4-4-2" …;
+ * FORMATIONS) kurulur: kadronun ilk SIZE oyuncusu sırayla kaleci, sonra
+ * savunmadan hücuma hat hat. Devrede taraf değişmez.
+ *
+ * DAYANIKLILIK: depar yorar (oyuncunun altındaki çubuk, HIZ düğmesinin yayı);
+ * yorgun oyuncu %18'e kadar yavaşlar, koşmayınca toparlanır.
+ * ÇALIM: HIZ'a kısa dokunuş (topluyken) = yana sıçrayış, 0.55 sn müdahaleye
+ * kapalı. Rakip de zorluk arttıkça çalım atar, daha sıkı markaj yapar.
  *
  * KONTROL (çoklu dokunuş, games/core.js'in tek parmak girdisi kullanılmaz):
  *   sol yarı   sanal analog çubuk (dokunduğun yerde açılır)
@@ -18,16 +25,16 @@
  *              Topsuzken: OYUNCU DEĞİŞTİR (topa en yakın oyuncu)
  *   ARA PAS    koşu yolunun önüne pas (basılı tut = havadan). Topsuzken BASKI:
  *              en yakın takım arkadaşın 2 sn topa basar
- *   HIZ        basılı tut = depar
+ *   HIZ        basılı tut = depar (yorar); topluyken kısa dokun = ÇALIM
  * Yatay ekranda iki başparmak düzeni: çubuk sol altta, dört düğme sağ alt
  * köşenin çevresinde yay şeklinde; çentik payı {type:"insets", left, right}.
  * Pas/şut yönü çubuğun yönüdür; çubuk boşsa oyuncunun baktığı yön.
  *
  * KÖPRÜ (RN → oyun, window.ArenaCmd):
- *   {type:"match", home, away, minutes, difficulty:0|1|2}   maçı kur (insan = ev sahibi)
- *   {type:"demo",  home?, away?}                            vitrin: iki yapay zekâ oynar
+ *   {type:"match", home, away, minutes, difficulty:0..3, size:5..11}   maçı kur (insan = ev sahibi)
+ *   {type:"demo",  home?, away?, size?}                     vitrin: iki yapay zekâ oynar
  *   {type:"start"}                                          başlama vuruşu
- *   takım: {id, name, short, kit:{primary,secondary}, overall,
+ *   takım: {id, name, short, kit:{primary,secondary}, overall, formation?,
  *           players:[{name, short, back, shirt, role:"GK"|"FP", attrs:{pace,shot,pass,defense,reflex}}]}
  * Oyun → RN:
  *   {type:"over", score, stats:{gf, ga, won, drawn, lost, shots, shotsOn, oppShots, possession, passes}}
@@ -41,24 +48,38 @@
 
   /* ═══════════════════════════ sabitler ═══════════════════════════ */
 
+  // Saha ölçüleri oyuncu sayısına göre setPitch() ile kurulur (varsayılan 7'ye 7).
   var L = 96, WD = 60;
   var GY1 = 24, GY2 = 36, GC = 30, GH = 2.5, GD = 3.2;
   var BOX_X = 13, BOX_Y1 = 15, BOX_Y2 = 45;
+  var PK = 1; // çizgi ölçeği (L / 96)
   var GRAV = 30;
   var M = 15; // tribün payı (birim)
-  var VIEW = 27; // ekranın kısa kenarında görünen birim
+  var SIZE = 7; // takım başına oyuncu (kaleci dahil)
 
-  // 2-3-1 (kendi kalesine göre: fx 0 = kendi kale çizgisi, fy 0..1 en)
-  var FORM = [[0.035, 0.5], [0.2, 0.3], [0.2, 0.7], [0.41, 0.17], [0.44, 0.5], [0.41, 0.83], [0.63, 0.5]];
-  var KICK = [[0.03, 0.5], [0.2, 0.32], [0.2, 0.68], [0.36, 0.2], [0.39, 0.5], [0.36, 0.8], [0.49, 0.5]];
+  // kişi sayısı → [boy, en, kale genişliği, kale yüksekliği]
+  var PITCH = { 5: [80, 50, 11, 2.4], 6: [88, 55, 11.5, 2.45], 7: [96, 60, 12, 2.5], 8: [104, 65, 13, 2.6], 9: [112, 70, 14, 2.7], 10: [120, 76, 15, 2.85], 11: [130, 84, 16, 3] };
+
+  /** Kişi sayısına göre dizilişler (ilki varsayılan). Kod: savunmadan hücuma hat sayıları. */
+  var FORMATIONS = {
+    5: ["2-1-1", "1-2-1", "2-2"],
+    6: ["2-2-1", "3-1-1", "2-1-2"],
+    7: ["2-3-1", "3-2-1", "2-2-2"],
+    8: ["3-3-1", "2-3-2", "3-2-2"],
+    9: ["3-3-2", "3-4-1", "4-3-1"],
+    10: ["4-3-2", "3-4-2", "4-4-1"],
+    11: ["4-4-2", "4-3-3", "3-5-2", "4-2-3-1"],
+  };
 
   var DIFF = [
-    { think: 0.5, tackle: 0.55, err: 1.6, speed: 0.92, shotErr: 1.35, keepHelp: 0.1, oppKeep: -0.08 },
-    { think: 0.32, tackle: 1.0, err: 1.0, speed: 1.0, shotErr: 1.0, keepHelp: 0.03, oppKeep: 0 },
-    { think: 0.2, tackle: 1.45, err: 0.7, speed: 1.05, shotErr: 0.82, keepHelp: -0.03, oppKeep: 0.05 },
+    { think: 0.4, tackle: 0.85, err: 1.25, speed: 0.97, shotErr: 1.12, keepHelp: 0.06, oppKeep: -0.03, read: 0.25 },
+    { think: 0.25, tackle: 1.3, err: 0.85, speed: 1.03, shotErr: 0.9, keepHelp: 0, oppKeep: 0.04, read: 0.55 },
+    { think: 0.16, tackle: 1.75, err: 0.6, speed: 1.08, shotErr: 0.74, keepHelp: -0.04, oppKeep: 0.08, read: 0.8 },
+    { think: 0.1, tackle: 2.25, err: 0.42, speed: 1.13, shotErr: 0.6, keepHelp: -0.07, oppKeep: 0.12, read: 1 },
   ];
 
   var SKIN = ["#F1C9A5", "#E0AC82", "#C68B5E", "#9C6B43", "#7A4E2E", "#F5D6BA"];
+  var BOOTS = ["#0b0f19", "#f8fafc", "#ef4444", "#facc15", "#22d3ee", "#a3e635", "#f97316"];
   var HAIR = ["#1B1B1B", "#3B2416", "#5A3A22", "#8B5A2B", "#C9A15B", "#2A2A2A", "#111111"];
 
   /* ═══════════════════════════ durum ═══════════════════════════ */
@@ -142,11 +163,11 @@
   function fallbackTeam(seed, name, short, kit) {
     var r = A.seeded(seed);
     var players = [];
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 11; i++) {
       var f = FIRST[Math.floor(r() * FIRST.length)], l = LAST[Math.floor(r() * LAST.length)];
       var base = 64 + Math.floor(r() * 14);
       players.push({
-        name: f + " " + l, short: f[0] + ". " + l, back: upTR(l), shirt: i === 0 ? 1 : [4, 5, 7, 8, 10, 9][i - 1], role: i === 0 ? "GK" : "FP",
+        name: f + " " + l, short: f[0] + ". " + l, back: upTR(l), shirt: i === 0 ? 1 : [4, 5, 7, 8, 10, 9, 3, 6, 11, 2][i - 1], role: i === 0 ? "GK" : "FP",
         attrs: { pace: base + Math.floor(r() * 10), shot: base + Math.floor(r() * 10), pass: base + Math.floor(r() * 10), defense: base + Math.floor(r() * 10), reflex: i === 0 ? base + 8 : 58 },
       });
     }
@@ -160,11 +181,56 @@
     return isFinite(v) ? clamp(v, 40, 99) : 70;
   }
 
+  /** Sahayı kişi sayısına göre kurar: ölçüler, kale, ceza sahası, çizgiler. */
+  function setPitch(n) {
+    SIZE = PITCH[n] ? n : 7;
+    var d = PITCH[SIZE];
+    L = d[0];
+    WD = d[1];
+    GC = WD / 2;
+    GY1 = GC - d[2] / 2;
+    GY2 = GC + d[2] / 2;
+    GH = d[3];
+    PK = L / 96;
+    BOX_X = 13 * PK;
+    BOX_Y1 = GC - 15 * (WD / 60);
+    BOX_Y2 = GC + 15 * (WD / 60);
+    POSTS = [[0, GY1], [0, GY2], [L, GY1], [L, GY2]];
+    layerKey = "";
+  }
+
+  /**
+   * Diziliş kodundan ("2-3-1") yerleşim: kaleci + hatlar. fx kendi kale
+   * çizgisinden uzaklık (0..1), fy en (0..1). Kenar oyuncuları geniş,
+   * ortadakiler hattın biraz önünde durur.
+   */
+  function buildForm(code, n) {
+    var list = FORMATIONS[n] || FORMATIONS[7];
+    if (list.indexOf(code) < 0) code = list[0];
+    var lines = code.split("-").map(Number);
+    var form = [[0.035, 0.5]], kick = [[0.03, 0.5]], line = [0];
+    var nl = lines.length;
+    for (var li = 0; li < nl; li++) {
+      var k = lines[li];
+      var fx = nl === 1 ? 0.45 : 0.2 + li * (0.43 / (nl - 1));
+      var sp = k === 1 ? 0 : k === 2 ? 0.4 : Math.min(0.33, 0.72 / (k - 1));
+      for (var j = 0; j < k; j++) {
+        var fy = 0.5 + (j - (k - 1) / 2) * sp;
+        var bump = k >= 3 && j > 0 && j < k - 1 ? 0.025 : 0;
+        form.push([fx + bump, fy]);
+        kick.push([Math.min(0.49, 0.2 + (fx + bump - 0.2) * 0.68), 0.5 + (fy - 0.5) * 0.95]);
+        line.push(li + 1);
+      }
+    }
+    return { code: code, form: form, kick: kick, line: line, lines: nl };
+  }
+
   function makeTeam(info, side) {
     info = info && info.players && info.players.length ? info : side === 0 ? DEFAULT_HOME : DEFAULT_AWAY;
     var kit = info.kit || {};
     var primary = hexOk(kit.primary) ? full(kit.primary) : side === 0 ? "#7c3aed" : "#f59e0b";
     var secondary = hexOk(kit.secondary) ? full(kit.secondary) : "#ffffff";
+    var f = buildForm(info.formation, SIZE);
     var team = {
       side: side,
       dir: side === 0 ? 1 : -1,
@@ -177,17 +243,23 @@
       score: 0,
       stats: { shots: 0, shotsOn: 0, passes: 0, tackles: 0, saves: 0 },
       players: [],
+      form: f.form,
+      kick: f.kick,
+      line: f.line,
+      lines: f.lines,
+      formation: f.code,
     };
-    // Kadro 7'den kısaysa boşluklar varsayılan oyuncularla tamamlanır.
-    var src = info.players.slice(0, 7);
+    // İlk 11 (RN dizer: kaleci önde, sonra savunmadan hücuma). Kadro kısaysa
+    // boşluklar misafir oyuncularla tamamlanır.
+    var src = info.players.slice(0, SIZE);
     var pad = side === 0 ? DEFAULT_HOME.players : DEFAULT_AWAY.players;
-    for (var k = src.length; k < 7; k++) src.push(pad[k]);
+    for (var k = src.length; k < SIZE; k++) src.push(pad[k]);
     if (src[0].role !== "GK") {
       var gi = -1;
       for (var j = 0; j < src.length; j++) if (src[j].role === "GK") gi = j;
       if (gi > 0) src.unshift(src.splice(gi, 1)[0]);
     }
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < SIZE; i++) {
       var d = src[i];
       var h = hash((d.id || d.name || "") + ":" + i + ":" + side);
       var p = {
@@ -206,16 +278,35 @@
         skin: SKIN[h % SKIN.length],
         hair: HAIR[(h >> 4) % HAIR.length],
         bald: (h >> 9) % 9 === 0,
+        boot: BOOTS[(h >> 6) % BOOTS.length],
         x: 0, y: 0, vx: 0, vy: 0, wx: 0, wy: 0,
         face: side === 0 ? 0 : Math.PI,
         phase: (h % 100) / 16,
         stun: 0, kickCd: 0, aiT: rnd(0, 0.3), tackleT: 0,
         dive: null, slide: 0, sprint: false, hold: 0,
+        sta: 1, skill: 0, skillCd: 0,
         target: null,
       };
       p.maxSpeed = 6.4 + ((p.pace - 55) / 37) * 2.0;
       team.players.push(p);
     }
+    // Başlama vuruşunda topa dokunan ikinci oyuncu: en öndeki hattın
+    // (vuran hariç) ortaya en yakın oyuncusu.
+    // Vuran: en öndeki hattın ortaya en yakın oyuncusu.
+    var taker = SIZE - 1, partner = 1, best = -1e9;
+    for (var t0 = 1; t0 < SIZE; t0++) {
+      if (team.line[t0] === team.lines && Math.abs(team.form[t0][1] - 0.5) < Math.abs(team.form[taker][1] - 0.5)) taker = t0;
+    }
+    team.taker = taker;
+    for (var q = 1; q < SIZE; q++) {
+      if (q === taker) continue;
+      var sc = team.form[q][0] * 10 - Math.abs(team.form[q][1] - 0.5);
+      if (sc > best) {
+        best = sc;
+        partner = q;
+      }
+    }
+    team.partner = partner;
     return team;
   }
 
@@ -244,6 +335,7 @@
   }
 
   function setupMatch(home, away, opts) {
+    setPitch(clamp(Number(opts && opts.size) || 7, 5, 11) | 0);
     teams = [makeTeam(home, 0), makeTeam(away, 1)];
     fixClash();
     all = teams[0].players.concat(teams[1].players);
@@ -265,7 +357,7 @@
       kickoff(Math.random() < 0.5 ? 0 : 1, true);
     } else {
       human = 0;
-      diff = DIFF[clamp((opts && opts.difficulty) | 0, 0, 2)];
+      diff = DIFF[clamp((opts && opts.difficulty) | 0, 0, DIFF.length - 1)];
       duration = clamp(Number(opts && opts.minutes) || 4, 2, 12) * 60;
       firstKicker = 0;
       placeKickoff(0);
@@ -285,20 +377,21 @@
   function placeKickoff(kicker) {
     for (var t = 0; t < 2; t++) {
       var team = teams[t];
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < SIZE; i++) {
         var p = team.players[i];
-        var f = KICK[i];
+        var f = team.kick[i];
         var fx = f[0];
-        if (i === 6 && t !== kicker) fx = 0.4;
-        if (i === 4 && t === kicker) fx = 0.47;
+        if (t !== kicker) fx = Math.min(fx, 0.5 - (7.8 * PK) / L);
+        if (i === team.partner && t === kicker) fx = 0.47;
         p.x = worldX(team, fx);
         p.y = f[1] * WD;
-        if (i === 4 && t === kicker) p.y = WD / 2 + 3.2;
+        if (i === team.partner && t === kicker) p.y = WD / 2 + 3.2;
         p.vx = p.vy = p.wx = p.wy = 0;
         p.face = team.dir > 0 ? 0 : Math.PI;
         p.stun = p.kickCd = p.slide = 0;
         p.dive = null;
         p.hold = 0;
+        p.sta = Math.min(1, p.sta + 0.25);
       }
     }
     ball.x = L / 2;
@@ -308,8 +401,9 @@
     ball.intended = null;
     ball.shot = null;
     ball.inNet = false;
-    var taker = teams[kicker].players[6];
+    var taker = teams[kicker].players[teams[kicker].taker];
     taker.x = L / 2 - teams[kicker].dir * 0.9;
+    taker.y = WD / 2;
     giveBall(taker, true);
     if (human >= 0) {
       ctrl = kicker === human ? taker : nearestTo(teams[human], ball.x, ball.y, true);
@@ -352,7 +446,7 @@
 
   function nearestTo(team, x, y, outfield, except) {
     var best = null, bd = 1e9;
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < SIZE; i++) {
       var p = team.players[i];
       if ((outfield && p.gk) || p === except) continue;
       var d = hyp(p.x - x, p.y - y);
@@ -368,7 +462,7 @@
   function laneOpen(team, x0, y0, x1, y1) {
     var opp = other(team), best = 99;
     var dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy || 1;
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < SIZE; i++) {
       var o = opp.players[i];
       var t = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / len2, 0, 1);
       var d = hyp(x0 + dx * t - o.x, y0 + dy * t - o.y);
@@ -380,7 +474,7 @@
   function pickReceiver(p, hx, hy) {
     var team = p.team, best = null, bs = -1e9;
     var hint = hx || hy ? hyp(hx, hy) : 0;
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < SIZE; i++) {
       var q = team.players[i];
       if (q === p) continue;
       var dx = q.x - p.x, dy = q.y - p.y, d = hyp(dx, dy);
@@ -488,6 +582,36 @@
     var miss = save ? 0 : (py > gk.y ? -1 : 1) * rnd(0.6, 1.4);
     if (py > GY1 - 1.5 && py < GY2 + 1.5 && pz < GH + 0.6) {
       gk.dive = { y: clamp(py + miss, GY1 - 1, GY2 + 1), z: clamp(pz, 0, GH), t: 0.85, save: save, dir: py > gk.y ? 1 : -1 };
+    }
+  }
+
+  /**
+   * ÇALIM: topla yana sıçrama + kısa süre müdahaleye kapalı (0.55 sn).
+   * İnsan: HIZ düğmesine kısa dokunuş. Yapay zekâ: zorlukla artan sıklıkta.
+   */
+  function doSkill(p, presser, jw) {
+    var team = p.team;
+    var fx = jw ? jw.x : team.dir, fy = jw ? jw.y : 0;
+    var side = presser ? (p.y >= presser.y ? 1 : -1) : Math.random() < 0.5 ? 1 : -1;
+    if (p.y < 4) side = 1;
+    if (p.y > WD - 4) side = -1;
+    var nx = -fy * side, ny = fx * side;
+    if (!jw) {
+      nx = 0;
+      ny = side;
+    }
+    p.vx = fx * 4 + nx * 7.5;
+    p.vy = fy * 4 + ny * 7.5;
+    p.wx = p.vx;
+    p.wy = p.vy;
+    p.skill = 0.55;
+    p.skillCd = 2.4;
+    p.sta = Math.max(0, p.sta - 0.08);
+    if (presser && presser.tackleT) presser.tackleT = 0;
+    A.sound("swish");
+    if (human >= 0 && team.side === human) {
+      A.haptic("light");
+      showToast("Çalım!");
     }
   }
 
@@ -662,14 +786,24 @@
       p.wx = p.wy = 0;
       return d;
     }
-    var spd = Math.min(p.maxSpeed * (f || 1), d * 3.2);
+    var spd = Math.min(p.maxSpeed * (f || 1) * staF(p), d * 3.2);
     p.wx = (dx / d) * spd;
     p.wy = (dy / d) * spd;
     return d;
   }
 
+  /** Yorgunluk hız çarpanı: dayanıklılık bitince oyuncu %18 yavaşlar. */
+  function staF(p) {
+    return 0.82 + 0.18 * Math.min(1, p.sta * 1.6);
+  }
+
   function stepPlayer(p, dt) {
     if (p.kickCd > 0) p.kickCd -= dt;
+    if (p.skill > 0) p.skill -= dt;
+    if (p.skillCd > 0) p.skillCd -= dt;
+    var run = hyp(p.vx, p.vy);
+    if (p.sprint && run > p.maxSpeed * 0.95) p.sta = Math.max(0, p.sta - dt * 0.13);
+    else p.sta = Math.min(1, p.sta + dt * (run < 3 ? 0.07 : 0.035));
     if (p.stun > 0) {
       p.stun -= dt;
       var fr = Math.exp(-5 * dt);
@@ -791,7 +925,7 @@
   /* ═══════════════════════════ yapay zekâ ═══════════════════════════ */
 
   function slot(team, idx, attacking) {
-    var f = FORM[idx];
+    var f = team.form[idx];
     var bx = ownX(team, ball.x) / L;
     var fx = f[0] + (attacking ? 0.14 : -0.03) + (bx - 0.5) * 0.48;
     fx = idx === 0 ? f[0] : clamp(fx, 0.07, 0.9);
@@ -807,7 +941,7 @@
     // topa en yakın iki saha oyuncusu
     var c1 = null, c2 = null, d1 = 1e9, d2 = 1e9;
     var bx = ball.x + ball.vx * 0.25, by = ball.y + ball.vy * 0.25;
-    for (var i = 1; i < 7; i++) {
+    for (var i = 1; i < SIZE; i++) {
       var q = team.players[i];
       var d = hyp(q.x - bx, q.y - by);
       if (d < d1) {
@@ -821,7 +955,7 @@
       }
     }
     var humanTeam = team.side === human;
-    for (var j = 0; j < 7; j++) {
+    for (var j = 0; j < SIZE; j++) {
       var p = team.players[j];
       if (p === ctrl) continue;
       p.sprint = false;
@@ -881,7 +1015,7 @@
     var f = (first ? 1.08 : 0.95) * (human >= 0 && team.side !== human ? diff.speed : 1);
     moveTo(p, owner.x + (dx / d) * off, owner.y + (dy / d) * off, f);
     p.sprint = first;
-    if (!first || p.kickCd > 0) return;
+    if (!first || p.kickCd > 0 || owner.skill > 0) return;
     var dist = hyp(owner.x - p.x, owner.y - p.y);
     if (dist < 1.45) {
       p.tackleT += dt;
@@ -908,7 +1042,7 @@
     var sl = slot(team, p.idx, false);
     // en yakın rakip hücumcuyu kale tarafından marke et
     var mk = null, md = 13;
-    for (var i = 1; i < 7; i++) {
+    for (var i = 1; i < SIZE; i++) {
       var o = opp.players[i];
       if (o === ball.owner) continue;
       var d = hyp(o.x - sl.x, o.y - sl.y);
@@ -921,11 +1055,14 @@
     if (mk) {
       var gx = team.dir > 0 ? 0 : L;
       var dx = gx - mk.x, dy = GC - mk.y, d2 = hyp(dx, dy) || 1;
-      var mx = mk.x + (dx / d2) * 2.2, my = mk.y + (dy / d2) * 2.2;
-      tx = sl.x * 0.4 + mx * 0.6;
-      ty = sl.y * 0.4 + my * 0.6;
+      var rd = human >= 0 && team.side !== human ? diff.read : 0.4;
+      var off = 2.2 - rd * 0.9;
+      var mx = mk.x + (dx / d2) * off, my = mk.y + (dy / d2) * off;
+      var wgt = 0.55 + rd * 0.3;
+      tx = sl.x * (1 - wgt) + mx * wgt;
+      ty = sl.y * (1 - wgt) + my * wgt;
     }
-    moveTo(p, tx, ty, 0.88);
+    moveTo(p, tx, ty, 0.88 + (human >= 0 && team.side !== human ? diff.read * 0.1 : 0));
   }
 
   function supportAI(p, owner) {
@@ -939,7 +1076,7 @@
       ty = owner.y + Math.sin(a) * 8;
     }
     // forvet derinlemesine koşar
-    if (p.idx === 6) tx = worldX(team, clamp(ownX(team, owner.x) / L + 0.22, 0.5, 0.88));
+    if (team.line[p.idx] === team.lines) tx = worldX(team, clamp(ownX(team, owner.x) / L + 0.22, 0.5, 0.88));
     // hareketlenme: hafif dalgalanma
     ty += Math.sin(A.time * 0.9 + p.idx * 1.7) * 2.2;
     moveTo(p, clamp(tx, 2, L - 2), clamp(ty, 2, WD - 2), 0.9);
@@ -955,7 +1092,7 @@
       p.aiT = (human >= 0 ? diff.think : 0.3) * rnd(0.7, 1.3);
       var distG = hyp(gx - p.x, GC - p.y);
       var press = 99, presser = null;
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < SIZE; i++) {
         var o = opp.players[i];
         var d = hyp(o.x - p.x, o.y - p.y);
         if (d < press) {
@@ -963,12 +1100,18 @@
           presser = o;
         }
       }
+      var isAiC = human >= 0 && team.side !== human;
+      if (isAiC && presser && press < 2.4 && p.skillCd <= 0 && Math.random() < 0.35 * diff.read) {
+        doSkill(p, presser);
+        return;
+      }
       var lane = laneOpen(team, p.x, p.y, gx, GC);
-      if (distG < 25 && Math.abs(p.y - GC) < 20 && p.hold > 0.25) {
-        var ps = distG < 11 ? 0.75 : distG < 17 ? 0.42 : 0.14;
+      var rg = 25 + (PK - 1) * 14;
+      if (distG < rg && Math.abs(p.y - GC) < 20 * PK && p.hold > 0.25) {
+        var ps = distG < 11 * PK ? 0.75 : distG < 17 * PK ? 0.45 : 0.16;
         if (lane < 1.2) ps *= 0.45;
         if (Math.random() < ps) {
-          doShoot(p, clamp(0.45 + (distG / 25) * 0.45 + rnd(-0.1, 0.15), 0.3, 1), null);
+          doShoot(p, clamp(0.45 + (distG / rg) * 0.45 + rnd(-0.1, 0.15), 0.3, 1), null);
           return;
         }
       }
@@ -1084,11 +1227,11 @@
       return;
     }
     var b = Math.min(1.15, Math.max(0.85, Math.min(W, H) / 390));
-    btns.through.r = 28 * b;
+    btns.through.r = 26 * b;
     btns.through.x = W - 146 * b;
     btns.through.y = H - 146 * b;
-    btns.shoot.r = 40 * b;
-    btns.pass.r = 33 * b;
+    btns.shoot.r = 37 * b;
+    btns.pass.r = 31 * b;
     btns.sprint.r = 27 * b;
     JOY_R = 52 * b;
     btns.shoot.x = W - 66 * b;
@@ -1182,6 +1325,7 @@
       if (k === "shoot") actions.push({ type: "shoot", held: held });
       else if (k === "pass") actions.push({ type: "pass", held: held });
       else if (k === "through") actions.push({ type: "through", held: held });
+      else if (k === "sprint" && held < 0.2) actions.push({ type: "skill", held: held });
     }
   }
   A.canvas.addEventListener("pointerdown", onDown);
@@ -1202,7 +1346,7 @@
     if (p.stun > 0) {
       p.wx = p.wy = 0;
     } else if (jw) {
-      var spd = p.maxSpeed * (p.sprint ? 1.32 : 1) * (ball.owner === p ? 0.92 : 1) * Math.min(1, joy.mag * 1.25);
+      var spd = p.maxSpeed * staF(p) * (p.sprint && p.sta > 0.02 ? 1.32 : 1) * (ball.owner === p ? 0.92 : 1) * Math.min(1, joy.mag * 1.25);
       p.wx = jw.x * spd;
       p.wy = jw.y * spd;
     } else {
@@ -1216,6 +1360,10 @@
     while (actions.length) {
       var act = actions.shift();
       if (state !== "play") continue;
+      if (act.type === "skill") {
+        if (ball.owner === p && p.skillCd <= 0) doSkill(p, nearestTo(other(p.team), p.x, p.y, false), jw);
+        continue;
+      }
       if (act.type === "shoot") humanShoot(p, clamp(act.held / 0.9, 0.12, 1), jw);
       else if (act.type === "through") humanThrough(p, act.held, jw);
       else humanPass(p, act.held, jw);
@@ -1249,7 +1397,7 @@
     p.vx += dir.x * 5;
     p.vy += dir.y * 5;
     A.sound("slide");
-    if (o && o.team !== p.team && hyp(o.x - p.x, o.y - p.y) < 2.4) {
+    if (o && o.team !== p.team && o.skill <= 0 && hyp(o.x - p.x, o.y - p.y) < 2.4) {
       var chance = 0.5 + (p.def - (o.pass * 0.6 + o.pace * 0.4)) / 110 + (p.sprint ? 0.05 : 0) - (human >= 0 ? (diff.tackle - 1) * 0.12 : 0);
       if (Math.random() < clamp(chance, 0.2, 0.85)) {
         o.stun = 0.5;
@@ -1287,7 +1435,7 @@
       var team = p.team;
       var hint = jw || { x: team.dir, y: 0 };
       var best = null, bs = -1e9;
-      for (var i = 1; i < 7; i++) {
+      for (var i = 1; i < SIZE; i++) {
         var q = team.players[i];
         if (q === p) continue;
         var dx = q.x - p.x, dy = q.y - p.y, d = hyp(dx, dy) || 1;
@@ -1549,7 +1697,7 @@
   function buildLayer() {
     var dprL = Math.min(A.dpr || 1, 1.6);
     var ls = Math.min(s * dprL, 3200 / (L + 2 * M), 3200 / (WD + 2 * M));
-    var key = [Math.round(ls * 100), teams[0] && teams[0].primary, teams[1] && teams[1].primary].join("|");
+    var key = [Math.round(ls * 100), L, WD, teams[0] && teams[0].primary, teams[1] && teams[1].primary].join("|");
     if (layer && layerKey === key) return;
     layerKey = key;
     layerScale = ls;
@@ -1660,59 +1808,95 @@
     drawBand(-BW, 0, WD, false, false);
     drawBand(L, 0, WD, false, true);
 
-    // çim (halı saha)
-    for (var sx = 0; sx < L; sx += 6) {
-      c.fillStyle = (sx / 6) % 2 ? "#2f9443" : "#2a873c";
-      c.fillRect(sx, 0, Math.min(6, L - sx), WD);
+    // çim: iki yönde biçilmiş desen (yayın görünümü) + ince doku
+    var stripe = 6 * PK;
+    for (var sx = 0, si = 0; sx < L; sx += stripe, si++) {
+      var sg = c.createLinearGradient(sx, 0, sx + stripe, 0);
+      var base = si % 2 ? "#2f9a46" : "#278a3c";
+      sg.addColorStop(0, base);
+      sg.addColorStop(0.5, A.mix(base, "#ffffff", 0.04));
+      sg.addColorStop(1, base);
+      c.fillStyle = sg;
+      c.fillRect(sx, 0, Math.min(stripe, L - sx) + 0.02, WD);
     }
-    // doku
-    for (var t2 = 0; t2 < 7000; t2++) {
-      c.fillStyle = rand() < 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.05)";
-      c.fillRect(rand() * L, rand() * WD, 0.18, 0.18);
+    var cross = WD / 8;
+    for (var cy = 0, ci = 0; cy < WD; cy += cross, ci++) {
+      c.fillStyle = ci % 2 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.04)";
+      c.fillRect(0, cy, L, Math.min(cross, WD - cy));
     }
-    // ışık havuzu
-    var pool = c.createRadialGradient(L / 2, WD / 2, 5, L / 2, WD / 2, L * 0.62);
-    pool.addColorStop(0, "rgba(255,255,230,0.08)");
-    pool.addColorStop(1, "rgba(0,0,30,0.22)");
+    for (var t2 = 0; t2 < 16000 * PK * PK; t2++) {
+      var r1 = rand();
+      c.fillStyle = r1 < 0.45 ? "rgba(255,255,255,0.045)" : r1 < 0.9 ? "rgba(0,0,0,0.06)" : "rgba(180,230,120,0.08)";
+      c.fillRect(rand() * L, rand() * WD, 0.12 + rand() * 0.12, 0.3 + rand() * 0.25);
+    }
+    // ışık havuzu: dört projektörün ortada birleşen aydınlığı, köşeler loş
+    var pool = c.createRadialGradient(L / 2, WD / 2, 4, L / 2, WD / 2, L * 0.6);
+    pool.addColorStop(0, "rgba(255,255,225,0.10)");
+    pool.addColorStop(0.6, "rgba(255,255,225,0.02)");
+    pool.addColorStop(1, "rgba(0,0,30,0.26)");
     c.fillStyle = pool;
     c.fillRect(0, 0, L, WD);
+    // saha kenarı: koyu pist + çizgi dışı gölgesi
+    c.strokeStyle = "rgba(0,0,0,0.25)";
+    c.lineWidth = 0.6;
+    c.strokeRect(-0.3, -0.3, L + 0.6, WD + 0.6);
 
-    // çizgiler
-    c.strokeStyle = "rgba(255,255,255,0.9)";
-    c.lineWidth = 0.16;
-    c.strokeRect(0.08, 0.08, L - 0.16, WD - 0.16);
-    c.beginPath();
-    c.moveTo(L / 2, 0);
-    c.lineTo(L / 2, WD);
-    c.stroke();
-    c.beginPath();
-    c.arc(L / 2, WD / 2, 7.5, 0, Math.PI * 2);
-    c.stroke();
+    // çizgiler (hafif parıltılı)
+    c.lineJoin = "round";
+    var lw = 0.2;
+    var lines = function () {
+      c.strokeRect(0.1, 0.1, L - 0.2, WD - 0.2);
+      c.beginPath();
+      c.moveTo(L / 2, 0);
+      c.lineTo(L / 2, WD);
+      c.stroke();
+      c.beginPath();
+      c.arc(L / 2, WD / 2, 7.5 * PK, 0, Math.PI * 2);
+      c.stroke();
+      [0, 1].forEach(function (e) {
+        var x0 = e ? L - BOX_X : 0;
+        c.strokeRect(x0, BOX_Y1, BOX_X, BOX_Y2 - BOX_Y1);
+        var ga = 4.5 * PK;
+        c.strokeRect(e ? L - ga : 0, GY1 - 3 * PK, ga, GY2 - GY1 + 6 * PK);
+        c.beginPath();
+        c.arc(e ? L - BOX_X : BOX_X, GC, 5 * PK, e ? Math.PI / 2 + 0.93 : -Math.PI / 2 + 0.64, e ? (3 * Math.PI) / 2 - 0.93 : Math.PI / 2 - 0.64);
+        c.stroke();
+      });
+      [[0, 0, 0], [L, 0, Math.PI / 2], [L, WD, Math.PI], [0, WD, -Math.PI / 2]].forEach(function (q) {
+        c.beginPath();
+        c.arc(q[0], q[1], 1.2, q[2], q[2] + Math.PI / 2);
+        c.stroke();
+      });
+    };
+    c.strokeStyle = "rgba(255,255,255,0.18)";
+    c.lineWidth = lw * 2.6;
+    lines();
+    c.strokeStyle = "rgba(255,255,255,0.92)";
+    c.lineWidth = lw;
+    lines();
     c.fillStyle = "#ffffff";
-    c.beginPath();
-    c.arc(L / 2, WD / 2, 0.35, 0, Math.PI * 2);
-    c.fill();
-    [0, 1].forEach(function (e) {
-      var x0 = e ? L - BOX_X : 0;
-      c.strokeRect(x0, BOX_Y1, BOX_X, BOX_Y2 - BOX_Y1);
-      var gx0 = e ? L - 4.5 : 0;
-      c.strokeRect(gx0, GY1 - 3, 4.5, GY2 - GY1 + 6);
+    [[L / 2, 0.38], [9 * PK, 0.3], [L - 9 * PK, 0.3]].forEach(function (q) {
       c.beginPath();
-      c.arc(e ? L - 9 : 9, GC, 0.3, 0, Math.PI * 2);
+      c.arc(q[0], GC, q[1], 0, Math.PI * 2);
       c.fill();
-      c.beginPath();
-      c.arc(e ? L - BOX_X : BOX_X, GC, 5, e ? Math.PI / 2 + 0.93 : -Math.PI / 2 + 0.64, e ? (3 * Math.PI) / 2 - 0.93 : Math.PI / 2 - 0.64, !e ? false : false);
-      c.stroke();
-      // kale içi zemin gölgesi
-      c.fillStyle = "rgba(0,0,0,0.22)";
-      c.fillRect(e ? L : -GD, GY1, GD, GY2 - GY1);
-      c.fillStyle = "#ffffff";
     });
-    // köşe yayları
-    [[0, 0, 0], [L, 0, Math.PI / 2], [L, WD, Math.PI], [0, WD, -Math.PI / 2]].forEach(function (q) {
+    // kale içi zemin gölgesi
+    c.fillStyle = "rgba(0,0,0,0.25)";
+    c.fillRect(L, GY1, GD, GY2 - GY1);
+    c.fillRect(-GD, GY1, GD, GY2 - GY1);
+    // köşe bayrakları
+    [[0, 0], [L, 0], [L, WD], [0, WD]].forEach(function (q) {
+      c.fillStyle = "rgba(0,0,0,0.3)";
       c.beginPath();
-      c.arc(q[0], q[1], 1.2, q[2], q[2] + Math.PI / 2);
-      c.stroke();
+      c.ellipse(q[0] + 0.4, q[1] + 0.3, 0.5, 0.3, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#facc15";
+      c.beginPath();
+      c.moveTo(q[0], q[1]);
+      c.lineTo(q[0] + 1.1, q[1] - 0.45);
+      c.lineTo(q[0] + 0.1, q[1] - 0.9);
+      c.closePath();
+      c.fill();
     });
     // orta yuvarlakta amblem
     c.save();
@@ -1778,21 +1962,46 @@
       c.fillRect(0, WD + 0.2, L, 1.5);
       c.globalAlpha = 1;
     }
-    // gölgeler
+    // gölgeler: dört köşe projektöründen dört soluk gölge + ayak altı koyu gölge
+    var SH = [[0.9, 0.7], [-0.9, 0.7], [0.9, -0.7], [-0.9, -0.7]];
     for (var i = 0; i < all.length; i++) {
       var p = all[i];
-      c.fillStyle = "rgba(0,0,0,0.3)";
+      c.fillStyle = "rgba(0,0,0,0.07)";
+      for (var si = 0; si < 4; si++) {
+        c.beginPath();
+        c.ellipse(p.x + SH[si][0] * 0.75, p.y + SH[si][1] * 0.75, 0.95, 0.42, Math.atan2(SH[si][1], SH[si][0]), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = "rgba(0,0,0,0.32)";
       c.beginPath();
-      c.ellipse(p.x + 0.25, p.y + 0.2, 0.75, 0.6, 0, 0, Math.PI * 2);
+      c.ellipse(p.x + 0.1, p.y + 0.08, 0.62, 0.5, 0, 0, Math.PI * 2);
       c.fill();
+      // takım rengi zemin halkası (okunurluk)
+      if (p !== ctrl || human < 0) {
+        c.strokeStyle = p.gk ? p.team.gk : p.team.primary;
+        c.globalAlpha = 0.55;
+        c.lineWidth = 0.11;
+        c.beginPath();
+        c.ellipse(p.x, p.y, 0.78, 0.78, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
     }
-    // kontrol halkası
+    // kontrol halkası: parlayan disk + ok
     if (ctrl && human >= 0 && state !== "over") {
       var pulse = 1 + Math.sin(A.time * 6) * 0.06;
+      var rg = c.createRadialGradient(ctrl.x, ctrl.y, 0.2, ctrl.x, ctrl.y, 1.3 * pulse);
+      rg.addColorStop(0, "rgba(255,210,74,0.0)");
+      rg.addColorStop(0.7, "rgba(255,210,74,0.22)");
+      rg.addColorStop(1, "rgba(255,210,74,0)");
+      c.fillStyle = rg;
+      c.beginPath();
+      c.arc(ctrl.x, ctrl.y, 1.3 * pulse, 0, Math.PI * 2);
+      c.fill();
       c.strokeStyle = "#FFD24A";
       c.lineWidth = 0.2;
       c.beginPath();
-      c.ellipse(ctrl.x, ctrl.y, 1.05 * pulse, 1.05 * pulse, 0, 0, Math.PI * 2);
+      c.ellipse(ctrl.x, ctrl.y, 1.0 * pulse, 1.0 * pulse, 0, 0, Math.PI * 2);
       c.stroke();
       var jw = joyWorld();
       var ang = jw ? Math.atan2(jw.y, jw.x) : ctrl.face;
@@ -1941,13 +2150,13 @@
   }
 
   function drawPlayer(c, p, x, y) {
-    var u = s * 1.12; // bir dünya biriminin piksel boyu (figür biraz büyük)
+    var u = s * 1.22; // bir dünya biriminin piksel boyu (figür biraz büyük)
     var team = p.team;
     var shirt = p.gk ? team.gk : team.primary;
     var trim = p.gk ? "#111827" : team.secondary;
-    var shorts = p.gk ? "#111827" : lum(team.primary) > 0.75 ? team.secondary : A.mix(team.primary, "#000000", 0.45);
-    var sock = p.gk ? team.gk : team.primary;
-    var sv = vecToScreen(p.vx, p.vy);
+    var shorts = p.gk ? "#111827" : lum(team.primary) > 0.75 ? team.secondary : A.mix(team.primary, "#000000", 0.5);
+    var sock = p.gk ? team.gk : lum(team.primary) > 0.75 ? team.secondary : team.primary;
+    var ink = "rgba(6,10,24,0.55)";
     var fv = vecToScreen(Math.cos(p.face), Math.sin(p.face));
     var sp = hyp(p.vx, p.vy);
     var view = Math.abs(fv.y) > Math.abs(fv.x) * 0.75 ? (fv.y < 0 ? "back" : "front") : "side";
@@ -1955,6 +2164,7 @@
     var run = Math.min(1, sp / 6);
     var ph = p.phase;
     var down = (p.gk && p.dive) || p.slide > 0 || (p.stun > 0.2 && !p.gk);
+    var olw = Math.max(1, u * 0.05);
 
     c.save();
     c.translate(x, y);
@@ -1965,116 +2175,198 @@
       c.translate(0, -0.2 * u);
     }
     var bob = Math.abs(Math.sin(ph * 2)) * 0.06 * u * run;
-    // bacaklar
-    var legW = 0.2 * u;
+    var legW = 0.21 * u;
     var hipY = -0.92 * u - bob;
-    var stride = Math.sin(ph * 2) * 0.32 * u * run;
+    var stride = Math.sin(ph * 2) * 0.34 * u * run;
     var legs = view === "side" ? [stride * dirX, -stride * dirX] : [-0.16 * u, 0.16 * u];
     var lift = view === "side" ? [0, 0] : [Math.max(0, Math.sin(ph * 2)) * 0.18 * u * run, Math.max(0, -Math.sin(ph * 2)) * 0.18 * u * run];
-    for (var i = 0; i < 2; i++) {
+    c.lineCap = "round";
+    var leg = function (i) {
       var fx = legs[i], fy = -lift[i];
-      c.strokeStyle = p.skin;
-      c.lineWidth = legW;
-      c.lineCap = "round";
+      var hx = (i ? 0.12 : -0.12) * u;
+      var kx = fx * 0.8, ky = hipY * 0.45 + fy;
+      // dış hat
+      c.strokeStyle = ink;
+      c.lineWidth = legW + olw * 2;
       c.beginPath();
-      c.moveTo((i ? 0.12 : -0.12) * u, hipY);
-      c.lineTo(fx * 0.8, hipY * 0.45 + fy);
-      c.stroke();
-      c.strokeStyle = sock;
-      c.lineWidth = legW * 1.05;
-      c.beginPath();
-      c.moveTo(fx * 0.8, hipY * 0.42 + fy);
+      c.moveTo(hx, hipY);
+      c.lineTo(kx, ky);
       c.lineTo(fx, -0.08 * u + fy);
       c.stroke();
-      c.fillStyle = "#0b0f19";
+      c.strokeStyle = p.skin;
+      c.lineWidth = legW;
       c.beginPath();
-      c.ellipse(fx + (view === "side" ? dirX * 0.06 * u : 0), -0.05 * u + fy, 0.15 * u, 0.09 * u, 0, 0, Math.PI * 2);
+      c.moveTo(hx, hipY);
+      c.lineTo(kx, ky);
+      c.stroke();
+      c.strokeStyle = sock;
+      c.lineWidth = legW * 1.08;
+      c.beginPath();
+      c.moveTo(kx, hipY * 0.4 + fy);
+      c.lineTo(fx, -0.1 * u + fy);
+      c.stroke();
+      c.strokeStyle = trim;
+      c.lineWidth = legW * 1.1;
+      c.beginPath();
+      c.moveTo(kx + (fx - kx) * 0.12, hipY * 0.4 + fy + (-0.1 * u - hipY * 0.4) * 0.12);
+      c.lineTo(kx + (fx - kx) * 0.24, hipY * 0.4 + fy + (-0.1 * u - hipY * 0.4) * 0.24);
+      c.stroke();
+      // krampon
+      c.fillStyle = p.boot;
+      c.strokeStyle = ink;
+      c.lineWidth = olw;
+      c.beginPath();
+      c.ellipse(fx + (view === "side" ? dirX * 0.07 * u : 0), -0.05 * u + fy, (view === "side" ? 0.19 : 0.13) * u, 0.09 * u, 0, 0, Math.PI * 2);
       c.fill();
-    }
+      c.stroke();
+    };
+    leg(0);
+    leg(1);
     // şort
     c.fillStyle = shorts;
-    A.roundRect(c, -0.3 * u, hipY - 0.22 * u, 0.6 * u, 0.34 * u, 0.08 * u);
+    c.strokeStyle = ink;
+    c.lineWidth = olw;
+    A.roundRect(c, -0.31 * u, hipY - 0.24 * u, 0.62 * u, 0.36 * u, 0.09 * u);
     c.fill();
+    c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.12)";
+    c.fillRect(-0.27 * u, hipY - 0.2 * u, 0.2 * u, 0.06 * u);
     // gövde
-    var torsoTop = hipY - 0.78 * u, torsoH = 0.62 * u, tw = view === "side" ? 0.5 * u : 0.66 * u;
-    var swing = Math.sin(ph * 2) * 0.28 * u * run;
-    // kollar (arkada kalan önce)
+    var torsoTop = hipY - 0.8 * u, torsoH = 0.64 * u, tw = view === "side" ? 0.5 * u : 0.68 * u;
+    var swing = Math.sin(ph * 2) * 0.3 * u * run;
     var armY = torsoTop + 0.12 * u;
     var arm = function (sx, sw) {
-      c.strokeStyle = shirt;
-      c.lineWidth = 0.17 * u;
+      var ex = sx + (view === "side" ? sw : sx * 0.25), ey = armY + 0.3 * u;
+      var hx = sx + (view === "side" ? sw * 1.4 : sx * 0.3), hy = armY + 0.56 * u;
+      c.strokeStyle = ink;
+      c.lineWidth = 0.17 * u + olw * 2;
       c.beginPath();
       c.moveTo(sx, armY);
-      c.lineTo(sx + (view === "side" ? sw : sx * 0.25), armY + 0.3 * u);
+      c.lineTo(ex, ey);
+      c.lineTo(hx, hy);
       c.stroke();
-      c.strokeStyle = p.gk ? "#f8fafc" : p.skin;
+      c.strokeStyle = p.skin;
       c.lineWidth = 0.14 * u;
       c.beginPath();
-      c.moveTo(sx + (view === "side" ? sw : sx * 0.25), armY + 0.3 * u);
-      c.lineTo(sx + (view === "side" ? sw * 1.4 : sx * 0.3), armY + 0.55 * u);
+      c.moveTo(ex, ey);
+      c.lineTo(hx, hy);
       c.stroke();
+      c.strokeStyle = p.gk ? "#f8fafc" : shirt;
+      c.lineWidth = 0.18 * u;
+      c.beginPath();
+      c.moveTo(sx, armY);
+      c.lineTo(sx + (ex - sx) * 0.75, armY + (ey - armY) * 0.75);
+      c.stroke();
+      if (p.gk) {
+        c.fillStyle = "#f8fafc";
+        c.beginPath();
+        c.arc(hx, hy, 0.1 * u, 0, Math.PI * 2);
+        c.fill();
+      }
     };
     if (view === "side") arm(-0.05 * u * dirX, -swing);
     else {
       arm(-tw / 2 - 0.02 * u, 0);
       arm(tw / 2 + 0.02 * u, 0);
     }
-    var tg = c.createLinearGradient(-tw / 2, 0, tw / 2, 0);
-    tg.addColorStop(0, A.mix(shirt, "#000000", 0.2));
-    tg.addColorStop(0.45, A.mix(shirt, "#ffffff", 0.12));
-    tg.addColorStop(1, A.mix(shirt, "#000000", 0.28));
+    var tg = c.createLinearGradient(-tw / 2, torsoTop, tw / 2, torsoTop + torsoH);
+    tg.addColorStop(0, A.mix(shirt, "#ffffff", 0.22));
+    tg.addColorStop(0.45, shirt);
+    tg.addColorStop(1, A.mix(shirt, "#000000", 0.32));
     c.fillStyle = tg;
-    A.roundRect(c, -tw / 2, torsoTop, tw, torsoH, 0.14 * u);
+    c.strokeStyle = ink;
+    c.lineWidth = olw;
+    A.roundRect(c, -tw / 2, torsoTop, tw, torsoH, 0.15 * u);
     c.fill();
-    // forma detayı: omuz bandı + numara
+    c.stroke();
+    // forma deseni: göğüs bandı (takımın ikinci rengi), yaka
+    c.save();
+    A.roundRect(c, -tw / 2, torsoTop, tw, torsoH, 0.15 * u);
+    c.clip();
+    c.globalAlpha = 0.9;
     c.fillStyle = trim;
-    c.fillRect(-tw / 2 + 0.04 * u, torsoTop + 0.06 * u, tw - 0.08 * u, 0.07 * u);
-    if (view === "back") {
-      c.fillStyle = trim;
-      c.font = "900 " + Math.max(7, 0.34 * u).toFixed(1) + "px " + A.FONT;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(String(p.shirt), 0, torsoTop + torsoH * 0.6);
-    } else if (view === "front") {
-      c.fillStyle = trim;
+    c.fillRect(-tw / 2, torsoTop + torsoH * 0.36, tw, torsoH * 0.09);
+    c.globalAlpha = 0.25;
+    c.fillStyle = "#000000";
+    c.fillRect(-tw / 2, torsoTop + torsoH * 0.82, tw, torsoH * 0.18);
+    c.restore();
+    c.fillStyle = trim;
+    if (view !== "back") {
       c.beginPath();
-      c.arc(-tw * 0.22, torsoTop + 0.22 * u, 0.06 * u, 0, Math.PI * 2);
+      c.moveTo(-0.1 * u, torsoTop + 0.01 * u);
+      c.lineTo(0, torsoTop + 0.13 * u);
+      c.lineTo(0.1 * u, torsoTop + 0.01 * u);
+      c.closePath();
       c.fill();
-      c.font = "800 " + Math.max(5, 0.18 * u).toFixed(1) + "px " + A.FONT;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(String(p.shirt), tw * 0.2, torsoTop + 0.24 * u);
+    }
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    if (view === "back") {
+      c.font = "900 " + Math.max(7, 0.36 * u).toFixed(1) + "px " + A.FONT;
+      c.lineWidth = Math.max(1, u * 0.05);
+      c.strokeStyle = A.mix(shirt, "#000000", 0.45);
+      c.strokeText(String(p.shirt), 0, torsoTop + torsoH * 0.62);
+      c.fillText(String(p.shirt), 0, torsoTop + torsoH * 0.62);
+    } else if (view === "front") {
+      c.font = "800 " + Math.max(5, 0.17 * u).toFixed(1) + "px " + A.FONT;
+      c.fillText(String(p.shirt), tw * 0.2, torsoTop + 0.25 * u);
     } else {
-      c.fillStyle = trim;
       c.font = "900 " + Math.max(6, 0.26 * u).toFixed(1) + "px " + A.FONT;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(String(p.shirt), -dirX * 0.06 * u, torsoTop + torsoH * 0.55);
+      c.fillText(String(p.shirt), -dirX * 0.06 * u, torsoTop + torsoH * 0.6);
     }
     if (view === "side") arm(0.05 * u * dirX, swing);
     // boyun + kafa
-    var headY = torsoTop - 0.26 * u;
-    c.fillStyle = p.skin;
-    c.fillRect(-0.07 * u, torsoTop - 0.1 * u, 0.14 * u, 0.12 * u);
+    var headY = torsoTop - 0.27 * u;
+    c.fillStyle = A.mix(p.skin, "#000000", 0.15);
+    c.fillRect(-0.075 * u, torsoTop - 0.1 * u, 0.15 * u, 0.13 * u);
+    c.strokeStyle = ink;
+    c.lineWidth = olw;
+    var hg = c.createRadialGradient(-0.08 * u, headY - 0.08 * u, 0.02 * u, 0, headY, 0.27 * u);
+    hg.addColorStop(0, A.mix(p.skin, "#ffffff", 0.18));
+    hg.addColorStop(1, A.mix(p.skin, "#000000", 0.12));
+    c.fillStyle = hg;
     c.beginPath();
-    c.arc(0, headY, 0.25 * u, 0, Math.PI * 2);
+    c.arc(0, headY, 0.26 * u, 0, Math.PI * 2);
     c.fill();
+    c.stroke();
+    if (view !== "back") {
+      // kulaklar
+      c.fillStyle = p.skin;
+      if (view === "front") {
+        c.beginPath();
+        c.arc(-0.26 * u, headY + 0.02 * u, 0.06 * u, 0, Math.PI * 2);
+        c.arc(0.26 * u, headY + 0.02 * u, 0.06 * u, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
     if (!p.bald) {
       c.fillStyle = p.hair;
       c.beginPath();
-      if (view === "back") c.arc(0, headY, 0.26 * u, 0, Math.PI * 2);
-      else if (view === "front") c.arc(0, headY - 0.015 * u, 0.265 * u, Math.PI * 0.92, Math.PI * 2.08);
-      else c.arc(-dirX * 0.04 * u, headY - 0.03 * u, 0.26 * u, dirX > 0 ? Math.PI * 0.95 : Math.PI * 1.25, dirX > 0 ? Math.PI * 1.75 : Math.PI * 2.05);
+      if (view === "back") c.arc(0, headY - 0.01 * u, 0.27 * u, 0, Math.PI * 2);
+      else if (view === "front") {
+        c.arc(0, headY - 0.02 * u, 0.275 * u, Math.PI * 0.9, Math.PI * 2.1);
+        c.quadraticCurveTo(0.1 * u, headY - 0.1 * u, -0.27 * u, headY - 0.02 * u);
+      } else c.arc(-dirX * 0.05 * u, headY - 0.04 * u, 0.27 * u, dirX > 0 ? Math.PI * 0.9 : Math.PI * 1.2, dirX > 0 ? Math.PI * 1.8 : Math.PI * 2.1);
+      c.fill();
+      c.fillStyle = "rgba(255,255,255,0.14)";
+      c.beginPath();
+      c.ellipse(-0.07 * u, headY - 0.17 * u, 0.1 * u, 0.04 * u, -0.4, 0, Math.PI * 2);
       c.fill();
     }
     if (view !== "back") {
       c.fillStyle = "#1b1b1b";
-      var ex = view === "side" ? dirX * 0.12 * u : 0;
       if (view === "front") {
-        c.fillRect(-0.1 * u, headY, 0.045 * u, 0.05 * u);
-        c.fillRect(0.06 * u, headY, 0.045 * u, 0.05 * u);
-      } else c.fillRect(ex, headY, 0.045 * u, 0.05 * u);
+        c.fillRect(-0.11 * u, headY + 0.01 * u, 0.05 * u, 0.055 * u);
+        c.fillRect(0.06 * u, headY + 0.01 * u, 0.05 * u, 0.055 * u);
+        c.fillStyle = "rgba(0,0,0,0.25)";
+        c.fillRect(-0.05 * u, headY + 0.13 * u, 0.1 * u, 0.025 * u);
+      } else c.fillRect(dirX * 0.12 * u, headY, 0.05 * u, 0.055 * u);
     }
+    // ışık: üstten ince kenar parlaması
+    c.globalAlpha = 0.18;
+    c.fillStyle = "#ffffff";
+    c.fillRect(-tw / 2 + 0.06 * u, torsoTop + 0.02 * u, tw - 0.12 * u, 0.04 * u);
+    c.globalAlpha = 1;
     c.restore();
 
     // kontrol edilen oyuncunun adı + şut gücü
@@ -2090,6 +2382,12 @@
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillText(label, x, ly + 0.5);
+      // dayanıklılık
+      var sw2 = tw2 - 12;
+      c.fillStyle = "rgba(255,255,255,0.18)";
+      c.fillRect(x - sw2 / 2, ly + 6, sw2, 2.5);
+      c.fillStyle = p.sta > 0.35 ? "#4ade80" : p.sta > 0.15 ? "#facc15" : "#ef4444";
+      c.fillRect(x - sw2 / 2, ly + 6, sw2 * p.sta, 2.5);
       var ch = shotCharge();
       if (ch > 0 && ball.owner === p) {
         var bw = 46, bh = 6;
@@ -2242,13 +2540,25 @@
     var ourBall = ball.owner && ctrl && ball.owner.team === ctrl.team;
     // analog çubuk
     var active = joy.id != null;
-    c.fillStyle = active ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.08)";
+    c.fillStyle = active ? "rgba(10,14,32,0.55)" : "rgba(10,14,32,0.35)";
     c.beginPath();
     c.arc(joy.ox, joy.oy, JOY_R, 0, Math.PI * 2);
     c.fill();
-    c.strokeStyle = "rgba(255,255,255,0.35)";
-    c.lineWidth = 2;
+    c.strokeStyle = active ? "rgba(255,210,74,0.8)" : "rgba(255,255,255,0.3)";
+    c.lineWidth = 2.5;
     c.stroke();
+    // yön işaretleri
+    c.fillStyle = "rgba(255,255,255,0.35)";
+    for (var di = 0; di < 4; di++) {
+      var da = (di * Math.PI) / 2;
+      var dx0 = joy.ox + Math.cos(da) * JOY_R * 0.8, dy0 = joy.oy + Math.sin(da) * JOY_R * 0.8;
+      c.beginPath();
+      c.moveTo(dx0 + Math.cos(da) * 5, dy0 + Math.sin(da) * 5);
+      c.lineTo(dx0 + Math.cos(da + 2.2) * 4, dy0 + Math.sin(da + 2.2) * 4);
+      c.lineTo(dx0 + Math.cos(da - 2.2) * 4, dy0 + Math.sin(da - 2.2) * 4);
+      c.closePath();
+      c.fill();
+    }
     var kx = active ? joy.ox + joy.dx * joy.mag * JOY_R : joy.ox, ky = active ? joy.oy + joy.dy * joy.mag * JOY_R : joy.oy;
     var kg = c.createRadialGradient(kx - 6, ky - 6, 2, kx, ky, JOY_R * 0.45);
     kg.addColorStop(0, "rgba(255,255,255,0.95)");
@@ -2257,29 +2567,60 @@
     c.beginPath();
     c.arc(kx, ky, JOY_R * 0.42, 0, Math.PI * 2);
     c.fill();
-    // düğmeler
+    // düğmeler: koyu cam gövde, renkli halka, basılıyken dolar
     for (var k in btns) {
       var b = btns[k];
       var pressed = b.id != null;
       var label = k === "shoot" ? (attack ? b.label : b.alt) : k === "pass" || k === "through" ? (ourBall ? b.label : b.alt) : b.label;
-      var col = k === "shoot" && !attack ? "#f97316" : k === "pass" && !ourBall ? "#8b5cf6" : k === "through" && !ourBall ? "#e11d48" : b.color;
+      var col = k === "shoot" && !attack ? "#f97316" : k === "pass" && !ourBall ? "#a78bfa" : k === "through" && !ourBall ? "#fb7185" : b.color;
+      var sub = k === "sprint" && ctrl && ball.owner === ctrl ? (ctrl.skillCd > 0 ? "" : "dokun: ÇALIM") : k === "shoot" && attack ? "basılı tut" : "";
+      var r = b.r * (pressed ? 0.94 : 1);
       c.save();
-      c.globalAlpha = pressed ? 1 : 0.82;
-      var g = c.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r);
-      g.addColorStop(0, A.mix(col, "#ffffff", 0.35));
-      g.addColorStop(1, A.mix(col, "#000000", 0.25));
-      c.fillStyle = g;
+      c.fillStyle = pressed ? A.mix(col, "#000000", 0.25) : "rgba(10,14,32,0.55)";
       c.beginPath();
-      c.arc(b.x, b.y + (pressed ? 2 : 0), b.r * (pressed ? 0.94 : 1), 0, Math.PI * 2);
+      c.arc(b.x, b.y, r, 0, Math.PI * 2);
       c.fill();
-      c.strokeStyle = "rgba(255,255,255,0.7)";
-      c.lineWidth = 2;
+      var gl = c.createRadialGradient(b.x, b.y - r * 0.5, r * 0.1, b.x, b.y, r);
+      gl.addColorStop(0, "rgba(255,255,255,0.16)");
+      gl.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = gl;
+      c.fill();
+      c.strokeStyle = col;
+      c.lineWidth = Math.max(2.5, r * 0.08);
+      c.beginPath();
+      c.arc(b.x, b.y, r - c.lineWidth / 2, 0, Math.PI * 2);
       c.stroke();
+      // şut gücü halkası
+      if (k === "shoot" && pressed && attack) {
+        var chg = shotCharge();
+        c.strokeStyle = chg > 0.8 ? "#ef4444" : chg > 0.5 ? "#facc15" : "#4ade80";
+        c.lineWidth = Math.max(4, r * 0.14);
+        c.beginPath();
+        c.arc(b.x, b.y, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * chg);
+        c.stroke();
+      }
+      // HIZ: dayanıklılık yayı
+      if (k === "sprint" && ctrl) {
+        c.strokeStyle = "rgba(255,255,255,0.15)";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(b.x, b.y, r + 4, 0, Math.PI * 2);
+        c.stroke();
+        c.strokeStyle = ctrl.sta > 0.35 ? "#4ade80" : ctrl.sta > 0.15 ? "#facc15" : "#ef4444";
+        c.beginPath();
+        c.arc(b.x, b.y, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ctrl.sta);
+        c.stroke();
+      }
       c.fillStyle = "#ffffff";
-      c.font = A.font(label.length > 5 ? b.r * 0.3 : b.r * 0.42, 900);
+      c.font = A.font(label.length > 5 ? r * 0.28 : r * 0.38, 900);
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText(label, b.x, b.y + (pressed ? 2 : 0) + 1);
+      c.fillText(label, b.x, b.y + (sub ? -r * 0.1 : 1));
+      if (sub) {
+        c.fillStyle = "rgba(255,255,255,0.7)";
+        c.font = A.font(Math.max(8, r * 0.2), 700);
+        c.fillText(sub, b.x, b.y + r * 0.3);
+      }
       c.restore();
     }
   }
@@ -2363,8 +2704,8 @@
     W = w;
     H = h;
     portrait = h >= w;
-    // Yatayda dikey alan dar: biraz uzaklaşılır (enine 30 birim görünür).
-    s = clamp(Math.min(w, h) / (portrait ? VIEW : 30), 8, 26);
+    // Kısa kenarda dikeyde 23, yatayda 26 birim görünür (yakın yayın açısı).
+    s = clamp(Math.min(w, h) / (portrait ? 23 : 26), 8, 28);
     layoutControls();
     buildVignette();
   }
@@ -2376,7 +2717,7 @@
     start: function () {
       if (!ball || human < 0) return;
       if (state === "pre" || state === "over") {
-        if (state === "over") setupMatch(teams[0].info, teams[1].info, { minutes: duration / 60, difficulty: DIFF.indexOf(diff) });
+        if (state === "over") setupMatch(teams[0].info, teams[1].info, { minutes: duration / 60, difficulty: DIFF.indexOf(diff), size: SIZE });
         state = "kickoff";
         stateT = 1.2;
         A.sound("whistle");
@@ -2390,10 +2731,10 @@
         return;
       }
       if (cmd.type === "match") {
-        setupMatch(cmd.home, cmd.away, { minutes: cmd.minutes, difficulty: cmd.difficulty });
+        setupMatch(cmd.home, cmd.away, { minutes: cmd.minutes, difficulty: cmd.difficulty, size: cmd.size });
         layerKey = "";
       } else if (cmd.type === "demo") {
-        setupMatch(cmd.home || DEFAULT_HOME, cmd.away || DEFAULT_AWAY, { demo: true });
+        setupMatch(cmd.home || DEFAULT_HOME, cmd.away || DEFAULT_AWAY, { demo: true, size: cmd.size });
         layerKey = "";
       }
     },
@@ -2405,7 +2746,7 @@
   // Test kancası (Chromium'da otomatik doğrulama için).
   window.__elite = {
     state: function () {
-      return { state: state, clock: clock, score: [teams[0].score, teams[1].score], owner: ball.owner ? ball.owner.team.side : -1, ball: { x: ball.x, y: ball.y, z: ball.z } };
+      return { state: state, size: SIZE, formation: [teams[0].formation, teams[1].formation], clock: clock, score: [teams[0].score, teams[1].score], owner: ball.owner ? ball.owner.team.side : -1, ball: { x: ball.x, y: ball.y, z: ball.z } };
     },
     press: function (k, held) {
       actions.push({ type: k, held: held || 0.1 });
