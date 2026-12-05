@@ -1,4 +1,4 @@
-import { del, get, patch, post } from "../../http";
+import { del, get, patch, post, put } from "../../http";
 
 /**
  * ARAÇLAR — kişisel Not Defteri, Ajanda ve Araçlar Merkezi özeti.
@@ -45,6 +45,12 @@ export interface ToolNote {
   owner?: { id: number; name: string | null } | null;
   share_count?: number;
   emoji?: string | null;
+  /** Not Defteri v2: defter, proje ve rehber bağlantıları. */
+  notebook_id?: number | null;
+  project_id?: number | null;
+  contact_ids?: number[];
+  /** Yalnız tek not okununca (GET /notes/:id) gelir. */
+  shares?: NoteShare[];
 }
 
 export interface NoteInput {
@@ -56,6 +62,10 @@ export interface NoteInput {
   color?: string | null;
   pinned?: boolean;
   archived?: boolean;
+  emoji?: string | null;
+  notebook_id?: number | null;
+  project_id?: number | null;
+  contact_ids?: number[];
 }
 
 export const listNotes = (archived: "0" | "1" | "all" = "0") =>
@@ -248,7 +258,75 @@ export const toolKeys = {
   projects: () => ["admin", "tools", "projects-summary"] as const,
   notes: (archived: boolean) => ["admin", "tools", "notes", archived ? "1" : "0"] as const,
   notesAll: () => ["admin", "tools", "notes"] as const,
+  notesFull: () => ["admin", "tools", "notes", "full"] as const,
   notesView: (view: "active" | "archived" | "trash") => ["admin", "tools", "notes", "view", view] as const,
   events: (from: string, to: string) => ["admin", "tools", "events", from, to] as const,
   eventsAll: () => ["admin", "tools", "events"] as const,
 };
+
+
+/* ═════════════ NOT DEFTERİ v2: defterler, paylaşım, sürümler ═════════════ */
+
+export interface Notebook {
+  id: number;
+  name: string;
+  emoji: string | null;
+  color: string | null;
+  parent_id: number | null;
+  sort_order?: number;
+}
+
+export interface NotebookInput {
+  name: string;
+  emoji?: string | null;
+  color?: string | null;
+  parent_id?: number | null;
+}
+
+export interface NoteShare {
+  user_id: number;
+  name: string | null;
+  role: "viewer" | "editor";
+  email?: string | null;
+}
+
+export interface NoteShareCandidate {
+  id: number;
+  name: string | null;
+  email?: string | null;
+  role?: string | null;
+}
+
+export interface NoteVersion {
+  id: number;
+  title: string | null;
+  body: string | null;
+  checklist: ChecklistItem[];
+  createdAt: string;
+  user_name?: string | null;
+}
+
+/** Bütün notlar (etkin + arşiv) ve defterler tek istekte (web: notesList view=all). */
+export const listNotesFull = () =>
+  get<{ items: ToolNote[]; notebooks?: Notebook[]; trash_count?: number }>("/api/tools/notes", { view: "all" }).then((d) => ({
+    items: d.items ?? [],
+    notebooks: d.notebooks ?? [],
+    trashCount: d.trash_count ?? 0,
+  }));
+
+export const getNote = (id: number) => get<{ item: ToolNote }>(`/api/tools/notes/${id}`).then((d) => d.item);
+
+export const createNotebook = (input: NotebookInput) => post<{ item: Notebook }>("/api/tools/notes/notebooks", input).then((d) => d.item);
+export const updateNotebook = (id: number, input: Partial<NotebookInput>) =>
+  patch<{ item: Notebook }>(`/api/tools/notes/notebooks/${id}`, input).then((d) => d.item);
+export const removeNotebook = (id: number) => del<{ ok: boolean }>(`/api/tools/notes/notebooks/${id}`);
+
+export const listNoteVersions = (id: number) => get<{ items: NoteVersion[] }>(`/api/tools/notes/${id}/versions`).then((d) => d.items ?? []);
+export const restoreNoteVersion = (id: number, versionId: number) =>
+  post<{ item: ToolNote }>(`/api/tools/notes/${id}/versions/${versionId}/restore`).then((d) => d.item);
+
+export const setNoteShares = (id: number, shares: { user_id: number; role: "viewer" | "editor" }[]) =>
+  put<{ shares?: NoteShare[] }>(`/api/tools/notes/${id}/shares`, { shares }).then((d) => d.shares ?? []);
+export const leaveNote = (id: number) => del<{ ok: boolean }>(`/api/tools/notes/${id}/shares/me`);
+export const listNoteShareCandidates = (q: string) =>
+  get<{ items: NoteShareCandidate[] }>("/api/tools/notes/share-candidates", { q }).then((d) => d.items ?? []);
