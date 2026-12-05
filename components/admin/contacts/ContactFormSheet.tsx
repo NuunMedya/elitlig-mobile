@@ -15,9 +15,13 @@ import {
   createContact,
   deleteContact,
   updateContact,
+  type Audience,
   type ContactInput,
+  type LabeledEntry,
   type PersonalContact,
 } from "@/lib/api/admin/contacts";
+
+import { birthdayToInput } from "./contactCore";
 
 export interface ContactFormSheetProps {
   visible: boolean;
@@ -28,6 +32,8 @@ export interface ContactFormSheetProps {
   member?: { id: number; name: string } | null;
   /** Etiket önerisi için mevcut etiketler. */
   knownTags?: string[];
+  /** Kitle seçimi için kitleler (sistem kitlesi hariç). */
+  audiences?: Audience[];
   onSaved?: (item: PersonalContact) => void;
   onDeleted?: () => void;
 }
@@ -40,7 +46,16 @@ const splitTags = (value: unknown) =>
     .filter((t, i, list) => list.indexOf(t) === i)
     .slice(0, 20);
 
-export function ContactFormSheet({ visible, onClose, contact, member, knownTags, onSaved, onDeleted }: ContactFormSheetProps) {
+/** Girilen birincil / ikinci değeri var olan etiketli listeye işler: ilk iki sıra güncellenir, sonrakiler korunur. */
+const mergeEntries = (existing: LabeledEntry[] | undefined, first: string, second: string, defaultLabel: string): LabeledEntry[] => {
+  const rest = (existing ?? []).slice(2);
+  const out: LabeledEntry[] = [];
+  if (first.trim()) out.push({ label: existing?.[0]?.label || defaultLabel, value: first.trim() });
+  if (second.trim()) out.push({ label: existing?.[1]?.label || defaultLabel, value: second.trim() });
+  return [...out, ...rest];
+};
+
+export function ContactFormSheet({ visible, onClose, contact, member, knownTags, audiences, onSaved, onDeleted }: ContactFormSheetProps) {
   const linked = Boolean(member);
   const editing = Boolean(contact?.id);
 
@@ -53,12 +68,17 @@ export function ContactFormSheet({ visible, onClose, contact, member, knownTags,
             name: String(values.name ?? "").trim(),
             company: String(values.company ?? ""),
             title: String(values.title ?? ""),
-            phone: String(values.phone ?? ""),
-            email: String(values.email ?? ""),
+            // Çoklu telefon / e-posta: web ile aynı alan; ilk kayıt phone / email olur.
+            phones: mergeEntries(contact?.phones?.length ? contact.phones : contact?.phone ? [{ label: "cep", value: contact.phone }] : [], String(values.phone ?? ""), String(values.phone2 ?? ""), "cep"),
+            emails: mergeEntries(contact?.emails?.length ? contact.emails : contact?.email ? [{ label: "kişisel", value: contact.email }] : [], String(values.email ?? ""), "", "kişisel"),
             city: String(values.city ?? ""),
+            address: String(values.address ?? ""),
+            website: String(values.website ?? ""),
+            birthday: String(values.birthday ?? ""),
             tags,
             note: String(values.note ?? ""),
             favorite: Boolean(values.favorite),
+            ...(audiences ? { audience_ids: ((values.audience_ids as (string | number)[] | undefined) ?? []).map(Number) } : {}),
           };
       return editing ? updateContact(contact!.id, payload) : createContact(payload);
     },
@@ -99,19 +119,37 @@ export function ContactFormSheet({ visible, onClose, contact, member, knownTags,
         { key: "favorite", label: "Favori", kind: "toggle", hint: "Favoriler Kişilerim'de üstte görünür." },
       ]
     : [
-        { key: "name", label: "Ad soyad", kind: "text", required: true, maxLength: 120 },
+        { key: "name", label: "Ad soyad", kind: "text", required: true, maxLength: 120, group: "Kişi" },
         { key: "company", label: "Kurum / takım", kind: "text", maxLength: 120 },
         { key: "title", label: "Görevi", kind: "text", placeholder: "Ör. Saha müdürü, sponsor", maxLength: 120 },
-        { key: "phone", label: "Telefon", kind: "phone", placeholder: "0555 123 45 67", maxLength: 40 },
+        { key: "phone", label: "Telefon", kind: "phone", placeholder: "0555 123 45 67", maxLength: 40, group: "İletişim" },
+        { key: "phone2", label: "İkinci telefon", kind: "phone", maxLength: 40 },
         { key: "email", label: "E-posta", kind: "email", maxLength: 160 },
         { key: "city", label: "Şehir", kind: "text", maxLength: 60 },
+        { key: "address", label: "Adres", kind: "text", maxLength: 300 },
+        { key: "website", label: "Web adresi", kind: "url", maxLength: 200 },
+        { key: "birthday", label: "Doğum günü", kind: "text", placeholder: "GG.AA.YYYY ya da GG.AA", hint: "Yaklaşınca Rehber özetinde hatırlatılır.", maxLength: 10, group: "Düzen" },
+        ...(audiences?.length
+          ? ([{ key: "audience_ids", label: "Hedef kitleler", kind: "multiselect", options: audiences.filter((a) => !a.system).map((a) => ({ value: a.id as string | number, label: a.name })) }] as FieldDef[])
+          : []),
         { key: "tags", label: "Etiketler", kind: "text", hint: tagHint, placeholder: "Kaleci, hakem…" },
         { key: "note", label: "Not", kind: "multiline" },
         { key: "favorite", label: "Favori", kind: "toggle" },
       ];
 
   const initial: FormValues = contact
-    ? { ...contact, tags: (contact.tags || []).join(", "), note: contact.note ?? "" }
+    ? {
+        ...contact,
+        phone: contact.phones?.[0]?.value || contact.phone || "",
+        phone2: contact.phones?.[1]?.value || "",
+        email: contact.emails?.[0]?.value || contact.email || "",
+        address: contact.address ?? "",
+        website: contact.website ?? "",
+        birthday: birthdayToInput(contact.birthday),
+        audience_ids: (contact.audience_ids || []).map(Number),
+        tags: (contact.tags || []).join(", "),
+        note: contact.note ?? "",
+      }
     : { name: member?.name ?? "", favorite: false };
 
   return (

@@ -41,6 +41,48 @@ export interface PersonalContact {
   member_user_id: number | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** Rehber v2 (etiketli çoklu telefon / e-posta, adres, doğum günü, kitleler). */
+  phones?: LabeledEntry[];
+  emails?: LabeledEntry[];
+  socials?: { network: string; value: string }[];
+  address?: string | null;
+  website?: string | null;
+  birthday?: string | null;
+  avatar_url?: string | null;
+  audience_ids?: (number | string)[];
+}
+
+export interface LabeledEntry {
+  label?: string;
+  value: string;
+}
+
+export interface Audience {
+  id: number | string;
+  name: string;
+  color?: string | null;
+  icon?: string | null;
+  description?: string | null;
+  system?: boolean;
+  count: number;
+  members?: number;
+  with_phone?: number;
+  with_email?: number;
+  hidden?: number;
+}
+
+export interface AudienceRecipient {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  source: string;
+  contact_id: number | null;
+  member_user_id: number | null;
+}
+
+export interface ContactRelated {
+  notes: { id: number; title: string | null; emoji?: string | null; updatedAt: string | null }[];
+  projects: { project_id: number; project_name: string; lead_id: number; stage: string | null }[];
 }
 
 export interface ContactInput {
@@ -54,6 +96,12 @@ export interface ContactInput {
   note?: string;
   favorite?: boolean;
   member_user_id?: number;
+  phones?: LabeledEntry[];
+  emails?: LabeledEntry[];
+  address?: string;
+  website?: string;
+  birthday?: string;
+  audience_ids?: (number | string)[];
 }
 
 export interface DirectoryMember {
@@ -311,7 +359,8 @@ export const NOTE_EXAMPLES = ["Çoğunlukla çarşamba günleri oynuyorlar", "Zo
 
 const flag = (v?: boolean) => (v ? 1 : undefined);
 
-export const listContacts = () => get<{ items: PersonalContact[] }>("/api/tools/contacts", undefined, { retry: false });
+export const listContacts = () =>
+  get<{ items: PersonalContact[]; member_audiences?: Record<string, (number | string)[]> }>("/api/tools/contacts", undefined, { retry: false });
 export const createContact = (input: ContactInput) => post<{ item: PersonalContact }>("/api/tools/contacts", input);
 export const updateContact = (id: number, input: Partial<ContactInput>) => patch<{ item: PersonalContact }>(`/api/tools/contacts/${id}`, input);
 export const deleteContact = (id: number) => del<{ ok: true; id: number }>(`/api/tools/contacts/${id}`);
@@ -329,6 +378,20 @@ export const listDirectory = (params: DirectoryParams = {}) =>
     page_size: params.page_size,
     export: flag(params.export),
   });
+
+/* — Rehber v2: kitleler, birleştirme, ilgili kayıtlar (routes/toolContacts.js) — */
+
+export const listAudiences = () => get<{ items: Audience[] }>("/api/tools/contacts/audiences", undefined, { retry: false });
+export const createAudience = (body: { name: string; color?: string; description?: string }) => post<{ item: Audience }>("/api/tools/contacts/audiences", body);
+export const updateAudience = (id: number | string, body: { name?: string; color?: string; description?: string }) =>
+  patch<{ item: Audience }>(`/api/tools/contacts/audiences/${id}`, body);
+export const deleteAudience = (id: number | string) => del<{ ok: true }>(`/api/tools/contacts/audiences/${id}`);
+export const setAudienceMembers = (id: number | string, body: { add?: { contact_ids?: number[]; member_user_ids?: number[] }; remove?: { contact_ids?: number[]; member_user_ids?: number[] } }) =>
+  post<unknown>(`/api/tools/contacts/audiences/${id}/members`, body);
+export const audienceRecipients = (id: number | string, channel: "email" | "phone") =>
+  get<{ audience: Audience; items: AudienceRecipient[] }>(`/api/tools/contacts/audiences/${id}/recipients`, { channel });
+export const mergeContacts = (body: { keep_id: number; merge_ids: number[] }) => post<{ item: PersonalContact; merged: number }>("/api/tools/contacts/merge", body);
+export const getContactRelated = (id: number) => get<ContactRelated>(`/api/tools/contacts/${id}/related`);
 
 export const getDirectoryMember = (id: number) => get<{ item: DirectoryMember }>(`/api/tools/contacts/directory/${id}`);
 

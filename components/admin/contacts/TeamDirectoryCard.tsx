@@ -10,12 +10,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
 import { Avatar, Badge, TeamLogo, Touchable } from "@/components/ui";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import type { DirectoryTeam, TeamRecord } from "@/lib/api/admin/contacts";
 import { mediaUrl } from "@/lib/format";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, haptics, hairline, radius, space, textScale, type } from "@/theme";
 
 import { ContactButtons } from "./ContactButtons";
+import { teamWho } from "./person";
 import type { ContactActions } from "./useContactActions";
 
 export function RecordPills({ record }: { record: TeamRecord }) {
@@ -28,14 +31,22 @@ export function RecordPills({ record }: { record: TeamRecord }) {
   );
 }
 
+const APP = TOOL_APPS.rehber;
+
 export const TeamDirectoryCard = React.memo(function TeamDirectoryCard({
   team,
   actions,
   onPress,
+  selecting = false,
+  selected = false,
+  onSelect,
 }: {
   team: DirectoryTeam;
   actions: ContactActions;
   onPress: () => void;
+  selecting?: boolean;
+  selected?: boolean;
+  onSelect?: () => void;
 }) {
   const lead = team.captains[0];
   const meta = [team.city, team.league, team.season].filter(Boolean).join(" · ");
@@ -43,10 +54,30 @@ export const TeamDirectoryCard = React.memo(function TeamDirectoryCard({
   const played = (r.wins || 0) + (r.draws || 0) + (r.losses || 0);
   const points = (r.wins || 0) * 3 + (r.draws || 0);
   const accountRatio = team.roster_count ? team.player_accounts / team.roster_count : 0;
-  return (
-    <Touchable onPress={onPress} style={[styles.card, !team.active ? styles.cardMuted : null]} feedback="card" accessibilityLabel={`${team.team_name} takım kartı`}>
+  const who = teamWho(team, lead);
+  const card = (
+    <Touchable
+      onPress={selecting ? onSelect : onPress}
+      onLongPress={
+        lead && onSelect
+          ? () => {
+              haptics.light();
+              onSelect();
+            }
+          : undefined
+      }
+      style={[styles.card, !team.active ? styles.cardMuted : null, selected ? styles.cardOn : null]}
+      feedback="card"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${team.team_name} takım kartı`}
+      accessibilityHint={lead ? "Basılı tutarak çoklu seçim başlatılır" : undefined}
+    >
       <View style={styles.top}>
-        <TeamLogo name={team.team_name} logo={mediaUrl(team.logo)} size={48} />
+        {selecting ? (
+          <View style={[styles.check, selected ? styles.checkOn : null]}>{selected ? <Ionicons name="checkmark" size={18} color={APP.onAccent} /> : null}</View>
+        ) : (
+          <TeamLogo name={team.team_name} logo={mediaUrl(team.logo)} size={48} />
+        )}
         <View style={styles.main}>
           <View style={styles.nameRow}>
             <Text style={[styles.name, styles.flex]} numberOfLines={2} {...textScale.dense}>
@@ -104,14 +135,9 @@ export const TeamDirectoryCard = React.memo(function TeamDirectoryCard({
               Takım başkanı
             </Text>
           </View>
-          <ContactButtons
-            name={lead.name}
-            phone={lead.phone}
-            email={lead.email}
-            userId={lead.id}
-            actions={actions}
-            only={["tel", "wa", "chat"]}
-          />
+          {selecting ? null : (
+            <ContactButtons name={lead.name} phone={lead.phone} email={lead.email} userId={lead.id} actions={actions} only={["tel", "wa", "chat", "note"]} who={who} />
+          )}
         </View>
       ) : (
         <View style={styles.captain}>
@@ -122,6 +148,17 @@ export const TeamDirectoryCard = React.memo(function TeamDirectoryCard({
         </View>
       )}
     </Touchable>
+  );
+  if (selecting || !lead?.phone) return card;
+  const phone = lead.phone;
+  return (
+    <SwipeRow
+      rounded
+      right={{ label: "Ara", icon: "call", color: APP.accent, onTrigger: () => void actions.call(phone, who) }}
+      left={{ label: "WhatsApp", icon: "logo-whatsapp", color: colors.win, onTrigger: () => void actions.whatsapp(phone, who) }}
+    >
+      {card}
+    </SwipeRow>
   );
 });
 
@@ -156,6 +193,9 @@ const styles = StyleSheet.create({
     borderColor: colors.glassLine,
   },
   cardMuted: { opacity: 0.75 },
+  cardOn: { borderColor: APP.accent, backgroundColor: APP.accentSoft },
+  check: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.borderStrong },
+  checkOn: { backgroundColor: APP.accent, borderColor: APP.accent },
   flex: { flex: 1, minWidth: 0 },
   top: { flexDirection: "row", gap: space.md, alignItems: "center" },
   main: { flex: 1, gap: space.xxs, minWidth: 0 },
