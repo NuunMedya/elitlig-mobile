@@ -1133,7 +1133,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
             );
           case "duel":
             if (!message.meta?.duel) break;
-            return shell(<DuelCard message={message} showSender={showSender} viewerId={viewerId} onOpen={(duelId) => router.push(`/duello/${duelId}`)} />);
+            return shell(<DuelCard message={message} showSender={showSender} viewerId={viewerId} onOpen={(duelId) => router.push(message.meta?.duel?.game === "eliteleague" ? `/eliteleague?duel=${duelId}` : `/duello/${duelId}`)} />);
           case "award_poll":
             return shell(<AwardPollCard message={message} showSender={showSender} onOpenTodos={auth.isManagement ? () => router.push("/yonetim/gorevler") : undefined} />);
           default:

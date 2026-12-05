@@ -198,7 +198,7 @@ export function applyReaction(reactions: ChatReaction[] | undefined, emoji: stri
 
 /* ------------------------------ metin işleme ------------------------------ */
 
-const URL_RE = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/g;
+const URL_RE = /((?:https?|elitlig):\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/g;
 
 export type RichPart = { t: "text" | "link" | "bold"; v: string } | { t: "mention"; v: string; id: number };
 
@@ -435,14 +435,34 @@ export function markReadUntil(list: ChatMessage[], readAt: string | Date, group:
 export const isGroupChat = (c: Pick<ChatConversation, "type"> | null | undefined) => c?.type === "group" || c?.type === "team";
 export const isUnread = (c: ChatConversation | null | undefined) => Boolean(c && (Number(c.unread) > 0 || c.marked_unread));
 
-/** Sabitlenenler üstte (en son sabitlenen önce), sonra son mesaj zamanına göre. */
+const timeOf = (v: string | null | undefined) => (v ? new Date(v).getTime() || 0 : 0);
+
+/**
+ * Bir sohbetin "son hareket" zamanı: son mesajın zamanı. Sunucunun `last_message_at`
+ * alanı ile `last_message.created_at` ayrışabilir (soket yaması, iyimser mesaj);
+ * ikisinden yeni olan geçerlidir. Mesajı olmayan sohbet kuruluş zamanına düşer.
+ */
+export function lastActivity(c: Pick<ChatConversation, "last_message_at" | "last_message" | "created_at">): number {
+  const at = Math.max(timeOf(c.last_message_at), timeOf(c.last_message?.created_at));
+  return at || timeOf(c.created_at);
+}
+
+/** En yeni üstte; eşit zamanda kimliği büyük (daha yeni açılan) üstte. */
+export const byRecency = (a: ChatConversation, b: ChatConversation) => lastActivity(b) - lastActivity(a) || Number(b.id) - Number(a.id);
+
+/**
+ * TEK SIRALAMA KURALI (sohbetler, üye mesajları, arşiv, arama): son mesaja göre
+ * en yeni üstte. Yalnız kullanıcının ELLE sabitledikleri ayrı grup olarak üstte
+ * durur ve kendi içlerinde de en yeni üsttedir. Okunmamış / bekleyen / sessiz
+ * olmak sırayı değiştirmez; durum renkle gösterilir.
+ */
 export function sortChats(list: ChatConversation[]): ChatConversation[] {
-  const time = (v: string | null | undefined) => (v ? new Date(v).getTime() || 0 : 0);
-  return list.slice().sort((a, b) => {
-    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
-    if (a.pinned && b.pinned) return time(b.pinned_at) - time(a.pinned_at);
-    return time(b.last_message_at ?? b.created_at) - time(a.last_message_at ?? a.created_at);
-  });
+  return list.slice().sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || byRecency(a, b));
+}
+
+/** Sıralı listeyi sabitlenenler ve diğerleri diye böler. */
+export function splitPinned(sorted: ChatConversation[]): { pinned: ChatConversation[]; rest: ChatConversation[] } {
+  return { pinned: sorted.filter((c) => c.pinned), rest: sorted.filter((c) => !c.pinned) };
 }
 
 export type ChatFilter = "all" | "unread" | "pinned" | "groups" | "archive";

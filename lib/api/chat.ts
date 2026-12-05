@@ -188,7 +188,7 @@ export interface MatchOfferInput {
 /** Sohbetteki düello kartı (lib/api/duels.ts ile aynı durumlar). */
 export interface ChatDuelMeta {
   id: number;
-  game: "penalti";
+  game: "penalti" | "eliteleague";
   status: "pending" | "accepted" | "active" | "finished" | "cancelled" | "declined" | "expired";
   code: string | null;
   host_user_id: number;

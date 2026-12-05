@@ -7,7 +7,8 @@
  *   2. Bildirim — kullanıcı adı ya da isimle herhangi bir üye aranır (aramasız
  *                 liste: takım arkadaşları + eski rakipler); ona push +
  *                 uygulama içi davet gider.
- *   3. Sohbet   — sohbet odasında + ▸ "Penaltı düellosu" (kart sohbete düşer).
+ *   3. Mesajla  — alt sayfada sohbet/kişi seçilir (çoklu), kart sohbete düşer
+ *                 (components/duel/ChatInviteSheet.tsx); Mesajlar'a gidilmez.
  * Altta gelen davetler, süren ve son düellolar.
  */
 
@@ -31,6 +32,7 @@ import {
   opponentOf,
   type Duel,
 } from "@/lib/api/duels";
+import { ChatInviteSheet } from "@/components/duel/ChatInviteSheet";
 import { mediaUrl } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
@@ -47,6 +49,7 @@ export default function DuelHubScreen() {
   /* Oyun Merkezi'ndeki "Kodla katıl" → /duello?join=1: kod kutusu odaklı açılır. */
   const { join: joinParam } = useLocalSearchParams<{ join?: string }>();
   const [pickOpen, setPickOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [search, setSearch] = useState("");
   /* Arama her tuşta değil, yazma durunca gider. */
   const [term, setTerm] = useState("");
@@ -156,10 +159,10 @@ export default function DuelHubScreen() {
           />
           <ListRow
             leading={{ icon: "chatbubbles", tone: "info" }}
-            title="Sohbetten davet et"
-            subtitle="Sohbet odasında + ▸ Penaltı düellosu"
+            title="Mesajla davet et"
+            subtitle="Sohbetlerinden ve kişilerden seç, kart hemen gitsin"
             chevron
-            onPress={() => router.push("/sohbet")}
+            onPress={() => setChatOpen(true)}
             position="last"
           />
         </View>
@@ -228,6 +231,8 @@ export default function DuelHubScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <ChatInviteSheet visible={chatOpen} onClose={() => setChatOpen(false)} game="penalti" />
 
       <BottomSheet visible={pickOpen} onClose={() => setPickOpen(false)} title="Kimi çağıralım?" snap="half">
         <Input value={search} onChangeText={setSearch} placeholder="Kullanıcı adı ya da isim" autoCapitalize="none" autoCorrect={false} variant="search" leadingIcon="search" containerStyle={styles.search} />
