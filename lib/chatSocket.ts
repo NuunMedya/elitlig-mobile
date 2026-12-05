@@ -172,6 +172,16 @@ export function emitWithAck<T extends object>(event: string, payload: unknown, t
   });
 }
 
+/**
+ * Oyun aktarımı (ELITELEAGUE arkadaş maçı): ack yok, bağlantı yoksa düşer
+ * (volatile: gerçek zamanlı kare eskiyince göndermenin anlamı yok).
+ */
+export function emitGameRelay(duelId: number, d: unknown): boolean {
+  if (!socket?.connected) return false;
+  socket.volatile.emit("game:relay", { duel_id: duelId, d });
+  return true;
+}
+
 export function emitTyping(conversationId: number, typing = true): void {
   if (socket?.connected) socket.emit("chat:typing", { conversation_id: conversationId, typing });
 }

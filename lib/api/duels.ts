@@ -15,6 +15,7 @@ import { get, post } from "../http";
 
 export type DuelStatus = "pending" | "accepted" | "active" | "finished" | "cancelled" | "declined" | "expired";
 export type DuelVia = "chat" | "push" | "code";
+export type DuelGame = "penalti" | "eliteleague";
 export type DuelOutcome = "goal" | "save" | "post" | "miss" | "timeout";
 export type DuelShotType = "plase" | "sert" | "kasik";
 
@@ -51,7 +52,10 @@ export interface DuelTurn {
 
 export interface Duel {
   id: number;
-  game: "penalti";
+  /** penalti: sunucu oynatır · eliteleague: maçı kurucunun telefonu oynatır (app/eliteleague.tsx). */
+  game: DuelGame;
+  /** ELITELEAGUE: kurucunun seçtiği kişi sayısı ve süre. */
+  setup?: { size: number; minutes: number } | null;
   status: DuelStatus;
   via: DuelVia;
   /** Yalnız bekleyen düelloda ve görme hakkı olana dolu. */
@@ -68,7 +72,7 @@ export interface Duel {
   turn: DuelTurn | null;
   ready: { host: boolean; guest: boolean };
   winner_user_id: number | null;
-  end_reason: "score" | "draw" | "forfeit" | "abandoned" | "resign" | "expired" | "not_ready" | "declined" | "host_cancelled" | "guest_left" | null;
+  end_reason: "score" | "draw" | "forfeit" | "abandoned" | "resign" | "expired" | "not_ready" | "declined" | "host_cancelled" | "guest_left" | "full_time" | null;
   expires_at: string | null;
   created_at: string | null;
   finished_at: string | null;
@@ -92,7 +96,10 @@ export const isDuelCode = (raw: string) => /^[A-HJKMNP-Z2-9]{6}$/.test(normalize
 
 export const listDuels = () => get<{ incoming: Duel[]; active: Duel[]; recent: Duel[] }>("/api/duels");
 export const getDuelCandidates = (q?: string) => get<{ items: DuelCandidate[] }>("/api/duels/candidates", q ? { q } : undefined);
-export const createDuel = (body: { via: DuelVia; conversation_id?: number; user_id?: number }) => post<{ duel: Duel }>("/api/duels", body);
+export const createDuel = (body: { via: DuelVia; conversation_id?: number; user_id?: number; game?: DuelGame; setup?: { size: number; minutes: number } }) =>
+  post<{ duel: Duel }>("/api/duels", body);
+/** ELITELEAGUE: maç sonu skoru (yalnız kurucu, oynanan maçta bir kez). */
+export const reportDuelResult = (id: number, score: { host: number; guest: number }) => post<{ duel: Duel }>(`/api/duels/${id}/result`, score);
 export const joinDuelByCode = (code: string) => post<{ duel: Duel }>("/api/duels/join", { code: normalizeDuelCode(code) });
 export const getDuel = (id: number) => get<{ duel: Duel }>(`/api/duels/${id}`);
 export const acceptDuel = (id: number) => post<{ duel: Duel }>(`/api/duels/${id}/accept`);
@@ -111,6 +118,16 @@ export function duelShareText(code: string, hostName?: string | null): string {
     `Davet kodu: ${code}`,
     `Uygulamada aç: elitlig://duello/${code}`,
     "(Oyunlar ▸ Penaltı ▸ Arkadaşınla Oyna ▸ Kodla Katıl)",
+  ].join("\n");
+}
+
+/** ELITELEAGUE arkadaş maçı paylaşım metni. */
+export function eliteShareText(code: string, hostName?: string | null, setupText?: string): string {
+  return [
+    `${hostName ? `${hostName} seni` : "Seni"} ElitLig'de ELITELEAGUE maçına çağırıyor! ⚽🏟️${setupText ? ` (${setupText})` : ""}`,
+    `Davet kodu: ${code}`,
+    `Uygulamada aç: elitlig://duello/${code}`,
+    "(Oyunlar ▸ ELITELEAGUE ▸ Arkadaşınla ▸ Koda katıl)",
   ].join("\n");
 }
 

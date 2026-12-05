@@ -64,7 +64,9 @@ export type GameCommand =
       duelOp?: { id: number; name: string };
     }
   /** ELITELEAGUE (games/eliteleague.js): maçı kur (insan = ev sahibi) / vitrin maçı. */
-  | { type: "match"; home?: unknown; away?: unknown; minutes?: number; difficulty?: number; size?: number }
+  | { type: "match"; home?: unknown; away?: unknown; minutes?: number; difficulty?: number; size?: number; net?: { role: "host" | "guest" } }
+  /** ELITELEAGUE arkadaş maçı: karşı telefondan gelen kare / kumanda (soket game:relay). */
+  | { type: "net"; d: unknown }
   | { type: "demo"; home?: unknown; away?: unknown; size?: number }
   /** ELITELEAGUE: yatay ekranda sol / sağ güvenli alan payı (CSS px). */
   | { type: "insets"; left: number; right: number }
