@@ -16,7 +16,9 @@
  *   · SONUÇ: skor, goller, istatistik; sezonda hafta kapanır ve tablo güncellenir.
  *
  * Takımlar `/api/arena/eliteleague/teams` ucundan (seçili il; yetmezse Türkiye
- * geneli). Gelmezse oyun iki varsayılan takımla oynanır. Kariyer sayaçları,
+ * geneli). Takım ve rakip seçiminde Türkiye genelindeki tüm ElitLig takımları
+ * adla aranabilir (?q=); aramayla seçilen takımlar saklanır ve her açılışta
+ * listeye eklenir (?ids=). Gelmezse oyun iki varsayılan takımla oynanır. Kariyer sayaçları,
  * seçimler ve sezon cihazda saklanır (AsyncStorage).
  */
 
@@ -27,14 +29,14 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, BackHandler, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HudPauseButton, OVERLAY_PAUSE, PAUSE_HUD_INSET } from "@/components/game/HudPauseButton";
 import { WebGame, type GameOverPayload, type WebGameHandle } from "@/components/game/WebGame";
 import { GameButton } from "@/components/puzzle/LevelSheets";
 import { Touchable, useReduceMotion } from "@/components/ui";
-import { getEliteLeagueTeams, type EliteLeagueTeam } from "@/lib/api/arena";
+import { getEliteLeagueTeams, searchEliteLeagueTeams, type EliteLeagueTeam } from "@/lib/api/arena";
 import { CARTOON } from "@/lib/game/cartoon";
 import { ELITE_PITCH, ELITE_SCRIM } from "@/lib/game/elitePalette";
 import {
@@ -62,6 +64,7 @@ import { fonts, radius, space, textScale, type, upperTR } from "@/theme";
 
 const KEY = {
   team: "elitlig.eliteleague.team.v1",
+  opp: "elitlig.eliteleague.opp.v1",
   settings: "elitlig.eliteleague.settings.v1",
   season: "elitlig.eliteleague.season.v1",
   career: "elitlig.eliteleague.career.v1",
@@ -141,13 +144,26 @@ export default function EliteLeagueScreen() {
   const insets = useSafeAreaInsets();
   const game = useRef<WebGameHandle>(null);
 
+  const [loaded, setLoaded] = useState(false);
+  const [myId, setMyId] = useState<number | null>(null);
+  const [oppId, setOppId] = useState<number | null>(null);
+  /** Aramayla seçilen, ilin listesinde olmayan takımlar (sunucu ids ile de döndürür). */
+  const [extra, setExtra] = useState<EliteLeagueTeam[]>([]);
+  // Yalnız açılıştaki kayıt: sonraki seçimler `extra` ile eklenir, liste yeniden çekilmez.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const savedIds = useMemo(() => [myId, oppId].filter((id): id is number => id != null).sort((a, b) => a - b), [loaded]);
   const query = useQuery({
-    queryKey: ["arena", "eliteleague", "teams", scope.cityId ?? 0, auth.user?.player_id ?? 0],
-    queryFn: () => getEliteLeagueTeams(scope.cityId ?? null),
+    queryKey: ["arena", "eliteleague", "teams", scope.cityId ?? 0, auth.user?.player_id ?? 0, savedIds.join(",")],
+    queryFn: () => getEliteLeagueTeams(scope.cityId ?? null, savedIds),
     staleTime: 30 * 60_000,
     retry: 1,
+    enabled: loaded,
   });
-  const teams = useMemo(() => query.data?.teams ?? [], [query.data]);
+  const teams = useMemo(() => {
+    const base = query.data?.teams ?? [];
+    const ids = new Set(base.map((t) => t.id));
+    return [...base, ...extra.filter((t) => !ids.has(t.id))];
+  }, [query.data, extra]);
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
 
   const [phase, setPhase] = useState<Phase>("menu");
@@ -156,8 +172,6 @@ export default function EliteLeagueScreen() {
   const [menu, setMenu] = useState(false);
   const [ready, setReady] = useState(false);
   const [sound, setSound] = useState(true);
-  const [myId, setMyId] = useState<number | null>(null);
-  const [oppId, setOppId] = useState<number | null>(null);
   const [settings, setSettings] = useState<Settings>({ minutes: 5, difficulty: 1, size: DEFAULT_SIZE });
   const [lineups, setLineups] = useState<Record<string, SavedLineup>>({});
   const [preMode, setPreMode] = useState<Mode>("quick");
@@ -176,15 +190,17 @@ export default function EliteLeagueScreen() {
   /* ── kayıtları yükle ── */
   useEffect(() => {
     void (async () => {
-      const [team, st, ss, cr, snd, lu] = await Promise.all([
+      const [team, st, ss, cr, snd, lu, opp] = await Promise.all([
         readJson<number>(KEY.team),
         readJson<Settings>(KEY.settings),
         readJson<Season>(KEY.season),
         readJson<Career>(KEY.career),
         AsyncStorage.getItem(KEY.sound).catch(() => null),
         readJson<Record<string, SavedLineup>>(KEY.lineup),
+        readJson<number>(KEY.opp),
       ]);
       if (typeof team === "number") setMyId(team);
+      if (typeof opp === "number") setOppId(opp);
       if (st && MINUTES.includes(st.minutes)) {
         setSettings({
           minutes: st.minutes,
@@ -196,6 +212,7 @@ export default function EliteLeagueScreen() {
       if (ss) setSeason(ss);
       if (cr) setCareer({ ...EMPTY_CAREER, ...cr });
       if (snd === "0") setSound(false);
+      setLoaded(true);
     })();
   }, []);
 
@@ -388,13 +405,19 @@ export default function EliteLeagueScreen() {
   };
 
   /* ── seçimler ── */
-  const chooseMyTeam = (id: number) => {
-    setMyId(id);
-    void writeJson(KEY.team, id);
+  const remember = (team: EliteLeagueTeam) => {
+    if (!byId.has(team.id)) setExtra((list) => [...list.filter((t) => t.id !== team.id), team]);
+  };
+  const chooseMyTeam = (team: EliteLeagueTeam) => {
+    remember(team);
+    setMyId(team.id);
+    void writeJson(KEY.team, team.id);
     setSheet(null);
   };
-  const chooseOpp = (id: number) => {
-    setOppId(id);
+  const chooseOpp = (team: EliteLeagueTeam) => {
+    remember(team);
+    setOppId(team.id);
+    void writeJson(KEY.opp, team.id);
     setSheet(null);
   };
   const changeSettings = (next: Partial<Settings>) => {
@@ -432,7 +455,7 @@ export default function EliteLeagueScreen() {
           bottom={safeBottom}
           right={safeRight}
           landscape={landscape}
-          loading={query.isLoading}
+          loading={!loaded || query.isLoading}
           failed={query.isError || (!query.isLoading && teams.length === 0)}
           scope={query.data?.scope}
           myTeam={myTeam}
@@ -460,6 +483,7 @@ export default function EliteLeagueScreen() {
           bottom={safeBottom}
           title={sheet === "myTeam" ? "Takımını seç" : "Rakibini seç"}
           teams={sheet === "opponent" ? teams.filter((t) => t.id !== myTeam?.id) : teams}
+          excludeId={sheet === "opponent" ? myTeam?.id ?? null : null}
           selectedId={sheet === "myTeam" ? myTeam?.id ?? null : quickOpp?.id ?? null}
           onSelect={sheet === "myTeam" ? chooseMyTeam : chooseOpp}
           onClose={() => setSheet(null)}
@@ -587,7 +611,7 @@ function MenuOverlay(props: {
   landscape: boolean;
   loading: boolean;
   failed: boolean;
-  scope?: "city" | "all";
+  scope?: "city" | "all" | "search";
   myTeam: EliteLeagueTeam | null;
   quickOpp: EliteLeagueTeam | null;
   season: Season | null;
@@ -768,7 +792,7 @@ function CareerStat({ label, value, icon }: { label: string; value: number; icon
 
 function SheetFrame({ top, bottom, title, onClose, children }: { top: number; bottom: number; title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <View style={[styles.dim, { justifyContent: "flex-end" }]}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.dim, { justifyContent: "flex-end" }]}>
       <Touchable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Kapat" feedback="none" />
       <View style={[styles.sheet, styles.sheetWide, { marginTop: top + 40, paddingBottom: bottom + space.lg }]}>
         <View style={styles.sheetHead}>
@@ -781,25 +805,89 @@ function SheetFrame({ top, bottom, title, onClose, children }: { top: number; bo
         </View>
         {children}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
-function TeamSheet(props: { top: number; bottom: number; title: string; teams: EliteLeagueTeam[]; selectedId: number | null; onSelect: (id: number) => void; onClose: () => void }) {
+/** Arama kutusundaki yazıyı 300 ms bekletir (her harfte istek gitmesin). */
+function useDebounced(value: string, ms = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** Aramada Türkçe karakter ve büyük/küçük harf farkı gözetilmez (sunucudaki fold ile aynı). */
+const foldTR = (text: string) =>
+  text.toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").replace(/i̇/g, "i").trim();
+
+function TeamSheet(props: {
+  top: number;
+  bottom: number;
+  title: string;
+  teams: EliteLeagueTeam[];
+  excludeId: number | null;
+  selectedId: number | null;
+  onSelect: (team: EliteLeagueTeam) => void;
+  onClose: () => void;
+}) {
   const [open, setOpen] = useState<number | null>(null);
+  const [text, setText] = useState("");
+  const q = useDebounced(text);
+  const needle = foldTR(q);
+  const searching = needle.length >= 2;
+  const search = useQuery({
+    queryKey: ["arena", "eliteleague", "search", needle],
+    queryFn: () => searchEliteLeagueTeams(q.trim()),
+    enabled: searching,
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+  // Yazarken listedeki takımlar hemen süzülür; sunucu Türkiye genelinden sonuçları ekler.
+  const typed = foldTR(text);
+  const local = typed ? props.teams.filter((t) => foldTR(t.name).includes(typed)) : props.teams;
+  const remote = searching ? (search.data?.teams ?? []).filter((t) => t.id !== props.excludeId) : [];
+  const seen = new Set(local.map((t) => t.id));
+  const list = [...local, ...remote.filter((t) => !seen.has(t.id))];
+  const emptyText = searching && search.isFetching ? "Aranıyor…" : searching && search.isError ? "Arama şu an yapılamadı." : text ? "Bu adla takım bulunamadı." : "Takım listesi şu an boş.";
   return (
     <SheetFrame top={props.top} bottom={props.bottom} title={props.title} onClose={props.onClose}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
-        {props.teams.length === 0 ? (
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color={CARTOON.cardMuted} />
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="ElitLig takımlarında ara"
+          placeholderTextColor={CARTOON.cardMuted}
+          style={styles.searchInput}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel="Takım ara"
+        />
+        {searching && search.isFetching ? <ActivityIndicator size="small" color={CARTOON.purple[1]} /> : null}
+        {text ? (
+          <Touchable onPress={() => setText("")} style={styles.searchClear} accessibilityRole="button" accessibilityLabel="Aramayı temizle">
+            <Ionicons name="close-circle" size={18} color={CARTOON.cardMuted} />
+          </Touchable>
+        ) : null}
+      </View>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: space.lg }} keyboardShouldPersistTaps="handled">
+        <Text style={styles.searchNote} {...textScale.dense}>
+          {!text ? "İlinin takımları. Başka bir takım için adını yaz: tüm ElitLig takımlarında aranır." : typed.length < 2 ? "Türkiye geneli için en az 2 harf yaz." : "Listedekiler ve Türkiye genelindeki eşleşmeler."}
+        </Text>
+        {list.length === 0 ? (
           <Text style={styles.sheetEmpty} {...textScale.dense}>
-            Takım listesi şu an boş.
+            {emptyText}
           </Text>
         ) : null}
-        {props.teams.map((t) => {
+        {list.map((t) => {
           const on = t.id === props.selectedId;
           return (
             <View key={t.id}>
-              <Touchable onPress={() => props.onSelect(t.id)} style={[styles.teamRow, on && styles.teamRowOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t.name}, güç ${t.overall}`}>
+              <Touchable onPress={() => props.onSelect(t)} style={[styles.teamRow, on && styles.teamRowOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t.name}, güç ${t.overall}`}>
                 <Crest team={t} size={38} />
                 <View style={{ flex: 1, marginLeft: space.md }}>
                   <Text style={styles.rowName} numberOfLines={1} {...textScale.dense}>
@@ -809,7 +897,7 @@ function TeamSheet(props: { top: number; bottom: number; title: string; teams: E
                   <View style={styles.row}>
                     <Stars overall={t.overall} />
                     <Text style={styles.rowMeta} {...textScale.dense}>
-                      {"  "}Güç {t.overall}
+                      {"  "}Güç {t.overall} · {t.players.length} oyuncu
                     </Text>
                   </View>
                 </View>
@@ -1357,6 +1445,10 @@ const styles = StyleSheet.create({
   statVal: { ...type.h3, width: 56, fontFamily: fonts.bold, color: CARTOON.cardInk },
   statLabel: { ...type.labelSm, flex: 1, textAlign: "center", fontFamily: fonts.medium, color: CARTOON.cardMuted },
   wrap: { flexWrap: "wrap", justifyContent: "flex-end" },
+  searchBox: { flexDirection: "row", alignItems: "center", marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: CARTOON.cardSoft, minHeight: 44 },
+  searchInput: { ...type.body, flex: 1, fontFamily: fonts.medium, color: CARTOON.cardInk, paddingVertical: space.s, marginLeft: space.sm },
+  searchClear: { padding: space.xs, marginLeft: space.xs },
+  searchNote: { ...type.caption, fontFamily: fonts.medium, color: CARTOON.cardMuted, marginBottom: space.sm },
   sizeGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginVertical: space.md },
   sizeTile: { width: "31%", backgroundColor: CARTOON.cardSoft, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: space.sm, marginBottom: space.sm, alignItems: "center", borderWidth: 2, borderColor: CARTOON.cardSoft },
   sizeTileOn: { backgroundColor: CARTOON.greenSoft, borderColor: CARTOON.green[1] },

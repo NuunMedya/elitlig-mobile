@@ -278,11 +278,18 @@ export interface EliteLeagueTeam {
 }
 
 export interface EliteLeagueTeams {
-  scope?: "city" | "all";
+  scope?: "city" | "all" | "search";
   /** Güce göre azalan; üyenin kendi takımı (mine) başta. */
   teams: EliteLeagueTeam[];
   myTeamId: number | null;
 }
 
-export const getEliteLeagueTeams = (cityId?: number | null) =>
-  get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { cityId: cityId ?? undefined });
+/**
+ * İlin takımları (yetmezse Türkiye geneli). `ids`: aramayla seçilip saklanan
+ * takımlar listede yoksa sona eklenir.
+ */
+export const getEliteLeagueTeams = (cityId?: number | null, ids?: number[]) =>
+  get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { cityId: cityId ?? undefined, ids: ids?.length ? ids.join(",") : undefined });
+
+/** Türkiye genelindeki tüm ElitLig takımlarında ada göre arama (en az 2 harf, en çok 30 sonuç). */
+export const searchEliteLeagueTeams = (q: string) => get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { q });
