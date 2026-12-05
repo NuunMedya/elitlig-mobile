@@ -45,6 +45,8 @@ import {
 import { colors, fonts, hairline, type } from "@/theme";
 
 export const ROW_H = 34;
+/** Yakınlaştırma basamakları (çubuktaki −/+ ile gezilir). */
+export const ZOOM_STEPS = [0.8, 1, 1.25, 1.5, 1.8] as const;
 export const HEAD_W = 44;
 export const HEAD_H = 28;
 export const DEFAULT_W = 96;
@@ -65,6 +67,8 @@ export interface SheetGridProps {
   onColLongPress: (col: number) => void;
   onRowPress: (row: number) => void;
   onRowLongPress: (row: number) => void;
+  /** Yakınlaştırma çarpanı (ZOOM_STEPS); satır yüksekliği, sütun genişliği ve yazı boyu birlikte değişir. */
+  zoom?: number;
 }
 
 /** Sıralı sol kenarlar içinde x'in düştüğü sütun (ikili arama). */
@@ -81,6 +85,9 @@ function colAt(lefts: number[], widths: number[], x: number) {
 
 export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function SheetGrid(props, ref) {
   const { sheet, valueOf, range, active, onCellPress, onCellLongPress, onColPress, onColLongPress, onRowPress, onRowLongPress } = props;
+  const zoom = props.zoom ?? 1;
+  const rowH = Math.round(ROW_H * zoom);
+  const textStyle = zoom < 1 ? styles.cellSmall : zoom >= 1.25 ? styles.cellLarge : styles.cellText;
   const scrollX = useRef(new Animated.Value(0)).current;
   const negX = useMemo(() => Animated.multiply(scrollX, -1), [scrollX]);
   const hRef = useRef<ScrollViewRef>(null);
@@ -88,7 +95,7 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
   const view = useRef({ x: 0, y: 0, w: 360, h: 500 });
   const [win, setWin] = useState({ c0: 0, c1: 8 });
 
-  const widths = useMemo(() => Array.from({ length: sheet.cols }, (_, c) => sheet.colW?.[colName(c)] || DEFAULT_W), [sheet.cols, sheet.colW]);
+  const widths = useMemo(() => Array.from({ length: sheet.cols }, (_, c) => Math.round((sheet.colW?.[colName(c)] || DEFAULT_W) * zoom)), [sheet.cols, sheet.colW, zoom]);
   const lefts = useMemo(() => {
     const out: number[] = [];
     widths.reduce((x, w) => {
@@ -144,9 +151,9 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
         }
       }
       if (row >= firstRow && row < sheet.rows) {
-        const top = (row - firstRow) * ROW_H;
-        const bodyH = v.h - HEAD_H - (sheet.freeze ? ROW_H : 0);
-        if (top < v.y || top + ROW_H > v.y + bodyH) {
+        const top = (row - firstRow) * rowH;
+        const bodyH = v.h - HEAD_H - (sheet.freeze ? rowH : 0);
+        if (top < v.y || top + rowH > v.y + bodyH) {
           listRef.current?.scrollToOffset({ offset: Math.max(0, top - bodyH / 2), animated: true });
         }
       }
@@ -189,6 +196,8 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
     c0: win.c0,
     c1: win.c1,
     selKey: `${r >= range.r1 && r <= range.r2 ? `${range.c1}:${range.c2}` : ""}|${r === active.row ? active.col : -1}|${range.r1 === range.r2 && range.c1 === range.c2 ? 1 : 0}`,
+    rowH,
+    textStyle,
     headX: scrollX,
     onCell: pressCell,
     onHead: pressRow,
@@ -233,7 +242,7 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
 
       {/* Dondurulmuş ilk satır */}
       {sheet.freeze ? (
-        <View style={styles.frozen}>
+        <View style={[styles.frozen, { height: rowH }]}>
           <Animated.View style={[styles.slide, { width: totalW, transform: [{ translateX: negX }] }]}>
             <GridRow {...rowProps(0)} />
           </Animated.View>
@@ -256,8 +265,8 @@ export const SheetGrid = forwardRef<SheetGridHandle, SheetGridProps>(function Sh
           data={rows}
           keyExtractor={(r) => String(r)}
           renderItem={({ item }) => <GridRow {...rowProps(item)} />}
-          getItemLayout={(_, index) => ({ length: ROW_H, offset: ROW_H * index, index })}
-          extraData={`${win.c0}-${win.c1}-${range.r1}-${range.r2}-${range.c1}-${range.c2}-${active.row}-${active.col}-${totalW}`}
+          getItemLayout={(_, index) => ({ length: rowH, offset: rowH * index, index })}
+          extraData={`${win.c0}-${win.c1}-${range.r1}-${range.r2}-${range.c1}-${range.c2}-${active.row}-${active.col}-${totalW}-${rowH}`}
           initialNumToRender={24}
           maxToRenderPerBatch={16}
           windowSize={5}
@@ -287,12 +296,14 @@ interface GridRowProps {
   c1: number;
   /** Bu satıra düşen seçim özeti: değişmedikçe satır yeniden çizilmez. */
   selKey: string;
+  rowH: number;
+  textStyle: object;
   headX: Animated.Value;
   onCell: (row: number, e: GestureResponderEvent, long: boolean) => void;
   onHead: (row: number, long: boolean) => void;
 }
 
-const GridRow = React.memo(function GridRow({ r, cells, valueOf, lefts, widths, totalW, c0, c1, selKey, headX, onCell, onHead }: GridRowProps) {
+const GridRow = React.memo(function GridRow({ r, cells, valueOf, lefts, widths, totalW, c0, c1, selKey, rowH, textStyle, headX, onCell, onHead }: GridRowProps) {
   const [rangeCols, activeColText, singleText] = selKey.split("|");
   const activeCol = Number(activeColText);
   const single = singleText === "1";
@@ -315,7 +326,7 @@ const GridRow = React.memo(function GridRow({ r, cells, valueOf, lefts, widths, 
         key={c}
         style={[
           styles.cell,
-          { left: HEAD_W + lefts[c], width: widths[c] },
+          { left: HEAD_W + lefts[c], width: widths[c], height: rowH },
           s.bg ? { backgroundColor: s.bg } : null,
           inRange ? styles.inRange : null,
           isActive ? styles.active : null,
@@ -326,7 +337,7 @@ const GridRow = React.memo(function GridRow({ r, cells, valueOf, lefts, widths, 
             numberOfLines={1}
             allowFontScaling={false}
             style={[
-              styles.cellText,
+              textStyle,
               { textAlign: align },
               s.bg && !s.c ? { color: SHEET_FILLED_INK } : null,
               s.c ? { color: s.c } : null,
@@ -344,13 +355,13 @@ const GridRow = React.memo(function GridRow({ r, cells, valueOf, lefts, widths, 
   }
 
   return (
-    <View style={[styles.row, { width: totalW }]}>
+    <View style={[styles.row, { width: totalW, height: rowH }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={(e) => onCell(r, e, false)} onLongPress={(e) => onCell(r, e, true)} delayLongPress={350}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           {nodes}
         </View>
       </Pressable>
-      <Animated.View style={[styles.rowHeadWrap, { transform: [{ translateX: headX }] }]}>
+      <Animated.View style={[styles.rowHeadWrap, { height: rowH, transform: [{ translateX: headX }] }]}>
         <Pressable
           style={[styles.rowHead, rowSelected ? styles.headHl : null]}
           onPress={() => onHead(r, false)}
@@ -410,6 +421,8 @@ const styles = StyleSheet.create({
   inRange: { backgroundColor: colors.brandDim },
   active: { borderWidth: 2, borderColor: colors.brandAccent },
   cellText: { ...type.bodySm, color: colors.textPrimary },
+  cellSmall: { ...type.caption, color: colors.textPrimary },
+  cellLarge: { ...type.body, color: colors.textPrimary },
   bold: { fontFamily: fonts.heading },
   italic: { fontStyle: "italic" },
   underline: { textDecorationLine: "underline" },

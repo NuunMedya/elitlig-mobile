@@ -34,3 +34,21 @@ export const shareCsv = (fileName: string, csv: string) =>
 
 export const shareVcard = (fileName: string, vcf: string) =>
   shareTextFile(fileName.endsWith(".vcf") ? fileName : `${fileName}.vcf`, vcf, "text/vcard", "public.vcard");
+
+/** İkili dosyayı (xlsx) paylaşım sayfasıyla dışa verir. Paylaşım yoksa hata fırlatır. */
+export async function shareBinaryFile(fileName: string, bytes: Uint8Array, mimeType: string, uti?: string): Promise<void> {
+  if (!(await Sharing.isAvailableAsync())) throw new Error("Bu cihazda dosya paylaşımı kullanılamıyor.");
+  const file = new File(Paths.cache, safeName(fileName));
+  if (file.exists) file.delete();
+  file.create();
+  file.write(bytes);
+  await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: fileName });
+}
+
+export const shareXlsx = (fileName: string, bytes: Uint8Array) =>
+  shareBinaryFile(
+    fileName.endsWith(".xlsx") ? fileName : `${fileName}.xlsx`,
+    bytes,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "org.openxmlformats.spreadsheetml.sheet"
+  );

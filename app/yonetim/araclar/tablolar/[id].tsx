@@ -1,12 +1,13 @@
 /**
  * ARAÇLAR → TABLOLAR → DÜZENLEYİCİ (web SheetEditor.js)
  *
- * Yerleşim (yukarıdan aşağı): başlık (geri al / yinele / menü) · formül
- * çubuğu (ad kutusu + değer / formül, işlev önerileri, hızlı tuşlar) · araç
- * şeridi (kalın, italik, altı çizili, hizalama, sayı biçimi, ondalık, renk,
- * Σ, doldur, sırala, satır/sütun, kes-kopyala-yapıştır, temizle) · ızgara
- * (sabit sütun başlıkları ve satır numaraları, sanallaştırılmış) · sayfa
- * sekmeleri + seçim özeti (toplam, ortalama, min, maks).
+ * Yerleşim (yukarıdan aşağı): başlık (geri al / yinele / menü) · ızgara
+ * (sabit sütun başlıkları, satır numaraları ve dondurulmuş ilk satır,
+ * sanallaştırılmış, yakınlaştırılabilir) · ALTTA: formül çubuğu (seçili hücrenin
+ * içeriği; dokununca büyük giriş + sık işlev çipleri TOPLA / ORTALAMA / EĞER /
+ * DÜŞEYARA …) · araç şeridi (biçim, Σ, doldur, sırala, satır/sütun, yakınlaştır,
+ * dondur, kes-kopyala-yapıştır) · sayfa şeridi (sayfalar arası geçiş, seçim
+ * özeti: toplam, ortalama, min, maks). "Menü" bütün işlemleri büyük kartlarla açar.
  *
  * DOKUNMA KİPİ:
  *   · Hücreye dokun → seçer; seçili hücreye yeniden dokun → düzenler.
@@ -25,20 +26,23 @@
  * ile) 10 sn'de bir denetlenir ve bende bekleyen değişiklik yoksa yüklenir.
  */
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Keyboard, ScrollView, StyleSheet, Text, View, type TextInput } from "react-native";
+import { AppState, Keyboard, StyleSheet, Text, View, type TextInput } from "react-native";
 
 import { ActionSheet, AdminScreen, FormSheet, OptionSheet, useAdminMutation, type SheetAction } from "@/components/admin";
 import { clearDraft, readDraft, saveDraft, trackSave, waitForSave } from "@/components/admin/sheets/drafts";
 import { FormulaBar } from "@/components/admin/sheets/FormulaBar";
 import { FunctionSheet } from "@/components/admin/sheets/FunctionSheet";
 import { ShareSheet } from "@/components/admin/sheets/ShareSheet";
-import { shareCsv } from "@/components/admin/sheets/shareFile";
-import { SheetGrid, type SheetGridHandle } from "@/components/admin/sheets/SheetGrid";
+import { shareCsv, shareXlsx } from "@/components/admin/sheets/shareFile";
+import { EditorMenu, SheetStrip, StructureSheet, type MenuCard, type StructureAction } from "@/components/admin/sheets/shell/EditorParts";
+import { recordSheetVisit } from "@/components/admin/sheets/shell/sheetRecents";
+import { SheetGrid, ZOOM_STEPS, type SheetGridHandle } from "@/components/admin/sheets/SheetGrid";
 import { ColorSheet, SheetToolbar, type ToolItem } from "@/components/admin/sheets/SheetToolbar";
-import { BottomSheet, Button, Chip, ErrorState, Input, SkeletonTable, Touchable, useToast } from "@/components/ui";
+import { BottomSheet, Button, ErrorState, Input, SkeletonTable, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import {
   ERROR_HINTS,
@@ -87,11 +91,13 @@ import {
   type Range,
   type Workbook,
 } from "@/lib/admin/sheetEngine";
+import { workbookToXlsx } from "@/lib/admin/xlsxExport";
 import { conflictItem, getSheet, getSheetVersion, updateSheet, ACCESS_LABELS, type SheetMeta } from "@/lib/api/admin/sheets";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, haptics, space, textScale, type } from "@/theme";
 
 const HISTORY = 100;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const ZOOM_KEY = "elitlig.sheets.zoom";
 const SAVE_LABEL = { saved: "Kaydedildi", saving: "Kaydediliyor…", dirty: "Değişiklikler var…", error: "Kaydedilemedi" } as const;
 type SaveState = keyof typeof SAVE_LABEL;
 
@@ -150,6 +156,8 @@ export default function SheetEditorScreen() {
   const [shareOpen, setShareOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findText, setFindText] = useState("");
+  const [structureOpen, setStructureOpen] = useState(false);
+  const [zoom, setZoomState] = useState(1);
 
   const bookRef = useRef<Workbook | null>(null);
   const versionRef = useRef<number | null>(null);
@@ -213,6 +221,19 @@ export default function SheetEditorScreen() {
   useEffect(() => {
     void loadBook();
   }, [loadBook]);
+
+  // Son açılanlar şeridi için ziyaret; yakınlaştırma tercihi cihazda kalır.
+  useEffect(() => {
+    if (Number.isFinite(sheetId)) void recordSheetVisit(sheetId);
+    void AsyncStorage.getItem(ZOOM_KEY).then((v) => {
+      const z = Number(v);
+      if ((ZOOM_STEPS as readonly number[]).includes(z)) setZoomState(z);
+    });
+  }, [sheetId]);
+  const setZoom = (z: number) => {
+    setZoomState(z);
+    void AsyncStorage.setItem(ZOOM_KEY, String(z)).catch(() => undefined);
+  };
 
   /* ─────────────────────────── kayıt ─────────────────────────── */
 
@@ -752,6 +773,27 @@ export default function SheetEditorScreen() {
     }
   };
 
+  const exportXlsx = async () => {
+    if (!book) return;
+    try {
+      // Bekleyen düzenleme dosyaya girsin.
+      applyPendingEdit();
+      const current = bookRef.current ?? book;
+      await shareXlsx(`${(meta?.title || "tablo").replace(/[\\/:*?"<>|]/g, "").trim() || "tablo"}`, workbookToXlsx(current, createEvaluator(current), { title: meta?.title || "Tablo" }));
+    } catch (error) {
+      toast.show({ message: errorText(error, "Excel dosyası oluşturulamadı."), tone: "danger" });
+    }
+  };
+
+  /** Sık işlev çipi: formülse imlece "AD(" ekler, değilse "=AD(" ile formül başlatır. */
+  const pickFunction = (name: string) => {
+    const ed = editingRef.current;
+    if (!ed) return;
+    haptics.select();
+    if (ed.text.startsWith("=")) insertText(`${name}(`);
+    else setText(`=${name}(`, name.length + 2);
+  };
+
   /* ─────────────────────────── çizim ─────────────────────────── */
 
   if (loadError && !book) {
@@ -772,6 +814,12 @@ export default function SheetEditorScreen() {
   const barText = editing ? editing.text : activeCell?.v ?? "";
   const cutRange = clipRef.current?.cut?.si === si ? clipRef.current.cut.range : null;
   const errHint = isError(activeValue) ? ERROR_HINTS[activeValue.code] ?? activeValue.code : null;
+
+  const toggleFreeze = () => commit({ ...book, sheets: book.sheets.map((s, i) => (i === si ? { ...s, freeze: !s.freeze } : s)) });
+  const stepZoom = (d: number) => {
+    const idx = Math.max(0, ZOOM_STEPS.findIndex((z) => z === zoom));
+    setZoom(ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, idx + d))]);
+  };
 
   const tools: ToolItem[] = [
     { key: "b", label: "Kalın", text: "K", active: Boolean(activeStyle.b), onPress: () => toggleStyle("b") },
@@ -797,6 +845,10 @@ export default function SheetEditorScreen() {
     { key: "fillr", icon: "arrow-forward", label: "Sağa doldur", disabled: range.c2 === range.c1, onPress: () => commit(fill(book, si, range, "right")) },
     { key: "asc", icon: "arrow-up-outline", text: "A→Z", label: "Artan sırala", onPress: () => sort(true) },
     { key: "desc", icon: "arrow-down-outline", text: "Z→A", label: "Azalan sırala", onPress: () => sort(false) },
+    { key: "struct", icon: "add-circle-outline", text: "Satır/Sütun", label: "Satır ve sütun ekle, sil, sırala", onPress: () => setStructureOpen(true) },
+    { key: "freeze", icon: "snow-outline", label: sheet.freeze ? "İlk satırın dondurmasını kaldır" : "İlk satırı dondur", active: Boolean(sheet.freeze), onPress: toggleFreeze },
+    { key: "zoom-", text: "A−", label: "Uzaklaştır", disabled: zoom <= ZOOM_STEPS[0], onPress: () => stepZoom(-1) },
+    { key: "zoom+", text: "A+", label: "Yakınlaştır", disabled: zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1], onPress: () => stepZoom(1) },
     { key: "d5", divider: true },
     { key: "ext", icon: "scan-outline", text: "Genişlet", label: "Seçimi genişletme kipi", active: extend, onPress: () => setExtend((v) => !v) },
     { key: "cut", icon: "cut-outline", label: "Kes", onPress: () => void doCopy(true) },
@@ -842,6 +894,57 @@ export default function SheetEditorScreen() {
 
   const owner = meta.access === "owner";
 
+  const nRows = range.r2 - range.r1 + 1;
+  const nCols = range.c2 - range.c1 + 1;
+  const structureRows: StructureAction[] = [
+    { key: "r-up", icon: "arrow-up", label: "Üste satır ekle", onPress: () => insertRows("above") },
+    { key: "r-down", icon: "arrow-down", label: "Alta satır ekle", onPress: () => insertRows("below") },
+    { key: "r-del", icon: "remove-circle-outline", label: nRows > 1 ? `${nRows} satırı sil` : "Satırı sil", danger: true, disabled: sheet.rows <= nRows, onPress: deleteRows },
+    { key: "r-end", icon: "add", label: "Sona 50 satır ekle", disabled: sheet.rows >= MAX_ROWS, onPress: () => addRows(50) },
+  ];
+  const structureCols: StructureAction[] = [
+    { key: "c-left", icon: "arrow-back", label: "Sola sütun ekle", onPress: () => insertCols("left") },
+    { key: "c-right", icon: "arrow-forward", label: "Sağa sütun ekle", onPress: () => insertCols("right") },
+    { key: "c-del", icon: "remove-circle-outline", label: nCols > 1 ? `${nCols} sütunu sil` : "Sütunu sil", danger: true, disabled: sheet.cols <= nCols, onPress: deleteCols },
+    { key: "c-end", icon: "add", label: "Sona 5 sütun ekle", disabled: sheet.cols >= MAX_COLS, onPress: () => addCols(5) },
+  ];
+  const structureOther: StructureAction[] = [
+    { key: "s-asc", icon: "arrow-up-outline", label: `${colName(sel.focus.col)} sütununa göre A→Z`, onPress: () => sort(true) },
+    { key: "s-desc", icon: "arrow-down-outline", label: `${colName(sel.focus.col)} sütununa göre Z→A`, onPress: () => sort(false) },
+    { key: "w+", icon: "resize-outline", label: "Sütunu genişlet", onPress: () => setColWidth(24) },
+    { key: "w-", icon: "contract-outline", label: "Sütunu daralt", onPress: () => setColWidth(-24) },
+    { key: "w0", icon: "refresh-outline", label: "Varsayılan genişlik", onPress: () => setColWidth(null) },
+    { key: "clear", icon: "backspace-outline", label: "Seçimi temizle", onPress: () => commit(clearRange(book, si, range)) },
+  ];
+
+  const editCards: MenuCard[] = [
+    { key: "undo", icon: "arrow-undo-outline", tone: "violet", title: "Geri al", hint: "Son değişikliği geri alır", onPress: undo, hidden: readOnly, disabled: !past.current.length },
+    { key: "redo", icon: "arrow-redo-outline", tone: "violet", title: "Yinele", hint: "Geri alınanı yeniden uygular", onPress: redo, hidden: readOnly, disabled: !future.current.length },
+    { key: "struct", icon: "git-compare-outline", tone: "mint", title: "Satır ve sütun", hint: "Ekle, sil, sırala, genişlik", onPress: () => setStructureOpen(true), hidden: readOnly },
+    { key: "format", icon: "options-outline", tone: "cyan", title: "Sayı biçimi", hint: "Para, yüzde, tarih, metin", onPress: () => setFormatOpen(true), hidden: readOnly },
+    { key: "color", icon: "color-palette-outline", tone: "pink", title: "Yazı rengi", hint: "Seçili hücrelerin yazısı", onPress: () => setColorPick("c"), hidden: readOnly },
+    { key: "bg", icon: "color-fill-outline", tone: "gold", title: "Dolgu rengi", hint: "Seçili hücrelerin zemini", onPress: () => setColorPick("bg"), hidden: readOnly },
+    { key: "fx", icon: "calculator-outline", tone: "signature", title: "İşlevler", hint: "TOPLA, EĞER, DÜŞEYARA ve diğerleri", onPress: () => setFnOpen(true) },
+    { key: "freeze", icon: "snow-outline", tone: "cyan", title: sheet.freeze ? "Başlığı çöz" : "Başlığı dondur", hint: "İlk satır kaydırırken yerinde kalır", active: Boolean(sheet.freeze), onPress: toggleFreeze, hidden: readOnly },
+    { key: "find", icon: "search-outline", tone: "mint", title: "Bul", hint: "Bu sayfada metin ya da sayı ara", onPress: () => setFindOpen(true) },
+    { key: "goto", icon: "locate-outline", tone: "violet", title: "Hücreye git", hint: "B12 ya da A1:C5 yaz", onPress: () => setGotoOpen(true) },
+    { key: "extend", icon: "scan-outline", tone: "gold", title: "Seçimi genişlet", hint: "Açıkken dokunuş aralık seçer", active: extend, onPress: () => setExtend((v) => !v) },
+    { key: "pasteval", icon: "clipboard-outline", tone: "pink", title: "Değer yapıştır", hint: "Biçimsiz, yalnız değerleri", onPress: () => void doPaste(true), hidden: readOnly },
+    { key: "copysel", icon: "copy-outline", tone: "pink", title: "Seçimi kopyala", hint: "Panoya", onPress: () => void doCopy(false), hidden: !readOnly },
+    { key: "addrow", icon: "add", tone: "mint", title: "Sona 50 satır", hint: `Şu an ${sheet.rows} satır`, onPress: () => addRows(50), hidden: readOnly || sheet.rows >= MAX_ROWS },
+    { key: "addcol", icon: "add", tone: "mint", title: "Sona 5 sütun", hint: `Şu an ${sheet.cols} sütun`, onPress: () => addCols(5), hidden: readOnly || sheet.cols >= MAX_COLS },
+  ];
+  const fileCards: MenuCard[] = [
+    { key: "save", icon: "cloud-upload-outline", tone: "mint", title: "Şimdi kaydet", hint: SAVE_LABEL[saveState], onPress: () => void save(), hidden: readOnly },
+    { key: "rename", icon: "create-outline", tone: "violet", title: "Dosya adı", hint: "Dosyayı yeniden adlandır", onPress: () => setRenameFile(true), hidden: readOnly },
+    { key: "sheetname", icon: "text-outline", tone: "cyan", title: "Sayfa adı", hint: sheet.name, onPress: () => setRenamingSheet(si), hidden: readOnly },
+    { key: "share", icon: "person-add-outline", tone: "pink", title: "Paylaş", hint: meta.shares?.length ? `${meta.shares.length} kişiyle paylaşılıyor` : "Yönetim kullanıcılarıyla", onPress: () => setShareOpen(true), hidden: !owner },
+    { key: "xlsx", icon: "document-outline", tone: "mint", title: "Excel (.xlsx)", hint: "Tüm sayfalar, formül ve biçimlerle paylaş", onPress: () => void exportXlsx() },
+    { key: "csv", icon: "document-text-outline", tone: "gold", title: "CSV", hint: "Bu sayfayı paylaş", onPress: () => void exportCsv() },
+    { key: "sheetmenu", icon: "layers-outline", tone: "signature", title: "Sayfa işlemleri", hint: "Çoğalt, taşı, sil", onPress: () => setSheetMenu(si), hidden: readOnly },
+    { key: "reload", icon: "refresh-outline", tone: "cyan", title: "Yeniden yükle", hint: "Sunucudaki son sürümü getir", onPress: () => void loadBook(), hidden: saveState !== "saved" },
+  ];
+
   return (
     <AdminScreen
       app="tablolar"
@@ -868,48 +971,13 @@ export default function SheetEditorScreen() {
         </View>
       ) : null}
 
-      <FormulaBar
-        ref={inputRef}
-        label={rangeLabel(range)}
-        text={barText}
-        editing={Boolean(editing)}
-        readOnly={readOnly}
-        caret={caret.end}
-        selection={forcedSel}
-        hint={editing ? null : errHint}
-        onFocus={() => {
-          if (!editingRef.current) startEdit();
-        }}
-        onChange={(t) => {
-          pointRef.current = null;
-          setText(t);
-        }}
-        onSelection={(s) => {
-          caretRef.current = s;
-          setCaret(s);
-          if (forcedSel) setForcedSel(null);
-        }}
-        onSubmit={() => finishEdit("down")}
-        onCancel={cancelEdit}
-        onNameBox={() => setGotoOpen(true)}
-        onAcceptFunction={(start, name) => {
-          const ed = editingRef.current;
-          if (!ed) return;
-          const res = acceptFunction(ed.text, caretRef.current.end, start, name);
-          pointRef.current = null;
-          setText(res.text, res.caret);
-        }}
-        onInsert={insertText}
-      />
-
-      {!readOnly ? <SheetToolbar tools={tools} /> : null}
-
       <SheetGrid
         ref={gridRef}
         sheet={sheet}
         valueOf={valueOf}
         range={range}
         active={sel.focus}
+        zoom={zoom}
         onCellPress={onCellPress}
         onCellLongPress={onCellLongPress}
         onColPress={(c) => {
@@ -932,28 +1000,57 @@ export default function SheetEditorScreen() {
         }}
       />
 
-      <View style={styles.footer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} keyboardShouldPersistTaps="always">
-          {!readOnly ? <Chip label="Sayfa" icon="add" size="sm" onPress={addSheet} /> : null}
-          {book.sheets.map((s, i) => (
-            <Touchable
-              key={`${i}-${s.name}`}
-              onPress={() => switchSheet(i)}
-              onLongPress={() => !readOnly && setSheetMenu(i)}
-              style={[styles.tab, i === si ? styles.tabOn : null]}
-              feedback="chip"
-              accessibilityLabel={`${s.name} sayfası`}
-              accessibilityState={{ selected: i === si }}
-            >
-              <Text style={[styles.tabText, i === si ? styles.tabTextOn : null]} numberOfLines={1} {...textScale.badge}>
-                {s.name}
-              </Text>
-            </Touchable>
-          ))}
-        </ScrollView>
-        <Touchable onPress={() => void save()} disabled={readOnly || saveState === "saved"} feedback="none" style={styles.stats} accessibilityLabel="Seçim özeti; dokununca kaydeder">
-          <Text style={styles.statsText} numberOfLines={1} {...textScale.dense}>
-            {stats && stats.count > 0
+      <FormulaBar
+        ref={inputRef}
+        label={rangeLabel(range)}
+        text={barText}
+        editing={Boolean(editing)}
+        readOnly={readOnly}
+        caret={caret.end}
+        selection={forcedSel}
+        hint={editing ? null : errHint}
+        result={!editing && activeCell?.v?.startsWith("=") && activeValue != null ? formatValue(activeValue, activeStyle) : null}
+        onFocus={() => {
+          if (!editingRef.current) startEdit();
+        }}
+        onChange={(t) => {
+          pointRef.current = null;
+          setText(t);
+        }}
+        onSelection={(s) => {
+          caretRef.current = s;
+          setCaret(s);
+          if (forcedSel) setForcedSel(null);
+        }}
+        onSubmit={() => finishEdit("down")}
+        onCancel={cancelEdit}
+        onNameBox={() => setGotoOpen(true)}
+        onAcceptFunction={(start, name) => {
+          const ed = editingRef.current;
+          if (!ed) return;
+          const res = acceptFunction(ed.text, caretRef.current.end, start, name);
+          pointRef.current = null;
+          setText(res.text, res.caret);
+        }}
+        onPickFunction={pickFunction}
+        onInsert={insertText}
+      />
+
+      {!readOnly && !editing ? <SheetToolbar tools={tools} /> : null}
+
+      {!editing || editing.text.startsWith("=") ? (
+        <SheetStrip
+          names={book.sheets.map((s) => s.name)}
+          value={si}
+          readOnly={readOnly}
+          onSelect={switchSheet}
+          onMenu={setSheetMenu}
+          onAdd={addSheet}
+          onSave={() => void save()}
+          saveLabel={SAVE_LABEL[saveState]}
+          saveError={saveState === "error"}
+          status={
+            stats && stats.count > 0
               ? [
                   stats.numbers > 0 ? `Toplam ${formatValue(stats.sum)}` : null,
                   stats.numbers > 0 && stats.avg != null ? `Ort. ${formatValue(Math.round(stats.avg * 100) / 100)}` : null,
@@ -963,15 +1060,10 @@ export default function SheetEditorScreen() {
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : `${rangeLabel(range)}${cutRange ? " · kesilen alan bekliyor" : ""}${errHint ? ` · ${errHint}` : ""}`}
-          </Text>
-          {!readOnly ? (
-            <Text style={[styles.saveText, saveState === "error" ? styles.saveError : null]} {...textScale.badge}>
-              {SAVE_LABEL[saveState]}
-            </Text>
-          ) : null}
-        </Touchable>
-      </View>
+              : `${rangeLabel(range)}${cutRange ? " · kesilen alan bekliyor" : ""}${errHint ? ` · ${errHint}` : ""}`
+          }
+        />
+      ) : null}
 
       {/* — alt sayfalar — */}
 
@@ -1001,35 +1093,24 @@ export default function SheetEditorScreen() {
         }
       />
 
-      <ActionSheet
+      <EditorMenu
         visible={more}
         onClose={() => setMore(false)}
-      title={meta.title}
-        actions={[
-          { label: "Şimdi kaydet", icon: "cloud-upload-outline", hint: SAVE_LABEL[saveState], onPress: () => void save(), hidden: readOnly },
-          { label: "Dosyayı yeniden adlandır", icon: "create-outline", onPress: () => setRenameFile(true), hidden: readOnly },
-          {
-            label: "Paylaş",
-            icon: "person-add-outline",
-            hint: meta.shares?.length ? `${meta.shares.length} kişiyle paylaşılıyor` : "Yönetim kullanıcılarıyla",
-            onPress: () => setShareOpen(true),
-            hidden: !owner,
-          },
-          { label: "Bu sayfayı CSV olarak paylaş", icon: "document-text-outline", onPress: () => void exportCsv() },
-          { label: "Bul", icon: "search-outline", onPress: () => setFindOpen(true) },
-          { label: "Hücreye git", icon: "locate-outline", onPress: () => setGotoOpen(true) },
-          { label: "İşlevler", icon: "calculator-outline", onPress: () => setFnOpen(true) },
-          { label: "Seçimi kopyala", icon: "copy-outline", onPress: () => void doCopy(false), hidden: !readOnly },
-          {
-            label: sheet.freeze ? "İlk satırın dondurmasını kaldır" : "İlk satırı dondur",
-            icon: "snow-outline",
-            onPress: () => commit({ ...book, sheets: book.sheets.map((s, i) => (i === si ? { ...s, freeze: !s.freeze } : s)) }),
-            hidden: readOnly,
-          },
-          { label: "Sona 50 satır ekle", icon: "add", onPress: () => addRows(50), hidden: readOnly || sheet.rows >= MAX_ROWS },
-          { label: "Sona 5 sütun ekle", icon: "add", onPress: () => addCols(5), hidden: readOnly || sheet.cols >= MAX_COLS },
-          { label: "Sunucudan yeniden yükle", icon: "refresh-outline", onPress: () => void loadBook(), hidden: saveState !== "saved" },
-        ]}
+        title={meta.title}
+        zoom={zoom}
+        onZoom={setZoom}
+        edit={editCards}
+        file={fileCards}
+      />
+
+      <StructureSheet
+        visible={structureOpen}
+        onClose={() => setStructureOpen(false)}
+        rowLabel={`${range.r1 + 1}${range.r2 > range.r1 ? `–${range.r2 + 1}` : ""}`}
+        colLabel={`${colName(range.c1)}${range.c2 > range.c1 ? `–${colName(range.c2)}` : ""}`}
+        rows={structureRows}
+        cols={structureCols}
+        other={structureOther}
       />
 
       <OptionSheet<NumberFormat>
@@ -1123,23 +1204,6 @@ export default function SheetEditorScreen() {
 const styles = StyleSheet.create({
   banner: { paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: colors.warnDim },
   bannerText: { ...type.caption, color: colors.textPrimary },
-  footer: { borderTopWidth: hairline, borderTopColor: colors.border, backgroundColor: colors.surface1, paddingBottom: space.sm },
-  tabs: { gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.xs, alignItems: "center" },
-  tab: {
-    paddingHorizontal: space.md,
-    height: 30,
-    justifyContent: "center",
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface3,
-    maxWidth: 160,
-  },
-  tabOn: { backgroundColor: colors.brandDim, borderWidth: hairline, borderColor: colors.brandBorder },
-  tabText: { ...type.labelSm, color: colors.textSecondary },
-  tabTextOn: { color: colors.brandAccent },
-  stats: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, paddingTop: space.xs },
-  statsText: { ...type.caption, color: colors.textSecondary, flex: 1 },
-  saveText: { ...type.micro, color: colors.textTertiary },
-  saveError: { color: colors.danger },
   find: { gap: space.md, paddingBottom: space.lg },
   findRow: { flexDirection: "row", gap: space.sm },
   flex: { flex: 1 },

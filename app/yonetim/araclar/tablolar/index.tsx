@@ -1,52 +1,60 @@
 /**
  * ARAÇLAR → TABLOLAR (web /yonetim/araclar/tablolar — Spreadsheets.js)
  *
- * Hesap tablosu dosyaları: şablondan ya da boş oluşturma, panodan (Excel /
- * CSV kopyası) içe aktarma, yıldızlama, yeniden adlandırma, kendi kopyamı
- * oluşturma, paylaşım (görüntüleyici / düzenleyici), CSV olarak paylaşma,
- * silme ve paylaşılanlardan ayrılma. Dosyaya dokununca düzenleyici açılır.
+ * GİRİŞ (Tablolarım): koyu özet sahnesi (tablo / sayfa / dolu hücre sayıları,
+ * 7 günlük etkinlik çizgisi), "Son açılanlar", "Şablonlar" ve "Paylaşılanlar"
+ * şeritleri, altında tüm dosyalar (kart ya da liste; arama, sıralama).
  *
- * Aracın alt menüsü: Tablolarım · Yıldızlı · Paylaşılan · Şablonlar. Yıldızlı
- * ve Paylaşılan istemci tarafında süzülür (sunucu tek liste döner). Uzun basma
- * ya da sağdaki menü düğmesi dosya işlemlerini açar.
+ * ALT ÇUBUK: Tablolar · Son · (+) yeni tablo · Paylaşılan · Menü. Menü bütün
+ * bölümleri (Yıldızlı, Şablonlar dahil), görünümü, sıralamayı ve hızlı
+ * işlemleri büyük kartlarla açar. DERİN BAĞLANTI: ?bolum=mine|recent|starred|
+ * shared|templates.
+ *
+ * DOSYA İŞLEMLERİ: ⋯ düğmesi ya da kartta basılı tutma → menü (aç, paylaş, ad,
+ * yıldız, CSV / Excel olarak paylaş, kendi kopyam, sil / ayrıl). Basılı tutunca
+ * çoklu seçim açılır (toplu yıldız, sil, ayrıl). Sağa kaydır: yıldızla; sola
+ * kaydır: sil / ayrıl (onaylı). Panodan (Excel / CSV kopyası) içe aktarma.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
-import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 
 import {
   ActionSheet,
-  AdminList,
   AdminScreen,
   FormSheet,
   OptionSheet,
-  RecordCard,
   confirmAction,
   useAdminMutation,
-  type BadgeSpec,
 } from "@/components/admin";
-import { ToolFab } from "@/components/admin/tools/ToolApp";
-import { ToolSectionBar, useToolSection, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
 import { ShareSheet } from "@/components/admin/sheets/ShareSheet";
-import { shareCsv } from "@/components/admin/sheets/shareFile";
-import { Badge, BottomSheet, Touchable, useToast } from "@/components/ui";
+import { shareCsv, shareXlsx } from "@/components/admin/sheets/shareFile";
+import { FileCard, FileRow, RecentCard, SelectionBar, SheetsHero, Strip, TemplateTile, isMine, sheetStats, type BulkAction } from "@/components/admin/sheets/shell/ListParts";
+import { NewSheetSheet, SORT_LABELS, SheetsMenu, type SheetLayout, type SheetSection, type SheetSort } from "@/components/admin/sheets/shell/ListSheets";
+import { readRecentSheets } from "@/components/admin/sheets/shell/sheetRecents";
+import { PillTabBar } from "@/components/admin/tools/PillTabBar";
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
+import { useToolSection, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
+import { EmptyState, ErrorState, Input, Reveal, SkeletonCard, Touchable, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
-import { formatDateTime } from "@/lib/admin/format";
 import {
   TEMPLATES,
   addr,
   blankSheet,
   blockFromText,
+  createEvaluator,
   sheetToCsv,
   workbookFromCsv,
   type Cell,
   type SheetTemplate,
   type Workbook,
 } from "@/lib/admin/sheetEngine";
+import { workbookToXlsx } from "@/lib/admin/xlsxExport";
 import {
   createSheet,
   deleteSheet,
@@ -57,53 +65,95 @@ import {
   type SheetMeta,
   type SheetShare,
 } from "@/lib/api/admin/sheets";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, haptics, layout, radius, space, textScale, type } from "@/theme";
 
-type Row = { kind: "header"; key: string; label: string } | { kind: "sheet"; key: string; item: SheetMeta };
-
-type Section = "mine" | "starred" | "shared" | "templates";
-
+const LAYOUT_KEY = "elitlig.sheets.layout";
+const SORT_KEY = "elitlig.sheets.sort";
 const fileBase = (title: string) => title.replace(/[\\/:*?"<>|]/g, "").trim() || "tablo";
+const tr = (s: string) => s.toLocaleLowerCase("tr-TR");
+
+type ExportKind = "csv" | "xlsx";
 
 export default function SheetsScreen() {
   const router = useRouter();
   const toast = useToast();
   const [q, setQ] = useState("");
   const [picker, setPicker] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [menu, setMenu] = useState<SheetMeta | null>(null);
   const [renaming, setRenaming] = useState<SheetMeta | null>(null);
   const [sharing, setSharing] = useState<{ item: SheetMeta; shares: SheetShare[] } | null>(null);
-  const [csvPick, setCsvPick] = useState<{ item: SheetMeta; book: Workbook } | null>(null);
+  const [pageOf, setPageOf] = useState<{ item: SheetMeta; book: Workbook } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<SheetLayout>("card");
+  const [sort, setSort] = useState<SheetSort>("recent");
+  const [recentIds, setRecentIds] = useState<number[]>([]);
+  const [selected, setSelected] = useState<Set<number> | null>(null);
+  const exportKind = useRef<ExportKind>("csv");
 
   const query = useQuery({ queryKey: ["admin", "sheets", "list"], queryFn: listSheets });
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
+  const refetch = query.refetch;
 
-  const isMine = (i: SheetMeta) => (i.access || "owner") === "owner";
-  const counts = useMemo(
-    () => ({
-      mine: items.filter(isMine).length,
-      starred: items.filter((i) => i.starred).length,
-      shared: items.filter((i) => !isMine(i)).length,
-    }),
-    [items]
+  // Cihazdaki son açılanlar ve görünüm tercihleri.
+  useEffect(() => {
+    void readRecentSheets().then(setRecentIds);
+    void AsyncStorage.getItem(LAYOUT_KEY).then((v) => (v === "list" || v === "card") && setLayoutMode(v));
+    void AsyncStorage.getItem(SORT_KEY).then((v) => (v === "recent" || v === "name" || v === "size") && setSort(v));
+  }, []);
+  // Düzenleyiciden dönünce son açılanlar ve liste tazelenir.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) {
+        void refetch();
+        void readRecentSheets().then(setRecentIds);
+      }
+      focused.current = true;
+    }, [refetch])
   );
-  const sections: ToolSectionDef<Section>[] = [
-    { key: "mine", label: "Tablolarım", icon: "grid-outline", badge: counts.mine },
-    { key: "starred", label: "Yıldızlı", icon: "star-outline", badge: counts.starred },
-    { key: "shared", label: "Paylaşılan", icon: "people-outline", badge: counts.shared },
+
+  const stats = useMemo(() => sheetStats(items), [items]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  const sections: ToolSectionDef<SheetSection>[] = [
+    { key: "mine", label: "Tablolar", icon: "grid-outline", badge: stats.files },
+    { key: "recent", label: "Son", icon: "time-outline" },
+    { key: "starred", label: "Yıldızlı", icon: "star-outline", badge: stats.starred },
+    { key: "shared", label: "Paylaşılan", icon: "people-outline", badge: stats.shared },
     { key: "templates", label: "Şablonlar", icon: "albums-outline" },
   ];
-  const [section, setSection] = useToolSection(sections, { storageKey: "sheets.section", fallback: "mine" });
+  const [section, setSectionRaw] = useToolSection(sections, { storageKey: "sheets.section", fallback: "mine" });
+  const setSection = (next: SheetSection) => {
+    setQ("");
+    setSelected(null);
+    setSectionRaw(next);
+  };
 
-  const rows = useMemo<Row[]>(() => {
-    const needle = q.trim().toLocaleLowerCase("tr-TR");
-    const inSection = items.filter((i) => (section === "starred" ? i.starred : section === "shared" ? !isMine(i) : isMine(i)));
-    const found = inSection.filter(
-      (i) => !needle || i.title.toLocaleLowerCase("tr-TR").includes(needle) || (i.owner?.name || "").toLocaleLowerCase("tr-TR").includes(needle)
-    );
-    return found.map((item) => ({ kind: "sheet" as const, key: `s${item.id}`, item }));
-  }, [items, q, section]);
+  const recents = useMemo(() => recentIds.map((id) => byId.get(id)).filter((x): x is SheetMeta => Boolean(x)), [recentIds, byId]);
+
+  const sorted = useCallback(
+    (list: SheetMeta[]) => {
+      const out = [...list];
+      if (sort === "name") out.sort((a, b) => a.title.localeCompare(b.title, "tr"));
+      else if (sort === "size") out.sort((a, b) => b.cell_count - a.cell_count);
+      else out.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+      return out;
+    },
+    [sort]
+  );
+
+  const listed = useMemo(() => {
+    const needle = tr(q.trim());
+    let base: SheetMeta[];
+    if (section === "recent") {
+      // Son açılanlar; hiç açılmamışsa en son değişenler.
+      base = recents.length ? recents : sorted(items).slice(0, 12);
+    } else if (section === "starred") base = sorted(items.filter((i) => i.starred));
+    else if (section === "shared") base = sorted(items.filter((i) => !isMine(i)));
+    else base = sorted(items.filter(isMine));
+    return needle ? base.filter((i) => tr(i.title).includes(needle) || tr(i.owner?.name || "").includes(needle)) : base;
+  }, [items, q, section, recents, sorted]);
 
   const invalidate = [["admin", "sheets"]];
 
@@ -112,7 +162,8 @@ export default function SheetsScreen() {
     try {
       const { item } = await createSheet(title, data);
       setPicker(false);
-      void query.refetch();
+      void refetch();
+      haptics.success();
       router.push(`/yonetim/araclar/tablolar/${item.id}` as never);
     } catch (error) {
       toast.show({ message: errorText(error, "Tablo oluşturulamadı."), tone: "danger" });
@@ -122,6 +173,7 @@ export default function SheetsScreen() {
   };
 
   const fromTemplate = (tpl: SheetTemplate) => void create(tpl.key === "blank" ? "Adsız tablo" : tpl.name, tpl.build());
+  const blank = () => void create("Adsız tablo", { sheets: [blankSheet("Sayfa1")] });
 
   /** Panodaki tablo (Excel'den kopya = sekme ayraçlı, ya da CSV metni) yeni dosya olur. */
   const fromClipboard = async () => {
@@ -146,14 +198,24 @@ export default function SheetsScreen() {
     }
   };
 
-  const star = useAdminMutation((item: SheetMeta) => updateSheet(item.id, { starred: !item.starred }), {
-    success: (_r, item) => (item.starred ? "Yıldız kaldırıldı." : "Yıldızlandı."),
-    invalidate,
-  });
-  const rename = useAdminMutation((v: { id: number; title: string }) => updateSheet(v.id, { title: v.title }), {
-    success: "Dosya adı değişti.",
-    invalidate,
-  });
+  const open = useCallback((item: SheetMeta) => router.push(`/yonetim/araclar/tablolar/${item.id}` as never), [router]);
+
+  const star = useAdminMutation((item: SheetMeta) => updateSheet(item.id, { starred: !item.starred }), { invalidate });
+  const toggleStar = useCallback(
+    (item: SheetMeta) => {
+      haptics.select();
+      star.mutate(item, {
+        onSuccess: () =>
+          toast.show({
+            message: item.starred ? "Yıldız kaldırıldı." : "Yıldızlandı.",
+            tone: "success",
+            action: { label: "Geri al", onPress: () => void updateSheet(item.id, { starred: item.starred }).then(() => refetch()).catch(() => undefined) },
+          }),
+      });
+    },
+    [star, toast, refetch]
+  );
+  const rename = useAdminMutation((v: { id: number; title: string }) => updateSheet(v.id, { title: v.title }), { success: "Dosya adı değişti.", invalidate });
   const remove = useAdminMutation((item: SheetMeta) => deleteSheet(item.id), { success: "Tablo silindi.", invalidate });
   const leave = useAdminMutation((item: SheetMeta) => leaveSheet(item.id), { success: "Paylaşımdan ayrıldın.", invalidate });
   const duplicate = useAdminMutation(
@@ -173,144 +235,330 @@ export default function SheetsScreen() {
     }
   };
 
-  const exportCsv = async (item: SheetMeta, book?: Workbook, si?: number) => {
+  const exportFile = async (item: SheetMeta, kind: ExportKind, book?: Workbook, si?: number) => {
     try {
       const data = book ?? (await getSheet(item.id)).item.data;
-      if (si == null && data.sheets.length > 1) {
-        setCsvPick({ item, book: data });
-        return;
+      if (kind === "csv") {
+        if (si == null && data.sheets.length > 1) {
+          exportKind.current = "csv";
+          setPageOf({ item, book: data });
+          return;
+        }
+        const index = si ?? 0;
+        await shareCsv(`${fileBase(item.title)} - ${data.sheets[index].name}`, sheetToCsv(data, index));
+      } else {
+        await shareXlsx(fileBase(item.title), workbookToXlsx(data, createEvaluator(data), { title: item.title }));
       }
-      const index = si ?? 0;
-      await shareCsv(`${fileBase(item.title)} - ${data.sheets[index].name}`, sheetToCsv(data, index));
     } catch (error) {
-      toast.show({ message: errorText(error, "CSV oluşturulamadı."), tone: "danger" });
+      toast.show({ message: errorText(error, kind === "csv" ? "CSV oluşturulamadı." : "Excel dosyası oluşturulamadı."), tone: "danger" });
     }
   };
 
-  const askDelete = async (item: SheetMeta) => {
-    if (await confirmAction({ title: "Tablo silinsin mi?", message: `"${item.title}" kalıcı olarak silinir.`, confirmLabel: "Sil", destructive: true })) remove.mutate(item);
+  const askDelete = useCallback(
+    async (item: SheetMeta) => {
+      if (await confirmAction({ title: "Tablo silinsin mi?", message: `"${item.title}" kalıcı olarak silinir.`, confirmLabel: "Sil", destructive: true })) remove.mutate(item);
+    },
+    [remove]
+  );
+  const askLeave = useCallback(
+    async (item: SheetMeta) => {
+      if (await confirmAction({ title: "Paylaşımdan ayrıl", message: `"${item.title}" tablosuna erişimin kaldırılır. Sahibi seni yeniden ekleyebilir.`, confirmLabel: "Ayrıl", destructive: true })) leave.mutate(item);
+    },
+    [leave]
+  );
+  const dropFile = useCallback((item: SheetMeta) => void (isMine(item) ? askDelete(item) : askLeave(item)), [askDelete, askLeave]);
+
+  /* — çoklu seçim — */
+  const selecting = selected != null;
+  const startSelect = useCallback((item: SheetMeta) => {
+    haptics.medium();
+    setSelected(new Set([item.id]));
+  }, []);
+  const press = useCallback(
+    (item: SheetMeta) => {
+      if (selected) {
+        setSelected((cur) => {
+          if (!cur) return cur;
+          const next = new Set(cur);
+          if (next.has(item.id)) next.delete(item.id);
+          else next.add(item.id);
+          return next.size ? next : null;
+        });
+      } else open(item);
+    },
+    [selected, open]
+  );
+  const picked = useMemo(() => items.filter((i) => selected?.has(i.id)), [items, selected]);
+  const bulkStar = async () => {
+    const own = picked.filter(isMine);
+    const next = own.some((i) => !i.starred);
+    await Promise.allSettled(own.map((i) => updateSheet(i.id, { starred: next })));
+    toast.show({ message: next ? `${own.length} tablo yıldızlandı.` : "Yıldızlar kaldırıldı.", tone: "success" });
+    setSelected(null);
+    void refetch();
   };
-  const askLeave = async (item: SheetMeta) => {
-    if (
-      await confirmAction({
-        title: "Paylaşımdan ayrıl",
-        message: `"${item.title}" tablosuna erişimin kaldırılır. Sahibi seni yeniden ekleyebilir.`,
-        confirmLabel: "Ayrıl",
-        destructive: true,
-      })
-    )
-      leave.mutate(item);
+  const bulkDrop = async () => {
+    const own = picked.filter(isMine).length;
+    const other = picked.length - own;
+    const ok = await confirmAction({
+      title: `${picked.length} dosya`,
+      message: [own ? `${own} tablo kalıcı olarak silinir.` : "", other ? `${other} paylaşımdan ayrılırsın.` : ""].filter(Boolean).join(" "),
+      confirmLabel: own ? "Sil" : "Ayrıl",
+      destructive: true,
+    });
+    if (!ok) return;
+    await Promise.allSettled(picked.map((i) => (isMine(i) ? deleteSheet(i.id) : leaveSheet(i.id))));
+    toast.show({ message: "İşlem tamamlandı.", tone: "success" });
+    setSelected(null);
+    void refetch();
+  };
+  const bulkActions: BulkAction[] = [
+    { key: "star", icon: "star-outline", label: picked.filter(isMine).length && picked.filter(isMine).every((i) => i.starred) ? "Yıldızı kaldır" : "Yıldızla", onPress: () => void bulkStar(), disabled: !picked.some(isMine) },
+    { key: "drop", icon: "trash-outline", label: picked.every((i) => !isMine(i)) ? "Ayrıl" : "Sil", onPress: () => void bulkDrop(), danger: true },
+  ];
+
+  const renderFile = (item: SheetMeta) => {
+    const own = isMine(item);
+    const Cmp = layoutMode === "list" ? FileRow : FileCard;
+    return (
+      <SwipeRow
+        key={item.id}
+        rounded
+        right={own && !selecting ? { label: item.starred ? "Yıldızı kaldır" : "Yıldızla", icon: item.starred ? "star-outline" : "star", color: colors.warn, onTrigger: () => toggleStar(item) } : undefined}
+        left={!selecting ? { label: own ? "Sil" : "Ayrıl", icon: own ? "trash" : "exit", onTrigger: () => dropFile(item) } : undefined}
+      >
+        <Cmp item={item} selecting={selecting} selected={Boolean(selected?.has(item.id))} onPress={press} onLongPress={startSelect} onMenu={setMenu} onStar={toggleStar} />
+      </SwipeRow>
+    );
   };
 
+  const own = menu ? isMine(menu) : false;
+  const counts = { mine: stats.files, recent: recents.length || undefined, starred: stats.starred, shared: stats.shared };
+  const loading = query.isLoading;
+  const empty = !loading && !query.error && items.length === 0;
 
-  const templateList = (
-    <View style={styles.templates}>
-      <Text style={styles.intro} {...textScale.dense}>
-        Boş bir tabloyla ya da hazır formüllü bir şablonla başla.
+  /* — içerik — */
+
+  const searchBox = (
+    <Input variant="search" leadingIcon="search" value={q} onChangeText={setQ} placeholder="Dosya ara" autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+  );
+
+  const listHeader = (title: string, extra?: string) => (
+    <View style={styles.listHead}>
+      <Text style={styles.listTitle} {...textScale.dense}>
+        {title}
       </Text>
-      {TEMPLATES.map((tpl) => (
-        <Touchable key={tpl.key} onPress={() => fromTemplate(tpl)} disabled={busy} style={styles.template} accessibilityLabel={tpl.name}>
-          <View style={styles.tplIcon}>
-            <Ionicons name={tpl.icon} size={20} color={colors.brandAccent} />
-          </View>
-          <View style={styles.tplMain}>
-            <Text style={styles.tplName} {...textScale.dense}>
-              {tpl.name}
-            </Text>
-            <Text style={styles.tplDesc} {...textScale.dense}>
-              {tpl.description}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-        </Touchable>
-      ))}
-      <Touchable onPress={() => void fromClipboard()} disabled={busy} style={styles.template} accessibilityLabel="Panodan içe aktar">
-        <View style={styles.tplIcon}>
-          <Ionicons name="clipboard-outline" size={20} color={colors.brandAccent} />
-        </View>
-        <View style={styles.tplMain}>
-          <Text style={styles.tplName} {...textScale.dense}>
-            Panodan içe aktar
-          </Text>
-          <Text style={styles.tplDesc} {...textScale.dense}>
-            Excel / Google E-Tablolar'dan kopyalanan hücreler ya da CSV metni.
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+      <Text style={styles.listCount} {...textScale.dense}>
+        {extra}
+      </Text>
+      <View style={styles.flex} />
+      <Touchable
+        feedback="icon"
+        haptic="selection"
+        onPress={() => {
+          const next: SheetLayout = layoutMode === "card" ? "list" : "card";
+          setLayoutMode(next);
+          void AsyncStorage.setItem(LAYOUT_KEY, next).catch(() => undefined);
+        }}
+        style={styles.iconBtn}
+        accessibilityLabel={layoutMode === "card" ? "Liste görünümüne geç" : "Kart görünümüne geç"}
+      >
+        <Ionicons name={layoutMode === "card" ? "list-outline" : "albums-outline"} size={22} color={colors.textSecondary} />
       </Touchable>
     </View>
   );
 
-  const own = menu ? (menu.access || "owner") === "owner" : false;
+  const emptyFor = (): React.ReactNode => {
+    if (q)
+      return <EmptyState icon="search-outline" title="Aramaya uyan dosya yok" body="Başka bir sözcük dene." variant="inline" />;
+    if (section === "starred")
+      return <EmptyState icon="star-outline" title="Yıldızlı tablo yok" body="Sık kullandığın tabloları yıldızla; burada hep elinin altında olsun." action={{ label: "Tablolarıma git", onPress: () => setSection("mine") }} variant="inline" />;
+    if (section === "shared")
+      return <EmptyState icon="people-outline" title="Paylaşılan tablo yok" body="Ekip arkadaşların bir tabloyu seninle paylaştığında burada görünür." variant="inline" />;
+    if (section === "recent")
+      return <EmptyState icon="time-outline" title="Henüz tablo açmadın" body="Açtığın tablolar burada sıralanır." action={{ label: "Yeni tablo", onPress: () => setPicker(true) }} variant="inline" />;
+    return <EmptyState icon="grid-outline" title="Henüz tablo yok" body="Aidat, bütçe, puan durumu, katılım… Hazır formüllü bir şablonla başla." action={{ label: "Yeni tablo", onPress: () => setPicker(true) }} variant="inline" />;
+  };
+
+  let body: React.ReactNode;
+  if (query.error && !items.length) {
+    body = <ErrorState error={query.error} onRetry={() => void refetch()} variant="inline" />;
+  } else if (loading) {
+    body = [0, 1, 2].map((i) => <SkeletonCard key={i} />);
+  } else if (section === "templates") {
+    body = (
+      <>
+        <Text style={styles.intro} {...textScale.dense}>
+          Boş bir tabloyla ya da hazır formüllü bir şablonla başla.
+        </Text>
+        <View style={styles.tplGrid}>
+          {TEMPLATES.map((tpl) => (
+            <TemplateTile key={tpl.key} tpl={tpl} fluid disabled={busy} onPress={() => fromTemplate(tpl)} />
+          ))}
+        </View>
+      </>
+    );
+  } else if (section === "mine" && !q && !selecting) {
+    const sharedList = sorted(items.filter((i) => !isMine(i)));
+    const mineList = sorted(items.filter(isMine));
+    body = empty ? (
+      <>
+        <Reveal index={0}>
+          <SheetsHero stats={stats} onStat={setSection} />
+        </Reveal>
+        <Strip title="Şablonlarla başla" icon="albums-outline" action="Tümü" onAction={() => setSection("templates")}>
+          {TEMPLATES.filter((t) => t.key !== "blank").map((tpl) => (
+            <TemplateTile key={tpl.key} tpl={tpl} disabled={busy} onPress={() => fromTemplate(tpl)} />
+          ))}
+        </Strip>
+        {emptyFor()}
+      </>
+    ) : (
+      <>
+        <Reveal index={0}>
+          <SheetsHero stats={stats} onStat={setSection} />
+        </Reveal>
+        {recents.length ? (
+          <Reveal index={1}>
+            <Strip title="Son açılanlar" icon="time-outline" action="Tümü" onAction={() => setSection("recent")}>
+              {recents.slice(0, 8).map((item) => (
+                <RecentCard key={item.id} item={item} onPress={() => open(item)} onMenu={() => setMenu(item)} />
+              ))}
+            </Strip>
+          </Reveal>
+        ) : null}
+        <Reveal index={2}>
+          <Strip title="Şablonlar" icon="albums-outline" action="Tümü" onAction={() => setSection("templates")}>
+            {TEMPLATES.filter((t) => t.key !== "blank").map((tpl) => (
+              <TemplateTile key={tpl.key} tpl={tpl} disabled={busy} onPress={() => fromTemplate(tpl)} />
+            ))}
+          </Strip>
+        </Reveal>
+        {sharedList.length ? (
+          <Reveal index={3}>
+            <Strip title="Seninle paylaşılanlar" icon="people-outline" action="Tümü" onAction={() => setSection("shared")}>
+              {sharedList.slice(0, 8).map((item) => (
+                <RecentCard key={item.id} item={item} onPress={() => open(item)} onMenu={() => setMenu(item)} />
+              ))}
+            </Strip>
+          </Reveal>
+        ) : null}
+        {listHeader("Tüm tablolarım", `${mineList.length} dosya · ${SORT_LABELS[sort].toLocaleLowerCase("tr-TR")}`)}
+        {searchBox}
+        {mineList.map(renderFile)}
+      </>
+    );
+  } else {
+    const titles: Record<string, string> = { mine: "Tablolarım", recent: "Son açılanlar", starred: "Yıldızlı", shared: "Paylaşılanlar" };
+    body = (
+      <>
+        {listHeader(titles[section] ?? "Tablolar", `${listed.length} dosya`)}
+        {searchBox}
+        {listed.length ? listed.map(renderFile) : emptyFor()}
+      </>
+    );
+  }
+
+  const barValue: SheetSection | "menu" | null = menuOpen ? "menu" : section === "mine" || section === "recent" || section === "shared" ? section : null;
 
   return (
-    <AdminScreen
-      app="tablolar"
-      title="Tablolar"
-      subtitle="Formüllü hesap tabloları"
-      scroll={false}
-      actions={[{ icon: "clipboard-outline", onPress: () => void fromClipboard(), accessibilityLabel: "Panodan içe aktar" }]}
-      appTabs={<ToolSectionBar app="tablolar" sections={sections} value={section} onChange={setSection} />}
-      overlay={
-        section === "templates" ? null : <ToolFab app="tablolar" label="Yeni tablo" onPress={() => setPicker(true)} accessibilityLabel="Yeni tablo" />
-      }
-    >
-      {section === "templates" ? (
-        <ScrollView contentContainerStyle={styles.templatesPage} keyboardShouldPersistTaps="handled">
-          {templateList}
-        </ScrollView>
-      ) : (
-      <AdminList<Row>
-        data={rows}
-        loading={query.isLoading}
-        error={query.error}
-        onRetry={() => void query.refetch()}
+    <View style={styles.root}>
+      <AdminScreen
+        app="tablolar"
+        title="Tablolar"
+        subtitle={selecting ? `${selected?.size ?? 0} dosya seçili` : "Formüllü hesap tabloları"}
+        onRefresh={() => {
+          void refetch();
+          void readRecentSheets().then(setRecentIds);
+        }}
         refreshing={query.isRefetching}
-        onRefresh={() => void query.refetch()}
-        search={q}
-        onSearch={setQ}
-        searchPlaceholder="Dosya ara"
-        summary={rows.length ? `${rows.length} dosya` : null}
-        emptyIcon={section === "starred" ? "star-outline" : section === "shared" ? "people-outline" : "grid-outline"}
-        emptyTitle={q ? "Aramaya uyan dosya yok" : section === "starred" ? "Yıldızlı tablo yok" : section === "shared" ? "Paylaşılan tablo yok" : "Henüz tablo yok"}
-        emptyBody={
-          q
-            ? undefined
-            : section === "starred"
-              ? "Sık kullandığın tabloları yıldızla; burada hep elinin altında olsun."
-              : section === "shared"
-                ? "Ekip arkadaşların bir tabloyu seninle paylaştığında burada görünür."
-                : "Aidat, bütçe, puan durumu, katılım… Hazır formüllü bir şablonla başla."
-        }
-        emptyAction={q || section === "shared" ? undefined : section === "starred" ? { label: "Tablolarıma git", onPress: () => setSection("mine") } : { label: "Yeni tablo", onPress: () => setPicker(true) }}
-        keyExtractor={(r) => r.key}
-        renderItem={({ item }) =>
-          item.kind === "header" ? (
-            <Text style={styles.section} {...textScale.dense}>
-              {item.label}
-            </Text>
-          ) : (
-            <SheetCard
-              item={item.item}
-              onPress={() => router.push(`/yonetim/araclar/tablolar/${item.item.id}` as never)}
-              onMenu={() => setMenu(item.item)}
-              onStar={() => star.mutate(item.item)}
-            />
-          )
-        }
-      />
+        actions={[{ icon: "clipboard-outline", onPress: () => void fromClipboard(), accessibilityLabel: "Panodan içe aktar" }]}
+      >
+        {body}
+      </AdminScreen>
+
+      {selecting ? (
+        <SelectionBar
+          count={selected?.size ?? 0}
+          actions={bulkActions}
+          onClose={() => setSelected(null)}
+          onAll={() => setSelected(new Set(listed.map((i) => i.id)))}
+        />
+      ) : (
+        <PillTabBar<string>
+          app="tablolar"
+          left={[
+            { key: "mine", label: "Tablolar", icon: "grid-outline", iconOn: "grid" },
+            { key: "recent", label: "Son", icon: "time-outline", iconOn: "time" },
+          ]}
+          right={[
+            { key: "shared", label: "Paylaşılan", icon: "people-outline", iconOn: "people" },
+            { key: "menu", label: "Menü", icon: "ellipsis-horizontal-circle-outline", iconOn: "ellipsis-horizontal-circle" },
+          ]}
+          value={barValue}
+          onSelect={(key) => {
+            if (key === "menu") setMenuOpen(true);
+            else setSection(key as SheetSection);
+          }}
+          onAdd={() => setPicker(true)}
+          addLabel="Yeni tablo"
+        />
       )}
 
-      <BottomSheet visible={picker} onClose={() => setPicker(false)} title="Yeni tablo">
-        {templateList}
-      </BottomSheet>
+      <SheetsMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        section={section}
+        counts={counts}
+        layout={layoutMode}
+        sort={sort}
+        onSection={(s) => {
+          setMenuOpen(false);
+          setSection(s);
+        }}
+        onLayout={(l) => {
+          setLayoutMode(l);
+          void AsyncStorage.setItem(LAYOUT_KEY, l).catch(() => undefined);
+        }}
+        onSort={(s) => {
+          setSort(s);
+          void AsyncStorage.setItem(SORT_KEY, s).catch(() => undefined);
+        }}
+        onNew={() => {
+          setMenuOpen(false);
+          setTimeout(() => setPicker(true), 280);
+        }}
+        onClipboard={() => {
+          setMenuOpen(false);
+          void fromClipboard();
+        }}
+        onSelect={() => {
+          setMenuOpen(false);
+          if (section === "templates") setSection("mine");
+          const firstItem = listed[0] ?? items[0];
+          if (firstItem) setSelected(new Set([firstItem.id]));
+          else toast.show({ message: "Seçilecek tablo yok.", tone: "warn" });
+        }}
+      />
+
+      <NewSheetSheet
+        visible={picker}
+        onClose={() => setPicker(false)}
+        busy={busy}
+        onBlank={blank}
+        onTemplate={fromTemplate}
+        onClipboard={() => {
+          setPicker(false);
+          void fromClipboard();
+        }}
+      />
 
       <ActionSheet
         visible={menu != null}
         onClose={() => setMenu(null)}
         title={menu?.title}
         actions={[
-          { label: "Aç", icon: "open-outline", onPress: () => menu && router.push(`/yonetim/araclar/tablolar/${menu.id}` as never) },
+          { label: "Aç", icon: "open-outline", onPress: () => menu && open(menu) },
           {
             label: "Paylaş",
             icon: "person-add-outline",
@@ -319,9 +567,11 @@ export default function SheetsScreen() {
             hidden: !own,
           },
           { label: "Yeniden adlandır", icon: "create-outline", onPress: () => setRenaming(menu), hidden: !own },
-          { label: menu?.starred ? "Yıldızı kaldır" : "Yıldızla", icon: menu?.starred ? "star" : "star-outline", onPress: () => menu && star.mutate(menu), hidden: !own },
-          { label: "CSV olarak paylaş", icon: "document-text-outline", onPress: () => menu && void exportCsv(menu) },
+          { label: menu?.starred ? "Yıldızı kaldır" : "Yıldızla", icon: menu?.starred ? "star" : "star-outline", onPress: () => menu && toggleStar(menu), hidden: !own },
+          { label: "Excel (.xlsx) olarak paylaş", icon: "document-outline", hint: "Tüm sayfalar, formül ve biçimlerle", onPress: () => menu && void exportFile(menu, "xlsx") },
+          { label: "CSV olarak paylaş", icon: "document-text-outline", onPress: () => menu && void exportFile(menu, "csv") },
           { label: "Kendi kopyamı oluştur", icon: "copy-outline", onPress: () => menu && duplicate.mutate(menu) },
+          { label: "Birden çok dosya seç", icon: "checkmark-done-outline", onPress: () => menu && startSelect(menu) },
           own
             ? { label: "Sil", icon: "trash-outline", danger: true, onPress: () => menu && void askDelete(menu) }
             : { label: "Paylaşımdan ayrıl", icon: "exit-outline", danger: true, onPress: () => menu && void askLeave(menu) },
@@ -338,125 +588,28 @@ export default function SheetsScreen() {
       />
 
       <OptionSheet<number>
-        visible={csvPick != null}
-        onClose={() => setCsvPick(null)}
+        visible={pageOf != null}
+        onClose={() => setPageOf(null)}
         title="Hangi sayfa?"
-        options={(csvPick?.book.sheets ?? []).map((s, i) => ({ value: i, label: s.name }))}
+        options={(pageOf?.book.sheets ?? []).map((s, i) => ({ value: i, label: s.name }))}
         onSelect={(v) => {
-          const pick = csvPick;
-          if (pick && typeof v === "number") setTimeout(() => void exportCsv(pick.item, pick.book, v), 250);
+          const pick = pageOf;
+          if (pick && typeof v === "number") setTimeout(() => void exportFile(pick.item, "csv", pick.book, v), 250);
         }}
       />
 
-      {sharing ? (
-        <ShareSheet
-          visible
-          onClose={() => setSharing(null)}
-          sheetId={sharing.item.id}
-          title={sharing.item.title}
-          initialShares={sharing.shares}
-        />
-      ) : null}
-    </AdminScreen>
+      {sharing ? <ShareSheet visible onClose={() => setSharing(null)} sheetId={sharing.item.id} title={sharing.item.title} initialShares={sharing.shares} /> : null}
+    </View>
   );
 }
 
-const SheetCard = React.memo(function SheetCard({
-  item,
-  onPress,
-  onMenu,
-  onStar,
-}: {
-  item: SheetMeta;
-  onPress: () => void;
-  onMenu: () => void;
-  onStar: () => void;
-}) {
-  const own = (item.access || "owner") === "owner";
-  const badges: BadgeSpec[] = [
-    ...(!own ? [{ label: item.access === "editor" ? "Düzenleyici" : "Görüntüleyici", tone: item.access === "editor" ? ("brand" as const) : ("neutral" as const), icon: item.access === "editor" ? ("create-outline" as const) : ("eye-outline" as const) }] : []),
-    ...(own && item.share_count ? [{ label: `${item.share_count} kişiyle paylaşıldı`, tone: "info" as const, icon: "people-outline" as const }] : []),
-  ];
-  return (
-    <Touchable feedback="card" onPress={onPress} onLongPress={onMenu} style={styles.card} accessibilityRole="button" accessibilityLabel={`${item.title}, ${item.sheet_count} sayfa, ${item.cell_count} dolu hücre`}>
-      {/* Mini ızgara önizlemesi: tablo kimliği (dolu hücre oranıyla koyulaşır). */}
-      <View style={styles.preview}>
-        {Array.from({ length: 12 }, (_, i) => (
-          <View key={i} style={[styles.previewCell, i < 3 ? styles.previewHead : i % 3 === 2 && i / 3 < Math.min(4, 1 + item.cell_count / 40) ? styles.previewSum : null]} />
-        ))}
-      </View>
-      <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2} {...textScale.dense}>
-          {item.title}
-        </Text>
-        <View style={styles.figures}>
-          <Text style={styles.figure} {...textScale.badge}>
-            <Text style={styles.figureNum}>{item.sheet_count}</Text> sayfa
-          </Text>
-          <Text style={styles.figure} {...textScale.badge}>
-            <Text style={styles.figureNum}>{item.cell_count}</Text> hücre
-          </Text>
-        </View>
-        <View style={styles.metaRow}>
-          <Ionicons name="time-outline" size={11} color={colors.textTertiary} />
-          <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
-            {formatDateTime(item.updatedAt)}
-            {!own && item.owner?.name ? ` · Sahibi ${item.owner.name}` : item.updated_by_name ? ` · ${item.updated_by_name}` : ""}
-          </Text>
-        </View>
-        {badges.length ? (
-          <View style={styles.badges}>
-            {badges.map((b) => (
-              <Badge key={b.label} label={b.label} tone={b.tone} icon={b.icon} size="xs" />
-            ))}
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.trailing}>
-        {own ? (
-          <Touchable onPress={onStar} hitSlop={8} feedback="icon" accessibilityLabel={item.starred ? "Yıldızı kaldır" : "Yıldızla"}>
-            <Ionicons name={item.starred ? "star" : "star-outline"} size={20} color={item.starred ? colors.star : colors.textTertiary} />
-          </Touchable>
-        ) : null}
-        <Touchable onPress={onMenu} hitSlop={8} feedback="icon" accessibilityLabel={`${item.title} işlemleri`}>
-          <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
-        </Touchable>
-      </View>
-    </Touchable>
-  );
-});
-
 const styles = StyleSheet.create({
-  section: { ...type.overline, color: colors.textTertiary, paddingTop: space.sm },
-  trailing: { alignItems: "center", gap: space.md, alignSelf: "stretch", justifyContent: "space-between", paddingVertical: space.xxs },
-  card: { flexDirection: "row", gap: space.md, padding: space.md, borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
-  preview: { width: 58, height: 64, flexDirection: "row", flexWrap: "wrap", gap: 2, padding: 4, borderRadius: radius.md, backgroundColor: colors.winDim, borderWidth: hairline, borderColor: colors.border, alignContent: "flex-start" },
-  previewCell: { width: 14, height: 11, borderRadius: 2, backgroundColor: colors.surface3 },
-  previewHead: { backgroundColor: colors.win },
-  previewSum: { backgroundColor: colors.tileTones.mint[0], opacity: 0.6 },
-  body: { flex: 1, minWidth: 0, gap: 3 },
-  title: { ...type.h4, color: colors.textPrimary },
-  figures: { flexDirection: "row", gap: space.md },
-  figure: { ...type.caption, color: colors.textTertiary },
-  figureNum: { ...type.numSmStrong, color: colors.textPrimary },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-  meta: { ...type.caption, color: colors.textTertiary, flex: 1 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: 2 },
-  templates: { gap: space.sm, paddingBottom: space.lg },
-  templatesPage: { padding: layout.screenPadding, paddingBottom: space.giant },
+  root: { flex: 1 },
+  flex: { flex: 1 },
+  listHead: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.sm },
+  listTitle: { ...type.h2, color: colors.textPrimary },
+  listCount: { ...type.caption, color: colors.textTertiary },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   intro: { ...type.bodySm, color: colors.textSecondary },
-  template: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface1,
-    borderWidth: hairline,
-    borderColor: colors.border,
-  },
-  tplIcon: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.brandDim, alignItems: "center", justifyContent: "center" },
-  tplMain: { flex: 1, gap: 2 },
-  tplName: { ...type.h4, color: colors.textPrimary },
-  tplDesc: { ...type.caption, color: colors.textTertiary },
+  tplGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingBottom: layout.screenPadding },
 });
