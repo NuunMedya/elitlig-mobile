@@ -25,6 +25,8 @@ import { eventColor } from "@/lib/admin/toolPalette";
 import { EVENT_CATEGORY_LABELS, RECURRENCE_LABELS, type AgendaOccurrence } from "@/lib/api/admin/tools";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
+import { SwipeRow } from "./SwipeRow";
+
 import {
   WEEKDAYS,
   formatClock,
@@ -49,6 +51,26 @@ const CATEGORY_ICON: Record<string, { icon: keyof typeof Ionicons.glyphMap; tone
   payment: { icon: "card-outline", tone: "gold" },
   personal: { icon: "person-outline", tone: "pink" },
 };
+
+/** Proje öğesi türü → etiket ve simge (web agendaProjects.js PROJECT_KINDS). */
+export const PROJECT_KINDS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  project_start: { label: "Proje başlangıcı", icon: "flag-outline" },
+  project_end: { label: "Proje bitişi", icon: "checkmark-done-outline" },
+  step: { label: "Proje adımı", icon: "git-branch-outline" },
+  deadline: { label: "Adım son günü", icon: "hourglass-outline" },
+  question: { label: "Soru son tarihi", icon: "help-circle-outline" },
+  lead: { label: "Görüşme takibi", icon: "call-outline" },
+};
+
+/** Gün sütununda saatli blok çizilecek mi (yalnız saatli etkinlikler). */
+const isTimedBlock = (item: AgendaOccurrence) => item.source === "event" && !item.all_day;
+
+/** Öğenin alt satırı: tür · aşama · proje adı (proje öğeleri) ya da tür · yer · tekrar. */
+function subtitleOf(item: AgendaOccurrence): string {
+  if (item.source === "todo") return "Yapılacak";
+  if (item.source === "project") return [PROJECT_KINDS[item.kind ?? "step"]?.label, item.phase_name, item.project?.name].filter(Boolean).join(" · ");
+  return `${EVENT_CATEGORY_LABELS[item.category] ?? "Genel"}${item.location ? ` · ${item.location}` : ""}${item.recurrence && item.recurrence !== "none" ? ` · ${RECURRENCE_LABELS[item.recurrence]}` : ""}`;
+}
 
 /* ═══════════════════════════ AY ═══════════════════════════ */
 
@@ -109,7 +131,7 @@ export const MonthView = memo(function MonthView({
                   {list.slice(0, 3).map((item) => (
                     <View
                       key={item.occurrence_key}
-                      style={[styles.dot, { backgroundColor: eventColor(item) }, item.source === "todo" ? styles.dotTodo : null]}
+                      style={[styles.dot, { backgroundColor: eventColor(item) }, item.source !== "event" ? styles.dotTodo : null]}
                     />
                   ))}
                 </View>
@@ -144,7 +166,8 @@ export function TimeGrid({
   const [now, setNow] = useState(() => new Date());
   const [width, setWidth] = useState(0);
   useEffect(() => {
-    const t = setTimeout(() => scrollRef.current?.scrollTo({ y: HOUR_PX * 7.5, animated: false }), 0);
+    const startHour = days.some((d) => sameDay(d, new Date())) ? Math.max(0, new Date().getHours() - 1.5) : 7.5;
+    const t = setTimeout(() => scrollRef.current?.scrollTo({ y: HOUR_PX * startHour, animated: false }), 0);
     const timer = setInterval(() => setNow(new Date()), 60000);
     return () => {
       clearTimeout(t);
@@ -161,7 +184,7 @@ export function TimeGrid({
       <View style={styles.timeHead}>
         <View style={{ width: gutter }} />
         {days.map((day) => {
-          const allDay = itemsOnDay(items, day).filter((item) => item.all_day || item.source === "todo");
+          const allDay = itemsOnDay(items, day).filter((item) => !isTimedBlock(item));
           const isToday = sameDay(day, now);
           return (
             <View key={day.toISOString()} style={[styles.timeDay, { width: colWidth || undefined }]}>
@@ -180,8 +203,8 @@ export function TimeGrid({
                   key={item.occurrence_key}
                   feedback="chip"
                   onPress={() => onOpen(item)}
-                  style={[styles.allDay, { backgroundColor: withAlpha(eventColor(item), 0.2), borderColor: eventColor(item) }, item.source === "todo" ? styles.dashed : null]}
-                  accessibilityLabel={`${item.source === "todo" ? "Yapılacak" : "Tüm gün"}: ${item.title}`}
+                  style={[styles.allDay, { backgroundColor: withAlpha(eventColor(item), 0.2), borderColor: eventColor(item) }, item.source !== "event" ? styles.dashed : null]}
+                  accessibilityLabel={`${item.source === "todo" ? "Yapılacak" : item.source === "project" ? "Proje" : "Tüm gün"}: ${item.title}`}
                 >
                   <Text style={styles.allDayText} numberOfLines={1} {...textScale.badge}>
                     {item.title}
@@ -207,7 +230,7 @@ export function TimeGrid({
             ))}
           </View>
           {days.map((day) => {
-            const timed = itemsOnDay(items, day).filter((item) => !item.all_day && item.source !== "todo");
+            const timed = itemsOnDay(items, day).filter(isTimedBlock);
             const boxes = layoutLanes(timed, day);
             return (
               <Touchable
@@ -268,7 +291,21 @@ export function TimeGrid({
 
 /* ═══════════════════════════ GÜN LİSTESİ ═══════════════════════════ */
 
-export function DayList({ items, onOpen, emptyText }: { items: AgendaOccurrence[]; onOpen: (item: AgendaOccurrence) => void; emptyText?: string }) {
+export function DayList({
+  items,
+  onOpen,
+  emptyText,
+  onPostpone,
+  onDelete,
+}: {
+  items: AgendaOccurrence[];
+  onOpen: (item: AgendaOccurrence) => void;
+  emptyText?: string;
+  /** Sağa kaydırınca: etkinliği ertele (yalnız etkinlik satırlarında). */
+  onPostpone?: (item: AgendaOccurrence) => void;
+  /** Sola kaydırınca: etkinliği sil. */
+  onDelete?: (item: AgendaOccurrence) => void;
+}) {
   if (!items.length) {
     return emptyText ? (
       <Text style={styles.empty} {...textScale.long}>
@@ -279,56 +316,63 @@ export function DayList({ items, onOpen, emptyText }: { items: AgendaOccurrence[
   return (
     <View style={styles.dayList}>
       {items.map((item) => {
-        const isTodo = item.source === "todo";
-        const color = eventColor(item);
+        const isEvent = item.source === "event";
+        const row = <DayItem item={item} onOpen={onOpen} />;
+        if (!isEvent || (!onPostpone && !onDelete)) return <React.Fragment key={item.occurrence_key}>{row}</React.Fragment>;
         return (
-          <Touchable
+          <SwipeRow
             key={item.occurrence_key}
-            feedback="card"
-            onPress={() => onOpen(item)}
-            style={[styles.dayItem, { backgroundColor: withAlpha(color, 0.1), borderColor: withAlpha(color, 0.3) }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.all_day ? "Tüm gün" : formatClock(item.occurrence_start)} ${item.title}`}
+            rounded
+            right={onPostpone ? { label: "Yarına", icon: "arrow-redo-outline", color: colors.warn, onTrigger: () => onPostpone(item) } : undefined}
+            left={onDelete ? { label: "Sil", icon: "trash-outline", onTrigger: () => onDelete(item) } : undefined}
           >
-            <View style={[styles.bar, { backgroundColor: color }, isTodo ? styles.barTodo : null]} />
-            <View style={styles.dayTime}>
-              <Text style={styles.dayTimeText} {...textScale.badge}>
-                {isTodo ? "Son" : item.all_day ? "Tüm" : formatClock(item.occurrence_start)}
-              </Text>
-              {item.occurrence_end && !item.all_day && !isTodo ? (
-                <Text style={styles.dayTimeEnd} {...textScale.badge}>
-                  {formatClock(item.occurrence_end)}
-                </Text>
-              ) : isTodo ? (
-                <Text style={styles.dayTimeEnd} {...textScale.badge}>
-                  {formatClock(item.occurrence_start)}
-                </Text>
-              ) : (
-                <Text style={styles.dayTimeEnd} {...textScale.badge}>
-                  gün
-                </Text>
-              )}
-            </View>
-            <IconTile icon={isTodo ? "checkbox-outline" : CATEGORY_ICON[item.category]?.icon ?? "calendar-outline"} tone={isTodo ? "neutral" : CATEGORY_ICON[item.category]?.tone ?? "signature"} size={36} glow={false} />
-            <View style={styles.dayMain}>
-              <Text style={styles.dayTitle} numberOfLines={2} {...textScale.dense}>
-                {item.title}
-              </Text>
-              <View style={styles.dayMetaRow}>
-                <Ionicons name={item.location ? "location-outline" : "pricetag-outline"} size={12} color={colors.textTertiary} />
-                <Text style={styles.dayMeta} numberOfLines={1} {...textScale.dense}>
-                  {isTodo ? "Yapılacak" : EVENT_CATEGORY_LABELS[item.category] ?? "Genel"}
-                  {item.location ? ` · ${item.location}` : ""}
-                  {item.recurrence && item.recurrence !== "none" ? ` · ${RECURRENCE_LABELS[item.recurrence]}` : ""}
-                </Text>
-                {item.remind_minutes != null && !isTodo ? <Ionicons name="notifications-outline" size={12} color={colors.textTertiary} accessibilityLabel="hatırlatmalı" /> : null}
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-          </Touchable>
+            {row}
+          </SwipeRow>
         );
       })}
     </View>
+  );
+}
+
+function DayItem({ item, onOpen }: { item: AgendaOccurrence; onOpen: (item: AgendaOccurrence) => void }) {
+  const isEvent = item.source === "event";
+  const color = eventColor(item);
+  const kind = item.source === "project" ? PROJECT_KINDS[item.kind ?? "step"] : null;
+  const icon: keyof typeof Ionicons.glyphMap = item.source === "todo" ? "checkbox-outline" : kind ? kind.icon : CATEGORY_ICON[item.category]?.icon ?? "calendar-outline";
+  const tone: IconTileTone = isEvent ? CATEGORY_ICON[item.category]?.tone ?? "signature" : "neutral";
+  return (
+    <Touchable
+      feedback="card"
+      onPress={() => onOpen(item)}
+      style={[styles.dayItem, { backgroundColor: isEvent ? withAlpha(color, 0.1) : colors.surface1, borderColor: withAlpha(color, 0.3) }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${isEvent && !item.all_day ? formatClock(item.occurrence_start) : "Gün boyu"} ${item.title}`}
+    >
+      <View style={[styles.bar, { backgroundColor: color }, !isEvent ? styles.barTodo : null]} />
+      <View style={styles.dayTime}>
+        <Text style={styles.dayTimeText} {...textScale.badge}>
+          {item.source === "todo" ? "Son" : item.source === "project" ? "Plan" : item.all_day ? "Tüm" : formatClock(item.occurrence_start)}
+        </Text>
+        <Text style={styles.dayTimeEnd} {...textScale.badge}>
+          {item.source === "todo" ? formatClock(item.occurrence_start) : isEvent && item.occurrence_end && !item.all_day ? formatClock(item.occurrence_end) : "gün"}
+        </Text>
+      </View>
+      <IconTile icon={icon} tone={tone} size={36} glow={false} />
+      <View style={styles.dayMain}>
+        <Text style={styles.dayTitle} numberOfLines={2} {...textScale.dense}>
+          {item.title}
+        </Text>
+        <View style={styles.dayMetaRow}>
+          <Ionicons name={item.location ? "location-outline" : "pricetag-outline"} size={12} color={colors.textTertiary} />
+          <Text style={styles.dayMeta} numberOfLines={1} {...textScale.dense}>
+            {subtitleOf(item)}
+          </Text>
+          {item.remind_minutes != null && isEvent ? <Ionicons name="notifications-outline" size={12} color={colors.textTertiary} accessibilityLabel="hatırlatmalı" /> : null}
+          {item.recurrence && item.recurrence !== "none" ? <Ionicons name="repeat" size={12} color={colors.textTertiary} accessibilityLabel="tekrarlanan" /> : null}
+        </View>
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+    </Touchable>
   );
 }
 

@@ -130,11 +130,23 @@ export interface AgendaOccurrence extends Partial<ToolEvent> {
   occurrence_end: string | null;
   all_day: boolean;
   category: EventCategory;
-  source: "event" | "todo";
+  source: "event" | "todo" | "project";
   /** Yalnız Yapılacak kartlarında. */
   priority?: string;
   status?: string;
+  /** Yalnız proje öğelerinde (source "project"). */
+  kind?: AgendaProjectKind;
+  phase_name?: string | null;
+  project?: { id: number; name: string; color?: string | null } | null;
+  /** Projenin ilgili sekmesine derin bağlantı. */
+  link?: { project_id?: number; tab?: string; step_id?: number; question_id?: number; lead_id?: number } | null;
+  multi_day?: boolean;
+  start_date?: string;
+  end_date?: string;
 }
+
+/** Ajandadaki proje öğesi türleri (web agendaProjects.js PROJECT_KINDS). */
+export type AgendaProjectKind = "project_start" | "project_end" | "step" | "deadline" | "question" | "lead";
 
 export interface EventInput {
   title: string;
@@ -155,6 +167,8 @@ export interface EventsResponse {
   to: string;
   items: AgendaOccurrence[];
   todos: AgendaOccurrence[];
+  /** Projelerdeki tarihler (başlangıç, bitiş, adım, soru, görüşme takibi). */
+  projects: AgendaOccurrence[];
 }
 
 /** Aralık en fazla 400 gün (sunucu sınırı). */
@@ -163,7 +177,7 @@ export const listEvents = (from: Date, to: Date, withTodos = true) =>
     from: from.toISOString(),
     to: to.toISOString(),
     todos: withTodos ? undefined : "0",
-  }).then((d) => ({ ...d, items: d.items ?? [], todos: d.todos ?? [] }));
+  }).then((d) => ({ ...d, items: d.items ?? [], todos: d.todos ?? [], projects: d.projects ?? [] }));
 
 export const createEvent = (input: EventInput) =>
   post<{ item: ToolEvent }>("/api/tools/events", input).then((d) => d.item);
