@@ -44,7 +44,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -109,9 +109,11 @@ export default function HosgeldinScreen() {
    * doğrudan sekmelere geçer; kullanıcı logo animasyonundan sonra
    * bekletilmeden ana ekranı görür. Tanıtım yalnız ilk açılışta gösterilir.
    */
-  useEffect(() => {
-    if (intro === false) router.replace("/(tabs)");
-  }, [intro, router]);
+  useFocusEffect(
+    useCallback(() => {
+      if (intro === false) router.replace("/(tabs)");
+    }, [intro, router]),
+  );
   /** "Geç": tanıtım bayrağı yazılmazsa sekmeler yeniden şehir seçimine yönlendirir. */
   const skip = useCallback(() => {
     void AsyncStorage.setItem(INTRO_SEEN_KEY, "1")

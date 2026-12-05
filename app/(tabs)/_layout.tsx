@@ -28,8 +28,9 @@
  *
  * Çubuğun çizimi `components/ui/GlowTabBar.tsx` içindedir.
  *
- * İlk açılışta (karşılama akışı henüz tamamlanmamışsa) sekmeler yerine
- * /sehir ekranına yönlendirilir.
+ * Uygulamanın kök rotası burasıdır. İlk açılışta (karşılama akışı henüz
+ * tamamlanmamışsa) sekmeler yerine karşılama slaytlarına (/hosgeldin)
+ * yönlendirilir; oradan lig seçimine (/sehir) geçilir.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -97,7 +98,8 @@ export default function TabsLayout() {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   if (introSeen === null) return null; // Bayrak okunana dek kısa boşluk.
-  if (!introSeen) return <Redirect href="/sehir" />;
+  // Tanıtımı görmemiş kullanıcı: önce üç slayt (karşılama), sonra lig seçimi.
+  if (!introSeen) return <Redirect href="/hosgeldin" />;
 
   /** Üye uygulamasının sekmeleri — SIRA BURADAKİ SIRADIR. */
   const memberTabs: readonly GlowTab[] = [

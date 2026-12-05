@@ -146,7 +146,7 @@ export default function RootLayout() {
                 <StatusBar style="light" />
                 <AuthGate>
                 <Stack
-                  initialRouteName="hosgeldin"
+                  initialRouteName="(tabs)"
                   screenOptions={{
                     headerShown: false,
                     contentStyle: { backgroundColor: colors.bg },
@@ -161,7 +161,10 @@ export default function RootLayout() {
                   {/* Kök: sekme çubuğu. Yığının dibi olduğu için kaydırma değil, sönüm. */}
                   <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
 
-                  {/* Karşılama — animasyonsuz açılır, arkasında bir şey yok. */}
+                  {/* Karşılama — yalnız tanıtımı görmemiş kullanıcıya, sekmeler buraya
+                      yönlendirir. Kök rota DEĞİL: kök karşılama olunca sekmeler
+                      onun üstüne biniyor, yığın bir kez geri sarınca açılışta
+                      ikinci bir yükleme karesi beliriyordu. */}
                   <Stack.Screen name="hosgeldin" options={{ animation: "none" }} />
 
                   {/* Mobil reji + canlı yayın: yatay, kenar kaydırmasıyla kapanmaz
