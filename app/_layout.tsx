@@ -174,6 +174,11 @@ export default function RootLayout() {
                     options={{ orientation: "landscape", animation: "fade", gestureEnabled: false, statusBarHidden: true }}
                   />
 
+                  {/* ELITELEAGUE: telefon yan çevrilince yatay oynanır (oyun iki
+                      yöne de göre kontrolleri yerleştirir). Kenar kaydırması maçta
+                      yanlışlıkla çıkmasın diye kapalı; geri tuşu molayı açar. */}
+                  <Stack.Screen name="eliteleague" options={{ orientation: "default", gestureEnabled: false }} />
+
                   {/* Eski /canli: Skorlar ▸ Canlı ▸ Tüm şehirler'e yönlendirir. */}
                   <Stack.Screen name="canli" options={{ animation: "none" }} />
 

@@ -44,7 +44,7 @@ export const UNLOCKS: PenaltiUnlock[] = [
   { level: 16, key: "ani", title: "Ani ölüm", text: "Doğrudan ani ölüm: her turda ikiniz de atarsınız, ilk kaçıran kaybeder." },
   { level: 18, key: "yagmur", title: "Yağmur ve kaygan top", text: "Yeşil bölge daralır, ıslak top ayağından biraz kayar: direğin biraz içine nişan al." },
   { level: 20, key: "orumcek", title: "Boss kaleci: Örümcek", text: "Uzun kolları köşelere daha çok uzanır. Doksana ya da direk dibine vur." },
-  { level: 22, key: "baraj", title: "Hareketli baraj", text: "Önünde sağa sola kayan bir baraj var. Boşluğu kolla ya da kaşıkla üstünden aşırt." },
+  { level: 22, key: "baraj", title: "Hareketli baraj", text: "Önünde sağa sola kayan bir baraj var. Boşluğu kolla ya da Panenka ile üstünden aşırt." },
   { level: 26, key: "gece", title: "Gece maçı", text: "Işıklar loş: topun yol çizgisi görünmez, yalnız nişangâh kalır." },
   { level: 30, key: "kedi", title: "Boss kaleci: Kedi", text: "Çok hızlı uçar ve çabuk okur. Sert ve köşeye vur." },
   { level: 32, key: "sis", title: "Sis", text: "Sisli havada rüzgâr göstergesi görünmez. Köşe bayraklarının dalgalanmasına bak." },

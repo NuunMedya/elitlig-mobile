@@ -74,7 +74,8 @@ function JoinByCode({ code }: { code: string }) {
     mutationFn: () => joinDuelByCode(code),
     onSuccess: ({ duel }) => {
       client.setQueryData(queryKeys.duel(duel.id), { duel });
-      router.replace(`/duello/${duel.id}`);
+      // ELITELEAGUE kodu: maç ELITELEAGUE ekranında (lobi) açılır.
+      router.replace(duel.game === "eliteleague" ? `/eliteleague?duel=${duel.id}` : `/duello/${duel.id}`);
     },
   });
   const tried = useRef(false);
@@ -109,6 +110,12 @@ function DuelById({ id }: { id: number }) {
   const myId = auth.user?.id ?? null;
   const { duel, isLoading, isError, error, refetch } = useDuel(auth.user ? id : null);
   const router = useRouter();
+
+  // ELITELEAGUE maçı bu ekranda oynanmaz: ELITELEAGUE ekranına yönlendir.
+  const elite = duel?.game === "eliteleague";
+  useEffect(() => {
+    if (elite) router.replace(`/eliteleague?duel=${id}`);
+  }, [elite, id, router]);
 
   /* Oyun bir kez açıldıysa düello bitse de açık kalır. */
   const [gameOn, setGameOn] = useState(false);

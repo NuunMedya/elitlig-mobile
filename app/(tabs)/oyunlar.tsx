@@ -119,6 +119,7 @@ const GAMES: GameRow[] = [
   { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
   { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
   // SONSUZ ARCADE — rekor yıldızı
+  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", icon: "football", route: "/eliteleague" },
   { key: "slalom", category: "endless", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", icon: "flag", arena: "slalom", route: "/oyun/slalom", lives: true },
   { key: "sektir", category: "endless", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", icon: "football-outline", arena: "sektir", route: "/oyun/sektir", lives: true },
   // LİG YARIŞMALARI — gerçek maçlarla, haftalık tavanlı yıldız
@@ -142,6 +143,7 @@ const LEAGUE_LINE: Record<string, string> = {
   tahminLigi: "Tahmin puanına göre yıldız (haftalık tavan)",
   kulupArenasi: "Takımının haftalık yarışı · yıldız vermez",
   finalTahmin: "Kupon kur ve paylaş · yıldız vermez",
+  eliteleague: "Ligin gerçek takımları · sezon ve kupa",
 };
 
 /** Rekoru gösterilen oyunlar (kişisel rekor: hesabın oyun kaydı `bests`, oyun adıyla). */

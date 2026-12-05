@@ -242,3 +242,54 @@ export interface SlalomRoster {
 
 export const getSlalomRoster = (cityId?: number | null) =>
   get<SlalomRoster>("/api/arena/slalom/roster", { cityId: cityId ?? undefined });
+
+/* ───────────────────────── ELITELEAGUE takımları ───────────────────────── */
+
+/** ELITELEAGUE oyuncusu: gerçek istatistikten oyun özellikleri (58–92). */
+export interface EliteLeaguePlayer {
+  id: number;
+  name: string;
+  short: string;
+  back: string;
+  shirt: number | null;
+  role: "GK" | "FP";
+  mine?: boolean;
+  /** Kadrosu kısa takımı tamamlayan misafir oyuncu (yalnız istemcide üretilir). */
+  guest?: boolean;
+  attrs: { pace: number; shot: number; pass: number; defense: number; reflex: number };
+  overall: number;
+}
+
+/**
+ * Ligin bir takımı: forma, logo, kadro. İlk 7 varsayılan halı saha yedisi
+ * (kaleci başta), ardından yedekler (toplam en çok 18).
+ */
+export interface EliteLeagueTeam {
+  id: number;
+  name: string;
+  short: string;
+  logo: string | null;
+  kit: PenaltyKit;
+  overall: number;
+  mine?: boolean;
+  players: EliteLeaguePlayer[];
+  /** Maça gönderilirken: diziliş kodu ("2-3-1"); oyun motoru players'ı bu sırayla dizer. */
+  formation?: string;
+}
+
+export interface EliteLeagueTeams {
+  scope?: "city" | "all" | "search";
+  /** Güce göre azalan; üyenin kendi takımı (mine) başta. */
+  teams: EliteLeagueTeam[];
+  myTeamId: number | null;
+}
+
+/**
+ * İlin takımları (yetmezse Türkiye geneli). `ids`: aramayla seçilip saklanan
+ * takımlar listede yoksa sona eklenir.
+ */
+export const getEliteLeagueTeams = (cityId?: number | null, ids?: number[]) =>
+  get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { cityId: cityId ?? undefined, ids: ids?.length ? ids.join(",") : undefined });
+
+/** Türkiye genelindeki tüm ElitLig takımlarında ada göre arama (en az 2 harf, en çok 30 sonuç). */
+export const searchEliteLeagueTeams = (q: string) => get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { q });
