@@ -51,6 +51,8 @@ import {
 } from "@/lib/api/admin/projects";
 import { closedStages, leadStats, stepStats, type ProjectTab } from "@/lib/admin/projectUtils";
 
+import type { BulkBarSpec } from "./shell/BulkBar";
+
 /** Sekmeye geçerken taşınan süzgeçler (web adres parametreleriyle aynı adlar). */
 export interface TabParams {
   asama?: string;
@@ -125,6 +127,10 @@ export interface ProjectCtxValue {
   ops: ProjectOps;
   nav: ProjectNav;
   notify: (message: string, tone?: "success" | "danger" | "neutral", action?: { label: string; onPress: () => void }) => void;
+  /** Çoklu seçimde alt çubuğun yerine geçen toplu işlem çubuğu (null: kapalı). */
+  setBulk: (bar: BulkBarSpec | null) => void;
+  /** Alt çubuktaki (+) ile istenen ekleme: sekme kendi formunu açar. */
+  compose: { kind: string; nonce: number } | null;
 }
 
 const Ctx = createContext<ProjectCtxValue | null>(null);
@@ -151,11 +157,15 @@ export function ProjectProvider({
   id,
   data,
   nav,
+  setBulk,
+  compose,
   children,
 }: {
   id: number;
   data: ProjectDetail;
   nav: ProjectNav;
+  setBulk: (bar: BulkBarSpec | null) => void;
+  compose: { kind: string; nonce: number } | null;
   children: React.ReactNode;
 }) {
   const queryClient = useQueryClient();
@@ -439,8 +449,10 @@ export function ProjectProvider({
       ops,
       nav,
       notify,
+      setBulk,
+      compose,
     };
-  }, [data, directory, id, nav, notify, ops]);
+  }, [data, directory, id, nav, notify, ops, setBulk, compose]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

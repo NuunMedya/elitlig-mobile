@@ -1,11 +1,15 @@
 /**
  * PROJE AYRINTISI — Araçlar → Projeler → <proje> (web ProjectDetail karşılığı).
  *
- * Sekmeler: Genel bakış · Süreç · Kişiler · Bütçe · Sorular · İletişim ·
- * Portföy · Ayarlar. Adım ve kişi ayrıntıları alt sayfada açılır.
+ * Alt çubuk: Genel · Süreç · (+) · Kişiler · Menü. Menü, web'deki 12 bölümün
+ * hepsini (Genel bakış, Süreç, Kişiler, Sorular, Bütçe, Maliyet, Akış,
+ * İletişim, Portföy, Teklifler, Sponsorluk, Ayarlar) ve ikincil eylemleri
+ * (içe/dışa aktar, arşivle, sohbet grubu…) büyük kartlarla açar. Ortadaki (+)
+ * bulunulan bölüme göre ekler. Çoklu seçimde çubuk toplu işlem çubuğuna döner.
  *
  * DERİN BAĞLANTI (web adres parametreleriyle aynı adlar):
- *   ?sekme=genel|surec|kisiler|butce|sorular|iletisim|portfoy|ayarlar
+ *   ?sekme=genel|surec|kisiler|butce|maliyet|akis|sorular|iletisim|portfoy|
+ *          teklifler|sponsorluk|ayarlar
  *   &adim=<id>          adım ayrıntısı açık
  *   &adim=<id>&arac=1   adımın proje içi aracı açık (sekme o adıma süzülü)
  *   &kisi=<id>          kişi kartı açık
@@ -18,11 +22,23 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Share, StyleSheet, Text, View } from "react-native";
 
-import { AdminScreen } from "@/components/admin";
+import { AdminScreen, confirmAction } from "@/components/admin";
 import { Activity } from "@/components/admin/projects/Activity";
+import { BriefSection } from "@/components/admin/projects/Brief";
 import { Budget } from "@/components/admin/projects/Budget";
+import { Costs } from "@/components/admin/projects/Costs";
+import { DirectoryImportSheet } from "@/components/admin/projects/DirectoryImport";
+import { Feed } from "@/components/admin/projects/Feed";
+import { ImportLeadsSheet, ImportStepsSheet } from "@/components/admin/projects/ImportSheets";
+import { Proposals, Sponsorship } from "@/components/admin/projects/Sales";
+import { BulkBar, type BulkBarSpec } from "@/components/admin/projects/shell/BulkBar";
+import { DetailHero } from "@/components/admin/projects/shell/DetailHero";
+import { DetailMenu, type MenuAction } from "@/components/admin/projects/shell/DetailMenu";
+import { ADD_KINDS, QuickAdd, TAB_DEFAULT_ADD, type AddKind } from "@/components/admin/projects/shell/QuickAdd";
+import { useFeedUnread } from "@/components/admin/projects/useLifecycle";
+import { PillTabBar, type PillTab } from "@/components/admin/tools/PillTabBar";
 import { LeadSheet } from "@/components/admin/projects/LeadSheet";
 import { Leads } from "@/components/admin/projects/Leads";
 import { Overview } from "@/components/admin/projects/Overview";
@@ -32,15 +48,17 @@ import { ProjectProvider, useProject, type ProjectNav, type TabParams } from "@/
 import { Questions } from "@/components/admin/projects/Questions";
 import { Settings } from "@/components/admin/projects/Settings";
 import { StepSheet } from "@/components/admin/projects/StepSheet";
-import { Pill, ProgressBar } from "@/components/admin/projects/ui";
-import { StageChip, ToolStage } from "@/components/admin/tools/ToolKit";
-import { ToolSectionBar, type ToolSectionDef } from "@/components/admin/tools/ToolSectionBar";
-import { Button, EmptyState, ErrorState, GradientBar, Reveal, SkeletonCard, SkeletonHero, useToast, withAlpha } from "@/components/ui";
+import { Pill, ProgressBar, shareCsv } from "@/components/admin/projects/ui";
+import { Button, EmptyState, ErrorState, Reveal, SkeletonCard, SkeletonHero, useToast } from "@/components/ui";
 import { formatDate } from "@/lib/admin/format";
-import { PROJECT_STATUS_META, TABS, TOOL_META, isProjectTab, projectIcon, stageOf, type ProjectTab } from "@/lib/admin/projectUtils";
+import { LEAD_EXPORT, PROJECT_STATUS_META, STEP_EXPORT, SUPPLIER_EXPORT, TOOL_META, isProjectTab, stageOf, toCsv, type ProjectTab } from "@/lib/admin/projectUtils";
+import { openChatGroup } from "@/lib/api/admin/projectLifecycle";
+import { errorText } from "@/lib/admin/errors";
 import { getProject, projectKeys, type Lead, type Step } from "@/lib/api/admin/projects";
 import { ApiError } from "@/lib/http";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
+
+import { SECTION_BY_KEY } from "@/components/admin/projects/shell/sections";
 
 type RouteParams = {
   id?: string;
@@ -71,6 +89,14 @@ export default function ProjectDetailScreen() {
   const [stepId, setStepId] = useState<number | null>(null);
   const [leadId, setLeadId] = useState<number | null>(null);
   const [toolStepId, setToolStepId] = useState<number | null>(null);
+  const [bulk, setBulk] = useState<BulkBarSpec | null>(null);
+  const [compose, setCompose] = useState<{ kind: string; nonce: number } | null>(null);
+  // Ekleme isteği kısa ömürlüdür: sekme açılıp tüketir, sonra silinir (eski istek yeniden tetiklenmesin).
+  useEffect(() => {
+    if (!compose) return undefined;
+    const t = setTimeout(() => setCompose(null), 1500);
+    return () => clearTimeout(t);
+  }, [compose]);
 
   // Adres parametreleri değişince (bildirim, başka ekrandan bağlantı) durumu kur.
   const routeKey = JSON.stringify([params.sekme, params.adim, params.arac, params.kisi, params.asama, params.tur, params.takip, params.soru, params.asamaid]);
@@ -189,8 +215,8 @@ export default function ProjectDetailScreen() {
   }
 
   return (
-    <ProjectProvider id={id} data={data} nav={nav}>
-      <DetailBody refreshing={query.isRefetching} onRefresh={() => void query.refetch()} step={step} lead={lead} onCloseStep={() => setStepId(null)} onCloseLead={() => setLeadId(null)} onTab={nav.go} />
+    <ProjectProvider id={id} data={data} nav={nav} setBulk={setBulk} compose={compose}>
+      <DetailBody refreshing={query.isRefetching} onRefresh={() => void query.refetch()} step={step} lead={lead} onCloseStep={() => setStepId(null)} onCloseLead={() => setLeadId(null)} bulk={bulk} onCompose={(kind) => setCompose({ kind, nonce: Date.now() })} />
     </ProjectProvider>
   );
 }
@@ -202,7 +228,8 @@ function DetailBody({
   lead,
   onCloseStep,
   onCloseLead,
-  onTab,
+  bulk,
+  onCompose,
 }: {
   refreshing: boolean;
   onRefresh: () => void;
@@ -210,35 +237,31 @@ function DetailBody({
   lead: Lead | null;
   onCloseStep: () => void;
   onCloseLead: () => void;
-  onTab: (t: ProjectTab) => void;
+  bulk: BulkBarSpec | null;
+  onCompose: (kind: string) => void;
 }) {
-  const { data, stats, canEdit, nav, settings, project } = useProject();
+  const { id, data, stats, canEdit, isOwner, nav, settings, project, ops, notify, personName } = useProject();
+  const router = useRouter();
   const p = project;
   const st = PROJECT_STATUS_META[p.status] || PROJECT_STATUS_META.active;
   const s = stats;
+  const unread = useFeedUnread(id, nav.tab === "akis");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [chooser, setChooser] = useState(false);
+  const [addKind, setAddKind] = useState<string | null>(null);
+  const [importSteps, setImportSteps] = useState(false);
+  const [importLeads, setImportLeads] = useState(false);
+  const [directory, setDirectory] = useState(false);
+
+  const openQuestions = data.questions.filter((q) => q.status === "open").length;
   const counts: Partial<Record<ProjectTab, number>> = {
     surec: s.steps.overdue || undefined,
     kisiler: s.leads.due + s.suppliers.due || undefined,
-    sorular: data.questions.filter((q) => q.status === "open").length || undefined,
+    sorular: openQuestions || undefined,
+    akis: unread || undefined,
     portfoy: data.portfolio.length || undefined,
   };
-  const TAB_ICONS: Record<ProjectTab, keyof typeof Ionicons.glyphMap> = {
-    genel: "speedometer-outline",
-    surec: "git-branch-outline",
-    kisiler: "people-outline",
-    butce: "cash-outline",
-    sorular: "help-circle-outline",
-    iletisim: "chatbubbles-outline",
-    portfoy: "briefcase-outline",
-    ayarlar: "options-outline",
-  };
-  const tabItems: ToolSectionDef<ProjectTab>[] = TABS.map((t) => ({
-    key: t.key,
-    label: t.label,
-    icon: TAB_ICONS[t.key],
-    badge: counts[t.key],
-    alert: t.key === "surec" || t.key === "kisiler",
-  }));
+  const alerts: Partial<Record<ProjectTab, boolean>> = { surec: true, kisiler: true, sorular: true, akis: true };
   const toolStep = nav.toolStep;
   const toolMeta = toolStep?.tool ? TOOL_META[toolStep.tool] : null;
   // Araç modundaki sekme adımın aracına aitse süz; kullanıcı başka sekmeye geçtiyse bırak.
@@ -256,84 +279,207 @@ function DetailBody({
     .filter(Boolean)
     .join(" · ");
 
+  /* ------------------------------- alt çubuk ------------------------------- */
+  const pill = (key: ProjectTab, badge?: number): PillTab<string> => {
+    const def = SECTION_BY_KEY[key];
+    return { key, label: def.label.replace("Genel bakış", "Genel"), icon: def.icon, iconOn: def.iconOn, badge };
+  };
+  const left = [pill("genel"), pill("surec", counts.surec)];
+  const right: PillTab<string>[] = [pill("kisiler", counts.kisiler), { key: "menu", label: "Menü", icon: "grid-outline", iconOn: "grid", badge: (unread || openQuestions) || undefined }];
+  const mainTabs: string[] = ["genel", "surec", "kisiler"];
+  const barValue = menuOpen || !mainTabs.includes(nav.tab) ? "menu" : nav.tab;
+
+  const addFor = (kind: string) => {
+    const k = ADD_KINDS.find((x) => x.key === kind);
+    if (!k) return;
+    if (k.tab) {
+      if (nav.tab !== k.tab) nav.go(k.tab);
+      onCompose(k.key);
+    } else {
+      setAddKind(k.key);
+    }
+  };
+  const onAdd = () => {
+    if (!canEdit && !["akis", "iletisim"].includes(nav.tab)) {
+      notify("Bu projede yalnız görüntüleme yetkiniz var.", "neutral");
+      return;
+    }
+    const kind = TAB_DEFAULT_ADD[nav.tab];
+    if (kind) addFor(kind);
+    else setChooser(true);
+  };
+  const route = (k: AddKind) => {
+    setChooser(false);
+    addFor(k.key);
+  };
+
+  /* ------------------------------- menü eylemleri ------------------------------- */
+  const close = (fn: () => void) => () => {
+    setMenuOpen(false);
+    setTimeout(fn, 250);
+  };
+  const actions: MenuAction[] = [
+    { key: "brief", icon: "id-card-outline", label: "Künyeyi düzenle", hint: "Tarih, mekân, hedef kitle, hedefler, riskler", hidden: !canEdit, onPress: close(() => { nav.go("genel"); onCompose("brief"); }) },
+    { key: "imp-steps", icon: "clipboard-outline", label: "Adımları tablodan aktar", hint: "Excel / CSV satırlarını yapıştırın", hidden: !canEdit, onPress: close(() => setImportSteps(true)) },
+    { key: "imp-leads", icon: "download-outline", label: "Kişileri tablodan aktar", hint: "Müşteri adaylarını toplu ekleyin", hidden: !canEdit, onPress: close(() => setImportLeads(true)) },
+    { key: "imp-dir", icon: "book-outline", label: "Rehberden kişi aktar", hint: "Rehberim, Elitlig üye rehberi, portföy", hidden: !canEdit, onPress: close(() => setDirectory(true)) },
+    {
+      key: "exp-steps",
+      icon: "share-outline",
+      label: "Adımları CSV olarak paylaş",
+      hint: `${data.steps.length} adım`,
+      onPress: close(() => void shareCsv(`${p.name} - adimlar`, toCsv(STEP_EXPORT(data.phases, personName), data.steps))),
+    },
+    {
+      key: "exp-leads",
+      icon: "share-social-outline",
+      label: "Kişileri CSV olarak paylaş",
+      hint: `${data.leads.length} kayıt`,
+      onPress: close(() => {
+        const customers = data.leads.filter((l) => l.kind !== "supplier");
+        const suppliers = data.leads.filter((l) => l.kind === "supplier");
+        void shareCsv(`${p.name} - kisiler`, toCsv(LEAD_EXPORT(settings, personName), customers));
+        if (suppliers.length) void shareCsv(`${p.name} - tedarik`, toCsv(SUPPLIER_EXPORT(settings, personName), suppliers));
+      }),
+    },
+    {
+      key: "summary",
+      icon: "paper-plane-outline",
+      label: "Proje özetini paylaş",
+      hint: "İlerleme, geciken ve açık işler",
+      onPress: close(() =>
+        void Share.share({
+          message: `${p.name} (${st.label})\nİlerleme: %${s.steps.progress} (${s.steps.done}/${s.steps.total} adım)\nGeciken: ${s.steps.overdue} · Açık soru: ${openQuestions} · Açık kişi: ${s.leads.open}`,
+        })
+      ),
+    },
+    {
+      key: "chat",
+      icon: "chatbubbles-outline",
+      label: "Proje sohbet grubu",
+      hint: "Ekibi Mesajlar'da toplar",
+      onPress: close(async () => {
+        try {
+          const res = await openChatGroup(id);
+          if (res.conversation_id) router.push(`/yonetim/sohbet/${res.conversation_id}` as never);
+        } catch (err) {
+          notify(errorText(err, "Sohbet grubu açılamadı."), "danger");
+        }
+      }),
+    },
+    {
+      key: "archive",
+      icon: "archive-outline",
+      label: p.archived ? "Arşivden çıkar" : "Projeyi arşivle",
+      hint: p.archived ? "Projeler listesinde yeniden görünür" : "Listeden kalkar, veriler korunur",
+      hidden: !canEdit || !isOwner,
+      onPress: close(async () => {
+        if (!p.archived && !(await confirmAction({ title: "Proje arşivlensin mi?", message: p.name, confirmLabel: "Arşivle" }))) return;
+        const item = await ops.saveProject({ archived: !p.archived });
+        if (item) notify(item.archived ? "Proje arşivlendi." : "Proje arşivden çıkarıldı.");
+      }),
+    },
+    { key: "more", icon: "copy-outline", label: "Çoğalt, şablon, sil", hint: "Ayarlar bölümünde", onPress: () => { setMenuOpen(false); nav.go("ayarlar"); } },
+  ];
+
   return (
-    <AdminScreen
-      app="projeler"
-      title={p.name}
-      subtitle={subtitle}
-      onRefresh={onRefresh}
-      refreshing={refreshing}
-      appTabs={<ToolSectionBar app="projeler" sections={tabItems} value={nav.tab} onChange={onTab} />}
-    >
-      {nav.tab === "genel" ? (
-        <Reveal index={0}>
-          <ToolStage
-            icon={projectIcon(p.icon)}
-            tone="cyan"
-            overline={`${st.label} · ilerleme`}
-            value={`%${s.steps.progress}`}
-            caption={subtitle}
-            chips={
-              <>
-                {!canEdit ? <StageChip icon="eye-outline" label="Yalnız görüntüleme" /> : null}
-                {p.archived ? <StageChip icon="archive-outline" tone="warn" label="Arşivde" /> : null}
-                <StageChip icon="git-commit-outline" label={`${s.steps.done}/${s.steps.total} adım`} />
-              </>
-            }
-            stats={[
-              { label: "Geciken", value: s.steps.overdue, tone: s.steps.overdue ? "danger" : undefined, onPress: () => onTab("surec") },
-              { label: "Bugün ara", value: s.leads.due + s.suppliers.due, tone: s.leads.due ? "warn" : undefined, onPress: () => onTab("kisiler") },
-              { label: "Açık soru", value: data.questions.filter((q) => q.status === "open").length, onPress: () => onTab("sorular") },
-            ]}
-          >
-            <GradientBar value={s.steps.progress / 100} height={6} gradient={[withAlpha(p.color || colors.brand, 0.6), p.color || colors.brand]} track={colors.inkTile} />
-          </ToolStage>
-        </Reveal>
-      ) : (
-        <View style={styles.head}>
-          <View style={styles.headRow}>
-            <Pill label={st.label} color={st.color} icon={st.icon} />
-            {!canEdit ? <Pill label="Yalnız görüntüleme" color={colors.textSecondary} icon="eye-outline" /> : null}
-            {p.archived ? <Pill label="Arşivde" color={colors.textSecondary} icon="archive-outline" /> : null}
-            <View style={styles.flex} />
-            <Text style={styles.progress} {...textScale.badge}>%{s.steps.progress}</Text>
-            <Text style={styles.progressSub} {...textScale.dense}>{s.steps.done}/{s.steps.total} adım</Text>
+    <View style={styles.root}>
+      <AdminScreen app="projeler" title={p.name} subtitle={subtitle} onRefresh={onRefresh} refreshing={refreshing}>
+        {nav.tab === "genel" ? (
+          <Reveal index={0}>
+            <DetailHero />
+          </Reveal>
+        ) : (
+          <View style={styles.head}>
+            <View style={styles.headRow}>
+              <Pill label={SECTION_BY_KEY[nav.tab].label} color={colors.brandAccent} icon={SECTION_BY_KEY[nav.tab].icon} />
+              <Pill label={st.label} color={st.color} icon={st.icon} />
+              {!canEdit ? <Pill label="Yalnız görüntüleme" color={colors.textSecondary} icon="eye-outline" /> : null}
+              {p.archived ? <Pill label="Arşivde" color={colors.textSecondary} icon="archive-outline" /> : null}
+              <View style={styles.flex} />
+              <Text style={styles.progress} {...textScale.badge}>%{s.steps.progress}</Text>
+              <Text style={styles.progressSub} {...textScale.dense}>{s.steps.done}/{s.steps.total} adım</Text>
+            </View>
+            <ProgressBar value={s.steps.progress} color={p.color} thin />
           </View>
-          <ProgressBar value={s.steps.progress} color={p.color} thin />
-        </View>
+        )}
+
+        {scoped && toolMeta ? (
+          <View style={styles.banner}>
+            <View style={styles.flex}>
+              <Text style={styles.bannerTitle} numberOfLines={1} {...textScale.dense}>{toolMeta.label} · {scoped.title}</Text>
+              <Text style={styles.bannerSub} numberOfLines={1} {...textScale.dense}>
+                Adımın aracı{toolStage ? ` · aşama: ${toolStage.label}` : ""} · kayıtlar bu adıma bağlanır
+              </Text>
+            </View>
+            <Button label="Adıma dön" size="sm" variant="secondary" onPress={() => { const sid = scoped.id; nav.closeTool(); nav.openStep(sid); }} />
+            <Button label="Tümü" size="sm" variant="ghost" onPress={() => nav.closeTool()} />
+          </View>
+        ) : null}
+
+        {nav.tab === "genel" ? (
+          <>
+            <BriefSection />
+            <Overview />
+          </>
+        ) : null}
+        {nav.tab === "surec" ? <Process /> : null}
+        {nav.tab === "kisiler" ? (
+          <Leads
+            key={`leads-${scoped ? scoped.id : "all"}`}
+            fixedKind={scoped ? (scoped.tool === "suppliers" ? "supplier" : "customer") : null}
+            initialStage={scoped?.tool_ref || ""}
+          />
+        ) : null}
+        {nav.tab === "butce" ? <Budget stepId={scoped?.id ?? null} /> : null}
+        {nav.tab === "maliyet" ? <Costs /> : null}
+        {nav.tab === "akis" ? <Feed /> : null}
+        {nav.tab === "sorular" ? <Questions stepId={scoped?.id ?? null} /> : null}
+        {nav.tab === "iletisim" ? <Activity stepId={scoped?.id ?? null} /> : null}
+        {nav.tab === "portfoy" ? <ProjectPortfolio /> : null}
+        {nav.tab === "teklifler" ? <Proposals /> : null}
+        {nav.tab === "sponsorluk" ? <Sponsorship /> : null}
+        {nav.tab === "ayarlar" ? <Settings /> : null}
+
+        <StepSheet step={step} onClose={onCloseStep} />
+        <LeadSheet lead={lead} stepId={toolStep && (toolStep.tool === "leads" || toolStep.tool === "suppliers") ? toolStep.id : null} onClose={onCloseLead} />
+        <ImportStepsSheet visible={importSteps} onClose={() => setImportSteps(false)} />
+        <ImportLeadsSheet visible={importLeads} onClose={() => setImportLeads(false)} kind="customer" />
+        <DirectoryImportSheet visible={directory} onClose={() => setDirectory(false)} kind="customer" />
+      </AdminScreen>
+
+      {bulk ? (
+        <BulkBar {...bulk} />
+      ) : (
+        <PillTabBar<string>
+          app="projeler"
+          left={left}
+          right={right}
+          value={barValue}
+          onSelect={(key) => {
+            if (key === "menu") setMenuOpen(true);
+            else nav.go(key as ProjectTab);
+          }}
+          onAdd={onAdd}
+          addLabel={TAB_DEFAULT_ADD[nav.tab] ? `Ekle: ${ADD_KINDS.find((k) => k.key === TAB_DEFAULT_ADD[nav.tab])?.label}` : "Ekle"}
+        />
       )}
 
-      {scoped && toolMeta ? (
-        <View style={styles.banner}>
-          <View style={styles.flex}>
-            <Text style={styles.bannerTitle} numberOfLines={1} {...textScale.dense}>{toolMeta.label} · {scoped.title}</Text>
-            <Text style={styles.bannerSub} numberOfLines={1} {...textScale.dense}>
-              Adımın aracı{toolStage ? ` · aşama: ${toolStage.label}` : ""} · kayıtlar bu adıma bağlanır
-            </Text>
-          </View>
-          <Button label="Adıma dön" size="sm" variant="secondary" onPress={() => { const sid = scoped.id; nav.closeTool(); nav.openStep(sid); }} />
-          <Button label="Tümü" size="sm" variant="ghost" onPress={() => nav.closeTool()} />
-        </View>
-      ) : null}
-
-      {nav.tab === "genel" ? <Overview /> : null}
-      {nav.tab === "surec" ? <Process /> : null}
-      {nav.tab === "kisiler" ? (
-        <Leads
-          key={`leads-${scoped ? scoped.id : "all"}`}
-          fixedKind={scoped ? (scoped.tool === "suppliers" ? "supplier" : "customer") : null}
-          initialStage={scoped?.tool_ref || ""}
-        />
-      ) : null}
-      {nav.tab === "butce" ? <Budget stepId={scoped?.id ?? null} /> : null}
-      {nav.tab === "sorular" ? <Questions stepId={scoped?.id ?? null} /> : null}
-      {nav.tab === "iletisim" ? <Activity stepId={scoped?.id ?? null} /> : null}
-      {nav.tab === "portfoy" ? <ProjectPortfolio /> : null}
-      {nav.tab === "ayarlar" ? <Settings /> : null}
-
-      <StepSheet step={step} onClose={onCloseStep} />
-      <LeadSheet lead={lead} stepId={toolStep && (toolStep.tool === "leads" || toolStep.tool === "suppliers") ? toolStep.id : null} onClose={onCloseLead} />
-    </AdminScreen>
+      <DetailMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={p.name}
+        current={nav.tab}
+        counts={counts}
+        alerts={alerts}
+        onSelect={(tab) => {
+          setMenuOpen(false);
+          nav.go(tab);
+        }}
+        actions={actions}
+      />
+      <QuickAdd chooser={chooser} kind={addKind} onKind={(k) => { setAddKind(k); if (k) setChooser(false); }} onClose={() => setChooser(false)} onRoute={route} />
+    </View>
   );
 }
 
@@ -365,6 +511,7 @@ function ProjectPortfolio() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   head: { gap: space.sm },
   headRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.xs },

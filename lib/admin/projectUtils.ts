@@ -103,15 +103,31 @@ export const entryStatusLabel = (status: EntryStatus, type: "income" | "expense"
 export const paidVerb = (type: "income" | "expense") => (type === "income" ? "Tahsil edildi" : "Ödendi");
 
 /** Proje sekmeleri — anahtarlar web adresiyle aynı (?sekme=…). */
-export type ProjectTab = "genel" | "surec" | "kisiler" | "butce" | "sorular" | "iletisim" | "portfoy" | "ayarlar";
+export type ProjectTab =
+  | "genel"
+  | "surec"
+  | "kisiler"
+  | "butce"
+  | "maliyet"
+  | "akis"
+  | "sorular"
+  | "iletisim"
+  | "portfoy"
+  | "teklifler"
+  | "sponsorluk"
+  | "ayarlar";
 export const TABS: { key: ProjectTab; label: string }[] = [
   { key: "genel", label: "Genel bakış" },
   { key: "surec", label: "Süreç" },
   { key: "kisiler", label: "Kişiler" },
   { key: "butce", label: "Bütçe" },
+  { key: "maliyet", label: "Maliyet" },
+  { key: "akis", label: "Akış" },
   { key: "sorular", label: "Sorular" },
   { key: "iletisim", label: "İletişim" },
   { key: "portfoy", label: "Portföy" },
+  { key: "teklifler", label: "Teklifler" },
+  { key: "sponsorluk", label: "Sponsorluk" },
   { key: "ayarlar", label: "Ayarlar" },
 ];
 export const isProjectTab = (v: unknown): v is ProjectTab => TABS.some((t) => t.key === v);

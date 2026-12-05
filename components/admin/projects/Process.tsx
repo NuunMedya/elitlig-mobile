@@ -37,11 +37,13 @@ import {
   todayIso,
 } from "@/lib/admin/projectUtils";
 import type { Phase, Step, StepStatus } from "@/lib/api/admin/projects";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, haptics, hairline, radius, space, textScale, type } from "@/theme";
 
 import { ImportStepsSheet } from "./ImportSheets";
 import { useProject } from "./ProjectContext";
 import { ProgressBar, shareCsv } from "./ui";
+import { SelectMark, useBulkBar, useSelection } from "./shell/useBulkBar";
+import { SwipeRow } from "@/components/admin/tools/SwipeRow";
 
 const NONE = "none";
 const keyOf = (phaseId: number | null) => (phaseId == null ? NONE : String(phaseId));
@@ -64,6 +66,10 @@ export function Process() {
   const [addingIn, setAddingIn] = useState<string | null>(null);
   const [phaseDelete, setPhaseDelete] = useState<{ phase: Phase; run: (p?: Record<string, string>, label?: string) => Promise<void> } | null>(null);
   const today = todayIso();
+  const picked = useSelection<number>();
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [toolMenu, setToolMenu] = useState(false);
 
   // Genel bakıştan bir aşamaya gelindiyse yalnız o aşama açık kalır.
   const focusPhase = nav.params.asamaid;
@@ -196,6 +202,44 @@ export function Process() {
     void shareCsv(`${data.item.name} - adimlar`, toCsv(STEP_EXPORT(data.phases, personName), ordered));
   };
 
+  const visibleIds = data.steps.filter(visible).map((x) => x.id);
+  const runBulk = async (label: string, fn: (id: number) => Promise<unknown>) => {
+    const ids = [...(picked.sel ?? [])];
+    setBulkBusy(true);
+    try {
+      for (const id of ids) await fn(id);
+      haptics.success();
+      notify(`${ids.length} adım: ${label}`);
+      picked.clear();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  useBulkBar(
+    picked.sel && canEdit
+      ? {
+          count: picked.sel.size,
+          busy: bulkBusy,
+          onClose: picked.clear,
+          onAll: () => picked.setAll(visibleIds),
+          actions: [
+            { key: "done", icon: "checkmark-circle-outline", label: "Tamamla", primary: true, onPress: () => void runBulk("tamamlandı.", (id) => ops.saveStep(id, { status: "done" })) },
+            { key: "doing", icon: "play-circle-outline", label: "Sürüyor", onPress: () => void runBulk("sürüyor.", (id) => ops.saveStep(id, { status: "doing" })) },
+            { key: "todo", icon: "ellipse-outline", label: "Yapılacak", onPress: () => void runBulk("yapılacak.", (id) => ops.saveStep(id, { status: "todo" })) },
+            {
+              key: "del",
+              icon: "trash-outline",
+              label: "Sil",
+              danger: true,
+              onPress: async () => {
+                if (await confirmAction({ title: `${picked.sel?.size} adım silinsin mi?`, confirmLabel: "Sil", destructive: true })) void runBulk("silindi.", (id) => ops.removeStep(id));
+              },
+            },
+          ],
+        }
+      : null
+  );
+
   return (
     <View style={styles.wrap}>
       <Input variant="search" value={q} onChangeText={setQ} placeholder="Adım ara…" />
@@ -206,47 +250,51 @@ export function Process() {
           <Chip key={k} label={STEP_STATUS_META[k].label} size="sm" selected={status === k} onPress={() => setStatus(status === k ? "" : k)} />
         ))}
       </ChipGroup>
-      <View style={styles.row2}>
-        <View style={styles.flex}>
-          <SelectField<string>
-            value={role}
-            onChange={setRole}
-            placeholder="Tüm sorumlular"
-            clearable
-            icon="person-circle-outline"
-            sheetTitle="Sorumlu rol"
-            options={roles.map((r) => ({ value: r, label: r }))}
-          />
-        </View>
-        <View style={styles.flex}>
-          <SelectField<string>
-            value={assignee}
-            onChange={setAssignee}
-            placeholder="Herkes"
-            clearable
-            icon="person-outline"
-            sheetTitle="Atanan"
-            valueLabel={assignee === "me" ? "Bana atananlar" : assignee === "none" ? "Atanmamış" : assignee ? personName(Number(assignee)) : null}
-            options={[
-              ...(me ? [{ value: "me", label: "Bana atananlar" }] : []),
-              { value: "none", label: "Atanmamış" },
-              ...assignees.filter((a) => a !== me).map((a) => ({ value: String(a), label: personName(a) })),
-            ]}
-          />
-        </View>
-      </View>
-      <ToggleField label="Tamamlananları gizle" value={hideDone} onChange={setHideDone} />
+      {showFilters ? (
+        <>
+          <View style={styles.row2}>
+            <View style={styles.flex}>
+              <SelectField<string>
+                value={role}
+                onChange={setRole}
+                placeholder="Tüm sorumlular"
+                clearable
+                icon="person-circle-outline"
+                sheetTitle="Sorumlu rol"
+                options={roles.map((r) => ({ value: r, label: r }))}
+              />
+            </View>
+            <View style={styles.flex}>
+              <SelectField<string>
+                value={assignee}
+                onChange={setAssignee}
+                placeholder="Herkes"
+                clearable
+                icon="person-outline"
+                sheetTitle="Atanan"
+                valueLabel={assignee === "me" ? "Bana atananlar" : assignee === "none" ? "Atanmamış" : assignee ? personName(Number(assignee)) : null}
+                options={[
+                  ...(me ? [{ value: "me", label: "Bana atananlar" }] : []),
+                  { value: "none", label: "Atanmamış" },
+                  ...assignees.filter((a) => a !== me).map((a) => ({ value: String(a), label: personName(a) })),
+                ]}
+              />
+            </View>
+          </View>
+          <ToggleField label="Tamamlananları gizle" value={hideDone} onChange={setHideDone} />
+        </>
+      ) : null}
       <View style={styles.tools}>
         <Button
-          label={collapsed.size ? "Tümünü aç" : "Tümünü kapat"}
+          label={collapsed.size ? "Aç" : "Kapat"}
           icon={collapsed.size ? "chevron-down" : "chevron-up"}
           variant="ghost"
           size="sm"
           onPress={() => setCollapsed(collapsed.size ? new Set() : new Set(allKeys))}
         />
         <View style={styles.flex} />
-        <Button label="CSV" icon="share-outline" variant="secondary" size="sm" onPress={exportCsv} disabled={!data.steps.length} />
-        {canEdit ? <Button label="Aktar" icon="clipboard-outline" variant="secondary" size="sm" onPress={() => setImporting(true)} /> : null}
+        <Button label={role || assignee || hideDone ? "Süzgeç •" : "Süzgeç"} icon="options-outline" variant="secondary" size="sm" onPress={() => setShowFilters((x) => !x)} />
+        <Button label="Aktar" icon="swap-vertical-outline" variant="secondary" size="sm" onPress={() => setToolMenu(true)} />
         {canEdit ? <Button label="Aşama" icon="add" size="sm" onPress={() => setPhaseEdit("new")} /> : null}
       </View>
       {filtering ? (
@@ -314,7 +362,7 @@ export function Process() {
             {!isCollapsed ? (
               <View style={styles.steps}>
                 {shown.map((s) => (
-                  <StepRow key={s.id} step={s} questionCount={openQuestions.get(s.id) || 0} today={today} onMenu={() => setStepMenu(s)} onStatus={() => setStatusFor(s)} />
+                  <StepRow key={s.id} step={s} questionCount={openQuestions.get(s.id) || 0} today={today} onMenu={() => setStepMenu(s)} onStatus={() => setStatusFor(s)} selecting={picked.active} selected={picked.has(s.id)} onStart={() => picked.start(s.id)} onToggle={() => picked.toggle(s.id)} />
                 ))}
                 {!steps.length ? <Text style={styles.small} {...textScale.dense}>Bu aşamada adım yok.</Text> : null}
                 {canEdit ? <InlineAdd phaseId={phase?.id ?? null} autoFocus={addingIn === key} onDone={() => setAddingIn(null)} /> : null}
@@ -327,6 +375,15 @@ export function Process() {
         <Text style={styles.hint} {...textScale.dense}>Adıma dokunun: ayrıntılar · Basılı tutun: taşı, durum, sil.</Text>
       ) : null}
 
+      <ActionSheet
+        visible={toolMenu}
+        onClose={() => setToolMenu(false)}
+        title="Aktar ve paylaş"
+        actions={[
+          { label: "Tablodan aktar", hint: "Excel / CSV satırlarını yapıştırın", icon: "clipboard-outline", hidden: !canEdit, onPress: () => setImporting(true) },
+          { label: "Adımları CSV olarak paylaş", icon: "share-outline", disabled: !data.steps.length, onPress: exportCsv },
+        ]}
+      />
       <ActionSheet visible={stepMenu != null} onClose={() => setStepMenu(null)} title={stepMenu?.title} actions={stepMenu ? stepActions(stepMenu) : []} />
       <ActionSheet visible={phaseMenu != null} onClose={() => setPhaseMenu(null)} title={phaseMenu?.name} actions={phaseMenu ? phaseActions(phaseMenu) : []} />
       <OptionSheet<string>
@@ -377,39 +434,46 @@ export function Process() {
 
 /* ------------------------------- adım satırı ------------------------------- */
 
-function StepRow({ step, questionCount, today, onMenu, onStatus }: { step: Step; questionCount: number; today: string; onMenu: () => void; onStatus: () => void }) {
-  const { canEdit, ops, nav, personName, settings, nav: { openTool } } = useProject();
+function StepRow({ step, questionCount, today, onMenu, onStatus, selecting, selected, onStart, onToggle }: { step: Step; questionCount: number; today: string; onMenu: () => void; onStatus: () => void; selecting: boolean; selected: boolean; onStart: () => void; onToggle: () => void }) {
+  const { canEdit, ops, nav, personName, settings, notify, nav: { openTool } } = useProject();
   const meta = STEP_STATUS_META[step.status] || STEP_STATUS_META.todo;
   const overdue = isStepOverdue(step, today);
   const tool = step.tool ? TOOL_META[step.tool] : null;
   const done = step.status === "done";
   const checklistDone = step.checklist.filter((c) => c.done).length;
   const pr = PRIORITY_META[step.priority];
+  const complete = async () => {
+    const prev = step.status;
+    const next = done ? "todo" : "done";
+    haptics.success();
+    const saved = await ops.saveStep(step.id, { status: next });
+    if (saved && next === "done") notify(`"${step.title}" tamamlandı.`, "success", { label: "Geri al", onPress: () => void ops.saveStep(step.id, { status: prev }) });
+  };
   const roleWho = (name: string) => {
     const r = settings.roles.find((x) => x.name === name);
     const who = r?.user_id ? personName(r.user_id) : r?.person;
     return who ? `${name} · ${who.split(" ")[0]}` : name;
   };
 
-  return (
-    <View style={[styles.step, step.status === "skipped" ? styles.dim : null]}>
+  const body = (
+    <View style={[styles.step, step.status === "skipped" ? styles.dim : null, selected ? styles.picked : null]}>
       <View style={styles.rail}>
       <Touchable
           feedback="icon"
           haptic="light"
           disabled={!canEdit}
-          onPress={() => void ops.saveStep(step.id, { status: done ? "todo" : "done" })}
+          onPress={() => (selecting ? onToggle() : void complete())}
           style={[styles.check, { borderColor: meta.color, backgroundColor: done ? meta.color : "transparent" }]}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: done }}
           accessibilityLabel={done ? `${step.title}: tamamlanmadı olarak işaretle` : `${step.title}: tamamlandı olarak işaretle`}
           hitSlop={8}
         >
-          <Ionicons name={done ? "checkmark" : meta.icon} size={done ? 16 : 14} color={done ? colors.onDark : meta.color} />
+          {selecting ? <SelectMark on={selected} /> : <Ionicons name={done ? "checkmark" : meta.icon} size={done ? 16 : 14} color={done ? colors.onDark : meta.color} />}
         </Touchable>
         <View style={[styles.railLine, done ? { backgroundColor: withAlpha(meta.color, 0.5) } : null]} />
       </View>
-      <Touchable onPress={() => nav.openStep(step.id)} onLongPress={onMenu} style={styles.stepMain} accessibilityRole="button" accessibilityLabel={step.title}>
+      <Touchable onPress={() => (selecting ? onToggle() : nav.openStep(step.id))} onLongPress={canEdit ? onStart : onMenu} style={styles.stepMain} accessibilityRole="button" accessibilityLabel={step.title}>
         <Text style={[styles.stepTitle, done ? styles.strike : null]} numberOfLines={3} {...textScale.dense}>{step.title}</Text>
         <View style={styles.metaRow}>
           {step.responsible.map((r) => (
@@ -435,9 +499,23 @@ function StepRow({ step, questionCount, today, onMenu, onStatus }: { step: Step;
           ) : null}
           <View style={styles.flex} />
           {step.assignee_id ? <Avatar name={personName(step.assignee_id)} size={22} /> : null}
+          {!selecting ? (
+            <Touchable feedback="icon" onPress={onMenu} style={styles.rowMore} accessibilityRole="button" accessibilityLabel={`${step.title} işlemleri`}>
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.textTertiary} />
+            </Touchable>
+          ) : null}
         </View>
       </Touchable>
     </View>
+  );
+  if (!canEdit || selecting) return body;
+  return (
+    <SwipeRow
+      right={done ? undefined : { label: "Tamamla", icon: "checkmark-circle-outline", color: colors.win, onTrigger: () => void complete() }}
+      left={{ label: "Durum", icon: "swap-horizontal-outline", color: colors.brandAccent, onTrigger: onStatus }}
+    >
+      {body}
+    </SwipeRow>
   );
 }
 
@@ -507,6 +585,8 @@ function PhaseSheet({ phase, onClose, onDelete }: { phase: Phase | "new" | null;
 }
 
 const styles = StyleSheet.create({
+  picked: { backgroundColor: colors.brandDim, borderRadius: radius.lg },
+  rowMore: { width: 44, height: 44, marginVertical: -space.sm, alignItems: "center", justifyContent: "center" },
   wrap: { gap: space.md },
   flex: { flex: 1 },
   row2: { flexDirection: "row", gap: space.sm },

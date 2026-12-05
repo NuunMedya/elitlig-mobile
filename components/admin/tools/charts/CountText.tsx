@@ -33,3 +33,13 @@ export function CountNumber({ value, style, suffix = "", delay, replayKey }: { v
     </Text>
   );
 }
+
+/** Sayarak gelen, çağıranın biçimlediği değer (ör. ₺ biçimi); ekran okuyucuya ham biçim yazılır. */
+export function CountFormatted({ value, format, style, delay }: { value: number; format: (v: number) => string; style?: StyleProp<TextStyle>; delay?: number }) {
+  const shown = useCountTo(value, { delay });
+  return (
+    <Text style={style} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={format(value)} {...textScale.badge}>
+      {format(Math.abs(shown - value) < 1 ? value : Math.round(shown))}
+    </Text>
+  );
+}

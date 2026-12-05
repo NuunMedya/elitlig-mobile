@@ -8,7 +8,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ActionSheet, FormSheet, confirmAction, type FieldDef, type FormValues } from "@/components/admin";
@@ -65,11 +65,14 @@ function FlowBar({ label, planned, done, tone, doneLabel }: { label: string; pla
 
 export function Budget({ stepId = null }: { stepId?: number | null }) {
   const router = useRouter();
-  const { id, data: project, settings, canEdit, notify, ops } = useProject();
+  const { id, data: project, settings, canEdit, notify, ops, compose } = useProject();
   const queryClient = useQueryClient();
   const fin = useQuery({ queryKey: projectKeys.finance(id), queryFn: () => getProjectFinance(id) });
   const [status, setStatus] = useState<"" | EntryStatus>("");
   const [editing, setEditing] = useState<{ entry?: FinanceEntry; type: EntryType } | null>(null);
+  useEffect(() => {
+    if (compose?.kind === "entry" && canEdit) setEditing({ type: "expense" });
+  }, [compose?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [menuFor, setMenuFor] = useState<FinanceEntry | null>(null);
   const data = fin.data;
   const editable = canEdit && data?.can_edit !== false;
