@@ -64,8 +64,8 @@ export type GameCommand =
       duelOp?: { id: number; name: string };
     }
   /** ELITELEAGUE (games/eliteleague.js): maçı kur (insan = ev sahibi) / vitrin maçı. */
-  | { type: "match"; home?: unknown; away?: unknown; minutes?: number; difficulty?: number }
-  | { type: "demo"; home?: unknown; away?: unknown }
+  | { type: "match"; home?: unknown; away?: unknown; minutes?: number; difficulty?: number; size?: number }
+  | { type: "demo"; home?: unknown; away?: unknown; size?: number }
   /** ELITELEAGUE: yatay ekranda sol / sağ güvenli alan payı (CSS px). */
   | { type: "insets"; left: number; right: number }
   /** Penaltı düellosu: sunucu durumu (lib/api/duels.ts Duel) her değişiklikte. */

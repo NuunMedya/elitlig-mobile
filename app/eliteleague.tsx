@@ -1,5 +1,5 @@
 /**
- * ELITELEAGUE — ElitLig takımlarıyla 7'ye 7 halı saha maçı.
+ * ELITELEAGUE — ElitLig takımlarıyla 5'e 5'ten 11'e 11'e futbol maçı.
  *
  * Oyunun kendisi `games/eliteleague.js` (WebView, Canvas 2D; kurallar ve
  * köprü orada). Bu ekran kabuktur:
@@ -7,6 +7,10 @@
  *     maçı oynar. Takımın (üyenin kendi takımı varsayılan), HIZLI MAÇ (rakibi
  *     seç), SEZON (8 takımlı tek devreli lig, puan tablosu cihazda), süre ve
  *     zorluk.
+ *   · MAÇ ÖNCESİ: önce "Maç kaça kaç?" (5'e 5 … 11'e 11), sonra kadro:
+ *     diziliş seç, ilk 11'i küçük sahada kur (mevkiye dokun → yedeğe dokun
+ *     = değişiklik; iki mevkiye dokun = yer değiştir). Kadro takım + format
+ *     başına saklanır; rakip en iyi ilk 11'iyle çıkar.
  *   · MAÇ: tam ekran; sağ üstte durdur düğmesi (mola: devam · maçtan çık).
  *     Android geri tuşu molayı açar.
  *   · SONUÇ: skor, goller, istatistik; sezonda hafta kapanır ve tablo güncellenir.
@@ -32,7 +36,23 @@ import { GameButton } from "@/components/puzzle/LevelSheets";
 import { Touchable, useReduceMotion } from "@/components/ui";
 import { getEliteLeagueTeams, type EliteLeagueTeam } from "@/lib/api/arena";
 import { CARTOON } from "@/lib/game/cartoon";
-import { ELITE_SCRIM } from "@/lib/game/elitePalette";
+import { ELITE_PITCH, ELITE_SCRIM } from "@/lib/game/elitePalette";
+import {
+  autoLineup,
+  DEFAULT_SIZE,
+  FORMATIONS,
+  formationSlots,
+  isSize,
+  lineupKey,
+  lineupValid,
+  SIZES,
+  slotRating,
+  squadFor,
+  teamForMatch,
+  validFormation,
+  type MatchSize,
+  type SavedLineup,
+} from "@/lib/game/eliteLeagueLineup";
 import { myFixture, newSeason, playRound, seasonValid, skipRound, standings, type Season } from "@/lib/game/eliteLeagueSeason";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
@@ -45,12 +65,15 @@ const KEY = {
   settings: "elitlig.eliteleague.settings.v1",
   season: "elitlig.eliteleague.season.v1",
   career: "elitlig.eliteleague.career.v1",
+  lineup: "elitlig.eliteleague.lineup.v1",
   sound: "elitlig.arena.sound.v1",
 };
 
+type Level = 0 | 1 | 2 | 3;
 interface Settings {
   minutes: number;
-  difficulty: 0 | 1 | 2;
+  difficulty: Level;
+  size: MatchSize;
 }
 interface Career {
   played: number;
@@ -63,11 +86,27 @@ interface Career {
 }
 const EMPTY_CAREER: Career = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, titles: 0 };
 const MINUTES = [3, 5, 8];
-const LEVELS: { key: 0 | 1 | 2; label: string }[] = [
+const LEVELS: { key: Level; label: string }[] = [
   { key: 0, label: "Kolay" },
   { key: 1, label: "Orta" },
   { key: 2, label: "Zor" },
+  { key: 3, label: "Efsane" },
 ];
+
+/** "7'ye 7", "6'ya 6", "10'a 10" … (Türkçe ünlü uyumu). */
+function sizeLabel(n: number): string {
+  const suffix: Record<number, string> = { 5: "e", 6: "ya", 7: "ye", 8: "e", 9: "a", 10: "a", 11: "e" };
+  return `${n}'${suffix[n] ?? "e"} ${n}`;
+}
+const SIZE_HINT: Record<MatchSize, string> = {
+  5: "Dar saha, bol gol",
+  6: "Halı saha",
+  7: "Klasik halı saha",
+  8: "Geniş halı saha",
+  9: "Yarım saha",
+  10: "Büyük saha",
+  11: "Tam saha",
+};
 
 async function readJson<T>(key: string): Promise<T | null> {
   try {
@@ -80,7 +119,7 @@ async function readJson<T>(key: string): Promise<T | null> {
 const writeJson = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => undefined);
 
 type Phase = "menu" | "playing" | "result";
-type Sheet = null | "myTeam" | "opponent" | "season";
+type Sheet = null | "myTeam" | "opponent" | "season" | "prematch";
 type Mode = "quick" | "season";
 
 interface Result {
@@ -119,7 +158,9 @@ export default function EliteLeagueScreen() {
   const [sound, setSound] = useState(true);
   const [myId, setMyId] = useState<number | null>(null);
   const [oppId, setOppId] = useState<number | null>(null);
-  const [settings, setSettings] = useState<Settings>({ minutes: 5, difficulty: 1 });
+  const [settings, setSettings] = useState<Settings>({ minutes: 5, difficulty: 1, size: DEFAULT_SIZE });
+  const [lineups, setLineups] = useState<Record<string, SavedLineup>>({});
+  const [preMode, setPreMode] = useState<Mode>("quick");
   const [season, setSeason] = useState<Season | null>(null);
   const [career, setCareer] = useState<Career>(EMPTY_CAREER);
   const [result, setResult] = useState<Result | null>(null);
@@ -135,15 +176,23 @@ export default function EliteLeagueScreen() {
   /* ── kayıtları yükle ── */
   useEffect(() => {
     void (async () => {
-      const [team, st, ss, cr, snd] = await Promise.all([
+      const [team, st, ss, cr, snd, lu] = await Promise.all([
         readJson<number>(KEY.team),
         readJson<Settings>(KEY.settings),
         readJson<Season>(KEY.season),
         readJson<Career>(KEY.career),
         AsyncStorage.getItem(KEY.sound).catch(() => null),
+        readJson<Record<string, SavedLineup>>(KEY.lineup),
       ]);
       if (typeof team === "number") setMyId(team);
-      if (st && MINUTES.includes(st.minutes)) setSettings({ minutes: st.minutes, difficulty: ([0, 1, 2] as const).includes(st.difficulty) ? st.difficulty : 1 });
+      if (st && MINUTES.includes(st.minutes)) {
+        setSettings({
+          minutes: st.minutes,
+          difficulty: ([0, 1, 2, 3] as const).includes(st.difficulty) ? st.difficulty : 1,
+          size: isSize(st.size) ? st.size : DEFAULT_SIZE,
+        });
+      }
+      if (lu && typeof lu === "object") setLineups(lu);
       if (ss) setSeason(ss);
       if (cr) setCareer({ ...EMPTY_CAREER, ...cr });
       if (snd === "0") setSound(false);
@@ -161,10 +210,10 @@ export default function EliteLeagueScreen() {
   const demoKey = `${myTeam?.id ?? 0}-${(seasonOpp ?? quickOpp)?.id ?? 0}`;
   useEffect(() => {
     if (!ready || phaseRef.current === "playing") return;
-    game.current?.send({ type: "demo", home: myTeam ?? undefined, away: seasonOpp ?? quickOpp ?? undefined });
-    // demoKey yeterli: takımlar değişince vitrin yenilenir
+    sendDemo();
+    // demoKey yeterli: takımlar ya da format değişince vitrin yenilenir
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, demoKey]);
+  }, [ready, demoKey, settings.size]);
 
   /* ── config: ses, hareket, güvenli alan, durdur düğmesi payı ── */
   const safeTop = Math.round(insets.top);
@@ -245,8 +294,39 @@ export default function EliteLeagueScreen() {
     game.current?.send({ type: "resume" });
   };
 
+  /* ── kadro: kayıtlı ilk 11 (takım + format), yoksa otomatik ── */
+  const savedLineup = (team: EliteLeagueTeam, size: MatchSize): SavedLineup => {
+    const saved = lineups[lineupKey(team.id, size)];
+    const formation = validFormation(size, saved?.formation);
+    const ids = saved && lineupValid(saved.ids, team, size) && saved.formation === formation ? saved.ids : autoLineup(team, size, formation);
+    return { formation, ids };
+  };
+  const saveLineup = (team: EliteLeagueTeam, size: MatchSize, lu: SavedLineup) => {
+    const next = { ...lineups, [lineupKey(team.id, size)]: lu };
+    setLineups(next);
+    void writeJson(KEY.lineup, next);
+  };
+  /** Maça gönderilecek iki takım: benimki kurduğum kadroyla, rakip en iyi ilk 11'iyle. */
+  const matchTeams = (home: EliteLeagueTeam | null, away: EliteLeagueTeam | null, size: MatchSize) => {
+    const mine = home ? savedLineup(home, size) : null;
+    return {
+      home: home && mine ? teamForMatch(home, size, mine.formation, mine.ids) : undefined,
+      away: away ? teamForMatch(away, size, FORMATIONS[size][0]) : undefined,
+    };
+  };
+  const sendDemo = () => {
+    const t = matchTeams(myTeam, seasonOpp ?? quickOpp, settings.size);
+    game.current?.send({ type: "demo", home: t.home, away: t.away, size: settings.size });
+  };
+
+  /* ── maç öncesi: önce "kaça kaç?", sonra kadro ── */
+  const openPrematch = (m: Mode) => {
+    setPreMode(m);
+    setSheet("prematch");
+  };
+
   /* ── maçı başlat ── */
-  const kickoff = (m: Mode) => {
+  const kickoff = (m: Mode, size: MatchSize = settings.size) => {
     const home = myTeam;
     const away = m === "season" ? seasonOpp : quickOpp;
     matchRef.current = { home, away, mode: m };
@@ -256,7 +336,8 @@ export default function EliteLeagueScreen() {
     setSheet(null);
     setMenu(false);
     setPhaseBoth("playing");
-    game.current?.send({ type: "match", home: home ?? undefined, away: away ?? undefined, minutes: settings.minutes, difficulty: settings.difficulty });
+    const t = matchTeams(home, away, size);
+    game.current?.send({ type: "match", home: t.home, away: t.away, minutes: settings.minutes, difficulty: settings.difficulty, size });
     game.current?.send({ type: "resume" });
     game.current?.send({ type: "start" });
   };
@@ -265,7 +346,7 @@ export default function EliteLeagueScreen() {
     setMenu(false);
     setPhaseBoth("menu");
     game.current?.send({ type: "resume" });
-    game.current?.send({ type: "demo", home: myTeam ?? undefined, away: seasonOpp ?? quickOpp ?? undefined });
+    sendDemo();
   };
 
   const onEvent = (msg: Record<string, unknown>) => {
@@ -367,7 +448,7 @@ export default function EliteLeagueScreen() {
           onPickTeam={() => setSheet("myTeam")}
           onPickOpp={() => setSheet("opponent")}
           onSeason={() => setSheet("season")}
-          onQuick={() => kickoff("quick")}
+          onQuick={() => openPrematch("quick")}
           onSettings={changeSettings}
           ready={ready}
         />
@@ -395,7 +476,24 @@ export default function EliteLeagueScreen() {
           byId={byId}
           canStart={Boolean(myTeam && teams.length >= 2)}
           onNew={startSeason}
-          onPlay={() => kickoff("season")}
+          onPlay={() => openPrematch("season")}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+
+      {phase === "menu" && sheet === "prematch" && myTeam ? (
+        <PrematchSheet
+          top={safeTop}
+          bottom={safeBottom}
+          landscape={landscape}
+          screenH={win.height}
+          team={myTeam}
+          opp={preMode === "season" ? seasonOpp : quickOpp}
+          size={settings.size}
+          initial={savedLineup}
+          onSize={(size) => changeSettings({ size })}
+          onSave={(size, lu) => saveLineup(myTeam, size, lu)}
+          onStart={(size) => kickoff(preMode, size)}
           onClose={() => setSheet(null)}
         />
       ) : null}
@@ -425,7 +523,7 @@ export default function EliteLeagueScreen() {
               MOLA
             </Text>
             <Text style={styles.pauseSub} {...textScale.dense}>
-              {mode === "season" ? "Sezon maçı" : "Hızlı maç"} · {matchRef.current.home?.name ?? "Ev sahibi"} – {matchRef.current.away?.name ?? "Deplasman"}
+              {mode === "season" ? "Sezon maçı" : "Hızlı maç"} · {sizeLabel(settings.size)} · {matchRef.current.home?.name ?? "Ev sahibi"} – {matchRef.current.away?.name ?? "Deplasman"}
             </Text>
             <GameButton label="Devam et" icon="play" onPress={closeMenu} />
             <View style={{ height: space.sm }} />
@@ -521,7 +619,7 @@ function MenuOverlay(props: {
             ELITE<Text style={styles.brandAccent}>LEAGUE</Text>
           </Text>
           <Text style={styles.brandSub} {...textScale.dense}>
-            ElitLig takımlarıyla 7'ye 7 halı saha
+            ElitLig takımlarıyla 5'e 5'ten 11'e 11'e
           </Text>
         </View>
         <Touchable onPress={props.onSound} style={styles.iconBtn} accessibilityRole="switch" accessibilityState={{ checked: props.sound }} accessibilityLabel="Ses">
@@ -626,7 +724,7 @@ function MenuOverlay(props: {
             <Text style={styles.settingLabel} {...textScale.dense}>
               Zorluk
             </Text>
-            <View style={styles.row}>
+            <View style={[styles.row, styles.wrap]}>
               {LEVELS.map((l) => (
                 <Chip key={l.key} label={l.label} active={settings.difficulty === l.key} onPress={() => props.onSettings({ difficulty: l.key })} />
               ))}
@@ -645,7 +743,7 @@ function MenuOverlay(props: {
           <CareerStat label="Kupa" value={career.titles} icon="trophy" />
         </View>
         <Text style={styles.help} {...textScale.dense}>
-          Sol: analog çubuk · ŞUT basılı tut = güç (topsuzken müdahale) · PAS dokun = yerden, basılı tut = havadan (topsuzken oyuncu değiştir) · ARA PAS = koşu yoluna pas (topsuzken arkadaşın baskı yapar) · HIZ = depar · Telefonu yan çevir: geniş saha
+          Sol: analog çubuk · ŞUT basılı tut = güç (topsuzken müdahale) · PAS dokun = yerden, basılı tut = havadan (topsuzken oyuncu değiştir) · ARA PAS = koşu yoluna pas (topsuzken arkadaşın baskı yapar) · HIZ basılı = depar (yorar), kısa dokun = çalım · Telefonu yan çevir: geniş saha
         </Text>
       </ScrollView>
     </View>
@@ -820,6 +918,246 @@ function SeasonSheet(props: {
         )}
       </ScrollView>
     </SheetFrame>
+  );
+}
+
+type Pick = { kind: "slot"; idx: number } | { kind: "bench"; id: number } | null;
+
+const ROLE_LABEL: Record<string, string> = { K: "KALECİ", DF: "SAVUNMA", OS: "ORTA SAHA", FV: "FORVET" };
+
+/**
+ * MAÇ ÖNCESİ: 1) Maç kaça kaç? 2) Kadro — diziliş + küçük sahada ilk 11.
+ * Mevkiye dokun, sonra yedeğe dokun: oyuncu girer. İki mevkiye art arda
+ * dokun: yer değiştirirler. Her değişiklik takım + format için saklanır.
+ */
+function PrematchSheet(props: {
+  top: number;
+  bottom: number;
+  landscape: boolean;
+  screenH: number;
+  team: EliteLeagueTeam;
+  opp: EliteLeagueTeam | null;
+  size: MatchSize;
+  initial: (team: EliteLeagueTeam, size: MatchSize) => SavedLineup;
+  onSize: (size: MatchSize) => void;
+  onSave: (size: MatchSize, lu: SavedLineup) => void;
+  onStart: (size: MatchSize) => void;
+  onClose: () => void;
+}) {
+  const { team } = props;
+  const [step, setStep] = useState<"size" | "lineup">("size");
+  const [size, setSize] = useState<MatchSize>(props.size);
+  const [lu, setLu] = useState<SavedLineup>(() => props.initial(team, props.size));
+  const [pick, setPick] = useState<Pick>(null);
+
+  const squad = useMemo(() => squadFor(team, size), [team, size]);
+  const byId = useMemo(() => new Map(squad.map((p) => [p.id, p])), [squad]);
+  const slots = useMemo(() => formationSlots(lu.formation), [lu.formation]);
+  const bench = squad.filter((p) => !lu.ids.includes(p.id));
+  const teamRating = Math.round(lu.ids.reduce((sum, id, i) => sum + (byId.get(id) ? slotRating(byId.get(id)!, slots[i]?.role ?? "OS") : 60), 0) / Math.max(1, lu.ids.length));
+
+  const update = (next: SavedLineup) => {
+    setLu(next);
+    props.onSave(size, next);
+  };
+  const chooseSize = (n: MatchSize) => {
+    setSize(n);
+    setLu(props.initial(team, n));
+    setPick(null);
+  };
+  const chooseFormation = (code: string) => {
+    // Diziliş değişince oyuncular yerinde kalır; mevkiler yeni dizilişe göre okunur.
+    update({ formation: code, ids: lu.ids });
+    setPick(null);
+  };
+  const tapSlot = (idx: number) => {
+    if (pick?.kind === "slot") {
+      if (pick.idx !== idx) {
+        const ids = [...lu.ids];
+        [ids[idx], ids[pick.idx]] = [ids[pick.idx], ids[idx]];
+        update({ ...lu, ids });
+      }
+      setPick(null);
+      return;
+    }
+    if (pick?.kind === "bench") {
+      const ids = [...lu.ids];
+      ids[idx] = pick.id;
+      update({ ...lu, ids });
+      setPick(null);
+      return;
+    }
+    setPick({ kind: "slot", idx });
+  };
+  const tapBench = (id: number) => {
+    if (pick?.kind === "slot") {
+      const ids = [...lu.ids];
+      ids[pick.idx] = id;
+      update({ ...lu, ids });
+      setPick(null);
+      return;
+    }
+    setPick(pick?.kind === "bench" && pick.id === id ? null : { kind: "bench", id });
+  };
+
+  if (step === "size") {
+    return (
+      <SheetFrame top={props.top} bottom={props.bottom} title="Maç kaça kaç?" onClose={props.onClose}>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+          <Text style={styles.sheetText} {...textScale.dense}>
+            {team.name}
+            {props.opp ? ` – ${props.opp.name}` : ""}: her takımda kaç oyuncu olsun? Kadro kısa kalırsa misafir oyuncular tamamlar.
+          </Text>
+          <View style={styles.sizeGrid}>
+            {SIZES.map((n) => {
+              const on = n === size;
+              return (
+                <Touchable
+                  key={n}
+                  onPress={() => chooseSize(n)}
+                  haptic="light"
+                  style={[styles.sizeTile, on && styles.sizeTileOn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${sizeLabel(n)}, ${SIZE_HINT[n]}`}>
+                  <Text style={[styles.sizeBig, on && styles.sizeBigOn]} {...textScale.badge}>
+                    {sizeLabel(n)}
+                  </Text>
+                  <Text style={styles.sizeHint} numberOfLines={1} {...textScale.dense}>
+                    {SIZE_HINT[n]}
+                  </Text>
+                </Touchable>
+              );
+            })}
+          </View>
+          <GameButton
+            label={`${sizeLabel(size).toLocaleUpperCase("tr-TR")} · KADROYU KUR`}
+            icon="people"
+            onPress={() => {
+              props.onSize(size);
+              setStep("lineup");
+            }}
+          />
+        </ScrollView>
+      </SheetFrame>
+    );
+  }
+
+  // Küçük saha ölçüsü: dikeyde ekran genişliği, yatayda ekran yüksekliği sınırlar.
+  const pitchH = props.landscape ? Math.max(200, props.screenH - props.top - 150) : 330;
+  const pitchW = Math.round(pitchH * 0.78);
+  const selectedName = pick?.kind === "slot" ? byId.get(lu.ids[pick.idx])?.short : pick?.kind === "bench" ? byId.get(pick.id)?.short : null;
+
+  const pitch = (
+    <View style={[styles.pitch, { width: pitchW, height: pitchH }]} accessibilityLabel={`Diziliş ${lu.formation}`}>
+      <LinearGradient colors={ELITE_PITCH.grass} style={StyleSheet.absoluteFill} />
+      <View style={[styles.pitchLine, { height: 1, left: 0, right: 0, top: pitchH / 2 }]} />
+      <View style={[styles.pitchCircle, { left: pitchW / 2 - 28, top: pitchH / 2 - 28 }]} />
+      <View style={[styles.pitchBox, { left: pitchW * 0.25, width: pitchW * 0.5, height: pitchH * 0.14, bottom: 0 }]} />
+      <View style={[styles.pitchBox, { left: pitchW * 0.25, width: pitchW * 0.5, height: pitchH * 0.14, top: 0 }]} />
+      {slots.map((slot, i) => {
+        const pl = byId.get(lu.ids[i]);
+        const on = pick?.kind === "slot" && pick.idx === i;
+        const x = slot.fy * pitchW;
+        const y = pitchH * (0.93 - ((slot.fx - 0.035) / 0.62) * 0.8);
+        const kit = slot.role === "K" ? CARTOON.gold[1] : team.kit.primary;
+        return (
+          <Touchable
+            key={i}
+            onPress={() => tapSlot(i)}
+            haptic="light"
+            feedback="none"
+            style={[styles.slot, { left: x - 28, top: y - 22 }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${ROLE_LABEL[slot.role]}: ${pl?.name ?? "boş"}, güç ${pl ? slotRating(pl, slot.role) : 0}`}>
+            <View style={[styles.slotDot, { backgroundColor: kit }, on && styles.slotDotOn]}>
+              <Text style={styles.slotNo} {...textScale.badge}>
+                {pl ? slotRating(pl, slot.role) : "–"}
+              </Text>
+            </View>
+            <Text style={styles.slotName} numberOfLines={1} {...textScale.badge}>
+              {pl?.short ?? "?"}
+            </Text>
+          </Touchable>
+        );
+      })}
+    </View>
+  );
+
+  const side = (
+    <View style={props.landscape ? { flex: 1, marginLeft: space.md } : { marginTop: space.md }}>
+      <Text style={styles.cardKicker} {...textScale.badge}>
+        DİZİLİŞ · {sizeLabel(size).toLocaleUpperCase("tr-TR")} · GÜÇ {teamRating}
+      </Text>
+      <View style={[styles.row, styles.wrap, { marginTop: space.xs }]}>
+        {FORMATIONS[size].map((code) => (
+          <FormChip key={code} label={code} active={code === lu.formation} onPress={() => chooseFormation(code)} />
+        ))}
+        <FormChip label="Otomatik diz" icon="flash" active={false} onPress={() => update({ ...lu, ids: autoLineup(team, size, lu.formation) })} />
+      </View>
+      <Text style={styles.pickHint} {...textScale.dense}>
+        {selectedName ? `${selectedName} seçili: değiştireceğin mevkiye ya da yedeğe dokun.` : "Mevkiye dokun, sonra yedeğe dokun: oyuncu girer. İki mevkiye dokun: yer değiştirir."}
+      </Text>
+      <Text style={[styles.cardKicker, { marginTop: space.sm }]} {...textScale.badge}>
+        YEDEKLER ({bench.length})
+      </Text>
+      {bench.length === 0 ? (
+        <Text style={styles.sheetEmpty} {...textScale.dense}>
+          Yedek yok: tüm kadro sahada.
+        </Text>
+      ) : null}
+      {bench.map((p) => {
+        const on = pick?.kind === "bench" && pick.id === p.id;
+        const best = (["K", "DF", "OS", "FV"] as const).reduce((a, r) => (slotRating(p, r) > slotRating(p, a) ? r : a), p.role === "GK" ? ("K" as const) : ("OS" as const));
+        return (
+          <Touchable key={p.id} onPress={() => tapBench(p.id)} haptic="light" style={[styles.benchRow, on && styles.benchRowOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Yedek ${p.name}`}>
+            <Text style={styles.squadNo} {...textScale.badge}>
+              {p.shirt ?? "–"}
+            </Text>
+            <Text style={styles.squadName} numberOfLines={1} {...textScale.dense}>
+              {p.name}
+            </Text>
+            <Text style={styles.squadAttr} {...textScale.badge}>
+              {ROLE_LABEL[best]} {slotRating(p, best)}
+            </Text>
+          </Touchable>
+        );
+      })}
+      <View style={{ height: space.md }} />
+      <GameButton label="MAÇA ÇIK" icon="football" onPress={() => props.onStart(size)} accessibilityLabel={`${sizeLabel(size)} maça çık`} />
+      <View style={{ height: space.sm }} />
+      <GameButton label="Format değiştir" icon="arrow-back" tone="game" small onPress={() => setStep("size")} />
+    </View>
+  );
+
+  return (
+    <SheetFrame top={props.top} bottom={props.bottom} title={`Kadronu kur · ${team.short}`} onClose={props.onClose}>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+        {props.landscape ? (
+          <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+            {pitch}
+            {side}
+          </View>
+        ) : (
+          <>
+            <View style={{ alignItems: "center" }}>{pitch}</View>
+            {side}
+          </>
+        )}
+      </ScrollView>
+    </SheetFrame>
+  );
+}
+
+function FormChip({ label, active, onPress, icon }: { label: string; active: boolean; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <Touchable onPress={onPress} haptic="light" style={[styles.formChip, active && styles.formChipOn]} accessibilityRole="button" accessibilityState={{ selected: active }}>
+      {icon ? <Ionicons name={icon} size={13} color={active ? CARTOON.goldInk : CARTOON.navy} style={{ marginRight: 3 }} /> : null}
+      <Text style={[styles.formChipText, active && styles.chipTextOn]} {...textScale.badge}>
+        {label}
+      </Text>
+    </Touchable>
   );
 }
 
@@ -1018,4 +1356,26 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: "row", alignItems: "center", paddingVertical: 3 },
   statVal: { ...type.h3, width: 56, fontFamily: fonts.bold, color: CARTOON.cardInk },
   statLabel: { ...type.labelSm, flex: 1, textAlign: "center", fontFamily: fonts.medium, color: CARTOON.cardMuted },
+  wrap: { flexWrap: "wrap", justifyContent: "flex-end" },
+  sizeGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginVertical: space.md },
+  sizeTile: { width: "31%", backgroundColor: CARTOON.cardSoft, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: space.sm, marginBottom: space.sm, alignItems: "center", borderWidth: 2, borderColor: CARTOON.cardSoft },
+  sizeTileOn: { backgroundColor: CARTOON.greenSoft, borderColor: CARTOON.green[1] },
+  sizeBig: { ...type.h1, fontFamily: fonts.bold, color: CARTOON.cardInk },
+  sizeBigOn: { color: CARTOON.greenLip },
+  sizeHint: { ...type.caption, fontFamily: fonts.medium, color: CARTOON.cardMuted, marginTop: 2 },
+  pitch: { borderRadius: radius.lg, overflow: "hidden", borderWidth: 2, borderColor: ELITE_PITCH.line },
+  pitchLine: { position: "absolute", backgroundColor: ELITE_PITCH.line },
+  pitchCircle: { position: "absolute", width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: ELITE_PITCH.line },
+  pitchBox: { position: "absolute", borderWidth: 1, borderColor: ELITE_PITCH.line },
+  slot: { position: "absolute", width: 56, alignItems: "center" },
+  slotDot: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: ELITE_PITCH.slotEdge, shadowColor: ELITE_PITCH.slotShadow, shadowOpacity: 1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  slotDotOn: { borderColor: ELITE_PITCH.slotPick, borderWidth: 3, transform: [{ scale: 1.15 }] },
+  slotNo: { ...type.labelSm, fontFamily: fonts.bold, color: CARTOON.white, textShadowColor: CARTOON.textShadow, textShadowRadius: 3 },
+  slotName: { ...type.micro, fontFamily: fonts.semibold, color: CARTOON.white, backgroundColor: ELITE_PITCH.nameBg, borderRadius: radius.sm, paddingHorizontal: 4, marginTop: 2, overflow: "hidden", maxWidth: 56 },
+  pickHint: { ...type.caption, fontFamily: fonts.medium, color: CARTOON.cardMuted, marginTop: space.s },
+  benchRow: { flexDirection: "row", alignItems: "center", paddingVertical: space.s, paddingHorizontal: space.sm, borderRadius: radius.md, marginTop: 2 },
+  benchRowOn: { backgroundColor: CARTOON.greenSoft },
+  formChip: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, paddingVertical: space.s, borderRadius: radius.pill, backgroundColor: CARTOON.cardSoft, marginRight: space.s, marginBottom: space.s },
+  formChipOn: { backgroundColor: CARTOON.star },
+  formChipText: { ...type.labelSm, fontFamily: fonts.semibold, color: CARTOON.navy },
 });

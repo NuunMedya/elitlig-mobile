@@ -254,11 +254,16 @@ export interface EliteLeaguePlayer {
   shirt: number | null;
   role: "GK" | "FP";
   mine?: boolean;
+  /** Kadrosu kısa takımı tamamlayan misafir oyuncu (yalnız istemcide üretilir). */
+  guest?: boolean;
   attrs: { pace: number; shot: number; pass: number; defense: number; reflex: number };
   overall: number;
 }
 
-/** Ligin bir takımı: forma, logo, 7 kişilik halı saha kadrosu (kaleci başta). */
+/**
+ * Ligin bir takımı: forma, logo, kadro. İlk 7 varsayılan halı saha yedisi
+ * (kaleci başta), ardından yedekler (toplam en çok 18).
+ */
 export interface EliteLeagueTeam {
   id: number;
   name: string;
@@ -268,6 +273,8 @@ export interface EliteLeagueTeam {
   overall: number;
   mine?: boolean;
   players: EliteLeaguePlayer[];
+  /** Maça gönderilirken: diziliş kodu ("2-3-1"); oyun motoru players'ı bu sırayla dizer. */
+  formation?: string;
 }
 
 export interface EliteLeagueTeams {
