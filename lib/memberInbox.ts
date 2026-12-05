@@ -5,7 +5,7 @@
  */
 
 import type { ChatConversation } from "@/lib/api/chat";
-import { isUnread } from "@/lib/chatUtils";
+import { byRecency } from "@/lib/chatUtils";
 
 /** Üye yazışması yanıt bekliyor mu? (son mesaj üyeden, yönetim henüz yazmadı) */
 export const isAwaiting = (c: ChatConversation | null | undefined) => Boolean(c?.awaiting_reply);
@@ -36,17 +36,9 @@ export function memberLine(c: ChatConversation | null | undefined): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** Okunmamış, sonra en uzun bekleyen, sonra son mesaj. */
+/** Üye mesajları: yalnız son mesaj zamanı, en yeni üstte (okunmamış / bekleyen sırayı değiştirmez, renkle gösterilir). */
 export function sortMemberThreads(list: ChatConversation[]): ChatConversation[] {
-  const at = (c: ChatConversation) => new Date(c.last_message_at ?? 0).getTime() || 0;
-  const since = (c: ChatConversation) => new Date(c.awaiting_since ?? 0).getTime() || 0;
-  return [...list].sort(
-    (a, b) =>
-      Number(isUnread(b)) - Number(isUnread(a)) ||
-      Number(isAwaiting(b)) - Number(isAwaiting(a)) ||
-      (isAwaiting(a) && isAwaiting(b) ? since(a) - since(b) : 0) ||
-      at(b) - at(a),
-  );
+  return [...list].sort(byRecency);
 }
 
 export interface QuickReply {

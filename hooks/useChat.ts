@@ -36,7 +36,7 @@ import {
   retainChatSocket,
 } from "@/lib/chatSocket";
 import { chatDraftOwner, loadChatDrafts, outboxAll, outboxRemove, setChatDraftOwner } from "@/lib/chatDrafts";
-import { markReadUntil, mergeMessages, upsertChat } from "@/lib/chatUtils";
+import { byRecency, markReadUntil, mergeMessages, upsertChat } from "@/lib/chatUtils";
 import { ApiError } from "@/lib/http";
 import { queryKeys } from "@/lib/queryKeys";
 import { hasAnyPermission } from "@/lib/admin/access";
@@ -94,8 +94,7 @@ export function setActiveChatConversation(id: number | null): void {
   activeConversationId = id;
 }
 
-const byRecent = (a: ChatConversation, b: ChatConversation) =>
-  new Date(b.last_message_at ?? 0).getTime() - new Date(a.last_message_at ?? 0).getTime();
+const byRecent = byRecency;
 
 const sumUnread = (list: ChatConversation[]) => list.reduce((sum, item) => sum + item.unread, 0);
 

@@ -32,7 +32,7 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { memo, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { Animated, PanResponder, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { InboxAvatar } from "@/components/chat/AvatarArt";
@@ -45,9 +45,9 @@ import { useTypingNames } from "@/hooks/useChat";
 import type { ChatConversation, ChatSearchHit, ChatUser } from "@/lib/api/chat";
 import { useDraft } from "@/lib/chatDrafts";
 import { colors, wa } from "@/lib/chatPalette";
-import { chatPreview, isGroupChat, isUnread, listTime, messageSummary, tickStatus } from "@/lib/chatUtils";
+import { chatPreview, isGroupChat, isUnread, lastActivity, listTime, messageSummary, tickStatus } from "@/lib/chatUtils";
 import { awaitingLabel, isAwaiting, memberLine } from "@/lib/memberInbox";
-import { fonts, glowStyle, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
+import { duration, easing, fonts, glowStyle, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
 
 /** Sohbet, mesaj sonucu ve kişi satırının yüksekliği. */
 export const INBOX_ROW_HEIGHT = 72;
@@ -63,7 +63,10 @@ export type RowPosition = "single" | "first" | "middle" | "last";
 const AVATAR = 50;
 const AVATAR_BOX = 56;
 const SWIPE_TRIGGER = 76;
-const SWIPE_MAX = 112;
+/** Bu çekişten sonra ikinci eylem (sabitle / sessiz) seçilir. */
+const SWIPE_FAR_AT = 168;
+const SWIPE_NEAR_MAX = 120;
+const SWIPE_MAX = 200;
 const KIND_LABEL: Record<string, string> = { team: "Takım", player: "Oyuncu", member: "Üye", general: "Genel", staff: "Ekip" };
 const lower = (value: string) => value.toLocaleLowerCase("tr-TR");
 
@@ -82,14 +85,24 @@ export { InboxAvatar, type InboxAvatarProps } from "@/components/chat/AvatarArt"
 
 /* ------------------------------ kaydırma kabuğu ------------------------------ */
 
-export type SwipeAction = "archive" | "read" | "unread";
+export type SwipeAction = "archive" | "read" | "unread" | "pin" | "mute";
+
+interface SwipeTile {
+  key: SwipeAction;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+interface SwipeSide extends SwipeTile {
+  /** Daha uzağa çekince devreye giren ikinci eylem. */
+  far?: SwipeTile;
+}
 
 interface SwipeShellProps {
   enabled: boolean;
   /** Sağa çekince (sol karo). */
-  leftAction?: { key: SwipeAction; label: string; icon: keyof typeof Ionicons.glyphMap };
+  leftAction?: SwipeSide;
   /** Sola çekince (sağ karo). */
-  rightAction?: { key: SwipeAction; label: string; icon: keyof typeof Ionicons.glyphMap };
+  rightAction?: SwipeSide;
   onAction: (key: SwipeAction) => void;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
@@ -98,7 +111,8 @@ interface SwipeShellProps {
 function SwipeShell({ enabled, leftAction, rightAction, onAction, style, children }: SwipeShellProps) {
   const reduceMotion = useReduceMotion();
   const dx = useRef(new Animated.Value(0)).current;
-  const armed = useRef(false);
+  /** 0: eşik altı, 1: yakın eylem, 2: uzak eylem. */
+  const level = useRef(0);
   const latest = useRef({ leftAction, rightAction, onAction, reduceMotion });
   latest.current = { leftAction, rightAction, onAction, reduceMotion };
 
@@ -112,32 +126,35 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
           let x = g.dx;
           if (x > 0 && !l) x = 0;
           if (x < 0 && !r) x = 0;
-          // Eşikten sonra direnç: çekiş yavaşlar.
+          const side = x > 0 ? l : r;
+          const reach = side?.far ? SWIPE_MAX : SWIPE_NEAR_MAX;
           const sign = Math.sign(x);
           const abs = Math.abs(x);
-          const eased = abs > SWIPE_TRIGGER ? SWIPE_TRIGGER + (abs - SWIPE_TRIGGER) * 0.35 : abs;
-          dx.setValue(sign * Math.min(eased, SWIPE_MAX));
-          const nowArmed = abs > SWIPE_TRIGGER;
-          if (nowArmed !== armed.current) {
-            armed.current = nowArmed;
-            if (nowArmed) fireHaptic("light");
+          // Eşikten sonra direnç: çekiş yavaşlar.
+          const eased = abs > SWIPE_TRIGGER ? SWIPE_TRIGGER + (abs - SWIPE_TRIGGER) * 0.55 : abs;
+          dx.setValue(sign * Math.min(eased, reach));
+          const nowLevel = abs > SWIPE_FAR_AT && side?.far ? 2 : abs > SWIPE_TRIGGER ? 1 : 0;
+          if (nowLevel !== level.current) {
+            level.current = nowLevel;
+            if (nowLevel > 0) fireHaptic("light");
           }
         },
         onPanResponderRelease: (_e, g) => {
           const { leftAction: l, rightAction: r, onAction: run, reduceMotion: still } = latest.current;
-          if (armed.current) {
-            const action = g.dx > 0 ? l : r;
-            if (action) {
+          if (level.current > 0) {
+            const side = g.dx > 0 ? l : r;
+            const tile = level.current === 2 ? side?.far : side;
+            if (tile) {
               fireHaptic("success");
-              run(action.key);
+              run(tile.key);
             }
           }
-          armed.current = false;
+          level.current = 0;
           if (still) dx.setValue(0);
           else Animated.spring(dx, { toValue: 0, ...spring.slide }).start();
         },
         onPanResponderTerminate: () => {
-          armed.current = false;
+          level.current = 0;
           Animated.spring(dx, { toValue: 0, ...spring.slide }).start();
         },
       }),
@@ -148,25 +165,39 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
   const rightReveal = dx.interpolate({ inputRange: [-SWIPE_TRIGGER, -24, 0], outputRange: [1, 0.4, 0], extrapolate: "clamp" });
   const leftIcon = dx.interpolate({ inputRange: [0, SWIPE_TRIGGER, SWIPE_MAX], outputRange: [0.6, 1, 1.15], extrapolate: "clamp" });
   const rightIcon = dx.interpolate({ inputRange: [-SWIPE_MAX, -SWIPE_TRIGGER, 0], outputRange: [1.15, 1, 0.6], extrapolate: "clamp" });
+  /* Yakın / uzak eylem çapraz solar. */
+  const leftNear = dx.interpolate({ inputRange: [SWIPE_FAR_AT - 24, SWIPE_FAR_AT], outputRange: [1, 0], extrapolate: "clamp" });
+  const leftFar = dx.interpolate({ inputRange: [SWIPE_FAR_AT - 24, SWIPE_FAR_AT], outputRange: [0, 1], extrapolate: "clamp" });
+  const rightNear = dx.interpolate({ inputRange: [-SWIPE_FAR_AT, -SWIPE_FAR_AT + 24], outputRange: [0, 1], extrapolate: "clamp" });
+  const rightFar = dx.interpolate({ inputRange: [-SWIPE_FAR_AT, -SWIPE_FAR_AT + 24], outputRange: [1, 0], extrapolate: "clamp" });
+
+  const tile = (action: SwipeTile, scale: Animated.AnimatedInterpolation<number>, opacity: Animated.AnimatedInterpolation<number> | number) => (
+    <Animated.View style={[styles.swipeContent, StyleSheet.absoluteFillObject, styles.swipeCenter, { opacity, transform: [{ scale }] }]}>
+      <Ionicons name={action.icon} size={20} color={colors.onDark} />
+      <Text style={styles.swipeLabel} {...textScale.badge}>{action.label}</Text>
+    </Animated.View>
+  );
 
   return (
     <View style={[styles.shell, style]}>
       {leftAction ? (
         <Animated.View style={[styles.swipeLayer, styles.swipeLeft, { opacity: leftReveal }]} pointerEvents="none">
           <LinearGradient colors={colors.tileTones.cyan} start={G_END} end={G_START} style={StyleSheet.absoluteFill} />
-          <Animated.View style={[styles.swipeContent, { transform: [{ scale: leftIcon }] }]}>
-            <Ionicons name={leftAction.icon} size={20} color={colors.onDark} />
-            <Text style={styles.swipeLabel} {...textScale.badge}>{leftAction.label}</Text>
-          </Animated.View>
+          {leftAction.far ? <Animated.View style={[StyleSheet.absoluteFill, { opacity: leftFar }]}><LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={StyleSheet.absoluteFill} /></Animated.View> : null}
+          <View style={styles.swipeSlot}>
+            {tile(leftAction, leftIcon, leftAction.far ? leftNear : 1)}
+            {leftAction.far ? tile(leftAction.far, leftIcon, leftFar) : null}
+          </View>
         </Animated.View>
       ) : null}
       {rightAction ? (
         <Animated.View style={[styles.swipeLayer, styles.swipeRight, { opacity: rightReveal }]} pointerEvents="none">
           <LinearGradient colors={colors.tileTones.gold} start={G_START} end={G_END} style={StyleSheet.absoluteFill} />
-          <Animated.View style={[styles.swipeContent, { transform: [{ scale: rightIcon }] }]}>
-            <Ionicons name={rightAction.icon} size={20} color={colors.onDark} />
-            <Text style={styles.swipeLabel} {...textScale.badge}>{rightAction.label}</Text>
-          </Animated.View>
+          {rightAction.far ? <Animated.View style={[StyleSheet.absoluteFill, { opacity: rightFar }]}><LinearGradient colors={colors.tileTones.neutral} start={G_START} end={G_END} style={StyleSheet.absoluteFill} /></Animated.View> : null}
+          <View style={styles.swipeSlot}>
+            {tile(rightAction, rightIcon, rightAction.far ? rightNear : 1)}
+            {rightAction.far ? tile(rightAction.far, rightIcon, rightFar) : null}
+          </View>
         </Animated.View>
       ) : null}
       <Animated.View style={[styles.slide, { transform: [{ translateX: dx }] }]} {...(enabled ? responder.panHandlers : null)}>
@@ -175,6 +206,82 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
     </View>
   );
 }
+
+/* ------------------------------ durum dili ------------------------------ */
+
+/**
+ * Satırın DURUM rengi (sırayı değiştirmez, yalnız boyar):
+ *   awaiting → turuncu (yanıt bekleyen üye mesajı) · unread → mor (okunmamış).
+ * Sessize alınmış satır soluklaşır; grup / takım / yönetim ince etiket tonu alır.
+ */
+type RowTone = "awaiting" | "unread" | null;
+
+/** Etiket tonu: sohbet türüne göre ince renk. */
+function kindTone(conversation: ChatConversation, inbox: boolean): { fg: string; bg: string } {
+  const kind = inbox ? conversation.entity?.kind ?? "member" : conversation.type;
+  if (kind === "team") return { fg: colors.info, bg: colors.infoDim };
+  if (kind === "group" || kind === "player") return { fg: colors.win, bg: colors.winDim };
+  return { fg: colors.brandAccent, bg: colors.brandDim };
+}
+
+/** Durum zemini: ton değişince yumuşakça belirir; yeni mesajda bir kez parlar. */
+const ToneWash = memo(function ToneWash({ tone, flashKey }: { tone: RowTone; flashKey: number }) {
+  const reduceMotion = useReduceMotion();
+  const level = useRef(new Animated.Value(tone ? 1 : 0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  const seen = useRef(flashKey);
+  useEffect(() => {
+    if (reduceMotion) {
+      level.setValue(tone ? 1 : 0);
+      return;
+    }
+    Animated.timing(level, { toValue: tone ? 1 : 0, duration: duration.medium, easing: easing.decelerate, useNativeDriver: true }).start();
+  }, [level, reduceMotion, tone]);
+  useEffect(() => {
+    if (seen.current === flashKey) return;
+    seen.current = flashKey;
+    if (reduceMotion) return;
+    flash.setValue(1);
+    Animated.timing(flash, { toValue: 0, duration: duration.slow * 2, easing: easing.decelerate, useNativeDriver: true }).start();
+  }, [flash, flashKey, reduceMotion]);
+  const wash = tone === "awaiting" ? colors.warnDim : colors.brandDim;
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash, opacity: Animated.multiply(level, 0.55) }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.brandDim, opacity: flash }]} />
+      <Animated.View pointerEvents="none" style={[styles.toneStrip, { backgroundColor: tone === "awaiting" ? colors.warn : colors.brand, opacity: level, transform: [{ scaleY: level }] }]} />
+    </>
+  );
+});
+
+/** Sayaç: sayı artınca yaylanarak büyür. */
+const PopBadge = memo(function PopBadge({ count, muted }: { count: number; muted: boolean }) {
+  const reduceMotion = useReduceMotion();
+  const pop = useRef(new Animated.Value(1)).current;
+  const was = useRef(count);
+  useEffect(() => {
+    const prev = was.current;
+    was.current = count;
+    if (reduceMotion || count <= prev) return;
+    pop.setValue(0.5);
+    Animated.spring(pop, { toValue: 1, ...spring.pop, useNativeDriver: true }).start();
+  }, [count, pop, reduceMotion]);
+  const label = count > 99 ? "99+" : count;
+  return (
+    <Animated.View style={{ transform: [{ scale: pop }] }}>
+      {muted ? (
+        <View style={[styles.badge, styles.badgeMuted]}>
+          <Text style={[styles.badgeText, styles.badgeTextMuted]} {...textScale.badge}>{label}</Text>
+        </View>
+      ) : (
+        <View style={[styles.badge, glowStyle(colors.glow, 1)]}>
+          <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.badgeFill]} />
+          <Text style={styles.badgeText} {...textScale.badge}>{label}</Text>
+        </View>
+      )}
+    </Animated.View>
+  );
+});
 
 /* ------------------------------ sohbet satırı ------------------------------ */
 
@@ -189,7 +296,7 @@ export interface ConversationRowProps {
   /** Kart içindeki konum (varsayılan tek satır). */
   position?: RowPosition;
   /** Kaydırma eylemi (verilmezse satır kaydırılmaz). */
-  onSwipe?: (conversation: ChatConversation, action: SwipeAction) => void;
+  onSwipe?: (conversation: ChatConversation, action: SwipeAction, inbox: boolean) => void;
 }
 
 export const ConversationRow = memo(function ConversationRow({ conversation, inbox, meId, onPress, onLongPress, position = "single", onSwipe }: ConversationRowProps) {
@@ -207,10 +314,13 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
   const prefix = mineLast && !group ? "" : preview.prefix;
   const mentioned = Boolean(!inbox && meId && conversation.unread > 0 && last?.meta?.mentions?.includes(meId));
   const verified = !inbox && (conversation.type === "management" || conversation.type === "admin");
-  const kind = inbox ? KIND_LABEL[conversation.entity?.kind ?? "member"] ?? "Üye" : conversation.type === "team" ? "Takım" : null;
+  const kind = inbox ? KIND_LABEL[conversation.entity?.kind ?? "member"] ?? "Üye" : conversation.type === "team" ? "Takım" : conversation.type === "group" ? "Grup" : null;
+  const kindColors = kindTone(conversation, inbox);
   // Üye mesajı: gönderen kartından kişi / takım · il (rol rozette yazar).
   const memberAside = inbox ? memberLine(conversation).split(" · ").slice(1).join(" · ") : "";
   const awaiting = inbox && isAwaiting(conversation);
+  const tone: RowTone = awaiting ? "awaiting" : unread && !conversation.muted ? "unread" : null;
+  const activity = lastActivity(conversation);
   const aside = inbox
     ? memberAside || (conversation.subtitle ?? "").replace(/^(Takım|Oyuncu|Üye)\s*·\s*/, "")
     : conversation.other_user?.team_name && conversation.other_user.team_name !== conversation.title
@@ -220,13 +330,24 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
   const state = (conversation.unread > 0 ? `, ${conversation.unread} okunmamış mesaj` : conversation.marked_unread ? ", okunmadı olarak işaretli" : "") + (awaiting ? `, ${awaitingLabel(conversation)}` : "");
   const summary = typing ? "yazıyor" : draft ? `Taslak: ${draft}` : `${preview.prefix}${preview.text}`;
   const swipeable = Boolean(onSwipe) && !inbox;
+  /* Üye mesajı: yalnız "okundu" kaydırması (arşiv / sabit / sessiz kişisel sohbete özgü). */
+  const inboxSwipe = Boolean(onSwipe) && inbox && unread;
 
   return (
     <SwipeShell
-      enabled={swipeable}
-      leftAction={swipeable ? (unread ? { key: "read", label: "Okundu", icon: "checkmark-done" } : { key: "unread", label: "Okunmadı", icon: "mail-unread" }) : undefined}
-      rightAction={swipeable ? { key: "archive", label: conversation.archived ? "Çıkar" : "Arşivle", icon: "archive" } : undefined}
-      onAction={(key) => onSwipe?.(conversation, key)}
+      enabled={swipeable || inboxSwipe}
+      leftAction={
+        inboxSwipe
+          ? { key: "read", label: "Okundu", icon: "checkmark-done" }
+          : swipeable
+          ? {
+              ...(unread ? { key: "read" as const, label: "Okundu", icon: "checkmark-done" as const } : { key: "unread" as const, label: "Okunmadı", icon: "mail-unread" as const }),
+              far: conversation.archived ? undefined : { key: "pin", label: conversation.pinned ? "Çöz" : "Sabitle", icon: "pin" },
+            }
+          : undefined
+      }
+      rightAction={swipeable ? { key: "archive", label: conversation.archived ? "Çıkar" : "Arşivle", icon: "archive", far: { key: "mute", label: conversation.muted ? "Sesi aç" : "Sessiz", icon: conversation.muted ? "notifications" : "notifications-off" } } : undefined}
+      onAction={(key) => onSwipe?.(conversation, key, inbox)}
       style={[styles.cardRow, roundFor(position)]}
     >
       <Touchable
@@ -238,9 +359,9 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityRole="button"
         accessibilityLabel={`${conversation.title}${kind ? `, ${kind}` : ""}${state}. ${summary}`}
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
-        style={[styles.row, inbox ? styles.rowMember : null, styles.rowSurface, roundFor(position)]}
+        style={[styles.row, inbox ? styles.rowMember : null, styles.rowSurface, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
       >
-        {conversation.pinned ? <View style={styles.pinStrip} /> : awaiting ? <View style={styles.awaitStrip} /> : null}
+        <ToneWash tone={tone} flashKey={activity} />
         <InboxAvatar
           type={conversation.type}
           title={conversation.title}
@@ -256,13 +377,13 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
               <Text style={[styles.name, unread ? styles.nameUnread : null]} numberOfLines={1} {...textScale.dense}>{conversation.title}</Text>
               {verified ? <Ionicons name="checkmark-circle" size={15} color={colors.brandAccent} accessibilityLabel="Resmî sohbet" /> : null}
               {!inbox && kind ? (
-                <View style={styles.kind}>
-                  <Text style={styles.kindText} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
+                <View style={[styles.kind, { backgroundColor: kindColors.bg }]}>
+                  <Text style={[styles.kindText, { color: kindColors.fg }]} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
                 </View>
               ) : null}
               {!inbox && aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
             </View>
-            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(conversation.last_message_at)}</Text>
+            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(new Date(activity).toISOString())}</Text>
           </View>
 
           {/* Üye mesajı: rol rozeti ve kişi / takım · il kendi satırında; ad ve
@@ -270,8 +391,8 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
           {inbox && (kind || aside) ? (
             <View style={styles.line}>
               {kind ? (
-                <View style={styles.kind}>
-                  <Text style={styles.kindText} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
+                <View style={[styles.kind, { backgroundColor: kindColors.bg }]}>
+                  <Text style={[styles.kindText, { color: kindColors.fg }]} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
                 </View>
               ) : null}
               {aside ? <Text style={[styles.aside, styles.asideWide]} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
@@ -315,16 +436,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
               {conversation.muted ? <Ionicons name="notifications-off" size={14} color={colors.textTertiary} /> : null}
               {conversation.pinned ? <Ionicons name="pin" size={14} color={colors.brandAccent} accessibilityLabel="Sabitlenmiş" /> : null}
               {conversation.unread > 0 ? (
-                conversation.muted ? (
-                  <View style={[styles.badge, styles.badgeMuted]}>
-                    <Text style={[styles.badgeText, styles.badgeTextMuted]} {...textScale.badge}>{conversation.unread > 99 ? "99+" : conversation.unread}</Text>
-                  </View>
-                ) : (
-                  <View style={[styles.badge, glowStyle(colors.glow, 1)]}>
-                    <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.badgeFill]} />
-                    <Text style={styles.badgeText} {...textScale.badge}>{conversation.unread > 99 ? "99+" : conversation.unread}</Text>
-                  </View>
-                )
+                <PopBadge count={conversation.unread} muted={Boolean(conversation.muted)} />
               ) : conversation.marked_unread ? (
                 <View style={styles.dot} />
               ) : null}
@@ -483,10 +595,10 @@ export const MemberInboxRow = memo(function MemberInboxRow({ unread, awaiting, o
   );
 });
 
-export const InboxSection = memo(function InboxSection({ title, count }: { title: string; count?: number }) {
+export const InboxSection = memo(function InboxSection({ title, count, icon }: { title: string; count?: number; icon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={styles.section} accessibilityRole="header">
-      <View style={styles.sectionMark} />
+      {icon ? <Ionicons name={icon} size={13} color={colors.brandAccent} /> : <View style={styles.sectionMark} />}
       <Text style={styles.sectionText} numberOfLines={1} {...textScale.badge}>{title}</Text>
       {count ? (
         <View style={styles.sectionCountPill}>
@@ -613,7 +725,8 @@ const styles = StyleSheet.create({
   row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md },
   rowSurface: { backgroundColor: colors.surface1 },
   divider: { position: "absolute", top: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
-  pinStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 3, borderTopRightRadius: radius.xs, borderBottomRightRadius: radius.xs, backgroundColor: colors.brand },
+  toneStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 4, borderTopRightRadius: radius.xs, borderBottomRightRadius: radius.xs },
+  rowMuted: { opacity: 0.62 },
   body: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center", gap: space.xxs + 1, paddingRight: space.md },
   line: { flexDirection: "row", alignItems: "center", gap: space.sm },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs },
@@ -638,7 +751,6 @@ const styles = StyleSheet.create({
   marks: { flexDirection: "row", alignItems: "center", gap: space.s, flexShrink: 0 },
   await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim },
   awaitText: { ...type.micro, color: colors.warn },
-  awaitStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 3, borderRadius: 2, backgroundColor: colors.warn },
   memberHot: { borderColor: colors.warn },
   memberIcon: { backgroundColor: colors.warn },
   memberMeta: { color: colors.warn },
@@ -656,6 +768,8 @@ const styles = StyleSheet.create({
   swipeLeft: { justifyContent: "flex-start" },
   swipeRight: { justifyContent: "flex-end" },
   swipeContent: { alignItems: "center", gap: space.xxs },
+  swipeSlot: { width: 76, height: 56 },
+  swipeCenter: { justifyContent: "center" },
   swipeLabel: { ...type.micro, color: colors.onDark },
 
   startChip: { width: 32, height: 32, marginRight: space.md, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
