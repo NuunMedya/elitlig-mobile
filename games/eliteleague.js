@@ -2010,7 +2010,16 @@
       if (net.off == null || off < net.off) net.off = off;
       else net.off += (off - net.off) * 0.01;
       if (Array.isArray(d.ev)) {
-        for (var e = 0; e < d.ev.length && e < 8; e++) if (typeof d.ev[e] === "string") A.sound(d.ev[e]);
+        for (var e = 0; e < d.ev.length && e < 8; e++) {
+          var snd = d.ev[e];
+          if (typeof snd !== "string") continue;
+          // Konukta önceden çalınan vuruş sesi kurucudan ikinci kez gelmesin.
+          if (net.mute && net.mute.name === snd && performance.now() < net.mute.until) {
+            net.mute = null;
+            continue;
+          }
+          A.sound(snd);
+        }
       }
     } else if (d.k === "end" && !net.end) {
       net.end = d;
@@ -2069,7 +2078,10 @@
     }
     while (actions.length) {
       var act = actions.shift();
-      if (state === "play") netSend({ k: "a", t: act.type, h: r2(act.held) });
+      if (state === "play") {
+        netSend({ k: "a", t: act.type, h: r2(act.held) });
+        predictAction(act);
+      }
     }
     net.inT -= dt;
     if (net.inT <= 0) {
@@ -2080,6 +2092,55 @@
     if (net.pingT <= 0) {
       net.pingT = 1;
       netSend({ k: "p", t: Math.round(performance.now()) });
+    }
+  }
+
+  /**
+   * Konuk: pas / şut basışı kurucuya varmadan top ayağından çıkar (aynı
+   * fizikle tahmin); kurucunun karesi topu bıraktığını gösterince gerçek
+   * yörüngeye yumuşakça oturur. Topsuzken ŞUT: kayarak müdahale hemen başlar.
+   */
+  function predictAction(act) {
+    var p = ctrl;
+    if (!p) return;
+    var now = performance.now();
+    if (ball.owner === p && (act.type === "pass" || act.type === "shoot")) {
+      var vx, vy, vz = 0, z = 0, snd, to = null;
+      if (act.type === "shoot") {
+        var power = clamp(act.held / 0.9, 0.12, 1);
+        var gx = p.team.dir > 0 ? L : 0;
+        var ty = GC + (aimFrom(p, joyWorld()) || 0) * (GY2 - GY1) * 0.44;
+        var spd = 16 + power * 15 + ((p.shot - 55) / 37) * 4;
+        var dx = gx - p.x, dy = ty - p.y, d = hyp(dx, dy) || 1, t = d / spd;
+        vx = (dx / d) * spd;
+        vy = (dy / d) * spd;
+        vz = Math.min((0.25 + power * 1.25 + 0.5 * GRAV * t * t) / t, 16);
+        z = 0.15;
+        snd = "shoot";
+      } else {
+        var q = passTarget && passTarget.team === p.team && passTarget !== p ? passTarget : null;
+        if (!q) return;
+        var lofted = act.held > 0.28;
+        var ex = q.x - p.x, ey = q.y - p.y, e = hyp(ex, ey) || 1;
+        var sp = lofted ? clamp(11 + e * 0.55, 13, 25) : clamp(9 + e * 1.15, 12, 27);
+        vx = (ex / e) * sp;
+        vy = (ey / e) * sp;
+        if (lofted) {
+          vz = (GRAV * (e / sp)) / 2;
+          z = 0.2;
+        }
+        snd = lofted ? "swish" : "kick";
+        to = q.gk ? null : q;
+      }
+      net.kick = { t: now, x: ball.x, y: ball.y, z: z, vx: vx, vy: vy, vz: vz, n: net.snap ? net.snap.n : 0, by: all.indexOf(p), to: to };
+      A.sound(snd);
+      net.mute = { name: snd, until: now + 1500 };
+      p.face = Math.atan2(vy, vx);
+      ball.owner = null;
+    } else if (act.type === "shoot" && ball.owner !== p) {
+      net.slideUntil = now + 450;
+      A.sound("slide");
+      net.mute = { name: "slide", until: now + 1500 };
     }
   }
 
@@ -2105,13 +2166,21 @@
     var c1 = S.c[1];
     ctrl = c1 >= 0 && c1 < all.length ? all[c1] : null;
     if (ctrl && S.sa != null) ctrl.sta = S.sa;
+    // Tahmini vuruş: kurucu topu bırakana dek top yerelde uçar, kontrol pasın
+    // gittiği oyuncuya hemen geçer. Kurucu bırakınca (ya da reddederse) biter.
+    var K = net.kick;
+    if (K) {
+      var hostDone = S.n > K.n && S.b[3] !== K.by;
+      if (hostDone || now - K.t > 350 + net.rtt || state !== "play") K = net.kick = null;
+    }
+    if (K && K.to) ctrl = K.to;
     passTarget = S.pt >= 0 && S.pt < all.length ? all[S.pt] : null;
     celebrate = S.cs >= 0 ? { side: S.cs, by: null } : null;
     var bn = S.bn;
     if (!bn) banner = null;
     else if (!banner || banner.text !== bn[0] || banner.sub !== bn[1]) banner = { text: bn[0], sub: bn[1], color: bn[2], t: bn[3], life: bn[4] };
     var bo = S.b[3];
-    ball.owner = bo >= 0 && bo < all.length ? all[bo] : null;
+    ball.owner = K ? null : bo >= 0 && bo < all.length ? all[bo] : null;
 
     var live = state === "play" || state === "kickoff";
     var replaying = state === "replay";
@@ -2153,13 +2222,22 @@
       if (q === ctrl && live && sp > 0.5) q.face = lerpAng(q.face, Math.atan2(fvy, fvx), 1 - Math.exp(-16 * dt));
       else q.face = lerpAng(q.face, S.p[o + 2], 1 - Math.exp(-12 * dt));
       q.phase = replaying ? S.p[o + 3] : q.phase + sp * dt * 1.75;
-      q.slide = flag && !q.gk ? 0.1 : 0;
+      q.slide = (flag && !q.gk) || (q === ctrl && now < (net.slideUntil || 0)) ? 0.1 : 0;
       q.dive = null;
       q.stun = 0;
       q.sprint = false;
     }
     // top: sahibindeyse ayağında (sahibin çizilen konumuna göre), değilse uçuşu yürütülür
     var bx, by, bz;
+    if (K) {
+      var kt = (now - K.t) / 1000;
+      ball.x = K.x + K.vx * kt;
+      ball.y = K.y + K.vy * kt;
+      ball.z = Math.max(0, K.z + K.vz * kt - 0.5 * GRAV * kt * kt);
+      ball.vx = K.vx;
+      ball.vy = K.vy;
+      return;
+    }
     if (ball.owner) {
       var oi = all.indexOf(ball.owner) * STRIDE;
       bx = ball.owner.x + (S.b[0] - S.p[oi]);

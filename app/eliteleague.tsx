@@ -45,6 +45,7 @@ import { getEliteLeagueTeams, searchEliteLeagueTeams, type EliteLeagueTeam } fro
 import { leaveDuel, reportDuelResult, type Duel } from "@/lib/api/duels";
 import { emitGameRelay, onChatEvent, releaseChatSocket, retainChatSocket } from "@/lib/chatSocket";
 import { useDuel } from "@/lib/duel/useDuel";
+import { createGameLink, type GameLink, type LinkMode } from "@/lib/game/eliteLink";
 import { CARTOON } from "@/lib/game/cartoon";
 import { ELITE_PITCH, ELITE_SCRIM, ELITE_UI } from "@/lib/game/elitePalette";
 import {
@@ -419,13 +420,21 @@ export default function EliteLeagueScreen() {
 
   const onEvent = (msg: Record<string, unknown>) => {
     if (msg.type === "scorers" && Array.isArray(msg.list)) scorersRef.current = msg.list as Result["scorers"];
-    else if (msg.type === "net" && onlineRef.current) emitGameRelay(onlineRef.current.id, msg.d);
+    else if (msg.type === "net" && onlineRef.current && msg.d && typeof msg.d === "object") {
+      if (linkRef.current) linkRef.current.send(msg.d as Record<string, unknown>);
+      else emitGameRelay(onlineRef.current.id, msg.d);
+    }
   };
 
   /* ── arkadaş maçı ── */
   const relayOff = useRef<(() => void) | null>(null);
   const relayTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const linkRef = useRef<GameLink | null>(null);
+  const [linkMode, setLinkMode] = useState<LinkMode>("server");
   const endOnline = () => {
+    linkRef.current?.close();
+    linkRef.current = null;
+    setLinkMode("server");
     relayOff.current?.();
     relayOff.current = null;
     if (relayTimer.current) clearInterval(relayTimer.current);
@@ -447,6 +456,16 @@ export default function EliteLeagueScreen() {
     onlineRef.current = o;
     setOnline(o);
     retainChatSocket();
+    // Telefondan telefona doğrudan yol (kurulamazsa sunucu üzerinden sürer).
+    linkRef.current = createGameLink({
+      duelId: o.id,
+      role: o.role,
+      iceServers: duel.ice_servers,
+      onMessage: (d) => {
+        if (onlineRef.current?.id === o.id) game.current?.send({ type: "net", d });
+      },
+      onMode: setLinkMode,
+    });
     scorersRef.current = [];
     setMode("friend");
     setResult(null);
@@ -464,9 +483,15 @@ export default function EliteLeagueScreen() {
       const cur = onlineRef.current;
       const d = payload?.d;
       if (!cur || payload?.duel_id !== cur.id || !d || typeof d !== "object") return;
+      if (d.k === "rtc") {
+        linkRef.current?.signal(d);
+        return;
+      }
       if (cur.role === "host" && d.k === "team") {
         if (!cur.gotTeam) {
           cur.gotTeam = true;
+          // Konuk dinliyor: doğrudan bağlantıyı başlat.
+          linkRef.current?.offer();
           const away = (d.team as EliteLeagueTeam | null) ?? null;
           matchRef.current = { home: cur.mine ?? myTeam, away, mode: "friend" };
           cur.start = { k: "start", home: cur.mine, away, size: cur.size, minutes: cur.minutes };
@@ -613,6 +638,15 @@ export default function EliteLeagueScreen() {
   return (
     <View style={styles.root}>
       <WebGame ref={game} game="eliteleague" onReady={() => setReady(true)} onOver={onOver} onEvent={onEvent} accessibilityLabel="ELITELEAGUE maç alanı" />
+
+      {phase === "playing" && online && !linking ? (
+        <View style={[styles.linkBadge, { top: safeTop + OVERLAY_PAUSE.top + 46, right: OVERLAY_PAUSE.right + safeRight }]} pointerEvents="none">
+          <Ionicons name={linkMode === "direct" ? "flash" : "cloud-outline"} size={11} color={linkMode === "direct" ? CARTOON.green[0] : ELITE_UI.muted} />
+          <Text style={styles.linkText} {...textScale.badge}>
+            {linkMode === "direct" ? "DOĞRUDAN" : "SUNUCU"}
+          </Text>
+        </View>
+      ) : null}
 
       {phase === "playing" ? (
         <HudPauseButton onPress={openMenu} style={[styles.pause, { top: safeTop + OVERLAY_PAUSE.top, right: OVERLAY_PAUSE.right + safeRight }]} />
@@ -1679,6 +1713,8 @@ const styles = StyleSheet.create({
   dim: { ...StyleSheet.absoluteFillObject, backgroundColor: CARTOON.dim, justifyContent: "center" },
   pauseCard: { marginHorizontal: space.xxl, backgroundColor: ELITE_UI.panel, borderRadius: radius.xxl, padding: space.xl },
   pauseTitle: { ...type.metric, fontFamily: fonts.bold, color: ELITE_UI.ink, textAlign: "center" },
+  linkBadge: { position: "absolute", flexDirection: "row", alignItems: "center", paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: CARTOON.glassDark },
+  linkText: { ...type.micro, fontFamily: fonts.bold, color: CARTOON.white, marginLeft: 3, letterSpacing: 0.5 },
   pauseNote: { ...type.labelSm, fontFamily: fonts.medium, color: ELITE_UI.gold, textAlign: "center", marginBottom: space.md },
   pauseSub: { ...type.label, fontFamily: fonts.medium, color: ELITE_UI.muted, textAlign: "center", marginTop: space.xs, marginBottom: space.lg },
   soundRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: space.md, paddingVertical: space.sm },
