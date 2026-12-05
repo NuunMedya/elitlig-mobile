@@ -456,7 +456,7 @@ export const DuelCard = memo(function DuelCard({
       </Text>
       {duel.status === "pending" ? (
         <Text style={styles.muted} {...textScale.dense}>
-          Seri penaltı: bir atış, bir kurtarış.{duel.code ? ` Kod: ${duel.code}` : ""}
+          {duel.game === "eliteleague" ? "ELITELEAGUE arkadaş maçı." : "Seri penaltı: bir atış, bir kurtarış."}{duel.code ? ` Kod: ${duel.code}` : ""}
         </Text>
       ) : null}
       {cta ? (

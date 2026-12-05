@@ -198,7 +198,7 @@ export function applyReaction(reactions: ChatReaction[] | undefined, emoji: stri
 
 /* ------------------------------ metin işleme ------------------------------ */
 
-const URL_RE = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/g;
+const URL_RE = /((?:https?|elitlig):\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/g;
 
 export type RichPart = { t: "text" | "link" | "bold"; v: string } | { t: "mention"; v: string; id: number };
 

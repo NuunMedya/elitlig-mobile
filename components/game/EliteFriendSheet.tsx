@@ -17,6 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { ChatInviteSheet } from "@/components/duel/ChatInviteSheet";
 import { GameButton } from "@/components/puzzle/LevelSheets";
 import { Touchable, errorMessage } from "@/components/ui";
 import { createDuel, eliteShareText, isDuelCode, joinDuelByCode, leaveDuel, normalizeDuelCode, readyDuel, type Duel } from "@/lib/api/duels";
@@ -48,6 +49,7 @@ export function EliteFriendSheet(props: {
   const [code, setCode] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const { duel } = useDuel(duelId);
 
   const open = (d: Duel) => {
@@ -150,6 +152,7 @@ export function EliteFriendSheet(props: {
               copied={copied}
               setupText={duel.setup ? props.setupText(duel.setup.size, duel.setup.minutes) : null}
               onShare={share}
+              onChat={() => setChatOpen(true)}
               onCopy={copy}
               onCancel={() => leave.mutate(duel.id)}
               onNew={() => setDuelId(null)}
@@ -224,6 +227,12 @@ export function EliteFriendSheet(props: {
           ) : null}
         </ScrollView>
       </View>
+      <ChatInviteSheet
+        visible={chatOpen && Boolean(duel?.code)}
+        onClose={() => setChatOpen(false)}
+        game="eliteleague"
+        elite={{ code: duel?.code ?? null, hostName: props.hostName, setupText: duel?.setup ? props.setupText(duel.setup.size, duel.setup.minutes) : undefined }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -234,6 +243,7 @@ function Lobby(props: {
   copied: boolean;
   setupText: string | null;
   onShare: () => void;
+  onChat: () => void;
   onCopy: () => void;
   onCancel: () => void;
   onNew: () => void;
@@ -292,6 +302,9 @@ function Lobby(props: {
             <View style={{ flex: 1 }}>
               <GameButton label={props.copied ? "KOPYALANDI" : "KOPYALA"} icon={props.copied ? "checkmark" : "copy-outline"} onPress={props.onCopy} small tone="game" />
             </View>
+          </View>
+          <View style={styles.chatRow}>
+            <GameButton label="MESAJLA DAVET ET" icon="chatbubbles" onPress={props.onChat} small />
           </View>
           <View style={styles.waitRow}>
             <ActivityIndicator color={ELITE_UI.gold} size="small" />
@@ -369,6 +382,7 @@ const styles = StyleSheet.create({
   codeCell: { width: 44, height: 56, marginHorizontal: 3, borderRadius: radius.md, backgroundColor: CARTOON.glassDark, borderWidth: 1.5, borderColor: ELITE_UI.edge, alignItems: "center", justifyContent: "center" },
   codeChar: { ...type.scoreLg, fontFamily: fonts.bold, color: ELITE_UI.gold },
   actions: { flexDirection: "row" },
+  chatRow: { marginTop: space.sm },
   waitRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: space.md },
   waitText: { ...type.labelSm, fontFamily: fonts.medium, color: ELITE_UI.muted, marginLeft: space.sm, flexShrink: 1 },
   versus: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginVertical: space.sm },
