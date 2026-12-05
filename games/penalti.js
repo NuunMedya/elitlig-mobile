@@ -26,8 +26,8 @@
  *   (rüzgâr hariç — onu nişanla telafi edersin). Fazla güç topu yükseltir ve
  *   dışarı açar (üst direk / aut), az güç alçaltır, ortaya çeker ve yavaşlatır
  *   (kaleci yetişir). Vuruş türü (altta): PLASE (dengeli, geniş bölge), SERT
- *   (hızlı ama dar bölge, hatası büyük), KAŞIK (Panenka — yavaş aşırtma,
- *   rüzgârdan çok etkilenir).
+ *   (hızlı ama dar bölge, hatası büyük), PANENKA (yavaş aşırtma, rüzgârdan
+ *   çok etkilenir). Yeşil bölgeyi kaçıran top belirgin şekilde kötü gider.
  *
  * JOKERLER (sağdaki düğmeler, nişan evresinde; turnuva başında birer tane,
  * her galibiyette ve beşte beşte yenisi, en çok 3):
@@ -53,7 +53,7 @@
  * ve eldivenleri topa değerse kurtarır; köşeye yeterince hızlı giden top
  * yetişilmezdir. Ligdeki kurtarış sayısı (refleks) tepki süresini kısaltır.
  *
- * PUAN: gol 100 (+50 köşe, +50 yüksek, doksana +150, kaşık +150, ani ölüm
+ * PUAN: gol 100 (+50 köşe, +50 yüksek, doksana +150, Panenka +150, ani ölüm
  * +50) · rakip kaçırırsa 25 · maç galibiyeti 400 + 200 × maç sırası · beşte
  * beş +300 · şampiyonluk +1500.
  *
@@ -265,7 +265,7 @@
     { level: 16, key: "ani", title: "Ani ölüm", text: "Doğrudan ani ölüm: her turda ikiniz de atarsınız, ilk kaçıran kaybeder." },
     { level: 18, key: "yagmur", title: "Yağmur ve kaygan top", text: "Yeşil bölge daralır, ıslak top ayağından biraz kayar: direğin biraz içine nişan al." },
     { level: 20, key: "orumcek", title: "Boss kaleci: Örümcek", text: "Uzun kolları köşelere daha çok uzanır. Doksana ya da direk dibine vur." },
-    { level: 22, key: "baraj", title: "Hareketli baraj", text: "Önünde sağa sola kayan bir baraj var. Boşluğu kolla ya da kaşıkla üstünden aşırt." },
+    { level: 22, key: "baraj", title: "Hareketli baraj", text: "Önünde sağa sola kayan bir baraj var. Boşluğu kolla ya da Panenka ile üstünden aşırt." },
     { level: 26, key: "gece", title: "Gece maçı", text: "Işıklar loş: topun yol çizgisi görünmez, yalnız nişangâh kalır." },
     { level: 30, key: "kedi", title: "Boss kaleci: Kedi", text: "Çok hızlı uçar ve çabuk okur. Sert ve köşeye vur." },
     { level: 32, key: "sis", title: "Sis", text: "Sisli havada rüzgâr göstergesi görünmez. Köşe bayraklarının dalgalanmasına bak." },
@@ -455,7 +455,8 @@
 
   // Atış girdisi
   var aim = { x: 0, y: 1.1 };
-  var shotType = "plase";
+  var shotType = "plase"; // oynatılan atışın türü (düelloda rakibinki de olabilir)
+  var pickType = "plase"; // oyuncunun kendi seçtiği tür: rakibin atışı bunu değiştirmez
   var dragFrom = null;
   var powerT = 0, powerV = 0;
   var shot = null; // { target, speed, type, quality, sigma, ... }
@@ -498,9 +499,10 @@
   var TYPES = {
     // zone: yeşil güç bölgesi · speed: bölgenin altı→üstü hız · up/wide/low: güç hatası
     // başına sapma (m): fazla güç topu yükseltir ve dışarı açar, az güç alçaltır ve ortaya çeker
-    plase: { label: "PLASE", zone: [0.5, 0.78], speed: [19, 24], up: 5.0, wide: 1.3, low: 2.4 },
-    sert: { label: "SERT", zone: [0.72, 0.87], speed: [25.5, 30], up: 6.5, wide: 2.4, low: 2.0 },
-    kasik: { label: "KAŞIK", zone: [0.28, 0.46], speed: [9.5, 11], up: 4.0, wide: 0.9, low: 1.6 },
+    // (`kasik` anahtarı sunucu ve kayıtlarla uyum için kaldı; adı PANENKA)
+    plase: { label: "PLASE", zone: [0.56, 0.74], speed: [19, 24], up: 7.0, wide: 3.0, low: 3.2 },
+    sert: { label: "SERT", zone: [0.76, 0.86], speed: [25.5, 30], up: 8.5, wide: 4.0, low: 2.8 },
+    kasik: { label: "PANENKA", zone: [0.32, 0.44], speed: [9.5, 11], up: 5.5, wide: 2.2, low: 2.2 },
   };
   var TYPE_KEYS = ["plase", "sert", "kasik"];
 
@@ -545,7 +547,7 @@
    * (rüzgâr hariç; onu oyuncu nişanla telafi eder). Bölgenin dışında sapma
    * güç hatasıyla orantılıdır: fazla güç topu yükseltir ve kenara açar (üst
    * direk / aut), az güç alçaltır, ortaya çeker ve yavaşlatır (kaleci yetişir).
-   * SERT hızlıdır ama bölgesi dar, hatası büyük; KAŞIK yavaş bir aşırtma.
+   * SERT hızlıdır ama bölgesi dar, hatası büyük; PANENKA yavaş bir aşırtma.
    */
   function shotModel(type, ax, ay, v, rocket) {
     var tp = TYPES[type];
@@ -561,15 +563,16 @@
     var inZ = A.clamp((v - z[0]) / Math.max(0.01, z[1] - z[0]), 0, 1);
     var speed = (tp.speed[0] + (tp.speed[1] - tp.speed[0]) * inZ) * (1 + 0.04 * pw);
     var miss = 1 - 0.18 * acc;
+    // bölge dışı: hata küçük olsa da top belirgin sapar (sunucu shotModel ile aynı)
     if (over > 0) {
-      ty += over * tp.up * miss;
-      tx += (Math.sign(ax) || 1) * over * tp.wide * miss;
+      ty += (0.35 + over * tp.up) * miss;
+      tx += (Math.sign(ax) || 1) * (0.3 + over * tp.wide) * miss;
       speed *= 1 + over * 0.25;
     }
     if (under > 0) {
-      ty -= under * tp.low;
-      tx *= 1 - Math.min(0.7, under * 1.6);
-      speed *= Math.max(0.45, 1 - under * 1.3);
+      ty -= 0.2 + under * tp.low;
+      tx *= 1 - Math.min(0.85, 0.3 + under * 2.2);
+      speed *= Math.max(0.4, 0.85 - under * 1.5);
     }
     if (rocket) speed = 33 * (1 + 0.04 * pw);
     ty = Math.max(BALL_R, ty);
@@ -693,7 +696,7 @@
    * Ayakta: dikey, kollar yanlarda (iki el küresi). Uçuşta: gövde ekseni uçuş
    * yönüne döner, merkez uçuş yönünde ilerler, kollar başın üstünde uzanır.
    */
-  var DIVE_REACH = 1.75; // gövde merkezinin en çok yer değiştirmesi (m)
+  var DIVE_REACH = 2.4; // gövde merkezinin en çok yer değiştirmesi (m): doksanlara yetişir
   var ARM = 1.05; // merkezden eldiven ucuna
   function diveDur(k) {
     return (0.56 - 0.1 * ((k.reflex - 50) / 49)) * (bossIs("kedi") ? 0.82 : 1);
@@ -714,7 +717,8 @@
       e = 1 - (1 - p) * (1 - p);
       var tx = d.dx * d.reach, ty = d.dy * d.reach;
       cx = k.x + tx * e;
-      cy = Math.max(0.32, 0.98 + ty * e - Math.abs(d.dx) * 0.42 * e);
+      // alçak uçuşta gövde yere iner; yükseğe (doksana) uçuşta inmez
+      cy = Math.max(0.32, 0.98 + ty * e - Math.abs(d.dx) * 0.42 * Math.max(0, 1 - 1.6 * Math.max(0, d.dy)) * e);
       // gövde ekseni: dikeyden uçuş yönüne (yatay uçuşta yatay)
       var ang = Math.atan2(d.dx, Math.max(0.05, d.dy + 0.25)) * Math.min(1, e * 1.4);
       ax = Math.sin(ang);
@@ -1459,7 +1463,9 @@
       var r = rnd() * (wl + wc + wr);
       var side = r < wl ? -1 : r < wl + wc ? 0 : 1;
       if (side === 0) return { mode: "stay", side: 0 };
-      return { mode: "commit", side: side, lead: rrand(-0.06, 0.04), tx: side * rrand(2.0, 2.9), ty: rrand(0.45, 1.7) };
+      // köşeye yatan kaleci bazen doksanı kapatır
+      var high = rnd() < 0.3;
+      return { mode: "commit", side: side, lead: rrand(-0.06, 0.04), tx: side * (high ? rrand(2.8, 3.35) : rrand(2.0, 2.9)), ty: high ? rrand(1.8, 2.25) : rrand(0.45, 1.7) };
     }
     var react = 0.3 - 0.11 * d - 0.04 * rf - (bossIs("kedi") ? 0.06 : 0) - (bossIs("hilebaz") ? 0.05 : 0);
     return { mode: "read", side: 0, react: Math.max(0.08, react) };
@@ -1546,9 +1552,18 @@
     if (prev) duelState(prev);
   }
 
+  /**
+   * Atıcının n. atışında (0'dan) zorluk: yeşil bölge daralır, güç çubuğu
+   * hızlanır. Sunucudaki penaltyRules.duelDifficulty ile birebir.
+   */
+  function duelDifficulty(n) {
+    var k = Math.max(0, Number(n) || 0);
+    return { zoneK: Math.max(0.45, 1 - 0.09 * k), period: Math.max(0.6, 1.15 - 0.09 * k) };
+  }
   /** Düelloda hava hep sakin: sunucunun atış modeli rüzgârsızdır. */
-  function calmConditions() {
-    cond = { wind: 0, wind0: 0, windZ: 0, rain: false, zoneK: 1, period: 1.3, sway: 0, slip: 0 };
+  function calmConditions(n) {
+    var dd = duelDifficulty(n);
+    cond = { wind: 0, wind0: 0, windZ: 0, rain: false, zoneK: dd.zoneK, period: dd.period, sway: 0, slip: 0 };
     matchRain = false;
     kplan = null;
   }
@@ -1638,7 +1653,8 @@
     var iShoot = t.my_role === "shoot";
     duelSides(iShoot);
     resetKick();
-    calmConditions();
+    calmConditions(Math.floor(t.index / 2));
+    shotType = pickType; // rakibin atışı oynatıldıysa kendi seçimine dön
     gk.reflex = 80;
     if (t.sudden && !match.sudden) {
       match.sudden = true;
@@ -1678,6 +1694,7 @@
     line = { text: (cmd && cmd.message) || "Bağlantı sorunu: tekrar dene.", good: false };
     lineT = 0;
     DL.autoSent = false;
+    shotType = pickType;
     if (t && t.my_role === "keep") setState("keepAim");
     else setState("aim");
   }
@@ -1688,7 +1705,7 @@
     var mine = Number(k.shooter_id) === DL.myId;
     duelSides(mine);
     resetKick();
-    calmConditions();
+    calmConditions(Math.floor((Number(k.i) || 0) / 2));
     gk.reflex = 80;
     DL.kick = k;
     if (k.outcome === "timeout" || !k.ball || !k.shot) {
@@ -1848,7 +1865,7 @@
       }
       if (shot && shot.type === "kasik") {
         gain += 150;
-        tags.push("KAŞIK");
+        tags.push("PANENKA");
       }
       if (match.sudden) {
         gain += 50;
@@ -1929,8 +1946,8 @@
     var list;
     if (result === "gol") {
       list =
-        lastKick.tags.indexOf("KAŞIK") >= 0
-          ? ["Kaşık! " + S + " kaleciyi erken yatırdı!", "Panenka! Soğukkanlılığın dik âlâsı: " + S]
+        lastKick.tags.indexOf("PANENKA") >= 0 || lastKick.tags.indexOf("KAŞIK") >= 0
+          ? ["Panenka! " + S + " kaleciyi erken yatırdı!", "Panenka! Soğukkanlılığın dik âlâsı: " + S]
           : lastKick.tags.indexOf("DOKSAN") >= 0
             ? ["Doksana! " + K + " sadece izledi.", S + " örümcek ağlarını aldı!"]
             : [S + " affetmedi, gol!", "Ağlar havalandı! " + S, S + " kaleciyi ters köşeye yatırdı."];
@@ -2198,7 +2215,7 @@
       var rs = typeRects();
       for (var i = 0; i < rs.length; i++)
         if (hitRect(rs[i], p)) {
-          shotType = rs[i].key;
+          shotType = pickType = rs[i].key;
           A.haptic("light");
           A.sound("tap");
           dragFrom = null;
@@ -4466,7 +4483,7 @@
 
   function drawTypeChips(c, dim) {
     var rs = typeRects();
-    var sub = { plase: "Dengeli", sert: "Hızlı · savruk", kasik: "Panenka" };
+    var sub = { plase: "Dengeli", sert: "Hızlı · savruk", kasik: "Aşırtma" };
     c.save();
     rs.forEach(function (r) {
       var on = r.key === shotType;
