@@ -242,3 +242,40 @@ export interface SlalomRoster {
 
 export const getSlalomRoster = (cityId?: number | null) =>
   get<SlalomRoster>("/api/arena/slalom/roster", { cityId: cityId ?? undefined });
+
+/* ───────────────────────── ELITELEAGUE takımları ───────────────────────── */
+
+/** ELITELEAGUE oyuncusu: gerçek istatistikten oyun özellikleri (58–92). */
+export interface EliteLeaguePlayer {
+  id: number;
+  name: string;
+  short: string;
+  back: string;
+  shirt: number | null;
+  role: "GK" | "FP";
+  mine?: boolean;
+  attrs: { pace: number; shot: number; pass: number; defense: number; reflex: number };
+  overall: number;
+}
+
+/** Ligin bir takımı: forma, logo, 7 kişilik halı saha kadrosu (kaleci başta). */
+export interface EliteLeagueTeam {
+  id: number;
+  name: string;
+  short: string;
+  logo: string | null;
+  kit: PenaltyKit;
+  overall: number;
+  mine?: boolean;
+  players: EliteLeaguePlayer[];
+}
+
+export interface EliteLeagueTeams {
+  scope?: "city" | "all";
+  /** Güce göre azalan; üyenin kendi takımı (mine) başta. */
+  teams: EliteLeagueTeam[];
+  myTeamId: number | null;
+}
+
+export const getEliteLeagueTeams = (cityId?: number | null) =>
+  get<EliteLeagueTeams>("/api/arena/eliteleague/teams", { cityId: cityId ?? undefined });
