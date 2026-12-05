@@ -91,13 +91,7 @@ const relativeAgo = (at: number, now: number) => {
 const routeOf = (key: string) => toolApp(key)?.route ?? "/yonetim/araclar";
 
 /** Ajandadaki proje öğesi (sunucu: upcoming_projects); `source: "project"`. */
-type UpcomingItem = Omit<AgendaOccurrence, "source"> & {
-  source: string;
-  kind?: string;
-  phase_name?: string;
-  project?: { id: number; name: string };
-  link?: { project_id?: number; tab?: string; step_id?: number; question_id?: number; lead_id?: number };
-};
+type UpcomingItem = AgendaOccurrence;
 const PROJECT_KIND: Record<string, string> = {
   project_start: "Proje başlangıcı",
   project_end: "Proje bitişi",
