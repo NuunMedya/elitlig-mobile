@@ -119,7 +119,7 @@ const GAMES: GameRow[] = [
   { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
   { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
   // SONSUZ ARCADE — rekor yıldızı
-  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: 5'e 5'ten 11'e 11'e maç ve sezon", icon: "football", route: "/eliteleague" },
+  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", icon: "football", route: "/eliteleague" },
   { key: "slalom", category: "endless", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", icon: "flag", arena: "slalom", route: "/oyun/slalom", lives: true },
   { key: "sektir", category: "endless", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", icon: "football-outline", arena: "sektir", route: "/oyun/sektir", lives: true },
   // LİG YARIŞMALARI — gerçek maçlarla, haftalık tavanlı yıldız

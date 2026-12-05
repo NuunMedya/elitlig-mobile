@@ -113,6 +113,21 @@
   var rec = []; // tekrar için son saniyelerin kaydı
   var replay = null; // {frames, i, t, side}
 
+  /* ── arkadaş maçı (iki telefon, davet kodu) ──
+     net: null | { role: "host" | "guest", ... }. Kurucu (host) maçı oynatır:
+     takım 0 onun, takım 1 konuğun; konuğun kumandası soketle gelir. Konuk
+     maçı oynatmaz: kurucunun karelerini (~15/sn) ara değerlemeyle çizer ve
+     kumandasını gönderir. Mesajlar RN üzerinden: A.send("net", {d}) →
+     soket game:relay → karşı RN → {type:"net", d}. */
+  var net = null;
+  var pads = null; // kurucu: iki tarafın kontrol durumu (withSide ile yüklenir)
+  var curSide = 0;
+  // İki insan: zorluk farkı yok (iki takımın yapay zekâ yardımcıları eşit).
+  var DIFF_2P = { think: 0.25, tackle: 1.15, err: 0.85, speed: 1, shotErr: 0.9, keepHelp: 0, oppKeep: 0, read: 0.55 };
+  var SNAP_DT = 1 / 15;
+  var NET_DELAY = 110; // konuk: kareleri bu kadar ms geriden çizer (titremesiz)
+  var STALE_MS = 2500;
+
   var W = 0, H = 0, portrait = true, s = 10;
   var cam = { x: L / 2, y: WD / 2 };
   var layer = null, layerScale = 0, layerKey = "";
@@ -349,6 +364,10 @@
   }
 
   function setupMatch(home, away, opts) {
+    var role = opts && opts.net && (opts.net.role === "host" || opts.net.role === "guest") ? opts.net.role : null;
+    net = role ? { role: role, snaps: [], off: null, sendT: 0, last: performance.now(), ev: [], seq: 0, inT: 0, end: null } : null;
+    pads = role === "host" ? [newPad(), newPad()] : null;
+    curSide = 0;
     setPitch(clamp(Number(opts && opts.size) || 7, 5, 11) | 0);
     teams = [makeTeam(home, 0), makeTeam(away, 1)];
     fixClash();
@@ -374,13 +393,66 @@
       state = "demo";
       kickoff(Math.random() < 0.5 ? 0 : 1, true);
     } else {
-      human = 0;
-      diff = DIFF[clamp((opts && opts.difficulty) | 0, 0, DIFF.length - 1)];
+      human = net && net.role === "guest" ? 1 : 0;
+      diff = net ? DIFF_2P : DIFF[clamp((opts && opts.difficulty) | 0, 0, DIFF.length - 1)];
       duration = clamp(Number(opts && opts.minutes) || 4, 2, 12) * 60;
       firstKicker = 0;
       placeKickoff(0);
       state = "pre";
     }
+  }
+
+  /* ═══════════════════════════ iki kumanda ═══════════════════════════ */
+
+  function newPad() {
+    return { ctrl: null, actions: [], passTarget: null, passT: 0, pressT: 0, inp: { jw: null, mag: 0, sprint: false, charge: 0, down: false } };
+  }
+  function savePad(side) {
+    var q = pads[side];
+    q.ctrl = ctrl;
+    q.actions = actions;
+    q.passTarget = passTarget;
+    q.passT = passT;
+    q.pressT = pressT;
+  }
+  function loadPad(side) {
+    var q = pads[side];
+    ctrl = q.ctrl;
+    actions = q.actions;
+    passTarget = q.passTarget;
+    passT = q.passT;
+    pressT = q.pressT;
+    human = side;
+    curSide = side;
+  }
+  /**
+   * Kurucu: fn'i verilen tarafın kumandası "insan" iken çalıştırır. Tek
+   * oyunculu kod (ctrl, actions, human…) değişmeden iki kumandaya hizmet eder.
+   */
+  function withSide(side, fn) {
+    if (!pads || side === curSide) return fn();
+    var prev = curSide;
+    savePad(prev);
+    loadPad(side);
+    try {
+      return fn();
+    } finally {
+      savePad(side);
+      loadPad(prev);
+    }
+  }
+  function eachSide(fn) {
+    if (!pads) return fn();
+    withSide(0, fn);
+    withSide(1, fn);
+  }
+  /** Geçerli tarafın kumandası: yerel çubuk/düğmeler ya da soketten gelen. */
+  function inp() {
+    if (pads && curSide === 1) return pads[1].inp;
+    return { jw: joyWorld(), mag: joy.mag, sprint: btns.sprint.id != null, charge: shotCharge(), down: btns.shoot.id != null };
+  }
+  function remoteStale() {
+    return !net || performance.now() - net.last > STALE_MS;
   }
 
   /* ═══════════════════════════ başlama vuruşu ═══════════════════════════ */
@@ -424,7 +496,9 @@
     taker.y = WD / 2;
     giveBall(taker, true);
     if (human >= 0) {
-      ctrl = kicker === human ? taker : nearestTo(teams[human], ball.x, ball.y, true);
+      eachSide(function () {
+        ctrl = kicker === human ? taker : nearestTo(teams[human], ball.x, ball.y, true);
+      });
     }
   }
 
@@ -450,12 +524,15 @@
     ball.vz = 0;
     p.hold = 0;
     if (prev && prev.team !== p.team && !silent) p.team.stats.tackles += 0;
-    if (human >= 0 && p.team.side === human && !p.gk) ctrl = p;
-    if (human >= 0 && p.team.side !== human && (!prev || prev.team !== p.team) && ctrl) {
-      // Rakip topu aldı: topa en yakın oyuncuna geç.
-      var n = nearestTo(teams[human], p.x, p.y, true);
-      if (n) ctrl = n;
-    }
+    if (human < 0) return;
+    eachSide(function () {
+      if (p.team.side === human && !p.gk) ctrl = p;
+      if (p.team.side !== human && (!prev || prev.team !== p.team) && ctrl) {
+        // Rakip topu aldı: topa en yakın oyuncuna geç.
+        var n = nearestTo(teams[human], p.x, p.y, true);
+        if (n) ctrl = n;
+      }
+    });
   }
 
   function releaseBall(p) {
@@ -1367,7 +1444,7 @@
   }
   function onDown(e) {
     if (state === "replay" && !A.paused) {
-      skipReplay();
+      if (!net || net.role === "host") skipReplay();
       return;
     }
     if (A.paused || human < 0 || (state !== "play" && state !== "kickoff")) return;
@@ -1440,7 +1517,8 @@
   function humanStep(dt) {
     var p = ctrl;
     if (!p) return;
-    var jw = joyWorld();
+    var I = inp();
+    var jw = I.jw;
     passT -= dt;
     if (ball.owner === p) {
       if (passT <= 0) {
@@ -1449,18 +1527,18 @@
         passTarget = pickReceiver(p, hint.x, hint.y) || pickReceiver(p, 0, 0);
       }
     } else passTarget = null;
-    p.sprint = btns.sprint.id != null;
+    p.sprint = I.sprint;
     if (p.stun > 0) {
       p.wx = p.wy = 0;
     } else if (jw) {
-      var spd = p.maxSpeed * staF(p) * (p.sprint && p.sta > 0.02 ? 1.32 : 1) * (ball.owner === p ? 0.92 : 1) * Math.min(1, joy.mag * 1.25);
+      var spd = p.maxSpeed * staF(p) * (p.sprint && p.sta > 0.02 ? 1.32 : 1) * (ball.owner === p ? 0.92 : 1) * Math.min(1, I.mag * 1.25);
       p.wx = jw.x * spd;
       p.wy = jw.y * spd;
     } else {
       p.wx = p.wy = 0;
     }
     // tam dolu şut kendiliğinden çıkar
-    if (btns.shoot.id != null && shotCharge() >= 1 && ball.owner === p) {
+    if (curSide === 0 && btns.shoot.id != null && shotCharge() >= 1 && ball.owner === p) {
       btns.shoot.id = null;
       actions.push({ type: "shoot", held: 0.9 });
     }
@@ -1581,7 +1659,7 @@
     var dc = hyp(ctrl.x - ball.x, ctrl.y - ball.y), dn = hyp(n.x - ball.x, n.y - ball.y);
     // Çubuk boştayken ya da rakip topla kaleye koşarken topa çok daha yakın arkadaşa geç.
     var oppBall = ball.owner && ball.owner.team !== team;
-    if ((dc > 10 && dn < dc - 6 && joy.mag < 0.15) || (oppBall && dc > 16 && dn < dc - 10)) ctrl = n;
+    if ((dc > 10 && dn < dc - 6 && inp().mag < 0.15) || (oppBall && dc > 16 && dn < dc - 10)) ctrl = n;
   }
 
   /* ═══════════════════════════ akış ═══════════════════════════ */
@@ -1592,6 +1670,15 @@
 
   function update(dt) {
     if (!ball) return;
+    if (net && net.role === "guest") {
+      guestStep(dt);
+      return;
+    }
+    simUpdate(dt);
+    if (net) hostNet(dt);
+  }
+
+  function simUpdate(dt) {
     stepParts(dt);
     if (state === "replay") {
       // Ağır çekim: 0.5x
@@ -1664,6 +1751,7 @@
       return;
     }
     if (pressT > 0) pressT -= dt;
+    if (pads && pads[1].pressT > 0) pads[1].pressT -= dt;
     if (state === "play") {
       clock += dt;
       if (ball.owner) possT[ball.owner.team.side] += dt;
@@ -1676,7 +1764,26 @@
         return;
       }
     }
-    if (human >= 0) {
+    if (pads) {
+      // Arkadaş maçı: iki kumanda. Konuğun bağlantısı koparsa takımını
+      // yapay zekâ oynatır; geri gelince kumanda topa en yakına döner.
+      withSide(0, function () {
+        autoSwitch();
+        humanStep(dt);
+        teamAI(teams[0], dt);
+      });
+      withSide(1, function () {
+        if (remoteStale()) {
+          ctrl = null;
+          actions.length = 0;
+        } else {
+          if (!ctrl) ctrl = nearestTo(teams[1], ball.x, ball.y, true);
+          autoSwitch();
+          humanStep(dt);
+        }
+        teamAI(teams[1], dt);
+      });
+    } else if (human >= 0) {
       autoSwitch();
       humanStep(dt);
       teamAI(teams[0], dt);
@@ -1687,7 +1794,7 @@
     }
     for (var j = 0; j < all.length; j++) {
       var p = all[j];
-      if (p.sprint && p !== ctrl) {
+      if (p.sprint && p !== ctrl && !(pads && p === pads[1].ctrl)) {
         p.wx *= 1.12;
         p.wy *= 1.12;
       }
@@ -1774,7 +1881,19 @@
 
   function finish() {
     state = "over";
-    var h = teams[0], a = teams[1];
+    if (net && net.role === "host") {
+      var ts = function (t) {
+        return [t.stats.shots, t.stats.shotsOn, t.stats.passes, t.stats.tackles];
+      };
+      net.end = { k: "end", sc: [teams[0].score, teams[1].score], ts: [ts(teams[0]), ts(teams[1])], pos: [possT[0], possT[1]], scorers: scorers };
+      netSend(net.end);
+    }
+    sendOver(0);
+  }
+
+  /** Sonuç (RN): side = bu telefonun takımı (konukta 1). */
+  function sendOver(side) {
+    var h = teams[side], a = teams[1 - side];
     var tot = possT[0] + possT[1] || 1;
     A.send("scorers", { list: scorers });
     A.send("over", {
@@ -1788,11 +1907,204 @@
         shots: h.stats.shots,
         shotsOn: h.stats.shotsOn,
         oppShots: a.stats.shots,
-        possession: Math.round((possT[0] / tot) * 100),
+        possession: Math.round((possT[side] / tot) * 100),
         passes: h.stats.passes,
         tackles: h.stats.tackles,
       },
     });
+  }
+
+  /* ═══════════════════════════ arkadaş maçı: ağ ═══════════════════════════ */
+
+  function netSend(d) {
+    A.send("net", { d: d });
+  }
+  var r2 = function (v) {
+    return Math.round(v * 100) / 100;
+  };
+  var idxOf = function (p) {
+    return p ? all.indexOf(p) : -1;
+  };
+
+  /** Kurucu: her karede ~15/sn durum gönderir; konuğun sessizliğini izler. */
+  function hostNet(dt) {
+    net.sendT -= dt;
+    if (net.sendT > 0) return;
+    net.sendT = SNAP_DT;
+    var p = new Array(all.length * 6);
+    for (var i = 0; i < all.length; i++) {
+      var q = all[i], o = i * 6;
+      p[o] = r2(q.x);
+      p[o + 1] = r2(q.y);
+      p[o + 2] = r2(q.face);
+      p[o + 3] = r2(q.phase);
+      p[o + 4] = r2(hyp(q.vx, q.vy));
+      p[o + 5] = q.slide > 0 || (q.gk && q.dive) || q.stun > 0.2 ? 1 : 0;
+    }
+    var rp = pads[1];
+    netSend({
+      k: "s",
+      n: ++net.seq,
+      t: Math.round(performance.now()),
+      st: state,
+      ck: r2(clock),
+      sh: secondHalf ? 1 : 0,
+      sc: [teams[0].score, teams[1].score],
+      b: [r2(ball.x), r2(ball.y), r2(ball.z), idxOf(ball.owner)],
+      c: [idxOf(ctrl), idxOf(rp.ctrl)],
+      sa: rp.ctrl ? r2(rp.ctrl.sta) : 1,
+      pt: idxOf(rp.passTarget),
+      cs: celebrate ? celebrate.side : -1,
+      bn: banner ? [banner.text, banner.sub || "", banner.color, r2(banner.t), banner.life] : 0,
+      ev: net.ev.splice(0, net.ev.length),
+      p: p,
+    });
+    // Konuk düştüyse bir kez uyar.
+    var stale = remoteStale();
+    if (stale && !net.warned && state === "play") showToast("Rakibin bağlantısı koptu · takımını bilgisayar oynatıyor");
+    net.warned = stale;
+    // Bitmiş maçın sonucunu, konuk kaçırmış olabilir diye ara ara tekrarla.
+    if (net.end && (net.seq % 15 === 0)) netSend(net.end);
+  }
+
+  /** RN'den gelen ağ mesajı (karşı telefonun gönderdiği). */
+  function netRecv(d) {
+    if (!net || !d || typeof d !== "object") return;
+    net.last = performance.now();
+    if (net.role === "host") {
+      var rp = pads[1];
+      if (d.k === "i") {
+        var x = Number(d.x) || 0, y = Number(d.y) || 0, m = clamp(Number(d.m) || 0, 0, 1);
+        var len = hyp(x, y);
+        rp.inp.jw = len > 0.01 && m >= 0.12 ? { x: x / len, y: y / len } : null;
+        rp.inp.mag = m;
+        rp.inp.sprint = !!d.s;
+        rp.inp.down = !!d.d;
+        rp.inp.charge = clamp(Number(d.c) || 0, 0, 1);
+      } else if (d.k === "a" && (d.t === "shoot" || d.t === "pass" || d.t === "through" || d.t === "skill")) {
+        if (rp.actions.length < 6) rp.actions.push({ type: d.t, held: clamp(Number(d.h) || 0, 0, 2) });
+      }
+      return;
+    }
+    // konuk
+    if (d.k === "s" && Array.isArray(d.p) && d.p.length === all.length * 6) {
+      var o = performance.now() - d.t;
+      if (net.off == null || o < net.off) net.off = o;
+      else net.off += (o - net.off) * 0.02;
+      var snaps = net.snaps;
+      if (snaps.length && d.n <= snaps[snaps.length - 1].n) return; // geç gelen eski kare
+      snaps.push(d);
+      if (snaps.length > 40) snaps.shift();
+      if (Array.isArray(d.ev)) {
+        for (var e = 0; e < d.ev.length && e < 8; e++) if (typeof d.ev[e] === "string") A.sound(d.ev[e]);
+      }
+    } else if (d.k === "end" && !net.end) {
+      net.end = d;
+      teams[0].score = d.sc[0] | 0;
+      teams[1].score = d.sc[1] | 0;
+      for (var t = 0; t < 2; t++) {
+        var ts = d.ts && d.ts[t];
+        if (ts) {
+          teams[t].stats.shots = ts[0] | 0;
+          teams[t].stats.shotsOn = ts[1] | 0;
+          teams[t].stats.passes = ts[2] | 0;
+          teams[t].stats.tackles = ts[3] | 0;
+        }
+      }
+      possT = Array.isArray(d.pos) ? [Number(d.pos[0]) || 0, Number(d.pos[1]) || 0] : possT;
+      scorers = Array.isArray(d.scorers) ? d.scorers : [];
+      state = "over";
+      sendOver(1);
+    }
+  }
+
+  var lerp = function (a, b, f) {
+    return a + (b - a) * f;
+  };
+  var lerpAng = function (a, b, f) {
+    var d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * f;
+  };
+
+  /** Konuk: kareleri ara değerleyip çizer, kumandasını gönderir. */
+  function guestStep(dt) {
+    stepParts(dt);
+    if (banner) banner.t += dt;
+    if (toast) {
+      toast.t += dt;
+      if (toast.t > toast.life) toast = null;
+    }
+    var snaps = net.snaps;
+    if (snaps.length && !net.end) {
+      var rt = performance.now() - net.off - NET_DELAY;
+      var a = snaps[0], b = null;
+      for (var i = 1; i < snaps.length; i++) {
+        if (snaps[i].t <= rt) a = snaps[i];
+        else {
+          b = snaps[i];
+          break;
+        }
+      }
+      while (snaps.length > 2 && snaps[0] !== a) snaps.shift();
+      var f = b && b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 0;
+      applySnap(a, b || a, f);
+    }
+    // kumanda
+    var jw = joyWorld();
+    if (btns.shoot.id != null && shotCharge() >= 1 && ctrl && ball.owner === ctrl) {
+      btns.shoot.id = null;
+      actions.push({ type: "shoot", held: 0.9 });
+    }
+    while (actions.length) {
+      var act = actions.shift();
+      if (state === "play") netSend({ k: "a", t: act.type, h: r2(act.held) });
+    }
+    net.inT -= dt;
+    if (net.inT <= 0) {
+      net.inT = 0.05;
+      netSend({ k: "i", x: jw ? r2(jw.x) : 0, y: jw ? r2(jw.y) : 0, m: r2(joy.mag), s: btns.sprint.id != null ? 1 : 0, d: btns.shoot.id != null ? 1 : 0, c: r2(shotCharge()) });
+    }
+  }
+
+  function applySnap(a, b, f) {
+    var near = f < 0.5 ? a : b;
+    for (var i = 0; i < all.length; i++) {
+      var q = all[i], o = i * 6;
+      q.x = lerp(a.p[o], b.p[o], f);
+      q.y = lerp(a.p[o + 1], b.p[o + 1], f);
+      q.face = lerpAng(a.p[o + 2], b.p[o + 2], f);
+      q.phase = lerp(a.p[o + 3], b.p[o + 3], f);
+      var sp = lerp(a.p[o + 4], b.p[o + 4], f);
+      q.vx = Math.cos(q.face) * sp;
+      q.vy = Math.sin(q.face) * sp;
+      q.slide = near.p[o + 5] && !q.gk ? 0.1 : 0;
+      q.dive = null;
+      q.stun = 0;
+      q.sprint = false;
+    }
+    var bo = near.b[3];
+    ball.owner = bo >= 0 && bo < all.length ? all[bo] : null;
+    ball.x = lerp(a.b[0], b.b[0], f);
+    ball.y = lerp(a.b[1], b.b[1], f);
+    ball.z = lerp(a.b[2], b.b[2], f);
+    ball.vx = (b.b[0] - a.b[0]) / Math.max(0.03, (b.t - a.t) / 1000 || 0.066);
+    ball.vy = (b.b[1] - a.b[1]) / Math.max(0.03, (b.t - a.t) / 1000 || 0.066);
+    if (near.st !== state && near.st === "replay") trail = [];
+    state = near.st;
+    clock = near.ck;
+    secondHalf = !!near.sh;
+    teams[0].score = near.sc[0];
+    teams[1].score = near.sc[1];
+    var c1 = near.c[1];
+    ctrl = c1 >= 0 && c1 < all.length ? all[c1] : null;
+    if (ctrl && near.sa != null) ctrl.sta = near.sa;
+    passTarget = near.pt >= 0 && near.pt < all.length ? all[near.pt] : null;
+    celebrate = near.cs >= 0 ? { side: near.cs, by: null } : null;
+    var bn = near.bn;
+    if (!bn) banner = null;
+    else if (!banner || banner.text !== bn[0] || banner.sub !== bn[1]) banner = { text: bn[0], sub: bn[1], color: bn[2], t: bn[3], life: bn[4] };
   }
 
   /* ═══════════════════════════ kamera / izdüşüm ═══════════════════════════ */
@@ -3109,6 +3421,24 @@
     }
     drawBanner(c);
     if (human >= 0 && (state === "play" || state === "kickoff")) drawControls(c);
+    if (net && state !== "over") {
+      var wait = net.role === "guest" ? !net.snaps.length || remoteStale() : false;
+      if (wait) {
+        c.save();
+        c.fillStyle = "rgba(8,10,30,0.72)";
+        c.fillRect(0, H * 0.42 - 34, W, 68);
+        c.fillStyle = "#FFD24A";
+        c.font = A.font(16, 900);
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        var dots = ".".repeat(1 + (Math.floor(A.time * 2) % 3));
+        c.fillText(net.snaps.length ? "BAĞLANTI BEKLENİYOR" + dots : "MAÇ HAZIRLANIYOR" + dots, W / 2, H * 0.42 - 6);
+        c.fillStyle = "#ffffff";
+        c.font = A.font(12, 700);
+        c.fillText(net.snaps.length ? "Rakibinin telefonundan veri gelmiyor" : "Kurucunun telefonu maçı başlatıyor", W / 2, H * 0.42 + 16);
+        c.restore();
+      }
+    }
   }
 
   /* ═══════════════════════════ kayıt ═══════════════════════════ */
@@ -3129,6 +3459,8 @@
     render: render,
     start: function () {
       if (!ball || human < 0) return;
+      if (net && net.role === "guest") return; // konukta maçı kurucu başlatır
+      if (net && state === "over") return; // arkadaş maçında rövanş yeni davetle
       if (state === "pre" || state === "over") {
         if (state === "over") setupMatch(teams[0].info, teams[1].info, { minutes: duration / 60, difficulty: DIFF.indexOf(diff), size: SIZE });
         state = "kickoff";
@@ -3143,8 +3475,12 @@
         layoutControls();
         return;
       }
+      if (cmd.type === "net") {
+        netRecv(cmd.d);
+        return;
+      }
       if (cmd.type === "match") {
-        setupMatch(cmd.home, cmd.away, { minutes: cmd.minutes, difficulty: cmd.difficulty, size: cmd.size });
+        setupMatch(cmd.home, cmd.away, { minutes: cmd.minutes, difficulty: cmd.difficulty, size: cmd.size, net: cmd.net });
         layerKey = "";
       } else if (cmd.type === "demo") {
         setupMatch(cmd.home || DEFAULT_HOME, cmd.away || DEFAULT_AWAY, { demo: true, size: cmd.size });
@@ -3152,6 +3488,13 @@
       }
     },
   });
+
+  // Kurucu: çalan sesler konuğa da gider (karede, en çok 8).
+  var playSound = A.sound;
+  A.sound = function (name) {
+    playSound(name);
+    if (net && net.role === "host" && net.ev.length < 8) net.ev.push(name);
+  };
 
   // Açılışta vitrin maçı (RN takımları gönderince değişir).
   setupMatch(DEFAULT_HOME, DEFAULT_AWAY, { demo: true });
@@ -3168,6 +3511,13 @@
       joy.dx = dx;
       joy.dy = dy;
       joy.mag = mag;
+    },
+    net: function (d) {
+      netRecv(d);
+    },
+    pad1: function () {
+      var q = pads && pads[1];
+      return q ? { ctrl: q.ctrl ? { idx: q.ctrl.idx, x: q.ctrl.x, y: q.ctrl.y, wx: q.ctrl.wx } : null, inp: q.inp, stale: remoteStale() } : null;
     },
     ctrl: function () {
       return ctrl ? { side: ctrl.team.side, idx: ctrl.idx, x: ctrl.x, y: ctrl.y } : null;
