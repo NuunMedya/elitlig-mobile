@@ -34,6 +34,8 @@ import { useAppFonts } from "./theme/fonts";
 // Splash'i biz kapatacağız; hata yutulur çünkü splash zaten kapalıysa reddeder.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+const noop = () => {};
+
 function ThemedGate() {
   const [themeReady, setThemeReady] = useState(false);
   /* Tema değişiminden sonraki açılış: eski temanın görüntüsü (bkz. lib/themeTransition.ts). */
@@ -74,6 +76,9 @@ function ThemedGate() {
   const { App } = require("expo-router/build/qualified-entry");
   const { ThemeSwitchOverlay } = require("./components/ThemeSwitchOverlay");
   // Uygulama ALTTA hemen kurulur; logo sahnesi üstte oynar ve kendini kaldırır.
+  // Sahne bitince bu kapının durumu DEĞİŞTİRİLMEZ: değiştirildiğinde kapı
+  // yeniden çizilip yönlendirici ağacı sıfırdan kuruluyor, açılıştan hemen
+  // sonra ana ekran bir kez "göz kırpıyordu". Sahne kendi içinde null döner.
   // Sarmalayıcı daima aynıdır: sahne kalkınca ağaç değişip uygulama yeniden
   // kurulmasın.
   const IntroSplash = intro ? require("./components/IntroSplash").IntroSplash : null;
@@ -81,7 +86,7 @@ function ThemedGate() {
     View,
     { style: { flex: 1 } },
     React.createElement(ThemeSwitchOverlay, { uri: snapshot }, React.createElement(App)),
-    IntroSplash ? React.createElement(IntroSplash, { onDone: () => setIntro(false) }) : null,
+    IntroSplash ? React.createElement(IntroSplash, { onDone: noop }) : null,
   );
 }
 
