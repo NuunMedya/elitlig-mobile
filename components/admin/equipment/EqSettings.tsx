@@ -14,7 +14,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LOCATION_KINDS, eqKeys, removeEqCategory, removeEqLocation, seedEqCategories, type EqCategory, type EqLocation } from "@/lib/api/admin/equipment";
 import { colors, hairline, space, textScale, type } from "@/theme";
 
-import { EqScroll } from "./EqBoards";
+import { EqScroll } from "./shell/parts";
 import { useEq } from "./EqKit";
 import { CategorySheet, LocationSheet } from "./EqSheets";
 
