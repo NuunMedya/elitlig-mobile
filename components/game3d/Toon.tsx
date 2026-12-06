@@ -12,7 +12,7 @@
 
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
-import { Image, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 
 import { Touchable } from "@/components/ui";
@@ -23,6 +23,9 @@ const TOP = { x: 0.5, y: 0 } as const;
 const BOTTOM = { x: 0.5, y: 1 } as const;
 
 /* ═══════════════════════ YAZI ═══════════════════════ */
+
+/** Baloo 2: (yükselen + alçalan) / em = (1078 + 524) / 1000. */
+const TOON_FONT_NATURAL = 1.602;
 
 const RING: [number, number][] = [
   [-1, -1],
@@ -57,24 +60,29 @@ export function ToonText({
   align?: "left" | "center" | "right";
 }) {
   const w = width ?? Math.max(1.2, size * 0.085);
-  const base: TextStyle = { fontFamily: fonts.toon, fontSize: size, lineHeight: Math.round(size * 1.18), textAlign: align, includeFontPadding: false };
+  const lh = Math.round(size * 1.18);
+  // iOS, satır yüksekliği fontun doğal yüksekliğinden küçükken yazıyı satırın
+  // altına dayar (taban = satır − alt pay) ve yazı yukarı kayar; Android ve web
+  // yarım boşlukla ortalar. Farkı iOS'ta aşağı kaydırarak kapatıyoruz.
+  const dy = Platform.OS === "ios" ? Math.max(0, (size * TOON_FONT_NATURAL - lh) / 2) : 0;
+  const base: TextStyle = { fontFamily: fonts.toon, fontSize: size, lineHeight: lh, textAlign: align, includeFontPadding: false };
   return (
     <View style={style}>
       {stroke
-        ? [...RING, [0, 1.6] as [number, number]].map(([dx, dy], i) => (
+        ? [...RING, [0, 1.6] as [number, number]].map(([ox, oy], i) => (
             <Text
               key={i}
               numberOfLines={lines}
               {...textScale.badge}
               accessible={false}
               importantForAccessibility="no"
-              style={[base, StyleSheet.absoluteFill, { color: stroke, transform: [{ translateX: dx * w }, { translateY: dy * w }] }]}
+              style={[base, StyleSheet.absoluteFill, { color: stroke, transform: [{ translateX: ox * w }, { translateY: oy * w + dy }] }]}
             >
               {children}
             </Text>
           ))
         : null}
-      <Text numberOfLines={lines} {...textScale.badge} style={[base, { color }]}>
+      <Text numberOfLines={lines} {...textScale.badge} style={[base, { color }, dy ? { transform: [{ translateY: dy }] } : null]}>
         {children}
       </Text>
     </View>
