@@ -37,17 +37,20 @@ function useRotation(count: number, seconds = 9) {
   return count ? index % count : 0;
 }
 
-function GoogleBanner({ unitId, nonPersonalized }: { unitId: string; nonPersonalized?: boolean }) {
+/** Reklam yüklenene kadar yer KAPLAMAZ (dolmayan alan sayfanın üstünde boşluk bırakıyordu). */
+function GoogleBanner({ unitId, nonPersonalized, style }: { unitId: string; nonPersonalized?: boolean; style?: Props["style"] }) {
   const admob = getAdmob();
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   if (!admob || failed) return null;
   const { BannerAd, BannerAdSize } = admob;
   return (
-    <View style={styles.google}>
+    <View style={loaded ? [styles.wrap, style, styles.google] : styles.pending}>
       <BannerAd
         unitId={unitId}
         size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: Boolean(nonPersonalized) }}
+        onAdLoaded={() => setLoaded(true)}
         onAdFailedToLoad={() => setFailed(true)}
       />
     </View>
@@ -92,11 +95,7 @@ export function AdBanner({ zone, style }: Props) {
 
   const unitId = unitFor(google);
   if (unitId && getAdmob()) {
-    return (
-      <View style={[styles.wrap, style]}>
-        <GoogleBanner unitId={unitId} nonPersonalized={ads.google?.nonPersonalized} />
-      </View>
-    );
+    return <GoogleBanner unitId={unitId} nonPersonalized={ads.google?.nonPersonalized} style={style} />;
   }
   return null;
 }
@@ -106,5 +105,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: colors.surface3 },
   image: { width: "100%", aspectRatio: 4 },
   tag: { ...type.caption, color: colors.textTertiary, alignSelf: "flex-end", letterSpacing: 1.2 },
-  google: { alignItems: "center", minHeight: 50 },
+  google: { alignItems: "center" },
+  pending: { alignItems: "center", height: 0, overflow: "hidden" },
 });

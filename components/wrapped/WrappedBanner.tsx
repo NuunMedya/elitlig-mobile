@@ -15,7 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useState } from "react";
-import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Defs, LinearGradient as SvgLinear, Stop, Text as SvgText } from "react-native-svg";
 
 import { Touchable, withAlpha } from "@/components/ui";
@@ -24,7 +24,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { dark as P, fonts, radius, space, type } from "@/theme";
 import { LOGO } from "./motion";
 
-export function WrappedBanner({ variant = "hero" }: { variant?: "hero" | "card" }) {
+export function WrappedBanner({ variant = "hero", style }: { variant?: "hero" | "card"; /** Yalnız kart çizildiğinde uygulanır (boşken yer kaplamaz). */ style?: StyleProp<ViewStyle> }) {
   const auth = useAuth();
   const router = useRouter();
   const [state, setState] = useState<{ seen: boolean; hidden: boolean } | null>(null);
@@ -58,7 +58,7 @@ export function WrappedBanner({ variant = "hero" }: { variant?: "hero" | "card" 
   const compact = variant === "card" || state.seen;
 
   return (
-    <Touchable feedback="card" haptic="selection" onPress={open} style={[styles.card, compact ? styles.compact : styles.tall]} accessibilityRole="button" accessibilityLabel={`${WRAPPED_YEAR} özetini aç`}>
+    <Touchable feedback="card" haptic="selection" onPress={open} style={[styles.card, compact ? styles.compact : styles.tall, style]} accessibilityRole="button" accessibilityLabel={`${WRAPPED_YEAR} özetini aç`}>
       <LinearGradient colors={[P.gradientInk[0], P.gradientInk[1]]} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[withAlpha(P.tileTones.pink[1], 0.55), withAlpha(P.tileTones.violet[1], 0)]} start={{ x: 1, y: 0.5 }} end={{ x: 0.3, y: 0.5 }} style={StyleSheet.absoluteFill} />
       <Image source={LOGO} style={[styles.mark, compact && styles.markCompact]} resizeMode="contain" />
