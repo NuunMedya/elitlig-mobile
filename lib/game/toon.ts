@@ -45,6 +45,13 @@ export const TOON = {
   shadow: "rgba(0,0,0,0.3)",
   /** Pencere gövdesi (krem). */
   cream: tone("#FFF4DC", "#FBE3B5", "#FFFFFF", "#D9B57A", "#5A3A0A"),
+  /** Kilitli düğüm (arduvaz). */
+  stone: tone("#C3CCDD", "#8F9BB5", "#EEF2F9", "#5F6A84", "#3F4860"),
+  /** Harita yolu: kenar, dolgu, gölge. */
+  roadEdge: "#C9A266",
+  roadFill: "#F6E2B8",
+  roadShade: "rgba(40,60,20,0.22)",
+  roadDash: "rgba(255,255,255,0.9)",
 } as const;
 
 export type ToonToneKey = "blue" | "navy" | "green" | "orange" | "yellow" | "purple" | "red" | "cream";
@@ -67,6 +74,7 @@ export const ART3D = {
   lock: require("../../assets/game3d/lock.webp"),
   rocket: require("../../assets/game3d/rocket.webp"),
   hourglass: require("../../assets/game3d/hourglass.webp"),
+  grass: require("../../assets/game3d/grass.webp"),
 } satisfies Record<string, ImageSourcePropType>;
 
 export type Art3DKey = keyof typeof ART3D;
@@ -96,6 +104,18 @@ export const GAME_ART3D: Record<string, ImageSourcePropType> = {
 
 /** Oyunun amblemi; bilinmeyen oyunda kupa. */
 export const gameArt3d = (key: string | null | undefined): ImageSourcePropType => GAME_ART3D[key ?? ""] ?? ART3D.trophy;
+
+/** Harita dekoru (yolun boş yanına). */
+export const MAP_DECOR: ImageSourcePropType[] = [
+  require("../../assets/game3d/d-tree.webp"),
+  require("../../assets/game3d/d-bush.webp"),
+  require("../../assets/game3d/d-flag.webp"),
+  require("../../assets/game3d/d-bench.webp"),
+  require("../../assets/game3d/d-cones.webp"),
+  require("../../assets/game3d/d-balls.webp"),
+  require("../../assets/game3d/d-goal.webp"),
+  require("../../assets/game3d/d-crate.webp"),
+];
 
 /** Oyunun kartı/taşı için ton (kategori rengine yakın). */
 const GAME_TONE: Record<string, ToonToneKey> = {

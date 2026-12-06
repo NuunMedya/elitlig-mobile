@@ -25,7 +25,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DuelPromo } from "@/components/duel/DuelPromo";
 import { GameHome } from "@/components/gamehome/GameHome";
 import { LevelStone } from "@/components/game3d/HomeParts";
-import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
 import { ToonButton, ToonText } from "@/components/game3d/Toon";
 import { TOON } from "@/lib/game/toon";
 import { difficultyOf } from "@/components/gamehome/GameHomeKit";
@@ -202,7 +201,6 @@ export default function PuzzleHomeScreen() {
       ) : null}
       <Modal visible={mapOpen} animationType="slide" onRequestClose={() => setMapOpen(false)} presentationStyle="fullScreen">
         <View style={[styles.fill, styles.mapScreen]}>
-          <WorldBackdrop world="puzzle" />
           {progress ? (
             <LevelMap
               cleared={progress.level}
