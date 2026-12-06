@@ -22,6 +22,7 @@ export interface SectionDef {
 export const SECTIONS: SectionDef[] = [
   { key: "genel", label: "Genel bakış", hint: "Künye, yaşam döngüsü, göstergeler", icon: "speedometer-outline", iconOn: "speedometer", tone: "violet" },
   { key: "surec", label: "Süreç", hint: "Aşamalar ve adımlar", icon: "git-branch-outline", iconOn: "git-branch", tone: "cyan" },
+  { key: "tarihler", label: "Tarihler", hint: "Dönemler, kilometre taşları, takvim", icon: "calendar-outline", iconOn: "calendar", tone: "gold" },
   { key: "kisiler", label: "Kişiler", hint: "Müşteri ve tedarik görüşmeleri", icon: "people-outline", iconOn: "people", tone: "mint" },
   { key: "sorular", label: "Sorular", hint: "Cevap bekleyen soru ve ihtiyaçlar", icon: "help-circle-outline", iconOn: "help-circle", tone: "gold" },
   { key: "butce", label: "Bütçe", hint: "Gelir-gider kayıtları ve hesap", icon: "cash-outline", iconOn: "cash", tone: "mint" },

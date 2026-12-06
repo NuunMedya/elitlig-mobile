@@ -10,6 +10,7 @@
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
@@ -37,6 +38,8 @@ import {
   uid,
   type BriefSection,
 } from "@/lib/admin/lifecycleUtils";
+import { periodDatesFrom } from "@/lib/admin/projectTimeline";
+import { listPeriods, timelineKeys } from "@/lib/api/admin/projectTimeline";
 import { askBriefQuestions, type Brief, type BriefView, type Kpi, type KeyDate, type LifecycleCriterion, type LifecycleStage, type Risk, type Stakeholder } from "@/lib/api/admin/projectLifecycle";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
@@ -53,6 +56,9 @@ export function BriefSection() {
   const pid = data.item.id;
   const { view, loading, error, reload, save } = useBrief(pid, { onSaved: () => void ops.reload() });
   const [editing, setEditing] = useState<BriefSection | null>(null);
+  const needFallback = view != null && !view.period_dates;
+  const periodsQ = useQuery({ queryKey: timelineKeys.periods(pid), queryFn: () => listPeriods(pid), enabled: pid > 0 && needFallback, staleTime: 60_000 });
+  const fallbackDates = useMemo(() => (periodsQ.data ? periodDatesFrom(periodsQ.data.items) : null), [periodsQ.data]);
   const [stageKey, setStageKey] = useState<string | null>(null);
   useEffect(() => {
     if (compose?.kind === "brief" && canEdit) setEditing(BRIEF_SECTIONS[0].key);
@@ -79,6 +85,18 @@ export function BriefSection() {
   }
 
   const b = view.brief;
+  // Tarihler'den: elle girilen değer önce gelir; boşsa dönemlerden türetilen gösterilir.
+  const pd = view.period_dates ?? fallbackDates ?? null;
+  const startShown = b.start_date || pd?.start_date || null;
+  const endShown = b.end_date || pd?.end_date || null;
+  const eventFromPeriods = !b.event_date || b.event_date_source === "periods";
+  const eventShown = b.event_date || pd?.event_date || null;
+  const keyShown: KeyDate[] = (() => {
+    const manual = (b.key_dates || []).filter((k) => k.source !== "periods");
+    const derived = (b.key_dates || []).filter((k) => k.source === "periods");
+    if (manual.length || derived.length) return [...manual, ...derived];
+    return (pd?.key_dates || []).map((k) => ({ id: `period:${k.period_id}`, label: k.label, date: k.date, source: "periods" as const }));
+  })();
   const c = view.costs;
   const lc = view.lifecycle;
   const selected = lc.stages.find((s) => s.key === (stageKey || lc.stage)) || lc.stages[0];
@@ -222,11 +240,11 @@ export function BriefSection() {
       <Panel title="Tarih ve takvim" action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("dates") }}>
         <TimelineStrip brief={b} />
         <View style={styles.dl}>
-          <Dl label="Başlangıç" value={b.start_date ? formatDay(b.start_date) : null} onFill={() => open("dates")} />
-          <Dl label="Etkinlik" value={b.event_date ? `${formatDay(b.event_date)} · ${countdownText(daysFrom(b.event_date))}` : null} onFill={() => open("dates")} />
-          <Dl label="Bitiş" value={b.end_date ? formatDay(b.end_date) : null} onFill={() => open("dates")} />
+          <Dl label="Başlangıç" value={startShown ? formatDay(startShown) : null} note={!b.start_date && startShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
+          <Dl label="Etkinlik" value={eventShown ? `${formatDay(eventShown)} · ${countdownText(daysFrom(eventShown))}` : null} note={eventFromPeriods && eventShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
+          <Dl label="Bitiş" value={endShown ? formatDay(endShown) : null} note={!b.end_date && endShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
         </View>
-        {b.key_dates.slice(0, 5).map((k) => (
+        {keyShown.slice(0, 6).map((k) => (
           <View key={k.id} style={styles.keyDate}>
             <Ionicons name={k.done ? "checkmark-circle" : "ellipse-outline"} size={16} color={k.done ? colors.win : colors.textTertiary} />
             <Text style={styles.keyDateWhen} {...textScale.badge}>
@@ -235,9 +253,11 @@ export function BriefSection() {
             <Text style={[styles.keyDateText, k.done ? styles.done : null]} numberOfLines={1} {...textScale.dense}>
               {k.label}
             </Text>
+            {k.source === "periods" ? <Text style={styles.fromPeriods} {...textScale.badge}>{FROM_PERIODS}</Text> : null}
           </View>
         ))}
-        {isMissing("start_date", "end_date", "event_date") ? <Missing /> : null}
+        <Button label="Dönemler ve tarihler" icon="calendar-outline" size="sm" variant="secondary" onPress={() => nav.go("tarihler")} />
+        {isMissing("start_date", "end_date", "event_date") && !(startShown && endShown && eventShown) ? <Missing /> : null}
       </Panel>
 
       <Panel title="Maliyet" action={{ label: "Maliyet hesabı", onPress: () => nav.go("maliyet") }}>
@@ -611,7 +631,8 @@ function InfoChip({ icon, text }: { icon?: keyof typeof Ionicons.glyphMap; text:
     </View>
   );
 }
-function Dl({ label, value, onFill, tone }: { label: string; value: string | null; onFill?: () => void; tone?: "win" | "danger" | "warn" }) {
+const FROM_PERIODS = "Tarihler'den";
+function Dl({ label, value, onFill, tone, note }: { label: string; value: string | null; onFill?: () => void; tone?: "win" | "danger" | "warn"; note?: string }) {
   const tint = tone === "danger" ? colors.danger : tone === "warn" ? colors.warn : tone === "win" ? colors.win : colors.textPrimary;
   return (
     <View style={styles.dlItem}>
@@ -626,9 +647,12 @@ function Dl({ label, value, onFill, tone }: { label: string; value: string | nul
           </Text>
         </Touchable>
       ) : (
-        <Text style={[styles.dlValue, { color: tint }]} {...textScale.dense}>
-          {value}
-        </Text>
+        <>
+          <Text style={[styles.dlValue, { color: tint }]} {...textScale.dense}>
+            {value}
+          </Text>
+          {note ? <Text style={styles.fromPeriods} {...textScale.badge}>{note}</Text> : null}
+        </>
       )}
     </View>
   );
@@ -680,6 +704,7 @@ interface Draft {
   end_date: string;
   event_date: string;
   key_dates: KeyDate[];
+  organizer: string;
   venue: string;
   city: string;
   audience: string;
@@ -703,8 +728,10 @@ const toDraft = (b: Brief): Draft => ({
   summary: b.summary || "",
   start_date: b.start_date || "",
   end_date: b.end_date || "",
-  event_date: b.event_date || "",
-  key_dates: (b.key_dates || []).map((k) => ({ ...k })),
+  // Dönemlerden türetilen değer elle girilmiş sayılmaz: geri gönderilmez.
+  event_date: b.event_date_source === "periods" ? "" : b.event_date || "",
+  key_dates: (b.key_dates || []).filter((k) => k.source !== "periods").map((k) => ({ ...k })),
+  organizer: b.organizer || "",
   venue: b.venue || "",
   city: b.city || "",
   audience: b.audience || "",
@@ -734,6 +761,7 @@ const toBody = (d: Draft) => ({
   start_date: d.start_date || null,
   end_date: d.end_date || null,
   event_date: d.event_date || null,
+  organizer: d.organizer.trim() || null,
   kpis: d.kpis.filter((k) => k.name.trim()).map((k) => ({ ...k, target: numOrNull(k.target), actual: numOrNull(k.actual) })),
   key_dates: d.key_dates.filter((k) => String(k.label || "").trim()).map((k) => ({ ...k, date: k.date || null })),
   stakeholders: d.stakeholders.filter((p) => String(p.name || "").trim()),
@@ -791,11 +819,14 @@ export function BriefSheet({
     const d = ro;
     switch (key) {
       case "identity":
-        return [{ key: "summary", label: "Amaç / özet", kind: "multiline", placeholder: "Bu proje neden var, ne yapacağız, sonunda ne olacak?", hint: linked("summary"), disabled: d }];
+        return [
+          { key: "summary", label: "Amaç / özet", kind: "multiline", placeholder: "Bu proje neden var, ne yapacağız, sonunda ne olacak?", hint: linked("summary"), disabled: d },
+          { key: "organizer", label: "Organizatör / marka", kind: "text", placeholder: "ör. ElitLig", hint: "Projeler takviminde proje adının altında görünür", disabled: d },
+        ];
       case "dates":
         return [
           { key: "start_date", label: "Başlangıç", kind: "date", clearable: true, hint: linked("start_date"), disabled: d },
-          { key: "event_date", label: "Etkinlik / ana gün", kind: "date", clearable: true, hint: linked("event_date"), disabled: d },
+          { key: "event_date", label: "Etkinlik / ana gün", kind: "date", clearable: true, hint: linked("event_date") || (view.brief.event_date_source === "periods" && view.brief.event_date ? "Boş bırakılırsa Tarihler'den gelir" : undefined), disabled: d },
           { key: "end_date", label: "Bitiş", kind: "date", clearable: true, hint: linked("end_date"), disabled: d },
         ];
       case "place":
@@ -1128,6 +1159,7 @@ const styles = StyleSheet.create({
   tlEvent: { top: 1, width: 14, height: 14, backgroundColor: colors.warn },
   tlMile: { backgroundColor: colors.textTertiary },
   tlDone: { backgroundColor: colors.win },
+  fromPeriods: { ...type.nano, color: colors.brandAccent },
   tlEnds: { flexDirection: "row", justifyContent: "space-between" },
   sheetFoot: { gap: space.sm },
   sheetBtns: { flexDirection: "row", alignItems: "center", gap: space.sm },

@@ -27,6 +27,7 @@ import { Share, StyleSheet, Text, View } from "react-native";
 import { AdminScreen, confirmAction } from "@/components/admin";
 import { Activity } from "@/components/admin/projects/Activity";
 import { BriefSection } from "@/components/admin/projects/Brief";
+import { DatesSection } from "@/components/admin/projects/Dates";
 import { Budget } from "@/components/admin/projects/Budget";
 import { Costs } from "@/components/admin/projects/Costs";
 import { DirectoryImportSheet } from "@/components/admin/projects/DirectoryImport";
@@ -424,6 +425,7 @@ function DetailBody({
           </>
         ) : null}
         {nav.tab === "surec" ? <Process /> : null}
+        {nav.tab === "tarihler" ? <DatesSection /> : null}
         {nav.tab === "kisiler" ? (
           <Leads
             key={`leads-${scoped ? scoped.id : "all"}`}

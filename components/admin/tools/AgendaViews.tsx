@@ -21,8 +21,9 @@ import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "reac
 import { LinearGradient } from "expo-linear-gradient";
 
 import { IconTile, Touchable, withAlpha, type IconTileTone } from "@/components/ui";
+import { presetColor, rangeText } from "@/lib/admin/projectTimeline";
 import { eventColor } from "@/lib/admin/toolPalette";
-import { EVENT_CATEGORY_LABELS, RECURRENCE_LABELS, type AgendaOccurrence } from "@/lib/api/admin/tools";
+import { EVENT_CATEGORY_LABELS, RECURRENCE_LABELS, type AgendaOccurrence, type AgendaPeriodBand } from "@/lib/api/admin/tools";
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
 import { SwipeRow } from "./SwipeRow";
@@ -72,6 +73,36 @@ function subtitleOf(item: AgendaOccurrence): string {
   return `${EVENT_CATEGORY_LABELS[item.category] ?? "Genel"}${item.location ? ` · ${item.location}` : ""}${item.recurrence && item.recurrence !== "none" ? ` · ${RECURRENCE_LABELS[item.recurrence]}` : ""}`;
 }
 
+/* ═══════════════════════════ PROJE DÖNEM BANTLARI ═══════════════════════════ */
+
+const isoOf = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+/** O güne denk gelen proje dönemleri / kilometre taşları. */
+export const bandsOnDay = (bands: AgendaPeriodBand[] | undefined, day: Date) => {
+  const iso = isoOf(day);
+  return (bands ?? []).filter((b) => b.start_date <= iso && b.end_date >= iso);
+};
+
+/** Seçili gün altındaki "Proje dönemleri" listesi. */
+export function DayBands({ bands, day, onOpen }: { bands?: AgendaPeriodBand[]; day: Date; onOpen: (band: AgendaPeriodBand) => void }) {
+  const list = bandsOnDay(bands, day);
+  if (!list.length) return null;
+  return (
+    <View style={styles.bandList}>
+      <Text style={styles.bandHead} {...textScale.badge}>{upperTR("Proje dönemleri")}</Text>
+      {list.map((b) => (
+        <Touchable key={b.occurrence_key} feedback="row" haptic="light" onPress={() => onOpen(b)} style={styles.bandRow} accessibilityRole="button" accessibilityLabel={`${b.project.name}: ${b.name}, ${rangeText({ kind: b.kind, start_date: b.start_date, end_date: b.end_date })}`}>
+          <View style={[styles.bandSwatch, { backgroundColor: presetColor(b.preset, b.color) }]} />
+          <View style={styles.flex}>
+            <Text style={styles.bandTitle} numberOfLines={1} {...textScale.dense}>{b.name}</Text>
+            <Text style={styles.bandSub} numberOfLines={1} {...textScale.dense}>{b.project.name} · {rangeText({ kind: b.kind, start_date: b.start_date, end_date: b.end_date }, false)}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        </Touchable>
+      ))}
+    </View>
+  );
+}
+
 /* ═══════════════════════════ AY ═══════════════════════════ */
 
 export const MonthView = memo(function MonthView({
@@ -80,7 +111,9 @@ export const MonthView = memo(function MonthView({
   selected,
   onSelect,
   onCreate,
+  bands,
 }: {
+  bands?: AgendaPeriodBand[];
   cursor: Date;
   items: AgendaOccurrence[];
   selected: Date;
@@ -140,6 +173,11 @@ export const MonthView = memo(function MonthView({
                     +{list.length - 3}
                   </Text>
                 ) : null}
+                <View style={styles.bandBars}>
+                  {bandsOnDay(bands, day).slice(0, 2).map((b) => (
+                    <View key={b.occurrence_key} style={[styles.bandBar, { backgroundColor: presetColor(b.preset, b.color) }]} />
+                  ))}
+                </View>
               </Touchable>
             );
           })}
@@ -156,7 +194,9 @@ export function TimeGrid({
   items,
   onCreate,
   onOpen,
+  bands,
 }: {
+  bands?: AgendaPeriodBand[];
   days: Date[];
   items: AgendaOccurrence[];
   onCreate: (day: Date, hour: number) => void;
@@ -198,6 +238,11 @@ export function TimeGrid({
                   </Text>
                 </>
               ) : null}
+              {bandsOnDay(bands, day).slice(0, single ? 4 : 2).map((b) => (
+                <View key={b.occurrence_key} style={[styles.headBand, { backgroundColor: withAlpha(presetColor(b.preset, b.color), 0.25), borderColor: presetColor(b.preset, b.color) }]} accessibilityLabel={`Proje dönemi: ${b.title}`}>
+                  <Text style={styles.allDayText} numberOfLines={1} {...textScale.badge}>{single ? b.title : b.name}</Text>
+                </View>
+              ))}
               {allDay.slice(0, single ? 6 : 2).map((item) => (
                 <Touchable
                   key={item.occurrence_key}
@@ -398,6 +443,16 @@ export function groupByDay(items: AgendaOccurrence[]): { key: string; title: str
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  bandList: { gap: space.xs },
+  bandHead: { ...type.overline, color: colors.textTertiary },
+  bandRow: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 48, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: colors.surface2 },
+  bandSwatch: { width: 6, alignSelf: "stretch", borderRadius: radius.sm, marginVertical: space.xs },
+  bandTitle: { ...type.label, color: colors.textPrimary },
+  bandSub: { ...type.caption, color: colors.textSecondary },
+  bandBars: { alignSelf: "stretch", gap: 2, marginTop: 2, paddingHorizontal: 2 },
+  bandBar: { height: 3, borderRadius: 2 },
+  headBand: { borderWidth: hairline, borderRadius: radius.sm, paddingHorizontal: 2 },
   month: { gap: 2, padding: space.sm, borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
   weekRow: { flexDirection: "row" },
   wd: { flex: 1, textAlign: "center", ...type.nano, color: colors.textTertiary, paddingVertical: space.xs },
