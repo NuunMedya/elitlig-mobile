@@ -44,6 +44,7 @@ export const ArenaScene = React.memo(function ArenaScene({
   stats = [],
   top = 0,
   bottom = 0,
+  side = 0,
 }: {
   gameKey: string;
   title: string;
@@ -52,11 +53,13 @@ export const ArenaScene = React.memo(function ArenaScene({
   /** Üst ve alt şeridin yüksekliği. */
   top?: number;
   bottom?: number;
+  /** Yan sütunların genişliği: kare aralarına sığar. */
+  side?: number;
 }) {
   const { width: w, height: h } = useWindowDimensions();
   const avail = Math.max(240, h - top - bottom - space.lg * 2);
   const textH = 54 + (tagline ? 22 : 0) + (stats.length ? 66 : 0);
-  const tile = Math.round(Math.max(120, Math.min(w * 0.56, 230, (avail - textH) * 0.78)));
+  const tile = Math.round(Math.max(120, Math.min(w * 0.56, 230, w - side * 2 - space.xl * 2, (avail - textH) * 0.78)));
   const color = gameColor(gameKey);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

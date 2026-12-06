@@ -82,7 +82,7 @@ export default function ScoreGameHome() {
       livesGame={def.lives}
       game={def.key}
       onInsets={onInsets}
-      background={<ArenaScene gameKey={def.key} title={def.title} tagline={def.tagline} stats={stats} top={insets.top} bottom={insets.bottom} />}
+      background={<ArenaScene gameKey={def.key} title={def.title} tagline={def.tagline} stats={stats} top={insets.top} bottom={insets.bottom} side={insets.side} />}
       play={{
         title: daily && today ? "Sonucun" : "Oyna",
         sub: daily ? (today ? "Yarın yeni test" : "Bugünün 10 sorusu hazır") : best != null ? "Rekorunu geç" : "İlk rekorunu kur",

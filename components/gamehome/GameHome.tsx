@@ -1,21 +1,19 @@
 /**
- * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6). 2026-12 v8 "SADE".
+ * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6). 2026-12 v10 "OYUN EVİ".
  *
- *   ┌ ‹ Oyun adı [♥ 4] [● 3.650] [★ 240] ⚙ ┐   beyaz haplar, açık zemin
- *   │ [▣ Yıldız sandığı ███████░ 16/40] │   (bölümlü oyunlar)
- *   │                                   │
- *   │      harita ya da vitrin sahnesi  │   tam ekran, yan raf YOK
- *   │                                   │
- *   │ (🎁)(🎡)(📦)(⚽)(🏆)(⚡)(▦)       │   tek cam raf: ödüller + araçlar
- *   └ [        Bölüm 24          ▶ ]    ┘   tek odak: OYNA
+ *   ┌ ‹            [♥ 4] [● 3.650 ★ 240] ⚙ ┐   üst şerit
+ *   │ [ Lig basamağı · Oyun adı · ilerleme ]│   başlık kartı (bölümlü)
+ *   │ (🎁)AL!                    (★▣)16/40 │   yan sütunlar: solda günlük
+ *   │ (🎡)BEDAVA                 (🏆)      │   ödüller (durum hapı, rozet,
+ *   │ (▣)AÇ!     harita / sahne  (🪙)      │   kıpırdama, geri sayım), sağda
+ *   │ (⚽)5sa 12dk               (▦)       │   yıldız sandığı ve araçlar
+ *   └ [        Bölüm 24              ▶ ]   ┘   tek odak: OYNA
  *
- * v3–v5'in iki yan rafı haritanın düğümlerinin ve sahnenin üstüne
- * biniyordu; v6'da bütün ödül ve araçlar OYNA'nın üstünde TEK bir cam
- * rafta, elde çizilmiş nesneler olarak durur (rozet yalnız alınabilir
- * ödülde). Arka plan (harita ya da sahne) `background` ile gelir ve tam
- * ekrandır. v8: zemin açık; şeritler haritanın üstünde zemin rengine
- * yumuşakça kaybolur, OYNA oyunun renginde (`game`). Can kapısı burada: canı biten oyuncu OYNA'ya basınca can
- * penceresi açılır.
+ * v9'a kadar ödüller OYNA'nın üstünde yan yana bir şeritteydi; kullanıcı
+ * "menü gibi, oyun gibi durmuyor" dedi. v10'da popüler mobil oyunlardaki
+ * gibi iki yan sütunda (components/gamehome/SideRail). Harita düğümleri ve
+ * sahne `side` kadar kenardan uzak durur. Can kapısı burada: canı biten
+ * oyuncu OYNA'ya basınca can penceresi açılır.
  */
 
 import type Ionicons from "@expo/vector-icons/Ionicons";
@@ -34,10 +32,9 @@ import { usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
 import { layout, space } from "@/theme";
 
-import { DailyDock, type DockItem } from "@/components/gamehub/HubKit";
-
-import { EventStrip, GameHeader, HomeTopBar, PlayButton, type Difficulty } from "./GameHomeKit";
+import { GameHeader, fmtShort, HomeTopBar, PlayButton, type Difficulty } from "./GameHomeKit";
 import { AdOffersSheet, LivesSheet, MoreSheet, RulesSheet, SettingsSheet, StreakSheet } from "./HomeSheets";
+import { SideColumn, sideButtonHeight, useResetCountdown, type SideItem } from "./SideRail";
 import { ChestPickSheet, PenaltySheet, StarChestSheet, WheelSheet, useRewards, useStarChestOpened } from "./Rewards";
 
 const TOP = { x: 0.5, y: 0 } as const;
@@ -99,12 +96,12 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
   const router = useRouter();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const me = usePuzzleMe().data;
   const lives = useGameLives(livesGame);
   const rewards = useRewards();
   const [sheet, setSheet] = useState<null | "lives" | "settings" | "rules" | "ads" | "wheel" | "chest" | "penalty" | "gift" | "streak" | "more" | "star">(null);
-  const [, setBars] = useState({ top: 120, bottom: 110 });
+  const [bars, setBars] = useState({ top: 120, bottom: 110 });
   // Ölçüler ref'te de tutulur: iki onLayout aynı karede gelince eski değer okunmasın.
   const sizes = useRef({ top: 0, bottom: 0, side: 0 });
 
@@ -128,21 +125,43 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
   const dailyReady = Boolean(signedIn && me?.profile.daily?.available);
   const game = livesGame;
 
-  const dock: DockItem[] = [
-    { key: "gift", obj: "gift", label: "Hediye", onPress: () => setSheet("gift"), ready: dailyReady },
-    { key: "wheel", obj: "wheel", label: "Çark", onPress: () => setSheet("wheel"), ready: Boolean(rewards?.wheel.free) },
-    { key: "chest", obj: "chest", label: "Sandık", onPress: () => setSheet("chest"), ready: Boolean(rewards?.chest.available) },
-    { key: "penalty", obj: "goal", label: "Penaltı", onPress: () => setSheet("penalty"), ready: Boolean(rewards?.penalty.available) },
-    { key: "board", obj: "trophy", label: "Sıralama", onPress: onBoard },
-    ...(onShop ? [{ key: "shop", obj: "bolt" as const, label: "Mağaza", onPress: onShop }] : []),
-    { key: "more", obj: "gems", label: "Diğer", onPress: () => setSheet("more") },
+  // Yan sütunlar: solda günlük ödüller, sağda yıldız sandığı + araçlar.
+  const timer = useResetCountdown(signedIn);
+  const wait = signedIn ? timer : null;
+  const left: SideItem[] = [
+    { key: "gift", art: "gift", label: "Hediye", onPress: () => setSheet("gift"), ready: dailyReady, status: dailyReady ? "AL!" : wait ?? "Hediye" },
+    { key: "wheel", art: "wheel", label: "Çark", onPress: () => setSheet("wheel"), ready: Boolean(rewards?.wheel.free), status: rewards?.wheel.free ? "BEDAVA" : wait ?? "Çark" },
+    { key: "chest", art: "chest", label: "Sandık", onPress: () => setSheet("chest"), ready: Boolean(rewards?.chest.available), status: rewards?.chest.available ? "AÇ!" : wait ?? "Sandık" },
+    { key: "penalty", art: "penalty", label: "Penaltı", onPress: () => setSheet("penalty"), ready: Boolean(rewards?.penalty.available), status: rewards?.penalty.available ? "ŞUT!" : wait ?? "Penaltı" },
   ];
-  const dockSize = width < 360 ? 34 : dock.length > 6 ? 38 : 42;
+  const chestFull = starChest ? starChest.progress >= starChest.every : false;
+  const right: SideItem[] = [
+    ...(starChest
+      ? [{
+          key: "star",
+          art: "starChest" as const,
+          label: "Yıldız sandığı",
+          onPress: () => setSheet("star"),
+          ready: chestFull,
+          status: chestFull ? "AÇ!" : `${fmtShort(Math.min(starChest.progress, starChest.every))}/${fmtShort(starChest.every)}`,
+          progress: starChest.progress / Math.max(1, starChest.every),
+        }]
+      : []),
+    { key: "board", art: "board", label: "Sıralama", onPress: onBoard, status: "Sıralama" },
+    ...(onShop ? [{ key: "shop", art: "shop" as const, label: "Mağaza", onPress: onShop, status: "Mağaza" }] : []),
+    { key: "more", art: "more", label: "Diğer", onPress: () => setSheet("more"), status: "Diğer" },
+  ];
+  // Sütunlar üst ve alt şerit arasına sığacak kadar küçülür.
+  const rows = Math.max(left.length, right.length);
+  const room = height - bars.top - bars.bottom - space.md * 2;
+  let side = width < 360 ? 46 : 56;
+  while (side > 40 && sideButtonHeight(side) * rows + 10 * (rows - 1) > room) side -= 2;
+  const sideW = side + 14 + space.sm;
   const report = useCallback(() => {
     const s = sizes.current;
-    onInsets?.(s.top, s.bottom, 0);
+    onInsets?.(s.top, s.bottom, sideW);
     setBars((cur) => (Math.abs(cur.top - s.top) < 2 && Math.abs(cur.bottom - s.bottom) < 2 ? cur : { top: s.top, bottom: s.bottom }));
-  }, [onInsets]);
+  }, [onInsets, sideW]);
   useEffect(() => {
     report();
   }, [report]);
@@ -180,21 +199,17 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
                 game={colorKey ?? livesGame ?? "uclu"}
                 title={title}
                 overline={headline}
-                chest={starChest ? { value: starChest.progress, max: starChest.every } : null}
+                chest={null}
                 tier={tierProgress ?? null}
-                onChest={starChest ? () => setSheet("star") : undefined}
-              />
-            ) : starChest ? (
-              <EventStrip
-                title="Yıldız Sandığı"
-                sub={width >= 360 ? "Her 40 yıldızda bir sandık" : null}
-                value={starChest.progress}
-                max={starChest.every}
-                ready={starChest.progress >= starChest.every * 0.75}
-                onPress={() => setSheet("star")}
               />
             ) : null)}
         </View>
+      </View>
+
+      {/* Yan sütunlar: ödüller (sol) · sandık ve araçlar (sağ) */}
+      <View style={[styles.sides, { top: bars.top + space.xs, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]} pointerEvents="box-none">
+        <SideColumn items={left} size={side} align="left" />
+        <SideColumn items={right} size={side} align="right" offset={left.length} />
       </View>
 
       {/* Alt: (bilgi kartları) + OYNA */}
@@ -208,7 +223,6 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
       >
         <LinearGradient colors={WP.fadeBottom} locations={[0, 0.3]} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={[styles.bottomInner, { paddingBottom: insets.bottom + space.md, paddingLeft: insets.left + layout.screenPadding, paddingRight: insets.right + layout.screenPadding }]} pointerEvents="box-none">
-          <DailyDock items={dock} size={dockSize} />
           {abovePlay}
           <PlayButton
             title={gated ? "CAN YOK" : play.title}
@@ -282,6 +296,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: WP.bg },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
   topInner: { paddingBottom: space.md, gap: space.sm },
+  sides: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "space-between" },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0 },
   bottomInner: { paddingTop: space.md, gap: space.sm, alignItems: "stretch", alignSelf: "center", width: "100%", maxWidth: 480 },
 });
