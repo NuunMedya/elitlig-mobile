@@ -8,18 +8,16 @@
  * /bildirimler ekranındadır. Yönetim talepleri (onay merkezi) Yönetim ▸
  * Talepler'dedir.
  *
- * GÖRÜNÜM: WhatsApp sohbet listesi (web ve masaüstü Mesajlar ile aynı) — büyük
- * başlık, arama, süzgeç hapları (Tümü · Okunmamış · Sabitlenen · Gruplar ·
- * Arşiv), sohbet satırları ve yüzen "yeni sohbet" düğmesinin TAMAMI `ChatInbox`
- * içindedir; bu ekran yalnız güvenli alanı, bildirim zilini ve eski rota
- * yönlendirmelerini taşır. Okunmamış özeti başlıkta cümle olarak yazılmaz:
- * hap sayaçları ve satır rozetleri söyler.
+ * GÖRÜNÜM: sade tek liste — büyük başlık, arama ve tüm yazışmalar (kişisel
+ * sohbetler + yönetim yetkisinde üye mesajları) en yeni üstte. Süzgeç hapı,
+ * özet karosu, hızlı erişim şeridi ve renk lejantı yoktur; arşiv / gruplar /
+ * yanıt bekleyenler / üye mesajları görünümleri başlıktaki ⋯ menüsünden açılır.
+ * Tamamı `ChatInbox` içindedir; bu ekran yalnız güvenli alanı, bildirim zilini
+ * ve eski rota yönlendirmelerini taşır.
  *
- * YÖNETİM KULLANICISI: süzgeç haplarında ayrıca "Üye mesajları" vardır
- * (messages.view): üyelerin "ElitLig Yönetimi" yazışmaları ortak gelen kutusu
- * olarak aynı listede açılır; yanıt yönetim adına gider (/api/admin/chat).
- * Kişisel sohbetler ve karma gruplar /api/chat'tedir.
- * Arama kayıtları (messages.calls_view) başlıktaki menüden açılır.
+ * YÖNETİM KULLANICISI (messages.view): üye yazışmaları aynı listede ince tür
+ * etiketi ve yanıt bekleyen için altın nokta + süreyle görünür; yanıt yönetim
+ * adına gider (/api/admin/chat). Arama kayıtları (messages.calls_view) menüdedir.
  *
  * ESKİ ROTALAR: `?kutu=sohbetler` sohbetlere, `?kutu=uye` üye mesajlarına
  * (`?bolum=bekleyen`: yalnız yanıt bekleyen üye yazışmaları) iner; eski bildirim kutuları (`istekler`, `transfer`, `disiplin`, `mac`,
