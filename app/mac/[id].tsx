@@ -97,6 +97,7 @@ import { addMatchToCalendar } from "@/lib/calendar";
 import { formatDateShort, formatTime, mediaUrl, stripTeamSuffix } from "@/lib/format";
 import { isTimelineEvent, matchState } from "@/lib/match";
 import { webMatchUrl } from "@/lib/links";
+import { analyzeMatch } from "@/lib/matchAnalytics";
 import { buildContributions, buildStatRows, buildTopPlayers } from "@/lib/matchStats";
 import { queryKeys } from "@/lib/queryKeys";
 import { useFavorite } from "@/providers/FavoriteProvider";
@@ -304,6 +305,11 @@ export default function MatchDetailScreen() {
   const statRows = useMemo(() => buildStatRows(events, homeTeamId, awayTeamId), [events, homeTeamId, awayTeamId]);
   const bestPlayers = useMemo(() => buildTopPlayers(events, kadro), [events, kadro]);
   const contributions = useMemo(() => buildContributions(events, kadro), [events, kadro]);
+  const analysis = useMemo(
+    () =>
+      analyzeMatch(events, homeTeamId, awayTeamId, match?.first_team_name ?? "Ev sahibi", match?.second_team_name ?? "Deplasman"),
+    [events, homeTeamId, awayTeamId, match?.first_team_name, match?.second_team_name],
+  );
 
   const nameOf = usePlayerNames(kadro);
   const substitutions = useSubstitutions(events);
@@ -506,6 +512,8 @@ export default function MatchDetailScreen() {
           state={state}
           statRows={statRows}
           bestPlayers={bestPlayers}
+          analysis={analysis}
+          nameOf={nameOf}
           homeLogo={homeLogo}
           awayLogo={awayLogo}
           scrollProps={scrollProps}

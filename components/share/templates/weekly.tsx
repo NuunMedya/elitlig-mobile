@@ -90,7 +90,7 @@ function WeeklyStar({ f, d }: { f: ShareFrame; d: WeeklyShareData }) {
           {p.teamName && !p.isTeam ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), marginTop: u(6) }}>
               <Crest f={f} logo={p.teamLogo} name={p.teamName} size={18} />
-              <FitName f={f} k="row" text={p.teamName} room={24} lines={1} align="left" color={t.inkSoft} />
+              <FitName caps f={f} k="row" text={p.teamName} room={24} lines={1} align="left" color={t.inkSoft} />
             </View>
           ) : null}
         </View>
@@ -231,7 +231,7 @@ function WeeklyAwards({ f, d }: { f: ShareFrame; d: WeeklyShareData }) {
             )}
             <View style={{ flex: 1 }}>
               <Overline f={f} scale={0.85}>{p.label}</Overline>
-              <FitName f={f} k="row" text={p.name} room={20} lines={1} align="left" scale={story ? 1.1 : 0.95} min={0.65} style={{ marginTop: u(2) }} />
+              <FitName caps f={f} k="row" text={p.name} room={20} lines={1} align="left" scale={story ? 1.1 : 0.95} min={0.65} style={{ marginTop: u(2) }} />
               {story ? (
                 <CText f={f} k="body" scale={0.82} color={t.inkMuted}>
                   {[p.isTeam ? null : p.teamName, statText(p)].filter(Boolean).join(" · ") || " "}

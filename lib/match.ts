@@ -51,7 +51,8 @@ const GOAL_CODES = [
   "GOAL_LONG_RIGHT",
   "GOAL_LONG_LEFT",
 ];
-const OWN_GOAL_CODES = ["OG", "OWN_GOAL"];
+/** GOAL_OWN: reji panelinin (canlı yayın) kullandığı kod. */
+const OWN_GOAL_CODES = ["OG", "OWN_GOAL", "GOAL_OWN"];
 const YELLOW_CODES = ["YELLOW", "YELLOW_CARD"];
 const RED_CODES = ["RED", "RED_CARD"];
 

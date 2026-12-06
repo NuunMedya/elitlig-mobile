@@ -70,7 +70,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { ApiTeam, PlayerRankRow } from "@/lib/types";
 import { useFavorite, type FavoriteTeam } from "@/providers/FavoriteProvider";
 import { useScope, type ScopeStep } from "@/providers/ScopeProvider";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, touchSlop, type, upperTR } from "@/theme";
+import { colors, elevate, fonts, hairline, layout, radius, space, textScale, touchSlop, type, upperTR, displayName } from "@/theme";
 
 type SearchKind = "takim" | "oyuncu";
 
@@ -462,7 +462,7 @@ export default function SearchScreen() {
         playerId={item.id}
         name={item.name}
         image={item.image ?? null}
-        meta={[item.teamName, item.city].filter(Boolean).join(" · ")}
+        meta={[item.teamName ? displayName(item.teamName) : item.teamName, item.city].filter(Boolean).join(" · ")}
         needle={needle}
         style={groupRowStyle(index, players.length, false)}
         onOpen={openPlayer}

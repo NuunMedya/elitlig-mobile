@@ -51,7 +51,7 @@ import { getSeasonSummary, type SeasonSummary } from "@/lib/api/community";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Gösterilecek hikâye karosu. */
 interface Story {
@@ -133,7 +133,7 @@ export default function SeasonSummaryScreen() {
                       {upperTR("Sezon özeti")}
                     </Text>
                     <Text style={styles.heroName} numberOfLines={2} {...textScale.dense}>
-                      {data.player.name}
+                      {displayName(data.player.name)}
                     </Text>
                     {data.player.position ? (
                       <Text style={styles.heroPos} numberOfLines={1} {...textScale.dense}>

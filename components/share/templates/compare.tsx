@@ -120,7 +120,7 @@ function NameBlock({ f, d, side, align }: { f: ShareFrame; d: CompareShareData; 
       {s.sub ? (
         <View style={{ flexDirection: align === "right" ? "row-reverse" : "row", alignItems: "center", gap: u(5), marginTop: u(2) }}>
           {d.kind === "player" && s.crest ? <Crest f={f} logo={s.crest} name={s.sub} size={13} /> : null}
-          <FitName f={f} k="body" text={s.sub} width={110} lines={1} align={align} color={t.inkMuted} scale={0.92} />
+          <FitName f={f} k="body" caps text={s.sub} width={110} lines={1} align={align} color={t.inkMuted} scale={0.92} />
         </View>
       ) : null}
     </View>
@@ -281,6 +281,7 @@ function CompareVerdict({ f, d }: { f: ShareFrame; d: CompareShareData }) {
           f={f}
           k="hero"
           text={winner ? `${winner.name} önde` : "Denk bir kıyas"}
+          caps
           width={300}
           lines={2}
           scale={story ? 0.9 : 0.72}

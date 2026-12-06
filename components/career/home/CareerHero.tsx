@@ -21,7 +21,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Aurora, Avatar, FormChips, GradientBar, GradientFill, Odometer, TeamLogo, Touchable, type FormResult } from "@/components/ui";
 import type { CareerSummary } from "@/lib/api/career";
 import { TIER_ACCENT } from "@/lib/careerTiers";
-import { colors, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 export interface CareerHeroProps {
   name: string;
@@ -82,12 +82,12 @@ export const CareerHero = React.memo(function CareerHero({
             {upperTR(["Oyuncu", position].filter(Boolean).join(" · "))}
           </Text>
           <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit {...textScale.dense}>
-            {name}
+            {displayName(name)}
           </Text>
           <View style={styles.teamRow}>
             {teamName ? <TeamLogo name={teamName} logo={teamLogo} size={16} /> : null}
             <Text style={styles.team} numberOfLines={1} {...textScale.dense}>
-              {teamName ?? "Serbest oyuncu"}
+              {displayName(teamName ?? "Serbest oyuncu")}
             </Text>
           </View>
         </View>

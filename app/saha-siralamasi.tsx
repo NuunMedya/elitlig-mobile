@@ -60,7 +60,7 @@ import {
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Kind = LeaderType | "xp";
 const TYPES: SegmentedItem<Kind>[] = [
@@ -289,7 +289,7 @@ export default function SahaSiralamasiScreen() {
 
 function subtitleOf(row: SahaLeaderRow, kind: Kind) {
   if (kind === "xp") {
-    const parts = [row.level ? `Sv ${row.level}` : null, row.team_name, row.city];
+    const parts = [row.level ? `Sv ${row.level}` : null, row.team_name ? displayName(row.team_name) : row.team_name, row.city];
     if (row.layers && !row.level) parts.push(`Saha ${row.layers.saha} · Oyun ${row.layers.arena} · Seyirci ${row.layers.tribun}`);
     return parts.filter(Boolean).join(" · ");
   }

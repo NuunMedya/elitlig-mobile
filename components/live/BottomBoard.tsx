@@ -19,7 +19,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 
 import { DEFAULT_PALETTE } from "@/lib/live/branding";
 import { BUG, clockText, periodLabel } from "@/lib/live/scorebug";
-import { fonts } from "@/theme";
+import { fonts, displayName } from "@/theme";
 
 import { useBrandLogoSource, type ScoreBugProps } from "./ScoreBug";
 
@@ -80,7 +80,7 @@ export const BottomBoard = memo(
             {props.event.player ? (
               <View style={{ backgroundColor: C.p900, paddingHorizontal: s * 16, justifyContent: "center" }}>
                 <Text allowFontScaling={false} style={{ fontFamily: fonts.bold, fontSize: s * 17, lineHeight: s * 34, color: C.white }}>
-                  {props.event.player}
+                  {displayName(props.event.player)}
                 </Text>
               </View>
             ) : null}

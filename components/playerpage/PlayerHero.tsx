@@ -46,6 +46,7 @@ import {
   type,
   upperTR,
   type PositionLine,
+  displayName,
 } from "@/theme";
 import { stageRatingColor } from "./shared";
 
@@ -159,7 +160,7 @@ export const PlayerHero = React.memo(function PlayerHero({
           ) : null}
 
           <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-            {name}
+            {displayName(name)}
           </Text>
 
           {/* KULÜP HAPI — dokununca takım sayfası. */}
@@ -175,7 +176,7 @@ export const PlayerHero = React.memo(function PlayerHero({
             >
               <TeamLogo name={teamName} logo={teamLogo ?? null} size={18} plain onDark />
               <Text style={styles.teamName} numberOfLines={1} {...textScale.dense}>
-                {teamName}
+                {displayName(teamName)}
               </Text>
               {onOpenTeam ? <Ionicons name="chevron-forward" size={12} color={colors.onDarkMuted} /> : null}
             </Touchable>

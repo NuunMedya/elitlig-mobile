@@ -74,7 +74,7 @@ import {
 import { questRoute } from "@/lib/quests";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 const LAYER_ORDER: CareerLayer[] = ["saha", "tribun", "arena"];
 const LAYER_ICONS: Record<CareerLayer, keyof typeof Ionicons.glyphMap> = { saha: "football", tribun: "analytics", arena: "game-controller" };
@@ -449,7 +449,7 @@ function TeamTab() {
         <View style={styles.cardHead}>
           <View style={styles.flex}>
             <Text style={styles.cardTitle} numberOfLines={1} {...textScale.dense}>
-              {data.team.name}
+              {displayName(data.team.name)}
             </Text>
             <Text style={styles.caption} {...textScale.dense}>
               {`${done}/${period.quests.length} görev · ${formatDateShort(period.ends_at)} yenilenir`}

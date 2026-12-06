@@ -14,7 +14,7 @@ import { Touchable as AppTouchable } from "@/components/ui";
 import { formatDurationMs, type ChatAction, type ChatMessage } from "@/lib/api/chat";
 import type { AttendancePlayer } from "@/lib/api/team";
 import { chatPalette, colors } from "@/lib/chatPalette";
-import { colors as app, glowStyle, hairline, radius, space, textScale, type } from "@/theme";
+import { colors as app, glowStyle, hairline, radius, space, textScale, type, displayName } from "@/theme";
 
 export function clockLabel(iso: string): string {
   const date = new Date(iso);
@@ -110,9 +110,9 @@ export const MatchOfferBubble = memo(function MatchOfferBubble({
         </View>
       </View>
       <View style={[styles.teams, { backgroundColor: mine ? chatPalette.insetMine : chatPalette.insetTheirs }]}>
-        <Text style={[styles.teamName, mine ? styles.textMine : null]} numberOfLines={1} {...textScale.dense}>{offer?.home_team_name ?? message.sender.name ?? "Takım"}</Text>
+        <Text style={[styles.teamName, mine ? styles.textMine : null]} numberOfLines={1} {...textScale.dense}>{displayName(offer?.home_team_name ?? message.sender.name ?? "Takım")}</Text>
         <Text style={[styles.vs, mine ? styles.subMine : null]} {...textScale.badge}>vs</Text>
-        <Text style={[styles.teamName, mine ? styles.textMine : null]} numberOfLines={1} {...textScale.dense}>{offer?.opponent_team_name ?? "Rakip"}</Text>
+        <Text style={[styles.teamName, mine ? styles.textMine : null]} numberOfLines={1} {...textScale.dense}>{displayName(offer?.opponent_team_name ?? "Rakip")}</Text>
       </View>
       <Fact icon="calendar-outline" text={`${dateLabel ?? ""} · ${offer?.time ?? ""}`} mine={mine} />
       {offer?.venue_name ? <Fact icon="location-outline" text={[offer.venue_name, offer.venue_address].filter(Boolean).join(" · ")} mine={mine} /> : null}

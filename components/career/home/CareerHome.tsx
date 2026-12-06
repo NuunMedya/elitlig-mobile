@@ -63,7 +63,7 @@ import { getAccountRequests } from "@/lib/api/playerProfile";
 import { getMyAvailability } from "@/lib/api/team";
 import { formatTlCompact } from "@/lib/api/marketValue";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
-import { layout, space } from "@/theme";
+import { layout, space, displayName } from "@/theme";
 
 import { CareerHero } from "./CareerHero";
 import { ActionRail, NextMatchPanel, RecentForm, type HomeAction } from "./parts";
@@ -554,7 +554,7 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
               <PanelRow
                 icon="shield"
                 tone="brand"
-                title={playerTeam.team_name}
+                title={displayName(playerTeam.team_name)}
                 hint={
                   standing
                     ? `${standing.played} maç · ${standing.wins}G ${standing.draws}B ${standing.losses}M · averaj ${standing.goal_diff > 0 ? "+" : ""}${standing.goal_diff}`

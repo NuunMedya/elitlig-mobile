@@ -67,7 +67,7 @@ import {
   type TeamCandidate,
 } from "@/lib/api/playerProfile";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, type, upperTR } from "@/theme";
+import { colors, layout, radius, space, type, upperTR, displayName } from "@/theme";
 
 type Kind = "player" | "team";
 
@@ -369,10 +369,10 @@ export default function ProfileLinkScreen() {
                   <Text style={styles.hint}>{errorText(resultsQuery.error)}</Text>
                 ) : results.length ? (
                   results.map((item) => "team_name" in item ? (
-                    <ResultRow key={item.id} id={item.id} title={item.team_name} facts={teamFacts(item)} media={mediaUrl(item.logo)}
+                    <ResultRow key={item.id} id={item.id} title={displayName(item.team_name)} facts={teamFacts(item)} media={mediaUrl(item.logo)}
                       isTeam taken={item.managed} pickLabel={copy.pick} takenLabel={copy.taken} onPick={() => pick(item)} disabled={busy} />
                   ) : (
-                    <ResultRow key={item.id} id={item.id} title={item.player_name} facts={candidateFacts(item)} media={mediaUrl(item.player_img)}
+                    <ResultRow key={item.id} id={item.id} title={displayName(item.player_name)} facts={candidateFacts(item)} media={mediaUrl(item.player_img)}
                       isTeam={false} taken={item.owned} pickLabel={copy.pick} takenLabel={copy.taken} onPick={() => pick(item)} disabled={busy} />
                   ))
                 ) : (

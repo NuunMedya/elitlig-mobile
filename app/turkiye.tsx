@@ -83,6 +83,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ═════════════════════════ SABİTLER (saf veri) ═════════════════════════ */
@@ -247,7 +248,7 @@ export default function TurkeyRankingsScreen() {
         rank={index + 4}
         name={item.name}
         image={item.image ?? null}
-        meta={[item.teamName || "Takımsız", item.city]}
+        meta={[displayName(item.teamName || "Takımsız"), item.city]}
         metric={category.display(item)}
         onPress={openPlayer}
         style={groupRowStyle(index, rest.length, true)}
@@ -423,7 +424,7 @@ const LeaderStage = React.memo(function LeaderStage({
           </View>
           <View style={styles.leaderText}>
             <Text style={styles.leaderName} numberOfLines={2} {...textScale.dense}>
-              {leader.name}
+              {displayName(leader.name)}
             </Text>
             <Text style={styles.leaderMeta} numberOfLines={1} {...textScale.dense}>
               {metaOf(leader)}
@@ -454,7 +455,7 @@ const LeaderStage = React.memo(function LeaderStage({
               </View>
               <View style={styles.flex}>
                 <Text style={styles.runnerName} numberOfLines={1} {...textScale.dense}>
-                  {player.name}
+                  {displayName(player.name)}
                 </Text>
                 <View style={styles.runnerValueRow}>
                   <Text style={styles.runnerValue} {...textScale.badge}>
@@ -561,7 +562,7 @@ function ShareSheet({
                     <Avatar name={player.name} image={player.image ?? null} size={24} />
                     <View style={styles.flex}>
                       <Text style={styles.shareName} numberOfLines={1} {...textScale.badge}>
-                        {player.name}
+                        {displayName(player.name)}
                       </Text>
                       <Text style={styles.shareMeta} numberOfLines={1} {...textScale.badge}>
                         {metaOf(player)}

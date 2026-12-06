@@ -70,7 +70,7 @@ import {
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import { parseAmount } from "@/lib/api/admin/accounting";
 
 type Segment = "borsa" | "oyuncular" | "ilanlarim";
@@ -307,11 +307,11 @@ function Market({
           );
         }}
       />
-      <BottomSheet visible={Boolean(picked)} onClose={() => setPicked(null)} title={picked?.player.name ?? "İlan"} snap="content">
+      <BottomSheet visible={Boolean(picked)} onClose={() => setPicked(null)} title={displayName(picked?.player.name ?? "İlan")} snap="content">
         {picked ? (
           <View style={styles.sheet}>
             <Text style={styles.sheetText} {...textScale.long}>
-              {[picked.type_label, picked.team.name, picked.player.position].filter(Boolean).join(" · ")}
+              {displayName([picked.type_label, picked.team.name, picked.player.position].filter(Boolean).join(" · "))}
               {picked.asking_fee != null ? `\nİstenen bedel: ${formatMoney(picked.asking_fee)}` : ""}
               {picked.note ? `\n\n${picked.note}` : ""}
             </Text>
@@ -467,7 +467,7 @@ const PlayerRow = React.memo(function PlayerRow({ player, canOffer, onOpen }: { 
         <Avatar name={player.displayName} image={mediaUrl(player.profileImage)} size={46} />
         <View style={styles.cardIdentity}>
           <Text style={styles.cardName} numberOfLines={1} {...textScale.dense}>
-            {player.displayName}
+            {displayName(player.displayName)}
           </Text>
           {facts ? (
             <Text style={styles.cardFacts} numberOfLines={1} {...textScale.dense}>
@@ -481,7 +481,7 @@ const PlayerRow = React.memo(function PlayerRow({ player, canOffer, onOpen }: { 
         <View style={styles.teamRow}>
           <TeamLogo name={player.teamName} logo={mediaUrl(player.teamLogo)} size={20} />
           <Text style={styles.teamName} numberOfLines={1} {...textScale.dense}>
-            {player.teamName}
+            {displayName(player.teamName)}
           </Text>
           {player.isOwnPlayer ? <Badge label="Kadronda" tone="brand" size="xs" /> : null}
         </View>
@@ -536,7 +536,7 @@ const ListingCard = React.memo(function ListingCard({
         <Avatar name={listing.player.name ?? "?"} image={mediaUrl(listing.player.image ?? null)} size={46} />
         <View style={styles.cardIdentity}>
           <Text style={styles.cardName} numberOfLines={1} {...textScale.dense}>
-            {listing.player.name ?? "Oyuncu"}
+            {displayName(listing.player.name ?? "Oyuncu")}
           </Text>
           {facts ? (
             <Text style={styles.cardFacts} numberOfLines={1} {...textScale.dense}>
@@ -555,7 +555,7 @@ const ListingCard = React.memo(function ListingCard({
       <View style={styles.teamRow}>
         <TeamLogo name={listing.team.name ?? "?"} logo={mediaUrl(listing.team.logo ?? null)} size={20} />
         <Text style={styles.teamName} numberOfLines={1} {...textScale.dense}>
-          {listing.team.name ?? "Takım"}
+          {displayName(listing.team.name ?? "Takım")}
         </Text>
         {mine ? <Badge label="Senin ilanın" tone="brand" size="xs" /> : null}
         <View style={styles.flex} />
@@ -721,7 +721,7 @@ function MyListings({ scrollProps }: { scrollProps: ScrollProps }) {
         }
       >
         <Text style={styles.sheetText} {...textScale.long}>
-          {closing?.player.name} için açtığın {closing?.type_label.toLocaleLowerCase("tr-TR")} ilanı kapatılacak.
+          {displayName(closing?.player.name)} için açtığın {closing?.type_label.toLocaleLowerCase("tr-TR")} ilanı kapatılacak.
         </Text>
       </BottomSheet>
     </>

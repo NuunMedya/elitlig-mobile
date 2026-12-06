@@ -15,7 +15,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { PlayerMatch } from "@/lib/api/team";
-import { colors, fonts, radius, space, textScale, type } from "@/theme";
+import { colors, fonts, radius, space, textScale, type, displayName } from "@/theme";
 
 type Result = "G" | "B" | "M";
 
@@ -122,7 +122,7 @@ export function LastMatchesList({
             <View style={styles.itemTexts}>
               <View style={styles.itemTeamRow}>
                 <Text style={styles.itemTeam} numberOfLines={1} {...textScale.dense}>
-                  {m.team_name ?? "Takım belirsiz"}
+                  {displayName(m.team_name ?? "Takım belirsiz")}
                 </Text>
                 {own ? null : (
                   <Text style={styles.otherTag} {...textScale.badge}>

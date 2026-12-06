@@ -2,12 +2,11 @@
  * MAÇLAR (dosya adı tarihsel: `skorlar`) — uygulamanın açılış sekmesi: maç
  * listesi, canlı skorlar ve kullanıcının kendi maçları tek ekranda.
  *
- * GÖRÜNÜM GENİŞLİĞİ (`useScope().matchView`, lig seçicinin "Tümü" satırları):
- *   · league  → seçili lig + sezon; sezonun tamamı tek istekte gelir.
- *   · city    → seçili ilin BÜTÜN ligleri ("Ankara · Tüm ligler").
- *   · country → bütün iller ("Tüm Türkiye").
- *   Geniş görünümlerde sezon yoktur; maçlar bir gün penceresi kadar
- *   (`/maclar?date_from&date_to[&city_id]`) çekilir.
+ * SÜZGEÇ (hooks/useMatchFilter + components/scores/MatchFilterSheet): birden
+ *   çok il · lig · sezon · grup aşamalı seçilir, ağaç olarak tutulur (seçimler
+ *   birbirine karışmaz). Boş süzgeç = Tüm Türkiye. Seçilen sezonlar tek
+ *   istekte tamamen, sezonsuz lig / il / Türkiye bir gün penceresi kadar
+ *   (`/maclar?date_from&date_to`) çekilir; grup seçimi istemcide süzülür.
  *
  * NE YAPAR: seçili kapsamdaki maçları GÜNE göre süzer, LİGE
  * göre gruplar ve tek dikey eksende okunan satırlar hâlinde listeler. Dört
@@ -71,17 +70,15 @@ import type { LayoutChangeEvent, SectionListData, SectionListRenderItemInfo } fr
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { CalendarSheet, type DayMarker } from "@/components/scores/CalendarSheet";
-import { DaySummary, type SummaryKey } from "@/components/scores/DaySummary";
 import { FollowedHint, FollowedSpotlight } from "@/components/scores/FollowedSpotlight";
 import { GoalBand } from "@/components/scores/GoalBand";
 import { MatchesDock } from "@/components/scores/MatchesDock";
-import { MatchStage } from "@/components/scores/MatchStage";
+import { MatchFilterPill } from "@/components/scores/MatchFilterPill";
+import { MatchFilterSheet } from "@/components/scores/MatchFilterSheet";
 import {
   byKickoff,
   dayPhrase,
   detectGoal,
-  fromIso,
-  MONTHS_TR,
   matchDay,
   normalizeName,
   scoreKey,
@@ -100,7 +97,6 @@ import {
   ScreenHeader,
   SectionHeader,
   SegmentedControl,
-  Skeleton,
   SkeletonMatchRow,
   matchCardHeight,
   useHeaderScroll,
@@ -113,6 +109,15 @@ import { useScreenFocused } from "@/hooks/useScreenFocused";
 import { useTeamLogos } from "@/hooks/useTeamLogos";
 import { haptics } from "@/lib/haptics";
 import { getLiveMatches, getMatches, getTeamMatches } from "@/lib/api/matches";
+import {
+  EMPTY_FILTER,
+  filterCounts,
+  filterLeaves,
+  makeFilterPredicate,
+  useMatchFilter,
+  type FilterLeaf,
+  type MatchFilter,
+} from "@/hooks/useMatchFilter";
 import { matchState } from "@/lib/match";
 import { queryKeys } from "@/lib/queryKeys";
 import type { ApiMatch } from "@/lib/types";
@@ -235,14 +240,39 @@ export default function ScoresScreen() {
     if (paramDate) setDateState((current) => normalizeDate(paramDate, current));
   }, [paramDate]);
 
-  /** Görünüm genişliği kapsam sağlayıcısında yaşar (cihazda saklı). */
-  const { matchView: view, setMatchView } = scope;
-  const wide = view !== "league";
+  /* SÜZGEÇ — çoklu il · lig · sezon · grup (hooks/useMatchFilter). İlk
+     açılışta kayıt yoksa genel kapsamdan (il · lig · sezon) tohumlanır. */
+  const seedFilter = useCallback((): MatchFilter | null => {
+    if (scope.matchView === "country") return EMPTY_FILTER;
+    if (!scope.cityId || !scope.cityLabel) return null;
+    if (scope.matchView === "city") return { cities: [{ id: scope.cityId, label: scope.cityLabel, leagues: [] }] };
+    if (!scope.ready || !scope.leagueLabel || !scope.seasonLabel) return null;
+    return {
+      cities: [
+        {
+          id: scope.cityId,
+          label: scope.cityLabel,
+          leagues: [
+            {
+              id: scope.leagueId as number,
+              label: scope.leagueLabel,
+              seasons: [{ id: scope.seasonId as number, label: scope.seasonLabel, groups: [] }],
+            },
+          ],
+        },
+      ],
+    };
+  }, [scope.matchView, scope.cityId, scope.cityLabel, scope.ready, scope.leagueId, scope.leagueLabel, scope.seasonId, scope.seasonLabel]);
+  const { filter, filterKey: currentFilterKey, setFilter, restored: filterRestored } = useMatchFilter(seedFilter);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const counts = useMemo(() => filterCounts(filter), [filter]);
+  const isCountry = counts.cities === 0;
+  const matchesFilter = useMemo(() => makeFilterPredicate(filter), [filter]);
 
-  // `/canli` ve gol bildirimleri `tum=1` taşır: görünüm Tüm Türkiye'ye açılır.
+  // `/canli` ve gol bildirimleri `tum=1` taşır: süzgeç Tüm Türkiye'ye açılır.
   useEffect(() => {
-    if (paramAll === "1") setMatchView("country");
-  }, [paramAll, setMatchView]);
+    if (paramAll === "1") setFilter(EMPTY_FILTER);
+  }, [paramAll, setFilter]);
 
   const setTab = useCallback(
     (next: TabKey) => {
@@ -261,8 +291,6 @@ export default function ScoresScreen() {
   );
 
   const isLive = tab === "canli";
-  /** Canlı segmenti + Tüm Türkiye: kapsamsız canlı akış. */
-  const showAllLive = isLive && view === "country";
 
   /* ─────────────────────────── TAKİPLER ─────────────────────────── */
 
@@ -297,54 +325,20 @@ export default function ScoresScreen() {
 
   /**
    * "Takip ettiklerin" grubuna girer mi: takip edilen maç, takım, lig ya da
-   * sezon. Şu an bakılan lig/sezonun takibi gruba sayılmaz — o maçlar zaten
+   * sezon. Süzgece zaten giren lig/sezon maçları gruba kopyalanmaz — o maçlar
    * aşağıdaki kendi lig grubunda duruyor; kopyalamak listeyi ikiye katlardı.
    */
   const isFollowedMatch = useCallback(
     (match: ApiMatch) =>
       followedMatchIds.has(Number(match.id)) ||
       involvesFollowedTeam(match) ||
-      // Geniş görünümde takip edilen ligler zaten kendi gruplarında (en üstte)
-      // durur; lig/sezon takibi gruba yalnız tek lig görünümünde kopyalanır.
-      (!wide &&
-        match.league_id != null &&
-        Number(match.league_id) !== scope.leagueId &&
-        followedLeagueIds.has(Number(match.league_id))) ||
-      (!wide &&
-        match.season_id != null &&
-        Number(match.season_id) !== scope.seasonId &&
-        followedSeasonIds.has(Number(match.season_id))),
-    [followedMatchIds, involvesFollowedTeam, followedLeagueIds, followedSeasonIds, scope.leagueId, scope.seasonId, wide],
+      (!matchesFilter(match) &&
+        ((match.league_id != null && followedLeagueIds.has(Number(match.league_id))) ||
+          (match.season_id != null && followedSeasonIds.has(Number(match.season_id))))),
+    [followedMatchIds, involvesFollowedTeam, followedLeagueIds, followedSeasonIds, matchesFilter],
   );
 
   /* ───────────────────────────── VERİ ───────────────────────────── */
-
-  const scopeKey = useMemo(
-    () => ({
-      cityId: scope.cityId ?? undefined,
-      leagueId: scope.leagueId ?? undefined,
-      seasonId: scope.seasonId ?? undefined,
-    }),
-    [scope.cityId, scope.leagueId, scope.seasonId],
-  );
-
-  /**
-   * Sezonun tamamı tek istekte gelir ve gün süzmesi istemcide yapılır: gün
-   * değiştirmek ağ turu olmadan anında sonuç verir, takvimdeki "maç var"
-   * noktaları da aynı veriden çıkar.
-   */
-  const matchesQuery = useQuery({
-    queryKey: queryKeys.matches(scopeKey),
-    queryFn: () =>
-      getMatches({
-        leagueId: scope.leagueId ?? undefined,
-        seasonId: scope.seasonId ?? undefined,
-        limit: 1000,
-      }),
-    enabled: scope.ready && !wide,
-    staleTime: 30_000,
-    refetchInterval: polling ? 2 * IDLE_POLL_MS : false,
-  });
 
   /** Pencere seçili günü DAİMA kapsar (takvimden uzak bir gün seçilebilir). */
   const stripRange = useMemo(() => {
@@ -353,66 +347,68 @@ export default function ScoresScreen() {
     return { start: date < start ? date : start, end: date > end ? date : end };
   }, [todayIso, date]);
 
-  /** Geniş görünümün il kimliği: il → seçili il, Türkiye → yok. */
-  const windowCityId = view === "city" ? scope.cityId : null;
-
   /**
-   * GENİŞ GÖRÜNÜM (bir ilin bütün ligleri / tüm Türkiye): sezon kavramı yok;
-   * bir gün penceresi kadar maç tek istekte gelir, gün süzmesi yine
-   * istemcide yapılır.
+   * SÜZGEÇ YAPRAKLARI — her yaprak tek istek (bkz. filterLeaves):
+   *   · sezon → sezonun tamamı tek istekte; gün süzmesi istemcide (gün
+   *     değiştirmek ağ turu istemez, takvim noktaları aynı veriden çıkar).
+   *   · lig (sezonsuz) / il / Tüm Türkiye → gün penceresi kadar maç.
    */
-  const windowQuery = useQuery({
-    queryKey: queryKeys.matchesWindow(windowCityId, stripRange.start, stripRange.end),
-    queryFn: () =>
-      getMatches({
-        cityId: windowCityId ?? undefined,
-        cityName: scope.cityLabel || undefined,
-        dateFrom: stripRange.start,
-        dateTo: stripRange.end,
-        limit: WINDOW_LIMIT,
-      }),
-    enabled: wide && (view === "country" || windowCityId != null),
-    staleTime: 30_000,
-    refetchInterval: polling ? 2 * IDLE_POLL_MS : false,
-    placeholderData: (previous) => previous,
+  const leaves = useMemo(() => filterLeaves(filter), [filter]);
+  const leafQueries = useQueries({
+    queries: leaves.map((leaf: FilterLeaf) => {
+      const common = {
+        staleTime: 30_000,
+        refetchInterval: polling ? 2 * IDLE_POLL_MS : (false as const),
+        placeholderData: (previous: ApiMatch[] | undefined) => previous,
+        enabled: filterRestored,
+      };
+      switch (leaf.kind) {
+        case "season":
+          return {
+            ...common,
+            queryKey: queryKeys.matches({ cityId: leaf.cityId, leagueId: leaf.leagueId, seasonId: leaf.seasonId }),
+            queryFn: () => getMatches({ leagueId: leaf.leagueId, seasonId: leaf.seasonId, limit: 1000 }),
+          };
+        case "league":
+          return {
+            ...common,
+            queryKey: queryKeys.matchesLeagueWindow(leaf.leagueId, stripRange.start, stripRange.end),
+            queryFn: () =>
+              getMatches({ leagueId: leaf.leagueId, dateFrom: stripRange.start, dateTo: stripRange.end, limit: WINDOW_LIMIT }),
+          };
+        case "city":
+          return {
+            ...common,
+            queryKey: queryKeys.matchesWindow(leaf.cityId, stripRange.start, stripRange.end),
+            queryFn: () =>
+              getMatches({
+                cityId: leaf.cityId,
+                cityName: leaf.cityLabel || undefined,
+                dateFrom: stripRange.start,
+                dateTo: stripRange.end,
+                limit: WINDOW_LIMIT,
+              }),
+          };
+        default:
+          return {
+            ...common,
+            queryKey: queryKeys.matchesWindow(null, stripRange.start, stripRange.end),
+            queryFn: () => getMatches({ dateFrom: stripRange.start, dateTo: stripRange.end, limit: WINDOW_LIMIT }),
+          };
+      }
+    }),
   });
+  const leafStamp = leafQueries.map((query) => query.dataUpdatedAt).join(",");
 
   /**
-   * Kapsamlı canlı maçlar — segment rozeti her zaman doğru olsun diye hep
-   * açık. İl görünümünde ilin tamamı; Türkiye görünümünde kapsamsız akış
-   * (`allLiveQuery`) kullanılır, bu sorgu kapanır.
+   * TEK canlı kaynak: kapsamsız canlı akış, süzgeçle istemcide süzülür.
+   * Anahtar sekme rozetiyle ortak (`useLiveFavoriteCount` aynı ucu aynı
+   * anahtarla yoklar) → tek önbellek. Takip varken rozet kancası bu anahtarı
+   * zaten yokluyor; burada ikinci bir zamanlayıcı kurulmaz.
    */
-  const liveQuery = useQuery({
-    queryKey:
-      view === "city"
-        ? queryKeys.liveMatches({ cityId: scope.cityId ?? undefined })
-        : queryKeys.liveMatches(scopeKey),
-    queryFn: () =>
-      view === "city"
-        ? getLiveMatches({ cityId: scope.cityId ?? undefined, cityName: scope.cityLabel || undefined })
-        : getLiveMatches({
-            leagueId: scope.leagueId ?? undefined,
-            seasonId: scope.seasonId ?? undefined,
-          }),
-    enabled: view === "league" ? scope.ready : view === "city" ? scope.cityId != null : false,
-    staleTime: 10_000,
-    refetchInterval: polling ? (isLive ? LIVE_POLL_MS : IDLE_POLL_MS) : false,
-  });
-
-  /**
-   * KAPSAMSIZ canlı akış (eski Canlı ekranı). Anahtar sekme rozetiyle ortak
-   * (`useLiveFavoriteCount` aynı ucu aynı anahtarla yoklar) → tek önbellek.
-   * Takip varken rozet kancası (sekme çubuğu, hep mount) bu anahtarı zaten
-   * ALL_LIVE_POLL_MS ile yokluyor; burada ikinci bir zamanlayıcı kurulmaz.
-   * Takip yokken (yalnız Türkiye görünümü) yoklamayı bu ekran yapar.
-   * Yalnız "Tüm Türkiye" görünümünde ya da takip varken (başka ligdeki takip
-   * edilen takımın canlı maçı vitrine çıksın diye) açılır.
-   */
-  const allLiveEnabled = view === "country" || hasAnyFollow;
   const allLiveQuery = useQuery({
     queryKey: queryKeys.liveFavoriteMatches(),
     queryFn: () => getLiveMatches(),
-    enabled: allLiveEnabled,
     staleTime: ALL_LIVE_STALE_MS,
     refetchInterval: polling && !hasAnyFollow ? (isLive ? ALL_LIVE_POLL_MS : IDLE_POLL_MS) : false,
   });
@@ -438,20 +434,28 @@ export default function ScoresScreen() {
     [teamDataStamp],
   );
 
-  const listQuery = wide ? windowQuery : matchesQuery;
-  const allMatches = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+  /** Grup seçimi istemcide süzülür; diğer katmanlar yaprak sorgularından gelir. */
+  const hasGroupFilter = counts.groups > 0;
+  const allMatches = useMemo(() => {
+    const merged = mergeById(...leafQueries.map((query) => query.data));
+    return hasGroupFilter ? merged.filter(matchesFilter) : merged;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leafStamp, hasGroupFilter, matchesFilter]);
 
   const allLive = useMemo(() => allLiveQuery.data ?? [], [allLiveQuery.data]);
 
-  /** Kapsamlı canlı uç henüz cevap vermediyse ana listeden türetilir — rozet boş kalmaz. */
-  const scopedLive = useMemo(() => {
-    if (view === "country" && allLiveQuery.data) return allLiveQuery.data;
-    if (view !== "country" && liveQuery.data) return liveQuery.data;
-    return allMatches.filter((match) => matchState(match) === "live");
-  }, [view, allLiveQuery.data, liveQuery.data, allMatches]);
+  /** Süzgece giren canlı maçlar: canlı akış (taze) + listedeki canlılar. */
+  const scopedLive = useMemo(
+    () =>
+      mergeById(
+        allMatches.filter((match) => matchState(match) === "live"),
+        allLive.filter(matchesFilter),
+      ).filter((match) => matchState(match) === "live"),
+    [allMatches, allLive, matchesFilter],
+  );
 
-  /** Canlı segmentinde gösterilen akış: anahtara göre kapsamlı ya da kapsamsız. */
-  const liveSource = showAllLive ? allLive : scopedLive;
+  /** Canlı segmentinde gösterilen akış. */
+  const liveSource = scopedLive;
 
   /** Bilinen bütün canlı maçlar (vitrin ve takip grubu için). */
   const knownLive = useMemo(() => mergeById(scopedLive, allLive), [scopedLive, allLive]);
@@ -599,69 +603,11 @@ export default function ScoresScreen() {
 
   /* ─────────────────────── ÖZET VE SAHNE ─────────────────────── */
 
-  /**
-   * Seçili günün özeti — özet bloğu ve segment hapları aynı sayımı kullanır.
-   * Canlı segmentinde gün yoktur: akıştaki lig ve şehir sayısı.
-   */
-  const dayStats = useMemo(() => {
-    let live = 0;
-    let finished = 0;
-    let scheduled = 0;
-    const leagues = new Set<string>();
-    for (const match of allMatches) {
-      if (matchDay(match) !== date) continue;
-      const state = matchState(match);
-      if (state === "live") live += 1;
-      else if (state === "finished") finished += 1;
-      else scheduled += 1;
-      leagues.add(match.league_id != null ? `id-${match.league_id}` : normalizeName(match.league_name));
-    }
-    return { total: live + finished + scheduled, live, finished, scheduled, leagueCount: leagues.size };
-  }, [allMatches, date]);
-
-  const liveStats = useMemo(() => {
-    const leagues = new Set<string>();
-    const cities = new Set<string>();
-    for (const match of liveSource) {
-      leagues.add(match.league_id != null ? `id-${match.league_id}` : normalizeName(match.league_name));
-      const city = normalizeName(match.city);
-      if (city) cities.add(city);
-    }
-    return { leagueCount: leagues.size, cityCount: cities.size };
-  }, [liveSource]);
-
-  /** "12 Kasım Perşembe" — özet bloğunun uzun tarihi. */
-  const dateLong = useMemo(() => {
-    const d = fromIso(date);
-    const weekday = d.toLocaleDateString("tr-TR", { weekday: "long" });
-    return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${weekday}`;
-  }, [date]);
-
-  /**
-   * ÖNE ÇIKAN CANLI MAÇ — takip vitrini yokken sahneye çıkan maç: kapsamdaki
-   * en erken başlamış canlı maç. Yalnız Tümü (bugün) ve Canlı segmentinde.
-   */
-  const featuredPool = useMemo(() => {
-    if (spotlight) return [];
-    if (isLive) return [...liveSource].sort(byKickoff);
-    if (tab === "tumu" && date === todayIso) return [...scopedLive].sort(byKickoff);
-    return [];
-  }, [spotlight, isLive, liveSource, tab, date, todayIso, scopedLive]);
-  const featured = featuredPool.length ? featuredPool[0] : null;
-
-  const pickSummary = useCallback((key: SummaryKey) => setTab(tab === key ? "tumu" : key), [setTab, tab]);
-  const showLiveTab = useCallback(() => setTab("canli"), [setTab]);
-
   /* ───────────────────────── SON GOL BANDI ───────────────────────── */
 
   const previousScores = useRef<{ source: string; map: Map<number, string> } | null>(null);
   const [goal, setGoal] = useState<GoalNews | null>(null);
-  const liveSourceKey =
-    view === "country"
-      ? "tum"
-      : view === "city"
-        ? `il-${scope.cityId ?? ""}`
-        : `kapsam-${scope.leagueId ?? ""}-${scope.seasonId ?? ""}`;
+  const liveSourceKey = currentFilterKey || "tum";
 
   useEffect(() => {
     if (!isLive) {
@@ -789,9 +735,9 @@ export default function ScoresScreen() {
     setDate(todayIso);
   }, [setTab, setDate, todayIso]);
 
-  const showAllCities = useCallback(() => setMatchView("country"), [setMatchView]);
-  const { openScopeSheet } = scope;
-  const openScope = useCallback(() => openScopeSheet("city", { allowAll: true }), [openScopeSheet]);
+  const showAllCities = useCallback(() => setFilter(EMPTY_FILTER), [setFilter]);
+  const openFilter = useCallback(() => setFilterOpen(true), []);
+  const closeFilter = useCallback(() => setFilterOpen(false), []);
 
   const openGoalMatch = useCallback(() => {
     if (!goal) return;
@@ -803,19 +749,23 @@ export default function ScoresScreen() {
     setGoal(null);
   }, []);
 
-  const refetchList = listQuery.refetch;
-  const refetchLive = liveQuery.refetch;
   const refetchAllLive = allLiveQuery.refetch;
-  const liveEnabled = view !== "country";
-  const handleRefresh = useCallback(() => {
-    void refetchList();
-    if (liveEnabled) void refetchLive();
-    if (allLiveEnabled) void refetchAllLive();
-    teamQueries.forEach((query) => void query.refetch());
-  }, [refetchList, refetchLive, refetchAllLive, liveEnabled, allLiveEnabled, teamDataStamp]);
+  const handleRefresh = useCallback(
+    () =>
+      Promise.all([
+        ...leafQueries.map((query) => query.refetch()),
+        refetchAllLive(),
+        ...teamQueries.map((query) => query.refetch()),
+      ]),
+    // Sorgu dizileri her render'da yenidir; damgalar yeterli.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [leafStamp, refetchAllLive, teamDataStamp],
+  );
 
+  /* Gösterge YALNIZ aşağı çekince döner (bkz. useRefresh): otomatik yoklama
+     sayfayı oynatmadan, sessizce yeniler. */
   const refresh = useRefresh(handleRefresh, {
-    refreshing: listQuery.isRefetching || liveQuery.isRefetching || allLiveQuery.isRefetching,
+    refreshing: leafQueries.some((query) => query.isRefetching) || allLiveQuery.isRefetching,
   });
 
   /* ───────────────────────── LİSTE ÇİZİMİ ───────────────────────── */
@@ -910,26 +860,16 @@ export default function ScoresScreen() {
     [liveCount],
   );
 
-  const liveSourceQuery = view === "country" ? allLiveQuery : liveQuery;
-
-  // Tüm Türkiye kapsam istemez; il görünümü yalnız ili, tek lig üçünü ister.
-  const scopeMissing =
-    view === "country" ? false : view === "city" ? !scope.cityId && !scope.loading : !scope.ready && !scope.loading;
-  const loading = showAllLive
-    ? allLiveQuery.isLoading
-    : view === "country"
-      ? isLive
-        ? allLiveQuery.isLoading && windowQuery.isLoading
-        : windowQuery.isLoading
-      : scope.loading ||
-        (isLive ? liveQuery.isLoading && listQuery.isLoading : listQuery.isLoading);
-  const primaryQuery = isLive ? liveSourceQuery : listQuery;
-  const hasData = showAllLive ? allLive.length > 0 : allMatches.length > 0 || scopedLive.length > 0;
-  const failed = primaryQuery.isError && !hasData;
+  const listLoading = !filterRestored || leafQueries.some((query) => query.isLoading);
+  const loading = isLive ? allLiveQuery.isLoading && listLoading : listLoading;
+  const listError = leafQueries.find((query) => query.isError)?.error ?? null;
+  const primaryError = isLive ? allLiveQuery.error : listError;
+  const hasData = allMatches.length > 0 || scopedLive.length > 0;
+  const failed = Boolean(primaryError) && !hasData;
 
   const listEmpty = useMemo(() => {
     if (isLive) {
-      return view === "country" ? (
+      return isCountry ? (
         <EmptyState
           icon="radio-outline"
           title="Şu anda canlı maç yok"
@@ -939,7 +879,7 @@ export default function ScoresScreen() {
       ) : (
         <EmptyState
           icon="radio-outline"
-          title={view === "city" ? "Bu ilde canlı maç yok" : "Bu ligde canlı maç yok"}
+          title="Seçimindeki liglerde canlı maç yok"
           body="Türkiye genelinde oynanan maçlara bakabilirsin."
           action={{ label: "Tüm Türkiye'yi göster", onPress: showAllCities }}
           secondaryAction={{ label: "Bugünün maçları", onPress: goToToday }}
@@ -964,7 +904,7 @@ export default function ScoresScreen() {
         secondaryAction={date === todayIso ? undefined : { label: "Bugüne dön", onPress: goToToday }}
       />
     );
-  }, [isLive, view, tab, date, todayIso, goToToday, showAllCities, goToNextMatchDay, nextMatchDay]);
+  }, [isLive, isCountry, tab, date, todayIso, goToToday, showAllCities, goToNextMatchDay, nextMatchDay]);
 
   /**
    * Takip grubu boşken tek satırlık ipucu. Takip hiç yoksa davet eder; varsa
@@ -993,36 +933,16 @@ export default function ScoresScreen() {
       <View style={styles.wrappedBanner}>
         <WrappedBanner />
       </View>
-      <DaySummary
-        dayLabel={matchDayLabel(date)}
-        dateLong={dateLong}
-        total={dayStats.total}
-        live={isLive ? liveCount : dayStats.live}
-        finished={dayStats.finished}
-        scheduled={dayStats.scheduled}
-        leagueCount={isLive ? liveStats.leagueCount : dayStats.leagueCount}
-        cityCount={liveStats.cityCount}
-        liveMode={isLive}
-        active={tab}
-        onPick={pickSummary}
-      />
+      {/* Üstteki özet kartı (Canlı · Bitti · Yaklaşan sayaçları) ve "öne çıkan
+          maç" sahnesi kaldırıldı: segmentler zaten aynı süzmeyi yapıyor, sayfa
+          maç listesine kalsın. Takip edilen takımın vitrini kişisel olduğu
+          için durur. */}
       {spotlight ? (
         <FollowedSpotlight
           match={spotlight}
           homeLogo={logoFor(spotlight.home_team_id, spotlight.first_team_name)}
           awayLogo={logoFor(spotlight.away_team_id, spotlight.second_team_name)}
           onOpen={openMatch}
-        />
-      ) : featured ? (
-        <MatchStage
-          match={featured}
-          homeLogo={logoFor(featured.home_team_id, featured.first_team_name)}
-          awayLogo={logoFor(featured.away_team_id, featured.second_team_name)}
-          eyebrow="Öne çıkan maç"
-          onOpen={openMatch}
-          moreLive={isLive ? 0 : featuredPool.length - 1}
-          onMoreLive={showLiveTab}
-          testID="scores-featured"
         />
       ) : null}
       {followedHint && !followedHint.invite ? (
@@ -1070,34 +990,23 @@ export default function ScoresScreen() {
       />
 
       {/* Ekranda bayat veri varken hata satır olarak düşer; liste silinmez. */}
-      {primaryQuery.isError && hasData ? (
-        <ErrorState error={primaryQuery.error} onRetry={handleRefresh} variant="banner" style={styles.band} />
+      {primaryError && hasData ? (
+        <ErrorState error={primaryError} onRetry={handleRefresh} variant="banner" style={styles.band} />
       ) : null}
 
       <View style={styles.body}>
-        {scopeMissing ? (
-          <>
-          <View style={styles.wrappedBanner}>
-            <WrappedBanner />
-          </View>
-          <EmptyState
-            icon="options-outline"
-            title={view === "city" ? "İl seçilmedi" : "Lig seçilmedi"}
-            body="Maçları görmek için il, lig ve sezon seç ya da Tüm Türkiye'ye bak."
-            action={{ label: "Lig seç", onPress: openScope }}
-          />
-          </>
-        ) : loading ? (
+        {loading ? (
           <View style={styles.skeletonWrap}>
-            {/* İskelet sayfanın şeklini taklit eder: özet şeridi, sahne, lig grubu. */}
-            <Skeleton height={132} radius="xl" />
-            <Skeleton height={176} radius="xxl" style={styles.skeletonStage} />
+            {/* İskelet sayfanın şeklini taklit eder: lig grupları. */}
+            <View style={styles.skeletonGroup}>
+              <SkeletonMatchRow count={6} />
+            </View>
             <View style={styles.skeletonGroup}>
               <SkeletonMatchRow count={4} />
             </View>
           </View>
         ) : failed ? (
-          <ErrorState error={primaryQuery.error} onRetry={handleRefresh} />
+          <ErrorState error={primaryError} onRetry={handleRefresh} />
         ) : (
           <SectionList<ApiMatch, ScoreSectionMeta>
             {...scrollProps}
@@ -1137,7 +1046,10 @@ export default function ScoresScreen() {
         todayIso={todayIso}
         markers={markers}
         onSelectDate={setDate}
+        picker={<MatchFilterPill filter={filter} onPress={openFilter} />}
       />
+
+      <MatchFilterSheet visible={filterOpen} value={filter} onClose={closeFilter} onApply={setFilter} />
 
       <CalendarSheet
         visible={calendarOpen}
@@ -1309,9 +1221,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     gap: space.md,
-  },
-  skeletonStage: {
-    marginBottom: space.xs,
   },
   listTitle: {
     marginTop: space.xl,

@@ -76,7 +76,7 @@ import { formatDecimal, formatNumber, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, hairline, layout, positionColor, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, positionColor, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { positionLine } from "@/lib/api/team";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
@@ -524,7 +524,7 @@ const PlayerCard = React.memo(function PlayerCard({
               <>
                 <TeamLogo name={player.teamName} logo={mediaUrl(player.teamLogo)} size={16} />
                 <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
-                  {player.teamName}
+                  {displayName(player.teamName)}
                 </Text>
               </>
             ) : (

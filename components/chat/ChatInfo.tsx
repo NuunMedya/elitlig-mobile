@@ -57,7 +57,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCall } from "@/providers/CallProvider";
 import { colors } from "@/lib/chatPalette";
-import { glowStyle, hairline, layout, palette, radius, space, textScale, type } from "@/theme";
+import { glowStyle, hairline, layout, palette, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Sahne degradesi: yatay, sağdan sola. */
 const G_START = { x: 1, y: 0.5 } as const;
@@ -255,7 +255,7 @@ export function ChatInfo({ conversationId, initialSection }: ChatInfoProps) {
               {!grouped && otherPresence?.online ? <View style={styles.liveDot} /> : null}
               <Text style={styles.status} numberOfLines={1} {...textScale.dense}>{statusLine}</Text>
             </View>
-            {other?.team_name && other.team_name !== conversation.title ? <Text style={styles.status} {...textScale.dense}>{other.team_name}</Text> : null}
+            {other?.team_name && other.team_name !== conversation.title ? <Text style={styles.status} {...textScale.dense}>{displayName(other.team_name)}</Text> : null}
             {description ? <Text style={styles.description} {...textScale.long}>{description}</Text> : null}
             <View style={styles.quick}>
               <QuickAction icon="chatbubble-ellipses" label="Mesaj" onPress={() => router.back()} />

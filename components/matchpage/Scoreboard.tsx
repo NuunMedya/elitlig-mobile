@@ -56,7 +56,7 @@ import {
 import { useLiveClock } from "@/hooks/useLiveMatch";
 import { formatDateLong, formatDateShort, formatDayHeading, formatTime } from "@/lib/format";
 import { scoreDelta } from "@/lib/match";
-import { colors, fonts, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, fonts, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import type { ApiMatch, ApiMatchEvent, LiveSnapshot, MatchState } from "@/lib/types";
 import {
   groupScorers,
@@ -335,7 +335,7 @@ const TeamColumn = memo(function TeamColumn({
         numberOfLines={2}
         {...textScale.dense}
       >
-        {name}
+        {displayName(name)}
       </Text>
       <Text style={styles.teamRole} {...textScale.badge}>
         {role}
@@ -551,7 +551,7 @@ const ScorerColumn = memo(function ScorerColumn({
         <View key={group.key} style={styles.scorerRow}>
           {home ? null : <EventIcon kind={group.ownGoal ? "ownGoal" : "goal"} size={11} onDark />}
           <Text style={[styles.scorer, home ? styles.alignRight : null]} numberOfLines={1} {...textScale.dense}>
-            {group.name}
+            {displayName(group.name)}
             {group.ownGoal && !group.anonymous ? " (k.k.)" : ""}
           </Text>
           <Text style={styles.scorerMinutes} numberOfLines={1} {...textScale.badge}>

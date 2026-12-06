@@ -119,7 +119,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useCall } from "@/providers/CallProvider";
 import { LinearGradient } from "expo-linear-gradient";
 import { Aurora } from "@/components/ui";
-import { glowStyle, hairline, layout, palette, radius, space, textScale, type } from "@/theme";
+import { glowStyle, hairline, layout, palette, radius, space, textScale, type, displayName } from "@/theme";
 
 const EMPTY_MESSAGES: ChatMessage[] = [];
 const EMPTY_PARTICIPANTS: ChatParticipant[] = [];
@@ -1471,7 +1471,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <Touchable feedback="row" haptic="selection" onPress={() => addAttendancePlayer(item.id)} style={styles.attendanceRow} accessibilityLabel={`${item.player_name} ekle`}>
-              <Text style={styles.attendanceName} numberOfLines={1}>{item.player_name}</Text>
+              <Text style={styles.attendanceName} numberOfLines={1}>{displayName(item.player_name)}</Text>
               <Text style={styles.attendanceMeta}>{item.team_position ?? item.profile_position ?? ""}</Text>
               <Ionicons name="add-circle-outline" size={20} color={colors.brandAccent} />
             </Touchable>

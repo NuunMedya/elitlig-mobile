@@ -31,7 +31,7 @@ import { withAlpha } from "@/components/ui";
 import type { WrappedClip, WrappedPersonaKey, YearWrapped } from "@/lib/api/wrapped";
 import { mediaUrl } from "@/lib/format";
 import { font, unitFor, type Unit } from "@/lib/share/canvas";
-import { dark as P, upperTR } from "@/theme";
+import { dark as P, upperTR, displayName } from "@/theme";
 import { Donut, Gauge, MonthArea, SplitBar, WeekColumns } from "./charts";
 import { Blob, Drop, FINAL_MS, ImageTrackerContext, In, LOGO, n, Ribbon, SlideImage, StillContext, useCountUp, Watermark, type ImageTracker, type MarkKind } from "./motion";
 
@@ -608,7 +608,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
             <In i={1} zoom style={{ alignItems: "center", marginTop: u(6) }}>
               <Crest u={u} name={team.name} logo={team.logo} size={104} champion={team.champion} />
               <Text style={[font(u, "hero", (team.name?.length ?? 0) > 16 ? 0.95 : 1.15), { color: P.onDark, marginTop: u(12), textAlign: "center" }]} numberOfLines={2}>
-                {team.name}
+                {displayName(team.name)}
               </Text>
             </In>
             <In i={2} style={{ alignItems: "center", marginTop: u(10) }}>
@@ -941,7 +941,7 @@ export function buildSlides(data: YearWrapped): SlideDef[] {
                 <In key={team.id} i={i + 2} style={[styles.row, { gap: u(12), alignItems: "center" }]}>
                   <Crest u={u} name={team.name} logo={team.logo} size={36} />
                   <Text style={[font(u, "hero", 0.82), { color: P.onDark, flex: 1 }]} numberOfLines={1}>
-                    {team.name}
+                    {displayName(team.name)}
                   </Text>
                   <Text style={[font(u, "numStrong", 1.1), { color: TONES.mint.a }]}>{`0${i + 1}`}</Text>
                 </In>

@@ -30,7 +30,7 @@ import { Aurora, GlowRim, LiveBadge, Odometer, TeamLogo, Touchable, matchDayLabe
 import { formatTime } from "@/lib/format";
 import { matchState } from "@/lib/match";
 import type { ApiMatch } from "@/lib/types";
-import { colors, dark, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, dark, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { matchTime, type LogoFor } from "./model";
 
 const CREST = 56;
@@ -278,7 +278,7 @@ const TeamSide = React.memo(function TeamSide({
         <TeamLogo name={name} logo={logo} size={CREST} plain onDark />
       </View>
       <Text style={[styles.sideName, focus ? null : styles.sideNameMuted]} numberOfLines={2} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
     </View>
   );

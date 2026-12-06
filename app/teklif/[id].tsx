@@ -82,6 +82,7 @@ import {
   space,
   textScale,
   type,
+  displayName,
 } from "@/theme";
 import { parseAmount } from "@/lib/api/admin/accounting";
 
@@ -942,7 +943,7 @@ const DocumentTab = React.memo(function DocumentTab({
         />
         <View style={styles.heroBody}>
           <Text style={styles.heroTitle} numberOfLines={2} {...textScale.dense}>
-            {offer.team?.team_name ?? "Takım"}
+            {displayName(offer.team?.team_name ?? "Takım")}
           </Text>
           <Text style={styles.heroMeta} {...textScale.dense}>
             {offer.sent_at ? `Gönderildi ${formatDateShort(offer.sent_at)}` : "Gönderim tarihi yok"}

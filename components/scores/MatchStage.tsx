@@ -30,7 +30,7 @@ import { Aurora, GlowRim, LiveBadge, MinuteRing, Reveal, ScoreFlash, TeamLogo, T
 import { formatTime } from "@/lib/format";
 import { matchState } from "@/lib/match";
 import type { ApiMatch } from "@/lib/types";
-import { colors, fonts, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, fonts, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { kickoff } from "./scoreUtils";
 
 export interface MatchStageProps {
@@ -157,7 +157,7 @@ export const MatchStage = memo(function MatchStage({
               <TeamLogo logo={homeLogo} name={homeName} size={CREST} onDark dimmed={homeLost} />
             </View>
             <Text style={[styles.team, homeLost ? styles.dim : null]} numberOfLines={2} {...textScale.dense}>
-              {homeName}
+              {displayName(homeName)}
             </Text>
           </View>
 
@@ -209,7 +209,7 @@ export const MatchStage = memo(function MatchStage({
               <TeamLogo logo={awayLogo} name={awayName} size={CREST} onDark dimmed={awayLost} />
             </View>
             <Text style={[styles.team, awayLost ? styles.dim : null]} numberOfLines={2} {...textScale.dense}>
-              {awayName}
+              {displayName(awayName)}
             </Text>
           </View>
         </View>

@@ -58,7 +58,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
-import { colors, elevate, fonts, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
+import { colors, elevate, fonts, hairline, radius, space, textScale, touchSlop, type, displayName } from "@/theme";
 import { haptics } from "@/lib/haptics";
 import { formatScore, formatTime } from "@/lib/format";
 import { matchState } from "@/lib/match";
@@ -235,7 +235,7 @@ function Side({
           numberOfLines={NAME_LINES}
           {...textScale.badge}
         >
-          {name}
+          {displayName(name)}
         </Text>
       </View>
     </View>
@@ -276,7 +276,7 @@ function CompactSide({
         numberOfLines={dense ? 1 : 2}
         {...textScale.badge}
       >
-        {name}
+        {displayName(name)}
       </Text>
     </View>
   );

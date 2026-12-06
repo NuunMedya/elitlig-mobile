@@ -18,7 +18,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { SparkleBurst } from "@/components/game/Celebration";
 import { Badge, TeamLogo } from "@/components/ui";
 import type { PredictionMatch } from "@/lib/api/career";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 import { OUTCOME, kickoffLabel } from "./shared";
 
@@ -98,7 +98,7 @@ function TeamLine({ name, score, strong }: { name: string; score: number | undef
     <View style={styles.line}>
       <TeamLogo name={name} size={layout.crestSm} />
       <Text style={[styles.lineName, strong && styles.lineStrong]} numberOfLines={1} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       <Text style={[styles.lineScore, strong && styles.lineStrong]} {...textScale.badge}>
         {score ?? "-"}

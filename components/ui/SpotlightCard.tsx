@@ -29,7 +29,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, fonts, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, fonts, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { Aurora } from "./Aurora";
 import { GlowRim } from "./GlowRim";
 import { GradientFill } from "./GradientFill";
@@ -94,7 +94,7 @@ export const SpotlightCard = React.memo(function SpotlightCard({
         numberOfLines={2}
         {...textScale.dense}
       >
-        {team.name}
+        {displayName(team.name)}
       </Text>
     </View>
   );

@@ -43,7 +43,7 @@ import {
   type BroadcastSource,
 } from "@/lib/matchMedia";
 import type { ApiMatch, MatchState } from "@/lib/types";
-import { colors, dark as darkPalette, fonts, glowStyle, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, dark as darkPalette, fonts, glowStyle, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 import { progressLabel, type ClipDownloads, type DownloadState } from "./clipDownload";
 import { partStyles } from "./parts";
@@ -196,11 +196,11 @@ function MomentCards({
                 {label.toLocaleUpperCase("tr-TR")}
               </Text>
               <Text style={styles.momentName} numberOfLines={1} {...textScale.dense}>
-                {name}
+                {displayName(name)}
               </Text>
               {team?.name || minute != null ? (
                 <Text style={styles.momentSub} numberOfLines={1} {...textScale.dense}>
-                  {[team?.name, minute != null ? `${minute}'` : null].filter(Boolean).join(" · ")}
+                  {[displayName(team?.name), minute != null ? `${minute}'` : null].filter(Boolean).join(" · ")}
                 </Text>
               ) : null}
             </View>

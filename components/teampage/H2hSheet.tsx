@@ -10,7 +10,7 @@ import React, { useCallback } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { BottomSheet, TeamLogo, Touchable } from "@/components/ui";
 import type { StandingRow } from "@/lib/types";
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 export interface H2hRival {
   row: StandingRow;
@@ -99,7 +99,7 @@ const RivalRow = React.memo(function RivalRow({
       </View>
       <TeamLogo name={teamName} logo={logo} size={layout.crestMd} />
       <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-        {teamName}
+        {displayName(teamName)}
       </Text>
       <Text style={styles.points} {...textScale.dense}>
         {points}

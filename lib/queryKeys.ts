@@ -20,6 +20,8 @@ export const queryKeys = {
   leagues: (cityId?: number) => ["meta", "leagues", cityId ?? null] as const,
   seasons: (cityId?: number, leagueId?: number) =>
     ["meta", "seasons", cityId ?? null, leagueId ?? null] as const,
+  /** Sezonun grupları (A / B / C …) — `/api/meta/groups?seasonId=`. */
+  seasonGroups: (seasonId: number) => ["meta", "groups", seasonId] as const,
   defaultScope: (cityId?: number) => ["meta", "default-scope", cityId ?? null] as const,
 
   matches: (scope?: Partial<ScopeKey>) => ["matches", "list", ...scopePart(scope)] as const,
@@ -31,6 +33,9 @@ export const queryKeys = {
    *  tüm Türkiye (cityId null). */
   matchesWindow: (cityId: number | null, from: string, to: string) =>
     ["matches", "window", cityId, from, to] as const,
+  /** Sezonsuz seçilen tek lig: gün penceresi kadar maç (Maçlar süzgeci). */
+  matchesLeagueWindow: (leagueId: number, from: string, to: string) =>
+    ["matches", "league-window", leagueId, from, to] as const,
   matchSnapshot: (id: number) => ["matches", "snapshot", id] as const,
   teamMatches: (teamId: number) => ["matches", "team", teamId] as const,
 

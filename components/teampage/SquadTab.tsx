@@ -35,7 +35,7 @@ import {
   Touchable,
 } from "@/components/ui";
 import { formatTl, formatTlCompact, type TeamMarketValue } from "@/lib/api/marketValue";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import {
   cleanPosition,
   LINE_LABEL,
@@ -295,7 +295,7 @@ const SquadCard = React.memo(function SquadCard({
 
       <View style={styles.identity}>
         <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-          {entry.name}
+          {displayName(entry.name)}
         </Text>
         <View style={styles.subRow}>
           <Text style={styles.sub} numberOfLines={1} {...textScale.dense}>

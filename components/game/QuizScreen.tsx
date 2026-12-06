@@ -88,7 +88,7 @@ import { useGameLives } from "@/lib/puzzle/useGameLives";
 import { LivesSheet } from "@/components/gamehome/HomeSheets";
 import { OfflinePill } from "@/components/offline/OfflineSync";
 import { useScope } from "@/providers/ScopeProvider";
-import { fonts, haptics, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { fonts, haptics, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ═════════════════════════ SÖZLEŞME ═════════════════════════ */
 
@@ -1003,7 +1003,7 @@ function QuestionCard({
           </View>
           <View style={styles.flex}>
             <Text style={styles.spotName} numberOfLines={2} {...textScale.dense}>
-              {v.player.name}
+              {displayName(v.player.name)}
             </Text>
             <Text style={styles.spotCaption} numberOfLines={1} {...textScale.dense}>
               {v.caption}

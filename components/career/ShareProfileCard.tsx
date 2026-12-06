@@ -20,7 +20,7 @@ import { Alert, Modal, StyleSheet, Text, View } from "react-native";
 import ViewShot, { captureRef } from "react-native-view-shot";
 
 import { Avatar, Bloom, Button } from "@/components/ui";
-import { dark as card, radius, space, textScale, type, upperTR } from "@/theme";
+import { dark as card, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 const START = { x: 1, y: 0.5 } as const;
 const END = { x: 0, y: 0.5 } as const;
@@ -106,7 +106,7 @@ export function ShareProfileCard({
             </View>
 
             <Text style={styles.name} numberOfLines={2} {...textScale.badge}>
-              {data.name}
+              {displayName(data.name)}
             </Text>
             <Text style={styles.meta} numberOfLines={1} {...textScale.badge}>
               {[data.position, data.teamName ?? "Serbest oyuncu"].filter(Boolean).join("  ·  ")}
