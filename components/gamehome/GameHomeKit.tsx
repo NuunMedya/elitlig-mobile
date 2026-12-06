@@ -27,13 +27,12 @@ import { Touchable, useReduceMotion } from "@/components/ui";
 import { GH } from "@/lib/game/gameHomePalette";
 import { fonts, radius, space, textScale, touchSlop, type } from "@/theme";
 
-import { GameText, Gloss, Glow, HudBar } from "@/components/gamehub/HubKit";
+import { GameText, HudBar, Lip } from "@/components/gamehub/HubKit";
 import { ChestObj, GameObject, TrophyObj, type ObjectName } from "@/components/gamehub/Objects";
-import { HUB } from "@/lib/game/hubPalette";
+import { HUE, INK } from "@/lib/game/posterPalette";
 
 import { Bob, Shimmer } from "./GameMotion";
 
-const P = HUB.park;
 const TOP = { x: 0.5, y: 0 } as const;
 const BOTTOM = { x: 0.5, y: 1 } as const;
 
@@ -90,29 +89,29 @@ export const EventStrip = React.memo(function EventStrip({
   const prog = Math.max(0, Math.min(1, value / Math.max(1, max)));
   return (
     <Touchable onPress={onPress} disabled={!onPress} haptic="selection" feedback="card" style={styles.strip} accessibilityRole={onPress ? "button" : "text"} accessibilityLabel={`${title}: ${value}/${max}`}>
-      <Gloss colors={P.panel} rounded={radius.xl} style={styles.stripBody}>
-        <Bob active={Boolean(ready)} amount={2}>
-          <ChestObj size={46} open={Boolean(ready)} />
-        </Bob>
-        <View style={styles.stripTexts}>
-          <View style={styles.stripHead}>
-            <GameText size={18} black style={styles.stripTitle}>{title}</GameText>
-            {sub ? (
-              <Text style={styles.stripSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
-            ) : null}
-          </View>
-          <View style={styles.stripTrack}>
-            <View style={[styles.stripBar, { width: `${Math.max(prog * 100, prog > 0 ? 8 : 0)}%` }]}>
-              <LinearGradient colors={P.gold} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
-              <LinearGradient colors={[P.gloss, P.glossClear]} start={TOP} end={BOTTOM} style={styles.stripGloss} />
+      <Lip color={INK.white} lip={HUE.paper.shade} rounded={radius.xl} depth={4} style={styles.stripLip}>
+        <View style={styles.stripBody}>
+          <Bob active={Boolean(ready)} amount={2}>
+            <ChestObj size={44} open={Boolean(ready)} />
+          </Bob>
+          <View style={styles.stripTexts}>
+            <View style={styles.stripHead}>
+              <GameText size={16} ink={INK.ink} style={styles.stripTitle}>{title}</GameText>
+              {sub ? (
+                <Text style={styles.stripSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
+              ) : null}
             </View>
-            <Text style={styles.stripValue} numberOfLines={1} {...textScale.badge}>
-              {fmtShort(Math.min(value, max))}/{fmtShort(max)}
-            </Text>
+            <View style={styles.stripTrack}>
+              <View style={[styles.stripBar, { width: `${Math.max(prog * 100, prog > 0 ? 8 : 0)}%` }]}>
+                <View style={styles.stripShine} />
+              </View>
+              <Text style={styles.stripValue} numberOfLines={1} {...textScale.badge}>
+                {fmtShort(Math.min(value, max))}/{fmtShort(max)}
+              </Text>
+            </View>
           </View>
         </View>
-        <Shimmer active={Boolean(ready)} width={320} rounded={radius.xl} />
-      </Gloss>
+      </Lip>
     </Touchable>
   );
 });
@@ -160,7 +159,6 @@ export const RailButton = React.memo(function RailButton({ item, size = 54, dela
           <GameObject name={RAIL_OBJ[item.kind]} size={size} />
           {ready ? (
             <View style={styles.badge}>
-              <LinearGradient colors={P.badge} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.badgeFill]} />
               <Text style={styles.badgeText} {...textScale.badge}>{typeof item.badge === "number" ? item.badge : "!"}</Text>
             </View>
           ) : null}
@@ -181,11 +179,11 @@ export type Difficulty = "hard" | "super" | null;
 /** Bölüm zorluğu: her 10. bölüm "Süper Zor", her 5. "Zor" (sözleşme §6). */
 export const difficultyOf = (level: number): Difficulty => (level % 10 === 0 ? "super" : level % 5 === 0 ? "hard" : null);
 
-/** OYNA görünümü: normal yeşil, zor kırmızı-turuncu, süper zor mor. */
+/** OYNA görünümü: normal yeşil, zor kırmızı-turuncu, süper zor mor (düz, dudaklı). */
 const PLAY_LOOK = {
-  normal: { fill: P.play, glow: P.playGlow, tag: P.hard },
-  hard: { fill: [P.hard[0], P.hard[1], P.hard[1]] as const, glow: P.hard[1], tag: P.hard },
-  super: { fill: [P.superHard[0], P.superHard[1], P.superHard[1]] as const, glow: P.superHard[1], tag: P.superHard },
+  normal: HUE.green,
+  hard: HUE.orange,
+  super: HUE.violet,
 };
 
 export const PlayButton = React.memo(function PlayButton({
@@ -210,9 +208,6 @@ export const PlayButton = React.memo(function PlayButton({
   const tag = difficulty === "super" ? "Süper zor" : difficulty === "hard" ? "Zor" : null;
   const H = narrow ? 62 : 70;
   const look = PLAY_LOOK[difficulty ?? "normal"];
-  const fill = look.fill;
-  const glow = look.glow;
-  const [w, setW] = React.useState(0);
   return (
     <View style={styles.playWrap}>
       <Touchable
@@ -224,26 +219,24 @@ export const PlayButton = React.memo(function PlayButton({
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
         style={{ height: H, opacity: disabled ? 0.6 : 1 }}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
       >
-        {w ? <Glow color={glow} width={w} height={H} spread={14} dy={8} strength={0.6} /> : null}
-        <Gloss colors={fill} rounded={H / 2} style={[styles.playBody, { height: H }]} sheen={0.5}>
-          <View style={styles.playTexts}>
-            <GameText size={narrow ? 28 : 32} black>{busy ? "Hazırlanıyor…" : title}</GameText>
-            {sub && !busy ? (
-              <Text style={styles.playSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
-            ) : null}
+        <Lip color={look.base} lip={look.deep} rounded={H / 2} depth={6} style={{ height: H }}>
+          <View style={styles.playBody}>
+            <View style={styles.playTexts}>
+              <GameText size={narrow ? 26 : 30} black>{busy ? "Hazırlanıyor…" : title}</GameText>
+              {sub && !busy ? (
+                <Text style={styles.playSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
+              ) : null}
+            </View>
+            <View style={[styles.playIcon, { width: narrow ? 42 : 48, height: narrow ? 42 : 48 }]}>
+              <Ionicons name="play" size={narrow ? 22 : 25} color={look.shade} />
+            </View>
+            <Shimmer active={!disabled && !busy} width={width} rounded={H / 2} />
           </View>
-          <View style={[styles.playIcon, { width: narrow ? 44 : 50, height: narrow ? 44 : 50 }]}>
-            <LinearGradient colors={P.pearl} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.playIconFill]} />
-            <Ionicons name="play" size={narrow ? 22 : 26} color={glow} style={styles.playGlyph} />
-          </View>
-          <Shimmer active={!disabled && !busy} width={width} rounded={H / 2} />
-        </Gloss>
+        </Lip>
       </Touchable>
       {tag && !busy ? (
         <View style={styles.tag} pointerEvents="none">
-          <LinearGradient colors={look.tag} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.tagFill]} />
           <Ionicons name={difficulty === "super" ? "skull" : "flame"} size={12} color={GH.white} />
           <Text style={styles.tagText} {...textScale.badge}>{tag}</Text>
         </View>
@@ -358,46 +351,41 @@ export function ModalRow({ icon, tint, title, sub, right, art }: { icon: keyof t
 
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
-const shadowText = { textShadowColor: GH.textShadow, textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 2 } as const;
-
 const styles = StyleSheet.create({
-  strip: { height: 60 },
-  stripBody: { height: 60, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.sm, paddingRight: space.md },
-  stripTexts: { flex: 1, minWidth: 0, gap: 3 },
+  strip: { height: 62 },
+  stripLip: { height: 62 },
+  stripBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.sm, paddingRight: space.md },
+  stripTexts: { flex: 1, minWidth: 0, gap: 4 },
   stripHead: { flexDirection: "row", alignItems: "baseline", gap: space.s },
   stripTitle: { flexShrink: 0 },
-  stripSub: { ...type.meta, color: GH.hudSoft, flexShrink: 1 },
-  stripTrack: { height: 16, borderRadius: radius.pill, backgroundColor: P.glassDeep, overflow: "hidden", justifyContent: "center" },
-  stripBar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: radius.pill, overflow: "hidden" },
-  stripGloss: { position: "absolute", left: 0, right: 0, top: 0, height: "55%" },
-  stripValue: { ...type.nano, textAlign: "center", color: GH.white, ...shadowText },
+  stripSub: { ...type.meta, color: INK.inkSoft, flexShrink: 1 },
+  stripTrack: { height: 16, borderRadius: radius.pill, backgroundColor: INK.well, overflow: "hidden", justifyContent: "center" },
+  stripBar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: radius.pill, overflow: "hidden", backgroundColor: HUE.gold.base },
+  stripShine: { position: "absolute", left: 6, right: 6, top: 3, height: 3, borderRadius: radius.pill, backgroundColor: HUE.gold.light },
+  stripValue: { ...type.nano, textAlign: "center", color: INK.ink },
 
   rail: { alignItems: "center", gap: 0 },
-  badge: { position: "absolute", top: -4, right: -6, minWidth: 22, height: 22, borderRadius: radius.pill, borderWidth: 1.5, borderColor: GH.white, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, overflow: "hidden" },
-  badgeFill: { borderRadius: radius.pill },
+  badge: { position: "absolute", top: -4, right: -6, minWidth: 22, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: INK.white, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, overflow: "hidden", backgroundColor: HUE.red.base },
   badgeText: { ...type.nano, color: GH.white },
 
   playWrap: { alignSelf: "stretch", paddingTop: 10 },
-  playBody: { flexDirection: "row", alignItems: "center", paddingLeft: space.xl, paddingRight: space.sm },
+  playBody: { flex: 1, flexDirection: "row", alignItems: "center", paddingLeft: space.xl, paddingRight: space.sm },
   playTexts: { flex: 1, minWidth: 0, alignItems: "center", paddingLeft: space.xxxl },
-  playSub: { ...type.labelXs, fontFamily: fonts.bold, color: GH.white, textShadowColor: P.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  playIcon: { alignItems: "center", justifyContent: "center", borderRadius: radius.pill, overflow: "hidden", paddingLeft: 3 },
-  playIconFill: { borderRadius: radius.pill },
-  playGlyph: { textShadowColor: P.glossSoft, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
-  tag: { position: "absolute", top: 0, left: space.xl, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.sm, height: 22, borderRadius: radius.pill, borderWidth: 1.5, borderColor: GH.white, overflow: "hidden" },
-  tagFill: { borderRadius: radius.pill },
-  tagText: { ...type.labelXs, fontFamily: fonts.heading, color: GH.white },
+  playSub: { ...type.labelXs, fontFamily: fonts.semibold, color: INK.white },
+  playIcon: { alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: INK.white, paddingLeft: 3 },
+  tag: { position: "absolute", top: 0, left: space.xl, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.sm, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: INK.white, overflow: "hidden", backgroundColor: HUE.red.base },
+  tagText: { ...type.labelXs, fontFamily: fonts.heading, color: INK.white },
 
   crowns: { flexDirection: "row", gap: space.xs, justifyContent: "center" },
   crown: { borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GH.panel },
   crownOn: { borderWidth: 2, borderColor: GH.coin, backgroundColor: GH.cardInk },
 
   dim: { flex: 1, backgroundColor: GH.dim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
-  card: { borderRadius: radius.xxl, overflow: "hidden", borderWidth: 1.5, borderColor: P.rim, elevation: 8, shadowColor: GH.inkShadow, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
+  card: { borderRadius: radius.xxl, overflow: "hidden", elevation: 8, shadowColor: GH.inkShadow, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
   cardBand: { paddingTop: space.lg, paddingBottom: space.md, paddingHorizontal: space.huge + space.sm, alignItems: "center", gap: 2, overflow: "hidden" },
   cardBandGloss: { position: "absolute", left: 0, right: 0, top: 0, height: "45%", backgroundColor: GH.shineTop },
   cardTop: { ...type.overline, fontFamily: fonts.bold, color: GH.modalHeadInk, opacity: 0.85 },
-  cardTitle: { ...type.h1, fontFamily: fonts.game, color: GH.modalHeadInk, textAlign: "center", ...shadowText },
+  cardTitle: { ...type.h1, fontFamily: fonts.heading, color: GH.modalHeadInk, textAlign: "center" },
   cardArt: { alignItems: "center", marginTop: -space.xs },
   cardBody: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
   cardFoot: { paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.xs, gap: space.sm },

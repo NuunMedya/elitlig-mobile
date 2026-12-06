@@ -5,7 +5,10 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
+import { EmblemTile } from "@/components/gamehub/Emblems";
+import { Lip } from "@/components/gamehub/HubKit";
 import { Touchable, useReduceMotion } from "@/components/ui";
+import { HUE, INK } from "@/lib/game/posterPalette";
 import { listDuels } from "@/lib/api/duels";
 import { HUB } from "@/lib/game/hubPalette";
 import { queryKeys } from "@/lib/queryKeys";
@@ -70,22 +73,23 @@ export function DuelPromo({ variant }: { variant: "hub" | "bar" }) {
         accessibilityLabel={`Arkadaşınla penaltı düellosu. ${sub}`}
         style={styles.barWrap}
       >
-        <Animated.View pointerEvents="none" style={[styles.barGlow, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.9] }) }]} />
-        <LinearGradient colors={HUB.duel} start={LEFT} end={RIGHT} style={styles.bar}>
-          <Versus size={34} />
-          <View style={styles.barTexts}>
-            <Text style={styles.barTitle} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>
-              ARKADAŞINLA DÜELLO
-            </Text>
-            <Text style={styles.barSub} numberOfLines={1} {...textScale.badge}>
-              {sub}
-            </Text>
+        <Lip color={INK.white} lip={HUE.paper.shade} rounded={radius.pill} depth={4}>
+          <View style={styles.bar}>
+            <EmblemTile game="penalti" size={40} rounded={20} inset={0.06} />
+            <View style={styles.barTexts}>
+              <Text style={styles.barTitle} numberOfLines={1} {...textScale.badge}>
+                Arkadaşınla düello
+              </Text>
+              <Text style={styles.barSub} numberOfLines={1} {...textScale.badge}>
+                {sub}
+              </Text>
+            </View>
+            {waiting ? <CountDot n={waiting} /> : null}
+            <View style={styles.barGo}>
+              <Ionicons name="chevron-forward" size={18} color={INK.white} />
+            </View>
           </View>
-          {waiting ? <CountDot n={waiting} /> : null}
-          <View style={styles.barGo}>
-            <Ionicons name="chevron-forward" size={18} color={HUB.white} />
-          </View>
-        </LinearGradient>
+        </Lip>
       </Touchable>
     );
   }
@@ -209,8 +213,6 @@ function CountDot({ n }: { n: number }) {
 
 const TOP = { x: 0.5, y: 0 } as const;
 const BOTTOM = { x: 0.5, y: 1 } as const;
-const LEFT = { x: 0, y: 0.5 } as const;
-const RIGHT = { x: 1, y: 0.5 } as const;
 const TOP_LEFT = { x: 0, y: 0 } as const;
 const BOTTOM_RIGHT = { x: 1, y: 1 } as const;
 
@@ -253,12 +255,11 @@ const styles = StyleSheet.create({
 
   /* penaltı ana ekranı şeridi */
   barWrap: { position: "relative", marginBottom: space.sm },
-  barGlow: { position: "absolute", top: -3, left: -3, right: -3, bottom: -3, borderRadius: radius.pill, backgroundColor: HUB.duelGlow },
-  bar: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs, paddingLeft: space.xs, paddingRight: space.xs, borderRadius: radius.pill, borderWidth: 2, borderColor: HUB.white },
+  bar: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 5, paddingLeft: 5, paddingRight: 6 },
   barTexts: { flex: 1, gap: 0 },
-  barTitle: { ...type.label, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 1, ...shadowText },
-  barSub: { ...type.micro, color: HUB.muted },
-  barGo: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.chip },
+  barTitle: { ...type.label, fontFamily: fonts.heading, color: INK.ink },
+  barSub: { ...type.micro, fontFamily: fonts.medium, color: INK.inkSoft },
+  barGo: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUE.pink.base },
   countDot: { minWidth: 24, height: 24, paddingHorizontal: space.xxs, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.star, borderWidth: 2, borderColor: HUB.white },
   countText: { ...type.micro, fontFamily: fonts.bold, color: HUB.goldInk },
 });

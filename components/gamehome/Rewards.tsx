@@ -291,23 +291,14 @@ export function WheelSheet({ visible, onClose, game }: { visible: boolean; onClo
 
 /** Çarkın yüzü: renkli dilimler, ikon + değer, derinlik gölgesi, merkez. */
 const WheelFace = React.memo(function WheelFace({ size, segments }: { size: number; segments: WheelSegment[] }) {
-  const g = useGid("wf");
   const c = size / 2;
   const R = c - 14;
   const n = segments.length;
   const seg = (Math.PI * 2) / n;
   return (
     <Svg width={size} height={size}>
-      <Defs>
-        <Grad id={`${g}rim`} stops={A.wheelRim} />
-        <Grad id={`${g}hub`} stops={A.gold} />
-        <RadialGradient id={`${g}sh`} cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0.55" stopColor={GH.burstClear} />
-          <Stop offset="1" stopColor={A.shade} />
-        </RadialGradient>
-      </Defs>
       <Circle cx={c} cy={c} r={c - 1} fill={A.outline} />
-      <Circle cx={c} cy={c} r={c - 4} fill={`url(#${g}rim)`} />
+      <Circle cx={c} cy={c} r={c - 4} fill={A.wheelRim[1]} />
       <Circle cx={c} cy={c} r={R + 2} fill={A.outline} />
       {segments.map((s, i) => {
         const a0 = i * seg - Math.PI / 2;
@@ -345,8 +336,7 @@ const WheelFace = React.memo(function WheelFace({ size, segments }: { size: numb
           </G>
         );
       })}
-      <Circle cx={c} cy={c} r={R} fill={`url(#${g}sh)`} />
-      <Circle cx={c} cy={c} r={R * 0.2} fill={`url(#${g}hub)`} stroke={A.outline} strokeWidth={3} />
+      <Circle cx={c} cy={c} r={R * 0.2} fill={A.gold[1]} stroke={A.outline} strokeWidth={3} />
       <Polygon points={starPoints(c, c + 1, R * 0.11)} fill={A.coin[0]} stroke={A.coinEdge} strokeWidth={1.4} />
     </Svg>
   );
@@ -363,19 +353,14 @@ function WheelBulbs({ size, lit }: { size: number; lit: number }) {
         const on = lit ? true : i % 2 === 0;
         return <Circle key={i} cx={c + (c - 8) * Math.cos(a)} cy={c + (c - 8) * Math.sin(a)} r={3.6} fill={on ? A.bulb : A.wheelRim[2]} stroke={A.outline} strokeWidth={1} />;
       })}
-      <Ellipse cx={c * 0.62} cy={c * 0.4} rx={c * 0.32} ry={c * 0.12} fill={A.shineSoft} transform={`rotate(-35 ${c * 0.62} ${c * 0.4})`} />
     </Svg>
   );
 }
 
 function WheelPointer() {
-  const g = useGid("wp");
   return (
     <Svg width={44} height={50} viewBox="0 0 44 50">
-      <Defs>
-        <Grad id={g} stops={A.heart} />
-      </Defs>
-      <Path d="M 22 48 L 6 18 Q 4 4 22 3 Q 40 4 38 18 Z" fill={`url(#${g})`} stroke={A.outline} strokeWidth={3} strokeLinejoin="round" />
+      <Path d="M 22 48 L 6 18 Q 4 4 22 3 Q 40 4 38 18 Z" fill={A.heart[1]} stroke={A.outline} strokeWidth={3} strokeLinejoin="round" />
       <Circle cx={22} cy={17} r={6} fill={A.wheelHub[0]} stroke={A.outline} strokeWidth={2} />
     </Svg>
   );

@@ -11,11 +11,14 @@
  *   │ [kart][kart]              │   2 sütun koleksiyon kartı
  *   └ Sıralama Görevler (OYUNLAR) Şehir Kariyer ┘
  *
- * v6: bütün ikonlar elde çizilmiş nesneler (components/gamehub/Objects),
- * her oyunun kendi nesnesi var (çay bardağı, krampon, kristal küre …).
- * Sekme değişince zemin o kategorinin renk dünyasına akar (WorldBackdrop).
- * Kulüp Şehri şeridi kalktı: şehre üst şeritteki yıldız kapsülünden ve
- * alt menüdeki Şehir'den gidilir (toplanacak yıldız varsa rozetli).
+ * v7 "AFİŞ" (2026-12): kullanıcı v6'nın ışıklı, sisli dilini de beğenmedi
+ * ("çok daha düzgün, net anlaşılır; gerekirse 2D ama canlı renkli; oyun
+ * simgeleri özgün, özel çizim"). Şimdi düz 2D: zemin kategorinin doygun rengi
+ * + açık beyaz geometrik desen; üstünde BEYAZ, keskin dudaklı kartlar; her
+ * oyunun kartında oyunun mekaniğini anlatan ÖZEL amblem (components/gamehub/
+ * Emblems: Kantin'de çay ve simit, Gol Düellosu'nda VS, Kim Kazandı?'da 1·X·2 …).
+ * Kulüp Şehri'ne üst şeritteki yıldız kapsülünden ve alt menüdeki Şehir'den
+ * gidilir (toplanacak yıldız varsa rozetli).
  *
  * Neden böyle: v3 tek uzun listeydi (5 kategori + kaynak şeridi + sıralama +
  * görev bölümü); kullanıcı "çok aşağı inmek ve dikkatle takip etmek
@@ -53,12 +56,12 @@ import { SettingsSheet } from "@/components/gamehome/HomeSheets";
 import { ChestPickSheet, PenaltySheet, WheelSheet, useRewards } from "@/components/gamehome/Rewards";
 import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
 import { CategoryTabs, DailyDock, GameCard, GameText, HudBar, HubNav, Rise, Stage, type DockItem, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
-import { GAME_OBJECT, type ObjectName } from "@/components/gamehub/Objects";
+import { type ObjectName } from "@/components/gamehub/Objects";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
 import { GH } from "@/lib/game/gameHomePalette";
-import { HUB } from "@/lib/game/hubPalette";
+import { INK, WORLD } from "@/lib/game/posterPalette";
 import { cityKeys, getCity, type LifeGameKey } from "@/lib/puzzle/api";
 import { puzzleGame } from "@/lib/puzzle/registry";
 import { useGameSave } from "@/lib/puzzle/saves";
@@ -72,7 +75,6 @@ const short = (n: number) => (n < 10_000 ? fmt(n) : `${(Math.floor(n / 100) / 10
 /** Bilgi + arcade oyunlarının günlük şehir yıldızı tavanı (sunucu ARENA_STARS_PER_DAY). */
 const ARENA_DAILY_CAP = 30;
 const TAB_KEY = "elitlig.hub.tab.v1";
-const P = HUB.park;
 
 /* ═══════════════════════ OYUN KATALOĞU (saf veri) ═══════════════════════ */
 
@@ -297,8 +299,8 @@ export default function OyunlarScreen() {
       tag: daily ? "Bugün çözüldü" : "Bugünün soruları hazır",
       title: "Günün Testi",
       sub: daily ? `${daily.correct}/${daily.total} doğru. Yarın yeni 10 soru.` : "Herkese aynı 10 soru, en çok 5 yıldız",
-      obj: "calendar",
-      colors: P.feature.gunun,
+      game: "gunun",
+      hue: "orange",
       cta: daily ? "Sonucum" : "Oyna",
       onPress: () => go("/oyun/gunun"),
     },
@@ -307,8 +309,8 @@ export default function OyunlarScreen() {
       tag: "Online",
       title: "Penaltı Düellosu",
       sub: "Arkadaşını çağır: sırayla sen at, o kurtarsın",
-      obj: "goal",
-      colors: P.feature.duel,
+      game: "penalti",
+      hue: "pink",
       cta: signedIn ? "Düello" : "Giriş yap",
       onPress: () => go("/duello", true),
     },
@@ -317,8 +319,8 @@ export default function OyunlarScreen() {
       tag: "Takımınla oyna",
       title: "ELITELEAGUE",
       sub: "Ligin gerçek takımlarıyla 7'ye 7 maç, sezon ve kupa",
-      obj: "trophy",
-      colors: P.feature.eliteleague,
+      game: "eliteleague",
+      hue: "green",
       cta: "Oyna",
       onPress: () => go("/eliteleague"),
     },
@@ -345,7 +347,7 @@ export default function OyunlarScreen() {
         style={StyleSheet.absoluteFill}
         contentContainerStyle={[styles.content, { width: cw + layout.screenPadding * 2, paddingTop: insets.top + space.sm, paddingBottom: navH + space.xl }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={HUB.white} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={INK.white} />}
       >
         <HudBar
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
@@ -364,7 +366,7 @@ export default function OyunlarScreen() {
 
         {signedIn ? (
           <Rise index={1}>
-            <DailyDock items={dock} size={width < 360 ? 44 : 50} />
+            <DailyDock items={dock} size={width < 360 ? 40 : 46} />
           </Rise>
         ) : null}
 
@@ -378,8 +380,7 @@ export default function OyunlarScreen() {
                 <GameCard
                   key={g.key}
                   title={g.title}
-                  obj={GAME_OBJECT[key] ?? "ball"}
-                  colors={HUB.game[key] ?? HUB.game.uclu}
+                  game={key}
                   meta={meta}
                   width={cardW}
                   onPress={() => go(g.route, g.auth)}
@@ -475,7 +476,7 @@ function SheetLink({ icon, tint, title, sub, onPress }: { icon: keyof typeof Ion
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: HUB.world.puzzle.sky[2] },
+  screen: { flex: 1, backgroundColor: WORLD.puzzle.bottom },
   content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.md },
   games: { gap: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap" },

@@ -1,118 +1,77 @@
 /**
- * OYUN DÜNYASI PARÇALARI — 2026-12 v6 "VİTRİN".
+ * OYUN DÜNYASI PARÇALARI — 2026-12 v7 "AFİŞ".
  *
- * Kullanıcı v5'in yalnız renklerini değil yapısını, çizimlerini ve
- * ikonlarını da beğenmedi. v6'da:
- *   · her ikon elde çizilmiş bir NESNE (components/gamehub/Objects.tsx),
- *   · oyunlar 2 sütunlu KOLEKSİYON KARTI: inci çerçeve, renkli sahne
- *     penceresinde spot altında duran oyunun nesnesi, altta koyu başlık,
- *   · üstte büyük SAHNE kartı (nesne kartın dışına taşar),
- *   · başlık yazısı forma sırtı gibi dar, eğik spor yazısı (Barlow Condensed).
- * Hiçbir yerde koyu kontur yok; hacim ışık, cila ve renkli gölgeyle gelir.
+ * Kullanıcı v6'yı da beğenmedi: "çok daha düzgün, çok daha net anlaşılır;
+ * gerekirse 2D ama renkleri canlı, dikkat çeken" dedi. v7 düz bir spor afişi
+ * dilidir:
+ *   · zemin kategorinin doygun rengi (WorldBackdrop), üstünde BEYAZ yüzeyler,
+ *   · beyaz yüzeylerde koyu mürekkep yazı; renkli yüzeylerde beyaz yazı,
+ *   · derinlik bulanık gölge/ışımayla değil, yüzeyin altındaki KESKİN
+ *     "dudak"la (alt kenarda koyu ton şerit) verilir,
+ *   · her oyunun kartında kendi özel AMBLEMİ (components/gamehub/Emblems.tsx),
+ *   · başlıklar uygulamanın başlık yazısı (Plus Jakarta Sans Bold): dik, net.
  *
- * Parçalar: GameText · Glow · Gloss · ShinyPill · HudBar · DailyDock ·
- * Stage · CategoryTabs · GameCard · HubNav · Rise. Renkler `HUB`.
+ * Parçalar: GameText · Lip · PillButton · HudBar · DailyDock · Stage ·
+ * CategoryTabs · GameCard · HubNav · Rise. Renkler `posterPalette`.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
+import Svg, { ClipPath, Defs, G, Rect } from "react-native-svg";
 
 import { useGid } from "@/components/gamehome/GameArt";
-import { Bob, Shimmer } from "@/components/gamehome/GameMotion";
+import { Bob } from "@/components/gamehome/GameMotion";
 import { Touchable, useReduceMotion } from "@/components/ui";
-import { HUB } from "@/lib/game/hubPalette";
+import { ACTION, GAME_HUE, HUE, INK, type HueName, type Tone } from "@/lib/game/posterPalette";
 import { fonts, radius, space, textScale, touchSlop, type } from "@/theme";
 
+import { EmblemArt, EmblemTile, Pattern } from "./Emblems";
 import { CoinObj, GameObject, HeartObj, PadObj, StarObj, type ObjectName } from "./Objects";
-
-const P = HUB.park;
-const C = HUB.album;
-const TOP = { x: 0.5, y: 0 } as const;
-const BOTTOM = { x: 0.5, y: 1 } as const;
-const DIAG_A = { x: 0.1, y: 0 } as const;
-const DIAG_B = { x: 0.9, y: 1 } as const;
-
-type Fill = readonly [string, string] | readonly [string, string, string];
 
 export const fmtShort = (n: number) => (n < 10_000 ? n.toLocaleString("tr-TR") : `${(Math.floor(n / 100) / 10).toLocaleString("tr-TR")}B`);
 
 /* ═══════════════════════ YAZI ═══════════════════════ */
 
-/** Oyun dünyasının yazısı: dar, eğik spor yazısı; açık zeminde `ink` ile. */
+/** Oyun dünyasının yazısı: dik, kalın başlık yazısı. Renkli zeminde beyaz, beyaz zeminde `ink`. */
 export function GameText({ size = 16, style, children, lines = 1, ink, black = false }: { size?: number; style?: StyleProp<TextStyle>; children: React.ReactNode; lines?: number; ink?: string; black?: boolean }) {
   return (
     <Text
       numberOfLines={lines}
       {...textScale.badge}
-      style={[
-        styles.gameText,
-        black ? styles.gameBlack : null,
-        { fontSize: size, lineHeight: Math.round(size * 1.12), textShadowRadius: Math.max(3, size / 5), textShadowOffset: { width: 0, height: Math.max(1, size / 14) } },
-        ink ? { color: ink, textShadowColor: P.glossClear } : null,
-        style,
-      ]}
+      style={[styles.gameText, { fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: black ? -size * 0.025 : -size * 0.01 }, ink ? { color: ink } : null, style]}
     >
       {children}
     </Text>
   );
 }
 
-/* ═══════════════════════ IŞIMA ═══════════════════════ */
+/* ═══════════════════════ YÜZEY ═══════════════════════ */
 
-/** Parçanın arkasında kendi renginde yumuşak ışıma. Ebeveyn kırpmamalı. */
-export const Glow = React.memo(function Glow({ color, width, height, spread = 18, dy = 8, strength = 0.6 }: { color: string; width: number; height: number; spread?: number; dy?: number; strength?: number }) {
-  const id = useGid("glow");
-  const W = width + spread * 2;
-  const H = height + spread * 2;
+/**
+ * Düz yüzey + altında keskin "dudak" (koyu ton şerit). Bulanık gölge yok:
+ * yüzey zeminden bu şeritle ayrılır. Çocuklar yüzeyin içinde.
+ */
+export function Lip({ color, lip, rounded, depth = 4, style, children }: { color: string; lip: string; rounded: number; depth?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   return (
-    <View pointerEvents="none" style={{ position: "absolute", left: -spread, top: -spread + dy, width: W, height: H }}>
-      <Svg width={W} height={H}>
-        <Defs>
-          <RadialGradient id={id} cx="0.5" cy="0.5" r="0.5">
-            <Stop offset="0" stopColor={color} stopOpacity={strength} />
-            <Stop offset="0.72" stopColor={color} stopOpacity={strength * 0.75} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={W / 2} cy={H / 2} rx={W / 2} ry={H / 2} fill={`url(#${id})`} />
-      </Svg>
-    </View>
-  );
-});
-
-/* ═══════════════════════ PARLAK YÜZEY ═══════════════════════ */
-
-/** Gradyan gövde + üst cila + açık kenar + alt gölge. Çocuklar üstte. */
-export function Gloss({ colors, rounded, style, children, sheen = 0.48 }: { colors: Fill; rounded: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; sheen?: number }) {
-  return (
-    <View style={[{ borderRadius: rounded, overflow: "hidden" }, style]}>
-      <LinearGradient colors={colors as unknown as [string, string, ...string[]]} start={DIAG_A} end={DIAG_B} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={[P.shadeClear, P.shade]} start={{ x: 0.5, y: 0.55 }} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
-      <LinearGradient colors={[P.gloss, P.glossClear]} start={TOP} end={BOTTOM} style={[styles.sheen, { height: `${sheen * 100}%`, borderTopLeftRadius: rounded, borderTopRightRadius: rounded }]} pointerEvents="none" />
-      {children}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: rounded, borderWidth: 1.5, borderColor: P.rim }]} />
+    <View style={[{ borderRadius: rounded, backgroundColor: lip, paddingBottom: depth }, style]}>
+      <View style={[styles.lipFace, { borderRadius: rounded, backgroundColor: color }]}>{children}</View>
     </View>
   );
 }
 
-/* ═══════════════════════ PARLAK DÜĞME ═══════════════════════ */
-
-export function ShinyPill({ label, icon, height = 34, tone = "play" }: { label: string; icon?: keyof typeof Ionicons.glyphMap; height?: number; tone?: "play" | "gold" }) {
-  const fill = tone === "gold" ? P.gold : P.play;
-  const glow = tone === "gold" ? P.goldGlow : P.playGlow;
-  const ink = tone === "gold" ? P.goldInk : undefined;
+/** Düz hap düğme (Oyna, Düello …): renkli, dudaklı, ikonlu. */
+export function PillButton({ label, icon = "play", height = 40, tone = ACTION.play, ink = ACTION.playInk, face }: { label: string; icon?: keyof typeof Ionicons.glyphMap | null; height?: number; tone?: Tone; ink?: string; face?: string }) {
   return (
     <View pointerEvents="none" style={styles.pillWrap}>
-      <Glow color={glow} width={height * 3} height={height} spread={8} dy={4} strength={0.5} />
-      <Gloss colors={fill} rounded={height / 2} style={[styles.pill, { height }]}>
-        <GameText size={Math.round(height * 0.52)} ink={ink} black>
-          {label}
-        </GameText>
-        {icon ? <Ionicons name={icon} size={Math.round(height * 0.42)} color={ink ?? P.white} style={styles.pillIcon} /> : null}
-      </Gloss>
+      <Lip color={face ?? tone.base} lip={tone.shade} rounded={height / 2} depth={Math.max(3, Math.round(height / 11))}>
+        <View style={[styles.pill, { height: height - Math.max(3, Math.round(height / 11)) }]}>
+          <GameText size={Math.round(height * 0.42)} ink={ink} black>
+            {label}
+          </GameText>
+          {icon ? <Ionicons name={icon} size={Math.round(height * 0.38)} color={ink} /> : null}
+        </View>
+      </Lip>
     </View>
   );
 }
@@ -126,7 +85,7 @@ export interface HudLives {
   label: string | null;
 }
 
-/** Oyun Merkezi ve oyun ana sayfalarının ortak üst şeridi. */
+/** Oyun Merkezi ve oyun ana sayfalarının ortak üst şeridi: beyaz kapsüller. */
 export function HudBar({
   onBack,
   lives,
@@ -149,61 +108,71 @@ export function HudBar({
   const { width } = useWindowDimensions();
   const narrow = width < 360;
   const btn = narrow ? 38 : 42;
-  const obj = narrow ? 30 : 34;
+  const obj = narrow ? 28 : 30;
   const full = lives ? lives.lives >= lives.max : true;
   const timer = lives && !full && lives.label && lives.label !== "Dolu" ? lives.label : null;
   return (
     <View style={[styles.hud, narrow && styles.hudNarrow]}>
-      <Touchable onPress={onBack} hitSlop={touchSlop(btn)} haptic="light" feedback="icon" accessibilityRole="button" accessibilityLabel="Geri" style={[styles.round, { width: btn, height: btn }]}>
-        <Ionicons name="chevron-back" size={Math.round(btn * 0.56)} color={P.white} />
-      </Touchable>
+      <RoundButton size={btn} icon="chevron-back" label="Geri" onPress={onBack} />
       <View style={[styles.caps, narrow && styles.capsNarrow]}>
         {lives ? (
-          <Capsule onPress={onLives} compact={!timer} label={`Can ${lives.lives}/${lives.max}${timer ? `, sıradaki ${timer}` : ""}`}>
+          <Capsule onPress={onLives} compact={!timer} label={`Can ${lives.lives}/${lives.max}${timer ? `, sıradaki ${timer}` : ""}`} height={btn}>
             <View style={{ width: obj, height: obj }}>
               <HeartObj size={obj} />
               <View style={styles.onObj} pointerEvents="none">
-                <GameText size={Math.round(obj * 0.46)} black>
-                  {lives.lives}
-                </GameText>
+                <GameText size={Math.round(obj * 0.42)}>{lives.lives}</GameText>
               </View>
             </View>
             {timer ? (
-              <GameText size={narrow ? 15 : 16} style={styles.capText}>
+              <GameText size={narrow ? 13 : 14} ink={INK.ink} style={styles.capText}>
                 {timer}
               </GameText>
             ) : null}
           </Capsule>
         ) : null}
-        <Capsule onPress={onCoins} label={`Jeton ${coins ?? 0}`} plus={!narrow && Boolean(onCoins)}>
+        <Capsule onPress={onCoins} label={`Jeton ${coins ?? 0}`} plus={!narrow && Boolean(onCoins)} height={btn}>
           <CoinObj size={obj} />
-          <GameText size={narrow ? 17 : 19} black style={styles.capText}>
+          <GameText size={narrow ? 15 : 16} ink={INK.ink} style={styles.capText}>
             {coins != null ? fmtShort(coins) : "–"}
           </GameText>
         </Capsule>
-        <Capsule onPress={onStars} label={`Yıldız ${stars ?? 0}`}>
+        <Capsule onPress={onStars} label={`Yıldız ${stars ?? 0}`} height={btn}>
           <StarObj size={obj} />
-          <GameText size={narrow ? 17 : 19} black style={styles.capText}>
+          <GameText size={narrow ? 15 : 16} ink={INK.ink} style={styles.capText}>
             {stars != null ? fmtShort(stars) : "–"}
           </GameText>
         </Capsule>
       </View>
-      <Touchable onPress={onSettings} hitSlop={touchSlop(btn)} haptic="light" feedback="icon" accessibilityRole="button" accessibilityLabel="Ayarlar" style={[styles.round, { width: btn, height: btn }]}>
-        <Ionicons name="settings-sharp" size={Math.round(btn * 0.5)} color={P.white} />
-      </Touchable>
+      <RoundButton size={btn} icon="settings-sharp" label="Ayarlar" onPress={onSettings} />
     </View>
   );
 }
 
-function Capsule({ onPress, label, plus, compact, children }: { onPress?: () => void; label: string; plus?: boolean; compact?: boolean; children: React.ReactNode }) {
+function RoundButton({ size, icon, label, onPress }: { size: number; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Touchable onPress={onPress} disabled={!onPress} haptic="selection" feedback="chip" style={[styles.cap, compact && styles.capCompact]} accessibilityRole="button" accessibilityLabel={label}>
-      {children}
-      {plus ? (
-        <Gloss colors={P.play} rounded={11} style={styles.capPlus}>
-          <Ionicons name="add" size={17} color={P.white} />
-        </Gloss>
-      ) : null}
+    <Touchable onPress={onPress} hitSlop={touchSlop(size)} haptic="light" feedback="icon" accessibilityRole="button" accessibilityLabel={label}>
+      <Lip color={INK.white} lip={HUE.paper.shade} rounded={size / 2} depth={3} style={{ width: size, height: size }}>
+        <View style={styles.center}>
+          <Ionicons name={icon} size={Math.round(size * 0.5)} color={INK.ink} />
+        </View>
+      </Lip>
+    </Touchable>
+  );
+}
+
+function Capsule({ onPress, label, plus, compact, height, children }: { onPress?: () => void; label: string; plus?: boolean; compact?: boolean; height: number; children: React.ReactNode }) {
+  return (
+    <Touchable onPress={onPress} disabled={!onPress} haptic="selection" feedback="chip" style={[styles.capOuter, compact && styles.capCompact]} accessibilityRole="button" accessibilityLabel={label}>
+      <Lip color={INK.white} lip={HUE.paper.shade} rounded={height / 2} depth={3} style={{ height }}>
+        <View style={styles.cap}>
+          {children}
+          {plus ? (
+            <View style={styles.capPlus}>
+              <Ionicons name="add" size={16} color={INK.white} />
+            </View>
+          ) : null}
+        </View>
+      </Lip>
     </Touchable>
   );
 }
@@ -218,30 +187,32 @@ export interface DockItem {
   onPress: () => void;
 }
 
-/** Cam raf üstünde nesneler: günlük ödüller ve araçlar. Rozet yalnız alınabilirde. */
-export function DailyDock({ items, size = 50, style }: { items: DockItem[]; size?: number; style?: StyleProp<ViewStyle> }) {
+/** Beyaz raf üstünde nesneler: günlük ödüller ve araçlar. Rozet yalnız alınabilirde. */
+export function DailyDock({ items, size = 46, style }: { items: DockItem[]; size?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.dock, style]}>
-      <LinearGradient colors={[P.glass, P.glassDeep]} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.dockFill]} />
-      {items.map((it, i) => (
-        <Touchable key={it.key} onPress={it.onPress} haptic="selection" feedback="icon" style={styles.dockItem} accessibilityRole="button" accessibilityLabel={it.ready ? `${it.label}, alınacak ödül var` : it.label}>
-          <Bob active={Boolean(it.ready)} delay={i * 220} amount={3}>
-            <View style={{ width: size, height: size }}>
-              <GameObject name={it.obj} size={size} />
-              {it.ready ? <Badge /> : null}
-            </View>
-          </Bob>
-          <GameText size={size < 46 ? 13 : 14}>{it.label}</GameText>
-        </Touchable>
-      ))}
-    </View>
+    <Lip color={INK.white} lip={HUE.paper.shade} rounded={radius.xxl} depth={4} style={style}>
+      <View style={styles.dock}>
+        {items.map((it, i) => (
+          <Touchable key={it.key} onPress={it.onPress} haptic="selection" feedback="icon" style={styles.dockItem} accessibilityRole="button" accessibilityLabel={it.ready ? `${it.label}, alınacak ödül var` : it.label}>
+            <Bob active={Boolean(it.ready)} delay={i * 220} amount={3}>
+              <View style={{ width: size, height: size }}>
+                <GameObject name={it.obj} size={size} />
+                {it.ready ? <Badge /> : null}
+              </View>
+            </Bob>
+            <Text style={styles.dockLabel} numberOfLines={1} {...textScale.badge}>
+              {it.label}
+            </Text>
+          </Touchable>
+        ))}
+      </View>
+    </Lip>
   );
 }
 
 function Badge() {
   return (
     <View style={styles.badge} pointerEvents="none">
-      <LinearGradient colors={P.badge} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.badgeFill]} />
       <Text style={styles.badgeText} {...textScale.badge}>
         !
       </Text>
@@ -257,16 +228,16 @@ export interface Feature {
   tag: string;
   title: string;
   sub: string;
-  obj: ObjectName;
-  colors: readonly [string, string, string];
+  /** Amblemi çizilecek oyun (Emblems). */
+  game: string;
+  hue: HueName;
   cta: string;
   onPress: () => void;
 }
 
-const STAGE_H = 172;
-const POP = 30;
+const STAGE_H = 176;
 
-/** Kaydırmalı büyük kart; oyunun nesnesi kartın üstünden taşar. */
+/** Kaydırmalı büyük afiş kartı: solda yazı, sağda oyunun amblem çizimi. */
 export function Stage({ items, width }: { items: Feature[]; width: number }) {
   const [page, setPage] = useState(0);
   const gap = space.md;
@@ -278,7 +249,7 @@ export function Stage({ items, width }: { items: Feature[]; width: number }) {
         decelerationRate="fast"
         disableIntervalMomentum
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={[styles.deckRow, { gap }]}
+        contentContainerStyle={{ gap }}
         onScroll={(e) => {
           const p = Math.round(e.nativeEvent.contentOffset.x / (width + gap));
           if (p !== page) setPage(p);
@@ -300,59 +271,57 @@ export function Stage({ items, width }: { items: Feature[]; width: number }) {
   );
 }
 
-function StageCard({ f, width, active }: { f: Feature; width: number; active: boolean }) {
-  const obj = Math.min(168, Math.round(width * 0.45));
+/** Kartın içini dolduran desen (beyaz, çok açık). */
+function PatternFill({ width, height, rounded, kind }: { width: number; height: number; rounded: number; kind: "rays" | "stripes" | "dots" | "rings" }) {
+  const g = useGid("pf");
+  const s = Math.max(width, height);
   return (
-    <Touchable onPress={f.onPress} haptic="medium" feedback="card" accessibilityRole="button" accessibilityLabel={`${f.title}. ${f.sub}`} style={{ width, height: STAGE_H + POP }}>
-      <View style={{ position: "absolute", left: 0, right: 0, top: POP, height: STAGE_H }}>
-        <Glow color={f.colors[2]} width={width} height={STAGE_H} spread={14} dy={10} strength={0.5} />
-        <Gloss colors={f.colors} rounded={30} style={{ height: STAGE_H }} sheen={0.3}>
-          <View style={[styles.stageSpot, { left: width - obj - 30, width: obj + 40, height: obj + 40 }]} pointerEvents="none">
-            <Glow color={P.white} width={obj + 40} height={obj + 40} spread={0} dy={0} strength={0.16} />
-          </View>
-          <FloorShadow width={obj * 0.9} style={{ position: "absolute", right: 14 + obj * 0.05, bottom: 16 }} />
-          <View style={[styles.stageText, { width: width - obj - 8 }]}>
-            <View style={styles.stageTag}>
-              <Text style={styles.stageTagText} numberOfLines={1} {...textScale.badge}>
-                {f.tag}
-              </Text>
-            </View>
-            <GameText size={width < 340 ? 30 : 34} black lines={2}>
-              {f.title}
-            </GameText>
-            <Text style={styles.stageSub} numberOfLines={2} {...textScale.badge}>
-              {f.sub}
-            </Text>
-            <View style={styles.stageCta}>
-              <ShinyPill label={f.cta} icon="play" height={38} />
-            </View>
-          </View>
-          <Shimmer active={active} width={width} rounded={30} />
-        </Gloss>
-      </View>
-      <Bob active={active} amount={4} style={[styles.stageObj, { width: obj, height: obj, right: 10, top: 0 }]}>
-        <GameObject name={f.obj} size={obj} />
-      </Bob>
-    </Touchable>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <ClipPath id={`${g}c`}>
+            <Rect x={0} y={0} width={width} height={height} rx={rounded} />
+          </ClipPath>
+        </Defs>
+        <G clipPath={`url(#${g}c)`}>
+          <G transform={`translate(${width - s * 0.75} ${(height - s) / 2}) scale(${s / 100})`}>
+            <Pattern kind={kind} />
+          </G>
+        </G>
+      </Svg>
+    </View>
   );
 }
 
-/** Nesnenin altında zemine düşen yumuşak gölge. */
-function FloorShadow({ width, style }: { width: number; style?: StyleProp<ViewStyle> }) {
-  const id = useGid("floor");
-  const h = Math.max(8, width * 0.16);
+function StageCard({ f, width, active }: { f: Feature; width: number; active: boolean }) {
+  const tone = HUE[f.hue];
+  const art = Math.min(160, Math.round(width * 0.44));
+  const body = STAGE_H - 5;
   return (
-    <View pointerEvents="none" style={[{ width, height: h }, style]}>
-      <Svg width={width} height={h}>
-        <Defs>
-          <RadialGradient id={id} cx="0.5" cy="0.5" r="0.5">
-            <Stop offset="0" stopColor={C.floor} />
-            <Stop offset="1" stopColor={C.floorClear} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={width / 2} cy={h / 2} rx={width / 2} ry={h / 2} fill={`url(#${id})`} />
-      </Svg>
-    </View>
+    <Touchable onPress={f.onPress} haptic="medium" feedback="card" accessibilityRole="button" accessibilityLabel={`${f.title}. ${f.sub}`} style={{ width, height: STAGE_H }}>
+      <Lip color={tone.base} lip={tone.deep} rounded={28} depth={5} style={{ height: STAGE_H }}>
+        <PatternFill width={width} height={body} rounded={28} kind="rays" />
+        <Bob active={active} amount={3} style={[styles.stageArt, { width: art, height: art, top: (body - art) / 2 }]}>
+          <EmblemArt game={f.game} size={art} />
+        </Bob>
+        <View style={[styles.stageText, { width: width - art - space.sm }]}>
+          <View style={styles.stageTag}>
+            <Text style={[styles.stageTagText, { color: tone.deep }]} numberOfLines={1} {...textScale.badge}>
+              {f.tag}
+            </Text>
+          </View>
+          <GameText size={width < 340 ? 23 : 26} black lines={2}>
+            {f.title}
+          </GameText>
+          <Text style={styles.stageSub} numberOfLines={2} {...textScale.badge}>
+            {f.sub}
+          </Text>
+          <View style={styles.stageCta}>
+            <PillButton label={f.cta} height={38} tone={HUE.paper} face={INK.white} ink={tone.deep} />
+          </View>
+        </View>
+      </Lip>
+    </Touchable>
   );
 }
 
@@ -367,7 +336,7 @@ export interface TabDef<K extends string> {
 
 export function CategoryTabs<K extends string>({ tabs, value, onChange }: { tabs: TabDef<K>[]; value: K; onChange: (k: K) => void }) {
   const { width } = useWindowDimensions();
-  const obj = width < 360 ? 28 : 32;
+  const obj = width < 360 ? 26 : 30;
   return (
     <View style={styles.tabs} accessibilityRole="tablist">
       {tabs.map((t) => {
@@ -378,22 +347,19 @@ export function CategoryTabs<K extends string>({ tabs, value, onChange }: { tabs
             onPress={() => onChange(t.key)}
             haptic="selection"
             feedback="chip"
-            style={styles.tab}
+            style={styles.tabTouch}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${t.label}, ${t.count} oyun`}
           >
-            {on ? (
-              <Gloss colors={C.frame} rounded={radius.lg} style={StyleSheet.absoluteFill} sheen={0.5}>
-                <View />
-              </Gloss>
-            ) : null}
-            <View style={{ opacity: on ? 1 : 0.9, transform: [{ scale: on ? 1.08 : 1 }] }}>
-              <GameObject name={t.obj} size={obj} />
-            </View>
-            <GameText size={width < 360 ? 13 : 14} ink={on ? C.ink : undefined}>
-              {t.label}
-            </GameText>
+            <Lip color={on ? INK.white : INK.rail} lip={on ? HUE.paper.shade : INK.rail} rounded={radius.lg} depth={on ? 3 : 0} style={styles.tab}>
+              <View style={styles.tabInner}>
+                <GameObject name={t.obj} size={obj} />
+                <Text style={[styles.tabLabel, { color: on ? INK.ink : INK.white }]} numberOfLines={1} {...textScale.badge}>
+                  {t.label}
+                </Text>
+              </View>
+            </Lip>
           </Touchable>
         );
       })}
@@ -401,24 +367,24 @@ export function CategoryTabs<K extends string>({ tabs, value, onChange }: { tabs
   );
 }
 
-/* ═══════════════════════ KOLEKSİYON KARTI ═══════════════════════ */
+/* ═══════════════════════ OYUN KARTI ═══════════════════════ */
 
 export interface TileMeta {
   /** Kart altındaki kısa satır (bölüm, rekor …). */
   line: string;
   stars: number | null;
   lives?: number | null;
-  /** Sahne penceresinin sol üstünde vurgulu etiket (Düello, Bugün, Online …). */
+  /** Amblemin sol üstünde vurgulu etiket (Düello, Bugün, Online …). */
   flag?: string | null;
-  /** Alınacak bir şey var: ışıltı. */
+  /** Alınacak bir şey var. */
   hot?: boolean;
 }
 
-/** Oyun kartı: inci çerçeve + oyunun renkli sahnesi + nesne + başlık. */
+/** Oyun kartı: beyaz kart, üstte oyunun amblem karosu, altta başlık ve durum. */
 export const GameCard = React.memo(function GameCard({
   title,
-  obj,
-  colors,
+  game,
+  hue,
   meta,
   width,
   onPress,
@@ -426,8 +392,8 @@ export const GameCard = React.memo(function GameCard({
   accessibilityLabel,
 }: {
   title: string;
-  obj: ObjectName;
-  colors: readonly [string, string];
+  game: string;
+  hue?: HueName;
   meta: TileMeta;
   width: number;
   onPress: () => void;
@@ -435,54 +401,40 @@ export const GameCard = React.memo(function GameCard({
   accessibilityLabel: string;
 }) {
   const pad = 6;
-  const S = Math.round((width - pad * 2) * 0.86);
-  const H = Math.round(S + pad * 2 + 54);
-  const size = Math.round(S * 0.8);
+  const S = width - pad * 2;
   const flag = meta.flag ? (
-    <View style={styles.flag}>
-      <LinearGradient colors={P.badge} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.flagFill]} />
+    <View style={[styles.flag, meta.hot ? styles.flagHot : null]}>
       <Text style={styles.flagText} {...textScale.badge}>
         {meta.flag}
       </Text>
     </View>
   ) : null;
   return (
-    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={{ width, height: H }}>
-      <Glow color={colors[1]} width={width} height={H} spread={10} dy={10} strength={0.38} />
-      <View style={[styles.card, { height: H, padding: pad }]}>
-        <LinearGradient colors={C.frame} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
-        <View style={[styles.window, { height: S }]}>
-          <LinearGradient colors={colors} start={DIAG_A} end={DIAG_B} style={StyleSheet.absoluteFill} />
-          <View style={[styles.windowSpot, { left: S * 0.08, top: -S * 0.12, width: S * 0.84 + (width - pad * 2 - S), height: S * 0.84 }]} pointerEvents="none">
-            <Glow color={P.white} width={S * 0.84 + (width - pad * 2 - S)} height={S * 0.84} spread={0} dy={0} strength={0.32} />
-          </View>
-          <FloorShadow width={size * 0.84} style={{ position: "absolute", bottom: S * 0.05, alignSelf: "center" }} />
-          <View style={[styles.windowObj, { top: S * 0.06 }]}>
-            <GameObject name={obj} size={size} />
-          </View>
-          <LinearGradient colors={[P.gloss, P.glossClear]} start={TOP} end={BOTTOM} style={styles.windowSheen} pointerEvents="none" />
-          <Shimmer active={Boolean(meta.hot)} width={width} rounded={20} />
-        </View>
-        <View style={styles.cardFoot}>
-          <GameText size={title.length > 12 ? 18 : 21} ink={C.ink} black>
-            {title}
-          </GameText>
-          <View style={styles.cardLine}>
-            <Text style={styles.cardLineText} numberOfLines={1} {...textScale.badge}>
-              {meta.line}
-            </Text>
-            {meta.stars != null ? (
-              <View style={styles.cardStars}>
-                <StarObj size={16} />
-                <GameText size={14} ink={C.ink} black>
-                  {meta.stars > 999 ? `${Math.floor(meta.stars / 1000)}B` : meta.stars}
-                </GameText>
-              </View>
-            ) : null}
+    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={{ width }}>
+      <Lip color={INK.white} lip={HUE.paper.shade} rounded={24} depth={5}>
+        <View style={{ padding: pad }}>
+          <EmblemTile game={game} hue={hue ?? GAME_HUE[game]} size={S} rounded={19} inset={0.09} />
+          <View style={styles.cardFoot}>
+            <GameText size={title.length > 13 ? 15 : 17} ink={INK.ink} black>
+              {title}
+            </GameText>
+            <View style={styles.cardLine}>
+              <Text style={styles.cardLineText} numberOfLines={1} {...textScale.badge}>
+                {meta.line}
+              </Text>
+              {meta.stars != null ? (
+                <View style={styles.cardStars}>
+                  <StarObj size={16} />
+                  <Text style={styles.cardStarText} {...textScale.badge}>
+                    {meta.stars > 999 ? `${Math.floor(meta.stars / 1000)}B` : meta.stars}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         </View>
-      </View>
-      <View style={[styles.cardChips, { top: pad + 6, left: pad + 6, right: pad + 6 }]} pointerEvents="box-none">
+      </Lip>
+      <View style={[styles.cardChips, { top: pad + 7, left: pad + 7, right: pad + 7 }]} pointerEvents="box-none">
         {flag ? (
           onFlag ? (
             <Touchable onPress={onFlag} haptic="selection" feedback="chip" hitSlop={8} accessibilityRole="button" accessibilityLabel={`${title}: ${meta.flag}`}>
@@ -496,7 +448,7 @@ export const GameCard = React.memo(function GameCard({
         )}
         {meta.lives != null ? (
           <View style={styles.chip}>
-            <HeartObj size={14} />
+            <HeartObj size={15} />
             <Text style={styles.chipText} {...textScale.badge}>
               {meta.lives}
             </Text>
@@ -517,23 +469,25 @@ export interface NavItem {
   badge?: boolean;
 }
 
+/** Beyaz alt menü; ortada yükseltilmiş altın "Oyunlar" düğmesi. */
 export function HubNav({ left, right, center, bottomInset }: { left: NavItem[]; right: NavItem[]; center: Omit<NavItem, "obj">; bottomInset: number }) {
   return (
     <View style={[styles.nav, { paddingBottom: Math.max(bottomInset, space.sm) }]}>
-      <LinearGradient colors={HUB.album.nav} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.navFill]} />
-      <View style={styles.navRim} />
       <View style={styles.navRow}>
         {left.map((it) => (
           <NavButton key={it.key} item={it} />
         ))}
         <Touchable onPress={center.onPress} haptic="light" feedback="icon" style={styles.navCenter} accessibilityRole="button" accessibilityLabel={center.label} accessibilityState={{ selected: true }}>
-          <View style={styles.navOrb}>
-            <Glow color={P.goldGlow} width={66} height={66} spread={14} dy={4} strength={0.65} />
-            <Gloss colors={P.gold} rounded={33} style={styles.navOrbFill}>
-              <PadObj size={48} />
-            </Gloss>
+          <View style={styles.navOrbRing}>
+            <Lip color={HUE.gold.base} lip={HUE.gold.shade} rounded={30} depth={4} style={styles.navOrb}>
+              <View style={styles.center}>
+                <PadObj size={42} />
+              </View>
+            </Lip>
           </View>
-          <GameText size={14}>{center.label}</GameText>
+          <Text style={[styles.navLabel, styles.navLabelOn]} numberOfLines={1} {...textScale.badge}>
+            {center.label}
+          </Text>
         </Touchable>
         {right.map((it) => (
           <NavButton key={it.key} item={it} />
@@ -547,10 +501,12 @@ function NavButton({ item }: { item: NavItem }) {
   return (
     <Touchable onPress={item.onPress} haptic="selection" feedback="icon" style={styles.navBtn} accessibilityRole="button" accessibilityLabel={item.badge ? `${item.label}, yeni` : item.label}>
       <View>
-        <GameObject name={item.obj} size={34} />
+        <GameObject name={item.obj} size={32} />
         {item.badge ? <View style={styles.navDot} /> : null}
       </View>
-      <GameText size={13}>{item.label}</GameText>
+      <Text style={styles.navLabel} numberOfLines={1} {...textScale.badge}>
+        {item.label}
+      </Text>
     </Touchable>
   );
 }
@@ -563,99 +519,77 @@ export function Rise({ index, children, style }: { index: number; children: Reac
   const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   useEffect(() => {
     if (reduce) return;
-    Animated.timing(v, { toValue: 1, duration: 460, delay: 120 + index * 70, easing: Easing.out(Easing.back(1.3)), useNativeDriver: true }).start();
+    Animated.timing(v, { toValue: 1, duration: 380, delay: 80 + index * 60, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [index, reduce, v]);
   return (
-    <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }] }]}>{children}</Animated.View>
+    <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>{children}</Animated.View>
   );
 }
 
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
-const softShadow = { textShadowColor: P.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 } as const;
-
 const styles = StyleSheet.create({
-  gameText: { fontFamily: fonts.game, color: P.white, textShadowColor: P.textShadow, includeFontPadding: false, paddingRight: 2 },
-  gameBlack: { fontFamily: fonts.gameBlack },
-  sheen: { position: "absolute", left: 0, right: 0, top: 0 },
+  gameText: { fontFamily: fonts.heading, color: INK.white, includeFontPadding: false },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  lipFace: { flex: 1, overflow: "hidden" },
 
   pillWrap: { alignSelf: "flex-start" },
   pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, paddingHorizontal: space.lg },
-  pillIcon: { textShadowColor: P.shade, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
 
   hud: { flexDirection: "row", alignItems: "center", gap: space.sm },
   hudNarrow: { gap: space.xs },
-  round: { borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: P.glass, borderWidth: 1.5, borderColor: P.glassRim },
   caps: { flex: 1, minWidth: 0, flexDirection: "row", gap: space.s },
   capsNarrow: { gap: space.xs },
-  cap: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minWidth: 0,
-    height: 42,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    paddingLeft: 3,
-    paddingRight: 4,
-    borderRadius: radius.pill,
-    backgroundColor: P.glassDeep,
-    borderWidth: 1.5,
-    borderColor: P.glassRim,
-  },
-  capCompact: { flexGrow: 0, flexShrink: 0, paddingRight: 3 },
+  capOuter: { flexGrow: 1, flexShrink: 1, flexBasis: "auto", minWidth: 0 },
+  capCompact: { flexGrow: 0, flexShrink: 0 },
+  cap: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: 4, paddingRight: 5 },
   capText: { flexShrink: 0, paddingRight: space.xs },
-  capPlus: { marginLeft: "auto", width: 22, height: 22, alignItems: "center", justifyContent: "center" },
-  onObj: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
+  capPlus: { marginLeft: "auto", width: 22, height: 22, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: ACTION.play.shade },
+  onObj: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingBottom: 2 },
 
-  dock: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-end", paddingTop: space.sm, paddingBottom: space.xs, paddingHorizontal: space.xxs, borderRadius: radius.xxl, borderWidth: 1.5, borderColor: P.glassRim, overflow: "hidden" },
-  dockFill: { borderRadius: radius.xxl },
-  dockItem: { flex: 1, alignItems: "center", gap: 0 },
-  badge: { position: "absolute", top: -4, right: -6, width: 22, height: 22, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 1.5, borderColor: P.white },
-  badgeFill: { borderRadius: radius.pill },
-  badgeText: { ...type.numSmStrong, color: P.white },
+  dock: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-end", paddingTop: space.sm, paddingBottom: space.xs, paddingHorizontal: space.xxs },
+  dockItem: { flex: 1, alignItems: "center", gap: 2 },
+  dockLabel: { ...type.labelXs, fontFamily: fonts.heading, color: INK.ink },
+  badge: { position: "absolute", top: -4, right: -6, width: 20, height: 20, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: ACTION.alert.base, borderWidth: 2, borderColor: INK.white },
+  badgeText: { ...type.numSmStrong, color: INK.white },
 
-  deck: { gap: space.xs },
-  deckRow: { paddingBottom: 8 },
+  deck: { gap: space.sm },
   dots: { flexDirection: "row", justifyContent: "center", gap: space.xs },
-  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: P.dotOff },
-  dotOn: { width: 22, backgroundColor: P.dotOn },
+  dot: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: INK.railStrong },
+  dotOn: { width: 22, backgroundColor: INK.white },
 
-  stageSpot: { position: "absolute", top: -10 },
-  stageText: { flex: 1, paddingLeft: space.lg, paddingTop: space.md, gap: 2, alignItems: "flex-start" },
-  stageTag: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: P.glassDeep },
-  stageTagText: { ...type.labelXs, fontFamily: fonts.heading, color: P.white },
-  stageSub: { ...type.labelSm, color: P.white, ...softShadow },
+  stageArt: { position: "absolute", right: space.xs },
+  stageText: { flex: 1, paddingLeft: space.lg, paddingTop: space.md, gap: 3, alignItems: "flex-start" },
+  stageTag: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: INK.white },
+  stageTagText: { ...type.labelXs, fontFamily: fonts.heading },
+  stageSub: { ...type.labelSm, fontFamily: fonts.medium, color: INK.white },
   stageCta: { marginTop: space.sm },
-  stageObj: { position: "absolute" },
 
-  tabs: { flexDirection: "row", gap: 3, padding: 4, borderRadius: radius.xl, backgroundColor: P.glassDeep, borderWidth: 1.5, borderColor: P.glassRim },
-  tab: { flex: 1, height: 64, alignItems: "center", justifyContent: "center", gap: 1, borderRadius: radius.lg, overflow: "hidden" },
+  tabs: { flexDirection: "row", gap: 5 },
+  tabTouch: { flex: 1 },
+  tab: { height: 66 },
+  tabInner: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
+  tabLabel: { ...type.labelXs, fontFamily: fonts.heading },
 
-  card: { borderRadius: 26, overflow: "hidden" },
-  window: { borderRadius: 20, overflow: "hidden", alignItems: "center" },
-  windowSpot: { position: "absolute" },
-  windowObj: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  windowSheen: { position: "absolute", left: 0, right: 0, top: 0, height: "34%" },
-  cardFoot: { flex: 1, justifyContent: "center", paddingHorizontal: space.sm, gap: 1 },
+  cardFoot: { paddingHorizontal: space.xs, paddingTop: space.sm, paddingBottom: space.xxs, gap: 1 },
   cardLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
-  cardLineText: { ...type.labelXs, fontFamily: fonts.semibold, color: C.soft, flex: 1, minWidth: 0 },
+  cardLineText: { ...type.labelXs, fontFamily: fonts.semibold, color: INK.inkSoft, flex: 1, minWidth: 0 },
   cardStars: { flexDirection: "row", alignItems: "center", gap: 2 },
+  cardStarText: { ...type.numSmStrong, color: INK.ink },
   cardChips: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  chip: { flexDirection: "row", alignItems: "center", gap: 2, height: 22, paddingLeft: 3, paddingRight: 7, borderRadius: radius.pill, backgroundColor: P.chip },
-  chipText: { ...type.numSmStrong, color: P.white },
-  flag: { height: 22, paddingHorizontal: 8, borderRadius: radius.pill, justifyContent: "center", overflow: "hidden" },
-  flagFill: { borderRadius: radius.pill },
-  flagText: { ...type.micro, fontFamily: fonts.heading, color: P.white },
+  chip: { flexDirection: "row", alignItems: "center", gap: 2, height: 24, paddingLeft: 4, paddingRight: 8, borderRadius: radius.pill, backgroundColor: INK.white },
+  chipText: { ...type.numSmStrong, color: INK.ink },
+  flag: { height: 24, paddingHorizontal: 9, borderRadius: radius.pill, justifyContent: "center", backgroundColor: INK.ink },
+  flagHot: { backgroundColor: ACTION.alert.base },
+  flagText: { ...type.labelXs, fontFamily: fonts.heading, color: INK.white },
 
-  nav: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: space.xs },
-  navFill: { borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl },
-  navRim: { position: "absolute", left: space.xl, right: space.xl, top: 0, height: 1.5, borderRadius: 1, backgroundColor: P.rim },
+  nav: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: space.xs, backgroundColor: INK.white, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl },
   navRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-around", paddingHorizontal: space.xs },
-  navBtn: { flex: 1, alignItems: "center", paddingVertical: space.xxs },
-  navDot: { position: "absolute", top: 0, right: -4, width: 12, height: 12, borderRadius: radius.pill, backgroundColor: P.badgeGlow, borderWidth: 2, borderColor: P.white },
-  navCenter: { flex: 1.2, alignItems: "center", marginTop: -30 },
-  navOrb: { width: 66, height: 66 },
-  navOrbFill: { width: 66, height: 66, alignItems: "center", justifyContent: "center" },
+  navBtn: { flex: 1, alignItems: "center", gap: 2, paddingVertical: space.xxs },
+  navLabel: { ...type.labelXs, fontFamily: fonts.semibold, color: INK.inkSoft },
+  navLabelOn: { fontFamily: fonts.heading, color: INK.ink },
+  navDot: { position: "absolute", top: 0, right: -4, width: 12, height: 12, borderRadius: radius.pill, backgroundColor: ACTION.alert.base, borderWidth: 2, borderColor: INK.white },
+  navCenter: { flex: 1.2, alignItems: "center", gap: 2, marginTop: -30 },
+  navOrbRing: { padding: 4, borderRadius: radius.pill, backgroundColor: INK.white },
+  navOrb: { width: 62, height: 62 },
 });
