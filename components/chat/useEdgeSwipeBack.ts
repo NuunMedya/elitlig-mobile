@@ -11,13 +11,15 @@
  * karar `onMoveShouldSetPanResponderCapture` içinde verilir).
  */
 
-import { EDGE_ZONE } from "@/lib/swipeGesture";
+import { EDGE_ZONE, startX } from "@/lib/swipeGesture";
 import { useMemo, useRef } from "react";
 import { Animated, Dimensions, PanResponder } from "react-native";
 
 import { haptics, spring } from "@/theme";
 
 const EDGE = EDGE_ZONE;
+/** Geri sayılması için gereken en az sağa çekme (pt). */
+const MIN_DX = 14;
 
 export function useEdgeSwipeBack(onBack: () => void, { enabled = true, reduce = false }: { enabled?: boolean; reduce?: boolean } = {}) {
   const tx = useRef(new Animated.Value(0)).current;
@@ -32,10 +34,10 @@ export function useEdgeSwipeBack(onBack: () => void, { enabled = true, reduce = 
       if (reduce) tx.setValue(0);
       else Animated.spring(tx, { toValue: 0, ...spring.sheet }).start();
     };
-    const wants = (x0: number, dx: number, dy: number) => enabledRef.current && x0 <= EDGE && dx > 14 && Math.abs(dy) < 12 && dx > Math.abs(dy) * 2.5;
+    const wants = (x0: number, dx: number, dy: number) => enabledRef.current && x0 <= EDGE && dx > MIN_DX && Math.abs(dy) < 12 && dx > Math.abs(dy) * 2.5;
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, g) => wants(g.x0, g.dx, g.dy),
-      onMoveShouldSetPanResponder: (_e, g) => wants(g.x0, g.dx, g.dy),
+      onMoveShouldSetPanResponderCapture: (_e, g) => wants(startX(g), g.dx, g.dy),
+      onMoveShouldSetPanResponder: (_e, g) => wants(startX(g), g.dx, g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => haptics.select(),
       onPanResponderMove: (_e, g) => tx.setValue(Math.max(0, g.dx)),

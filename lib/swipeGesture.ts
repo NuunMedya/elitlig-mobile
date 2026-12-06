@@ -15,10 +15,17 @@
 import type { PanResponderGestureState } from "react-native";
 
 /** Geri çekmesinin başlayabildiği sol kenar şeridi (pt). */
-export const EDGE_ZONE = 24;
+export const EDGE_ZONE = 20;
+
+/**
+ * Dokunuşun başladığı ekran x'i. DİKKAT: PanResponder'da `x0` yalnız jest
+ * SAHİPLENİLDİKTEN sonra dolar; `onMoveShouldSet…` içinde hep 0'dır. Bu yüzden
+ * başlangıç, şimdiki konumdan yol çıkarılarak bulunur.
+ */
+export const startX = (g: PanResponderGestureState) => g.moveX - g.dx;
 
 /** Dokunuş sol kenar şeridinde mi başladı? */
-export const startsAtEdge = (g: PanResponderGestureState) => g.x0 <= EDGE_ZONE;
+export const startsAtEdge = (g: PanResponderGestureState) => startX(g) <= EDGE_ZONE;
 
 /**
  * Hareket kesin bir yatay kaydırma mı? (mesafe ve yön baskınlığı)

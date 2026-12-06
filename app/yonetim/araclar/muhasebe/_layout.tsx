@@ -26,7 +26,7 @@ export default function MuhasebeLayout() {
     <QuickAddContext.Provider value={api}>
       <View style={styles.root}>
         <View style={styles.body}>
-          <Stack screenOptions={{ headerShown: false, animation: "fade", fullScreenGestureEnabled: false, gestureResponseDistance: { start: 0, end: 24 }, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack screenOptions={{ headerShown: false, animation: "fade", gestureEnabled: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: colors.bg } }}>
             <Stack.Screen name="hesap/[id]" options={{ animation: "slide_from_right" }} />
           </Stack>
         </View>

@@ -157,7 +157,7 @@ export default function RootLayout() {
                     // aksi hâlde en ufak yatay kıpırtı dikey kaydırmayı/satır jestlerini
                     // bölüyor. Kenar şeridi lib/swipeGesture EDGE_ZONE ile aynı.
                     fullScreenGestureEnabled: false,
-                    gestureResponseDistance: { start: 0, end: 24 },
+                    gestureResponseDistance: { start: 0, end: 20 },
                     // Uygulama dikeydir; yalnız mobil reji (canlı yayın) yatay açılır.
                     // app.json "orientation": "default" — kilit ekran başına buradan.
                     orientation: "portrait",
@@ -165,6 +165,10 @@ export default function RootLayout() {
                 >
                   {/* Kök: sekme çubuğu. Yığının dibi olduğu için kaydırma değil, sönüm. */}
                   <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+
+                  {/* Muhasebe kendi yığını olan bir araç: yerel geri jesti kapalı, geri
+                      çekmesini ekranların AdminScreen kenar şeridi yapar. */}
+                  <Stack.Screen name="yonetim/araclar/muhasebe" options={{ gestureEnabled: false }} />
 
                   {/* Karşılama — yalnız tanıtımı görmemiş kullanıcıya, sekmeler buraya
                       yönlendirir. Kök rota DEĞİL: kök karşılama olunca sekmeler
