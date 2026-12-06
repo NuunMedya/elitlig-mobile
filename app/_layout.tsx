@@ -153,6 +153,11 @@ export default function RootLayout() {
                     // Varsayılan: detay ekranı sağdan girer, geri tuşu sola çıkar —
                     // "içeri girdim / geri çıktım" hissi yığın derinliğini anlatır.
                     animation: "slide_from_right",
+                    // Geri çekmesi YALNIZ sol kenardan: tam ekran yatay jest kapalı,
+                    // aksi hâlde en ufak yatay kıpırtı dikey kaydırmayı/satır jestlerini
+                    // bölüyor. Kenar şeridi lib/swipeGesture EDGE_ZONE ile aynı.
+                    fullScreenGestureEnabled: false,
+                    gestureResponseDistance: { start: 0, end: 24 },
                     // Uygulama dikeydir; yalnız mobil reji (canlı yayın) yatay açılır.
                     // app.json "orientation": "default" — kilit ekran başına buradan.
                     orientation: "portrait",
