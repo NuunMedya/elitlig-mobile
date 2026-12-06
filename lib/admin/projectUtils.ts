@@ -106,6 +106,7 @@ export const paidVerb = (type: "income" | "expense") => (type === "income" ? "Ta
 export type ProjectTab =
   | "genel"
   | "surec"
+  | "tarihler"
   | "kisiler"
   | "butce"
   | "maliyet"
@@ -119,6 +120,7 @@ export type ProjectTab =
 export const TABS: { key: ProjectTab; label: string }[] = [
   { key: "genel", label: "Genel bakış" },
   { key: "surec", label: "Süreç" },
+  { key: "tarihler", label: "Tarihler" },
   { key: "kisiler", label: "Kişiler" },
   { key: "butce", label: "Bütçe" },
   { key: "maliyet", label: "Maliyet" },

@@ -35,7 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { AdminScreen, confirmAction } from "@/components/admin";
-import { DayList, MonthView, TimeGrid, groupByDay } from "@/components/admin/tools/AgendaViews";
+import { DayBands, DayList, MonthView, TimeGrid, bandsOnDay, groupByDay } from "@/components/admin/tools/AgendaViews";
 import { AjandaAttention } from "@/components/admin/tools/ajanda/AjandaAttention";
 import { AjandaHero } from "@/components/admin/tools/ajanda/AjandaHero";
 import { AjandaMenu, type AjandaView, type MenuProject } from "@/components/admin/tools/ajanda/AjandaMenu";
@@ -58,6 +58,7 @@ import {
   type EventForm,
 } from "@/components/admin/tools/agendaUtils";
 import { EventSheet } from "@/components/admin/tools/EventSheet";
+import { ProjectTimelineBoard } from "@/components/admin/projects/timeline/ProjectGantt";
 import { PillTabBar } from "@/components/admin/tools/PillTabBar";
 import { EmptyState, ErrorState, Reveal, SectionHeader, SkeletonCard, Touchable, refreshControlProps, useRefresh, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
@@ -81,7 +82,7 @@ const HIDDEN_KEY = "tools:agenda:hidden";
 const TODOS_KEY = "tools:agenda:todos";
 const PROJECTS_KEY = "tools:agenda:projects";
 const HIDDEN_PROJECTS_KEY = "tools:agenda:hiddenProjects";
-const VIEWS: AjandaView[] = ["today", "week", "day", "month", "list"];
+const VIEWS: AjandaView[] = ["today", "week", "day", "month", "list", "projects"];
 
 const TABS = {
   left: [
@@ -153,8 +154,8 @@ export default function AgendaScreen() {
   };
 
   /* ───── veri ───── */
-  const needsRange = view !== "today";
-  const range = useMemo(() => rangeFor((view === "today" ? "list" : view) as AgendaView, view === "list" ? startOfDay(cursor) : cursor), [view, cursor]);
+  const needsRange = view !== "today" && view !== "projects";
+  const range = useMemo(() => rangeFor((view === "today" || view === "projects" ? "list" : view) as AgendaView, view === "list" ? startOfDay(cursor) : cursor), [view, cursor]);
   const eventsQuery = useQuery({
     queryKey: toolKeys.events(range.from.toISOString(), range.to.toISOString()),
     queryFn: () => listEvents(range.from, range.to),
@@ -186,6 +187,10 @@ export default function AgendaScreen() {
     [hidden, showTodos, showProjects, hiddenProjects]
   );
   const data = eventsQuery.data;
+  const bands = useMemo(
+    () => (showProjects ? (data?.project_periods ?? []).filter((b) => !hiddenProjects.includes(b.project?.id ?? -1)) : []),
+    [data, showProjects, hiddenProjects]
+  );
   const items = useMemo(() => compose(data), [compose, data]);
   const heroItems = useMemo(() => compose(heroQuery.data), [compose, heroQuery.data]);
 
@@ -335,7 +340,7 @@ export default function AgendaScreen() {
           pathname: "/yonetim/araclar/projeler/[id]",
           params: {
             id: String(projectId),
-            ...(link?.tab ? { sekme: link.tab } : {}),
+            ...(link?.tab ? { sekme: link.tab === "takvim" ? "tarihler" : link.tab } : {}),
             ...(link?.step_id ? { adim: String(link.step_id) } : {}),
             ...(link?.question_id ? { soru: String(link.question_id) } : {}),
             ...(link?.lead_id ? { kisi: String(link.lead_id) } : {}),
@@ -478,7 +483,17 @@ export default function AgendaScreen() {
   );
 
   let body: ReactNode;
-  if (loadError) {
+  if (view === "projects") {
+    body = (
+      <ScrollView contentContainerStyle={styles.scroll} refreshControl={refreshControl}>
+        <ProjectTimelineBoard
+          onOpenProject={(pid, extra) =>
+            router.push({ pathname: "/yonetim/araclar/projeler/[id]", params: { id: String(pid), ...(extra?.sekme ? { sekme: extra.sekme } : {}) } } as never)
+          }
+        />
+      </ScrollView>
+    );
+  } else if (loadError) {
     body = (
       <View style={styles.pad}>
         <ErrorState error={activeQuery.error} onRetry={activeQuery.refetch} />
@@ -540,7 +555,7 @@ export default function AgendaScreen() {
         {navBar}
         <ScrollView contentContainerStyle={styles.scroll} refreshControl={refreshControl}>
           <PagedSwipe ref={pager} onStep={step}>
-            <MonthView cursor={cursor} items={items} selected={selected} onSelect={setSelected} onCreate={(day) => { setSelected(day); openCreate(day); }} />
+            <MonthView bands={bands} cursor={cursor} items={items} selected={selected} onSelect={setSelected} onCreate={(day) => { setSelected(day); openCreate(day); }} />
           </PagedSwipe>
           <View style={styles.dayPanel}>
             <View style={styles.dayHead}>
@@ -559,7 +574,8 @@ export default function AgendaScreen() {
                 <Ionicons name="add" size={20} color={colors.onDark} />
               </Touchable>
             </View>
-            <DayList items={selectedItems} onOpen={openItem} onPostpone={postpone} onDelete={askDelete} emptyText="Bu gün için plan yok. Günü basılı tutarak ya da (+) ile ekleyebilirsin." />
+            <DayBands bands={bands} day={selected} onOpen={(b) => router.push({ pathname: "/yonetim/araclar/projeler/[id]", params: { id: String(b.project_id), sekme: "tarihler" } } as never)} />
+            <DayList items={selectedItems} onOpen={openItem} onPostpone={postpone} onDelete={askDelete} emptyText={bandsOnDay(bands, selected).length ? "Bu gün için etkinlik yok." : "Bu gün için plan yok. Günü basılı tutarak ya da (+) ile ekleyebilirsin."} />
           </View>
           <Text style={styles.week} {...textScale.dense}>
             {items.filter((i) => new Date(i.occurrence_start) >= startOfDay(today) && new Date(i.occurrence_start) < addDays(startOfDay(today), 7)).length} kayıt önümüzdeki 7 günde
@@ -572,7 +588,7 @@ export default function AgendaScreen() {
       <>
         {navBar}
         <PagedSwipe ref={pager} onStep={step} fill style={styles.timeWrap}>
-          <TimeGrid days={view === "week" ? weekDays(cursor) : [startOfDay(cursor)]} items={items} onCreate={(day, hour) => openCreate(day, hour)} onOpen={openItem} />
+          <TimeGrid bands={bands} days={view === "week" ? weekDays(cursor) : [startOfDay(cursor)]} items={items} onCreate={(day, hour) => openCreate(day, hour)} onOpen={openItem} />
         </PagedSwipe>
       </>
     );

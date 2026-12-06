@@ -30,6 +30,7 @@ import { NewProjectSheet } from "@/components/admin/projects/NewProjectSheet";
 import { ListAttention, ListHero, PortfolioCharts } from "@/components/admin/projects/shell/ListParts";
 import { portfolioStats } from "@/components/admin/projects/shell/portfolioStats";
 import { ContactActions, Pill, ProgressBar, SubHead, shareCsv } from "@/components/admin/projects/ui";
+import { ProjectTimelineBoard } from "@/components/admin/projects/timeline/ProjectGantt";
 import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { PillTabBar } from "@/components/admin/tools/PillTabBar";
 import { SwipeRow } from "@/components/admin/tools/SwipeRow";
@@ -295,6 +296,11 @@ export default function ProjectsHome() {
                 <Reveal index={1}>
                   <ListAttention stats={stats} questions={follow.data ? follow.data.questions.length : null} onProject={(id, extra) => open(id, extra)} onFollow={() => setView("takip")} />
                 </Reveal>
+            <Reveal index={1}>
+              <Text style={styles.overline} {...textScale.badge}>{upperTR("Proje takvimi")}</Text>
+              <ProjectTimelineBoard onOpenProject={(id, extra) => open(id, extra)} />
+            </Reveal>
+
                 <Reveal index={2}>
                   <PortfolioCharts stats={stats} onProject={(id) => open(id)} />
                 </Reveal>

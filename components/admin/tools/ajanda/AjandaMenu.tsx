@@ -22,13 +22,14 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 const APP = TOOL_APPS.ajanda;
 type IconName = keyof typeof Ionicons.glyphMap;
 
-export type AjandaView = "today" | "week" | "day" | "month" | "list";
+export type AjandaView = "today" | "week" | "day" | "month" | "list" | "projects";
 
 export const VIEW_CARDS: { key: AjandaView; title: string; hint: string; icon: IconName; tone: IconTileTone }[] = [
   { key: "today", title: "Bugün", hint: "Geri sayım, çizelge, yoğunluk", icon: "sunny-outline", tone: "gold" },
   { key: "week", title: "Hafta", hint: "Saat ızgarası, günler arası kaydır", icon: "calendar-number-outline", tone: "cyan" },
   { key: "day", title: "Gün", hint: "Tek gün, saat saat", icon: "today-outline", tone: "violet" },
   { key: "month", title: "Ay", hint: "Aylar arası kaydır, güne dokun", icon: "calendar-outline", tone: "signature" },
+  { key: "projects", title: "Projeler", hint: "Tüm projelerin dönemleri tek takvimde", icon: "git-branch-outline", tone: "signature" },
   { key: "list", title: "Yaklaşanlar", hint: "Önümüzdeki 60 gün, gün gün", icon: "list-outline", tone: "mint" },
 ];
 

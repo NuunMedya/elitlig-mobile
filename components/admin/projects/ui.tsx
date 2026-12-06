@@ -13,9 +13,31 @@ import { Linking, Share, StyleSheet, Text, View, type StyleProp, type ViewStyle 
 
 import { LinearGradient } from "expo-linear-gradient";
 
-import { Chip, ChipGroup, GradientBar, Input, Touchable, withAlpha, type InputProps } from "@/components/ui";
+import { Chip, ChipGroup, GradientBar, HelpTip, Input, Touchable, withAlpha, type InputProps } from "@/components/ui";
+import { GLOSSARY, type GlossaryKey } from "@/lib/admin/projectGlossary";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 import { mailHref, prettyPhone, telHref, waHref } from "@/lib/admin/projectUtils";
 import { colors, radius, space, textScale, type, upperTR } from "@/theme";
+
+/** Sözlükten bir terimin "?" düğmesi (Projeler moru). */
+export function Help({ k, style }: { k: GlossaryKey; style?: StyleProp<ViewStyle> }) {
+  const g: { term: string; abbr?: string; body: string; example?: string } = GLOSSARY[k];
+  const app = TOOL_APPS.projeler;
+  return <HelpTip term={g.term} abbr={g.abbr} body={g.body} example={g.example} accent={app.accent} onAccent={app.onAccent} style={style} />;
+}
+
+/** Başlık + "?" yan yana (alt sayfa blok başlıkları için). */
+export function LabelWithHelp({ label, help, note, style }: { label: string; help: GlossaryKey; note?: string; style?: object }) {
+  return (
+    <View style={[styles.labelRow, style]}>
+      <Text style={styles.labelText} {...textScale.dense}>
+        {label}
+        {note ? <Text style={styles.labelNote}> · {note}</Text> : null}
+      </Text>
+      <Help k={help} />
+    </View>
+  );
+}
 
 /* ------------------------------- bağlantı aç ------------------------------- */
 
@@ -282,6 +304,9 @@ export function useChunk<T>(items: T[], size = 40) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  labelText: { ...type.h3, color: colors.textPrimary, flexShrink: 1 },
+  labelNote: { ...type.caption, color: colors.textTertiary },
   pill: {
     flexDirection: "row",
     alignItems: "center",
