@@ -63,7 +63,7 @@ import { formatDecimal, formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import type { PlayerRankRow, PlayerSort } from "@/lib/types";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, hairline, layout, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, space, textScale, type, upperTR, displayName } from "@/theme";
 import { StatPill } from "./kit";
 import { Podium } from "./Podium";
 import { GROUP_RADIUS, JUNK_PLAYER } from "./shared";
@@ -176,7 +176,7 @@ const RankRow = React.memo(function RankRow({
       <Avatar name={name} image={image} size={RANK_AVATAR} />
       <View style={styles.rankBody}>
         <Text style={styles.rankName} numberOfLines={1} {...textScale.dense}>
-          {name}
+          {displayName(name)}
         </Text>
         {metaText ? (
           <Text style={styles.rankMeta} numberOfLines={1} {...textScale.dense}>

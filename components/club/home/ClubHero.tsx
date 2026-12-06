@@ -20,7 +20,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { InkStage, SplitBar, StagePill, StageStats, type StageStat } from "@/components/team/ClubKit";
 import { FormChips, TeamLogo, Touchable, type FormResult } from "@/components/ui";
-import { colors, glowStyle, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, glowStyle, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 export interface HeroFact {
   label: string;
@@ -95,7 +95,7 @@ export const ClubHero = React.memo(function ClubHero({
         </View>
         <View style={styles.texts}>
           <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-            {name}
+            {displayName(name)}
           </Text>
           {context ? (
             <Text style={styles.context} numberOfLines={1} {...textScale.dense}>

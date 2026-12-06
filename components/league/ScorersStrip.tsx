@@ -19,7 +19,7 @@ import React, { useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Avatar, GradientBar, IconTile, RankBadge, Reveal, Touchable } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
-import { colors, dividers, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, dividers, hairline, radius, space, textScale, type, displayName } from "@/theme";
 import type { LeaderEntry } from "./Leaderboard";
 
 export interface ScorersStripProps {
@@ -55,7 +55,7 @@ const ScorerRow = React.memo(function ScorerRow({
       <Avatar name={entry.name} image={entry.image ?? null} size={first ? 40 : 36} />
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-          {entry.name}
+          {displayName(entry.name)}
         </Text>
         <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
           {entry.meta}

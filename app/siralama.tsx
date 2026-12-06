@@ -197,7 +197,7 @@ const PodiumStep = React.memo(function PodiumStep({
         {mine ? "Sen" : name}
       </Text>
       <Text style={styles.stepTeam} numberOfLines={1} {...textScale.dense}>
-        {teamName ?? " "}
+        {upperTR(teamName ?? " ")}
       </Text>
 
       {/* Rakam kahramandır: skor Archivo ile basamağın üstünde. */}

@@ -24,7 +24,7 @@ import { errorText } from "@/lib/admin/errors";
 import { eventLabel, type MatchEvent } from "@/lib/api/admin/matches";
 import { RIG } from "@/lib/live/rig";
 import { clockText } from "@/lib/live/scorebug";
-import { radius, space, type } from "@/theme";
+import { radius, space, type, displayName } from "@/theme";
 
 import { Btn, GroupTitle, Hint, SegRow, type IconName } from "./rigUi";
 import { HALF_MS, PHASE_LABEL, type ControlAction, type LiveMatch } from "./useLiveMatch";
@@ -232,7 +232,7 @@ function MatchView({ live, homeName, awayName, saving, onAsk, onAnonymousGoal, o
             <View key={side} style={styles.scoreCard}>
               <View style={[styles.teamStripe, { backgroundColor: side === "home" ? RIG.home : RIG.away }]} />
               <Text style={styles.teamName} numberOfLines={1} allowFontScaling={false}>
-                {name}
+                {displayName(name)}
               </Text>
               <Text style={styles.bigScore} allowFontScaling={false}>
                 {side === "home" ? live.score.home : live.score.away}

@@ -48,7 +48,7 @@ import {
   type KadroEntry,
 } from "@/lib/kadro/layout";
 import type { ApiPlayer, ApiTeam } from "@/lib/types";
-import { colors, hairline, layout, radius, space, type } from "@/theme";
+import { colors, hairline, layout, radius, space, type, displayName } from "@/theme";
 
 type PickRow = { id: number | null; name: string; team: string; image: string | null };
 
@@ -170,7 +170,7 @@ export default function KadroKurucuScreen() {
           <SectionHeader title="Takım ve başlık" inset="flush" />
           <View style={styles.stack}>
             <ListRow
-              title={team?.team_name ?? "Takım seç"}
+              title={displayName(team?.team_name ?? "Takım seç")}
               subtitle={team ? "Başlık ve amblem takımdan gelir" : "İsteğe bağlı"}
               leading={team ? <TeamLogo name={team.team_name} logo={mediaUrl(team.logo)} size={32} /> : { icon: "shield-outline" }}
               onPress={() => setTeamSheet(true)}
@@ -243,7 +243,7 @@ export default function KadroKurucuScreen() {
             teams.map((t, index) => (
               <ListRow
                 key={t.id}
-                title={t.team_name}
+                title={displayName(t.team_name)}
                 subtitle={t.city}
                 leading={<TeamLogo name={t.team_name} logo={mediaUrl(t.logo)} size={32} />}
                 onPress={() => {

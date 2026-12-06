@@ -33,7 +33,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { FormChips } from "./FormChips";
 import { RankBadge } from "./NightKit";
 import { TeamLogo } from "./TeamLogo";
@@ -199,7 +199,7 @@ function TeamRowBase({
             numberOfLines={1}
             {...textScale.dense}
           >
-            {name}
+            {displayName(name)}
           </Text>
           {favorite && !trailing ? <Ionicons name="star" size={10} color={colors.star} /> : null}
         </View>
@@ -272,7 +272,7 @@ function TeamRowBase({
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-            {name}
+            {displayName(name)}
           </Text>
           {favorite ? <Ionicons name="star" size={11} color={colors.star} /> : null}
         </View>

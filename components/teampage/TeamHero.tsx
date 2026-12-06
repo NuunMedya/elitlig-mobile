@@ -21,7 +21,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Reveal, TeamLogo } from "@/components/ui";
-import { colors, dark, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, dark, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import { signed } from "./model";
 import { FormCapsules, HaloFrame, StageStat } from "./ProfileKit";
 
@@ -93,7 +93,7 @@ export const TeamHero = React.memo(function TeamHero({
             </View>
           ) : null}
           <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-            {teamName}
+            {displayName(teamName)}
           </Text>
           {city || followers != null ? (
             <View style={styles.metaRow}>

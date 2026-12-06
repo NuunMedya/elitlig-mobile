@@ -89,8 +89,8 @@ const DEFS: ToolAppDef[] = [
     icon: "checkbox-outline",
     route: "/yonetim/gorevler",
     tagline: "Bugünün işleri, atanan görevler ve maç görevleri",
-    light: { accent: "#1D4ED8", accentSoft: "#DBEAFE" },
-    dark: { accent: "#93C5FD", accentSoft: "#172B5C" },
+    light: { accent: "#6D28D9", accentSoft: "#EDE9FE" },
+    dark: { accent: "#C4B5FD", accentSoft: "#2E1F5E" },
   },
   {
     key: "projeler",
@@ -99,8 +99,8 @@ const DEFS: ToolAppDef[] = [
     icon: "git-branch-outline",
     route: "/yonetim/araclar/projeler",
     tagline: "Süreç adımları, sorumlular, kişiler ve bütçe",
-    light: { accent: "#4338CA", accentSoft: "#E0E7FF" },
-    dark: { accent: "#A5B4FC", accentSoft: "#26265E" },
+    light: { accent: "#7E22CE", accentSoft: "#F3E8FF" },
+    dark: { accent: "#D8B4FE", accentSoft: "#3B1A5C" },
   },
   {
     key: "mesajlar",
@@ -119,8 +119,8 @@ const DEFS: ToolAppDef[] = [
     icon: "file-tray-full-outline",
     route: "/yonetim/talepler",
     tagline: "Onay bekleyen profil, transfer, kadro ve maç talepleri",
-    light: { accent: "#0369A1", accentSoft: "#E0F2FE" },
-    dark: { accent: "#7DD3FC", accentSoft: "#0C3550" },
+    light: { accent: "#7C3AED", accentSoft: "#F1EAFE" },
+    dark: { accent: "#DDD6FE", accentSoft: "#2A1A4A" },
   },
   {
     key: "ajanda",
@@ -129,8 +129,8 @@ const DEFS: ToolAppDef[] = [
     icon: "calendar-outline",
     route: "/yonetim/araclar/ajanda",
     tagline: "Ay, hafta ve gün görünümü; tekrar eden etkinlikler",
-    light: { accent: "#0E7490", accentSoft: "#CFFAFE" },
-    dark: { accent: "#67E8F9", accentSoft: "#0B3C47" },
+    light: { accent: "#6B21A8", accentSoft: "#F3E8FF" },
+    dark: { accent: "#E9D5FF", accentSoft: "#3A1650" },
   },
   {
     key: "not-defteri",

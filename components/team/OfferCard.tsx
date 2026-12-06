@@ -20,7 +20,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Avatar, Badge, Touchable, type Tone } from "@/components/ui";
 import type { OutboxOffer } from "@/lib/api/transfers";
 import { formatDateShort, mediaUrl } from "@/lib/format";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, displayName } from "@/theme";
 
 export const OFFER_STATUS: Record<string, { label: string; tone: Tone; icon: React.ComponentProps<typeof Ionicons>["name"] }> = {
   DRAFT: { label: "Taslak", tone: "neutral", icon: "create-outline" },
@@ -79,7 +79,7 @@ export const OfferCard = React.memo(function OfferCard({ offer, onPress }: { off
         <Avatar name={offer.player?.player_name ?? "?"} image={mediaUrl(offer.player?.player_img ?? null)} size={44} />
         <View style={styles.texts}>
           <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-            {offer.player?.player_name ?? "Oyuncu"}
+            {displayName(offer.player?.player_name ?? "Oyuncu")}
           </Text>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
             {[offer.sent_at ? `Gönderildi ${formatDateShort(offer.sent_at)}` : null, offer.version > 1 ? `${offer.version}. sürüm` : null].filter(Boolean).join(" · ")}

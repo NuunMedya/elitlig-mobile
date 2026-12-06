@@ -21,7 +21,7 @@ import { Avatar, Badge, GradientBar, Odometer, RankBadge, Touchable, type Tone }
 import type { OverviewContributor } from "@/lib/api/club/overview";
 import type { FfpStatus } from "@/lib/api/team";
 import { mediaUrl } from "@/lib/format";
-import { colors, hairline, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ═══════════════════════════════ KADRO ═══════════════════════════════ */
 
@@ -114,7 +114,7 @@ export function SquadSummary({
                   <RankBadge rank={index + 1} size={18} style={styles.rank} />
                 </View>
               }
-              title={player.name}
+              title={displayName(player.name)}
               meta={[player.position, `${player.matches} maç`].filter(Boolean).join(" · ")}
               trailing={
                 <View style={styles.ga}>

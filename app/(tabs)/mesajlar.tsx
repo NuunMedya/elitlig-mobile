@@ -3,26 +3,28 @@
  *
  * TEK MESAJLAŞMA KURALI (web Mesajlar ile aynı): bu sekmede yalnız gerçek
  * yazışmalar vardır — ElitLig Yönetimi sohbeti, takım grubu, birebir
- * sohbetler ve kurulan gruplar. Transfer, disiplin, maç, istek ve hesap
- * BİLDİRİMLERİ sohbete düşmez; her ekranın başlığındaki zilden açılan
- * /bildirimler ekranındadır. Yönetim talepleri (onay merkezi) Yönetim ▸
- * Talepler'dedir.
+ * sohbetler, kurulan gruplar ve (yönetimde) üyelerin yönetime yazdıkları.
+ * Transfer, disiplin, maç, istek ve hesap BİLDİRİMLERİ sohbete düşmez; her
+ * ekranın başlığındaki zilden açılan /bildirimler ekranındadır. Yönetim
+ * talepleri (onay merkezi) Yönetim ▸ Talepler'dedir.
  *
- * GÖRÜNÜM: sade tek liste — büyük başlık, arama ve tüm yazışmalar (kişisel
- * sohbetler + yönetim yetkisinde üye mesajları) en yeni üstte. Süzgeç hapı,
- * özet karosu, hızlı erişim şeridi ve renk lejantı yoktur; arşiv / gruplar /
- * yanıt bekleyenler / üye mesajları görünümleri başlıktaki ⋯ menüsünden açılır.
- * Tamamı `ChatInbox` içindedir; bu ekran yalnız güvenli alanı, bildirim zilini
- * ve eski rota yönlendirmelerini taşır.
+ * GÖRÜNÜM: büyük başlık, arama, hızlı erişim şeridi ve TEK sohbet akışı
+ * `ChatInbox` içindedir; bu ekran yalnız güvenli alanı, bildirim zilini ve eski
+ * rota yönlendirmelerini taşır. Süzgeçler Mesajlar'a özel ALT ÇUBUKTADIR
+ * (Geri · Tümü · Okunmamış · (+) · Gruplar · Daha); Mesajlar odaktayken genel
+ * sekme çubuğu `app/(tabs)/_layout.tsx` içinde gizlenir.
  *
- * YÖNETİM KULLANICISI (messages.view): üye yazışmaları aynı listede ince tür
- * etiketi ve yanıt bekleyen için altın nokta + süreyle görünür; yanıt yönetim
- * adına gider (/api/admin/chat). Arama kayıtları (messages.calls_view) menüdedir.
+ * YÖNETİM KULLANICISI: üye yazışmaları (messages.view) kişisel sohbetlerle aynı
+ * listede en yeni üstte akar; yanıt yönetim adına gider (/api/admin/chat).
+ * Arama kayıtları (messages.calls_view) "Daha" sayfasından açılır.
  *
- * ESKİ ROTALAR: `?kutu=sohbetler` sohbetlere, `?kutu=uye` üye mesajlarına
- * (`?bolum=bekleyen`: yalnız yanıt bekleyen üye yazışmaları) iner; eski bildirim kutuları (`istekler`, `transfer`, `disiplin`, `mac`,
- * `diger`, `bildirimler`, `ozet`) ve başvuru kutusu (`yonetim`) /bildirimler'e
- * yönlenir. /gelen-kutusu ve /mesajlarim da buraya ya da oraya gider.
+ * DERİN BAĞLANTILAR: `?kutu=sohbetler` ve `?kutu=uye` Tümü'ne iner (üye
+ * yazışmaları artık aynı akıştadır); `?bolum=bekleyen` ya da `?kutu=bekleyen`
+ * "Yanıt bekleyenler"e (Daha'dan seçilmiş gibi) iner. `?gorunum=` doğrudan
+ * görünümü seçer: okunmamis · gruplar · sabit · arsiv · bekleyen. Eski bildirim
+ * kutuları (`istekler`, `transfer`, `disiplin`, `mac`, `diger`, `bildirimler`,
+ * `ozet`) ve başvuru kutusu (`yonetim`) /bildirimler'e yönlenir. /gelen-kutusu
+ * ve /mesajlarim da buraya ya da oraya gider.
  */
 
 import { Redirect, useLocalSearchParams } from "expo-router";
@@ -31,13 +33,21 @@ import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ChatInbox } from "@/components/chat/ChatInbox";
+import type { MessagesView } from "@/components/chat/MessagesTabBar";
 import type { InboxHeaderAction } from "@/components/chat/InboxChrome";
 import { useNotificationBell } from "@/hooks/useNotificationBell";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors } from "@/lib/chatPalette";
 
-type Section = "sohbetler" | "uye";
+const VIEW_PARAM: Record<string, MessagesView> = {
+  okunmamis: "unread",
+  gruplar: "groups",
+  sabit: "pinned",
+  arsiv: "archive",
+  bekleyen: "awaiting",
+  tumu: "all",
+};
 
 /** Eski bildirim kutuları → Bildirimler ekranındaki süzgeç. */
 const LEGACY_BOX_FILTER: Record<string, string> = {
@@ -61,6 +71,7 @@ export default function MessagesScreen() {
     kutu?: string | string[];
     bolum?: string | string[];
     filtre?: string | string[];
+    gorunum?: string | string[];
     durum?: string | string[];
     yeni?: string | string[];
   }>();
@@ -68,8 +79,9 @@ export default function MessagesScreen() {
   const kutu = first(params.kutu);
   const canMemberMessages = auth.isManagement && hasAnyPermission(auth.user, ["messages.view"]);
   const requested = first(params.bolum) ?? kutu;
-  const section: Section = canMemberMessages && (requested === "uye" || requested === "bekleyen") ? "uye" : "sohbetler";
-  const inboxView = section === "uye" && requested === "bekleyen" ? "awaiting" : undefined;
+  // Üye yazışmaları artık tek akıştadır: `uye` Tümü'ne, `bekleyen` Yanıt bekleyenler'e iner.
+  const view: MessagesView = VIEW_PARAM[first(params.gorunum) ?? ""] ?? (requested === "bekleyen" ? "awaiting" : "all");
+  const startView: MessagesView = view === "awaiting" && !canMemberMessages ? "all" : view;
 
   const actions = useMemo<InboxHeaderAction[]>(
     () => (bell ? [{ icon: bell.icon, onPress: bell.onPress, accessibilityLabel: bell.accessibilityLabel, badge: bell.badge }] : []),
@@ -97,7 +109,7 @@ export default function MessagesScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ChatInbox admin={section === "uye"} inboxView={inboxView} embedded headerActions={actions} />
+      <ChatInbox view={startView} embedded headerActions={actions} />
     </SafeAreaView>
   );
 }

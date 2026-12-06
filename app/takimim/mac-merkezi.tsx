@@ -89,6 +89,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -455,7 +456,7 @@ const UpcomingCard = React.memo(function UpcomingCard({
 
         <View style={styles.cardBody}>
           <Text style={styles.opponent} numberOfLines={1} {...textScale.dense}>
-            {match.opponent_name ?? "Rakip belirlenmedi"}
+            {displayName(match.opponent_name ?? "Rakip belirlenmedi")}
           </Text>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
             {venue}
@@ -746,7 +747,7 @@ function ReviewSheet({ match, onClose }: { match: TeamMatch; onClose: () => void
         <View style={styles.sheetHead}>
           <View style={styles.cardBody}>
             <Text style={styles.sheetTitle} numberOfLines={1} {...textScale.dense}>
-              {match.opponent_name ?? "Rakip"}
+              {displayName(match.opponent_name ?? "Rakip")}
             </Text>
             <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
               {formatDateShort(match.date)}

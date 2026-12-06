@@ -16,7 +16,7 @@ import { useTeamLogos } from "@/hooks/useTeamLogos";
 import type { OverviewRecentRow } from "@/lib/api/member/player";
 import type { MyMatch } from "@/lib/api/panel";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -166,7 +166,7 @@ export const NextMatchPanel = React.memo(function NextMatchPanel({
           <View style={styles.side}>
             <TeamLogo name={home.name ?? "Ev"} logo={home.logo} size={40} />
             <Text style={styles.sideName} numberOfLines={2} {...textScale.dense}>
-              {home.name ?? "Ev sahibi"}
+              {displayName(home.name ?? "Ev sahibi")}
             </Text>
           </View>
           <View style={styles.center}>
@@ -180,7 +180,7 @@ export const NextMatchPanel = React.memo(function NextMatchPanel({
           <View style={styles.side}>
             <TeamLogo name={away.name ?? "Dep"} logo={away.logo} size={40} />
             <Text style={styles.sideName} numberOfLines={2} {...textScale.dense}>
-              {away.name ?? "Deplasman"}
+              {displayName(away.name ?? "Deplasman")}
             </Text>
           </View>
         </View>

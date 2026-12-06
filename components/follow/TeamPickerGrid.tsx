@@ -26,7 +26,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { StandingRow } from "@/lib/types";
 import type { FavoriteTeam } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, fonts, glowStyle, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, elevate, fonts, glowStyle, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const GAP = space.sm;
 const DEFAULT_COLUMNS = 3;
@@ -169,7 +169,7 @@ const PickerTile = React.memo(function PickerTile({
       </View>
       <TeamLogo name={team.name} logo={team.logo ?? null} size={layout.crestXl - 10} />
       <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-        {team.name}
+        {displayName(team.name)}
       </Text>
       <View style={[styles.pill, selected ? styles.pillOn : null]}>
         <Ionicons name={selected ? "checkmark" : "add"} size={11} color={selected ? colors.textOnBrand : colors.brandAccent} />

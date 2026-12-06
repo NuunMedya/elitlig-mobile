@@ -103,6 +103,7 @@ import {
   space,
   textScale,
   type,
+  displayName,
 } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
@@ -927,7 +928,7 @@ const RequestDetail = React.memo(function RequestDetail({
         )}
         <View style={styles.detailBody}>
           <Text style={styles.detailTitle} numberOfLines={2} {...textScale.dense}>
-            {(showTeam ? request.team.name : request.player.name) ?? "—"}
+            {displayName((showTeam ? request.team.name : request.player.name) ?? "—")}
           </Text>
           <Text style={styles.detailMeta} {...textScale.dense}>
             {request.created_at ? formatDateShort(request.created_at) : ""}
@@ -980,7 +981,7 @@ const RecruitmentAd = React.memo(function RecruitmentAd({
         <TeamLogo name={item.team?.name} logo={mediaUrl(item.team?.logo ?? null)} size={36} />
         <View style={styles.adBody}>
           <Text style={styles.adTeam} numberOfLines={1} {...textScale.dense}>
-            {item.team?.name ?? "Takım"}
+            {displayName(item.team?.name ?? "Takım")}
           </Text>
           <Text style={styles.adMeta} numberOfLines={1} {...textScale.dense}>
             {[item.team?.city, item.team?.league].filter(Boolean).join(" · ") || "Serbest oyuncu arıyor"}
@@ -1060,7 +1061,7 @@ const ApplicationSheet = React.memo(function ApplicationSheet({
             size={layout.crestMd}
           />
         }
-        title={item.team_name}
+        title={displayName(item.team_name)}
         subtitle={item.city ?? undefined}
         position={rowPosition(index, filtered.length)}
         chevron={false}
@@ -1096,7 +1097,7 @@ const ApplicationSheet = React.memo(function ApplicationSheet({
         {team ? (
           <View style={styles.selectedTeam}>
             <Text style={styles.selectedTeamText} numberOfLines={1} {...textScale.dense}>
-              {team.teamName}
+              {displayName(team.teamName)}
             </Text>
             <Chip label="Değiştir" size="sm" onPress={() => setTeam(null)} />
           </View>

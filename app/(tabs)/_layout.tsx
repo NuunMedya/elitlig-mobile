@@ -16,7 +16,7 @@
  *   · İşler    → Yapılacaklar
  *   · ◉        → UYGULAMALAR çekmecesi (rota değil): Muhasebe, Projeler,
  *                Yayın stüdyosu, Talepler… her şey iki dokunuş
- *   · Mesajlar → sohbetler + üye mesajları
+ *   · Mesajlar → sohbetler + üye mesajları (tek akış)
  *   · Lig      → Lig yönetimi (maç günü, ligler, takımlar, oyuncular, disiplin)
  * Geçiş tek düğmedir: yönetim modunda "Üye gözünden gör"; üye görünümünde
  * barın üstündeki "Yönetime dön" şeridi.
@@ -27,6 +27,11 @@
  *   sekmeleri de gizli rota olarak durur; çubukta görünmezler.
  *
  * Çubuğun çizimi `components/ui/GlowTabBar.tsx` içindedir.
+ *
+ * MESAJLAR ODAKTAYKEN bu çubuk HİÇ çizilmez (tabBar null döner): ekran kendi
+ * alt çubuğunu taşır — Geri · Tümü · Okunmamış · (+) · Gruplar · Daha
+ * (`components/chat/MessagesTabBar.tsx`). Geri, buraya yazılan son ana sekmeye
+ * döner. Çubuktaki Mesajlar okunmamış rozeti diğer sekmelerde çalışmaya devam eder.
  *
  * Uygulamanın kök rotası burasıdır. İlk açılışta (karşılama akışı henüz
  * tamamlanmamışsa) sekmeler yerine karşılama slaytlarına (/hosgeldin)
@@ -44,6 +49,7 @@ import { GlowTabBar, Touchable, type GlowTab, type GlowTabCenter } from "@/compo
 import { useAdminCounters } from "@/hooks/useAdminCounters";
 import { useLiveFavoriteCount } from "@/hooks/useLiveFavoriteCount";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
+import { rememberMainTab } from "@/lib/messagesNav";
 import { INTRO_SEEN_KEY } from "@/lib/storage";
 import { ADMIN_HOME, MEMBER_HOME, useAdminMode } from "@/providers/AdminModeProvider";
 import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
@@ -90,7 +96,8 @@ export default function TabsLayout() {
     const target = pending.current;
     pending.current = null;
     const onAdminTab = topTab.startsWith(ADMIN_TAB_PREFIX);
-    if (target === "admin" && !onAdminTab) router.replace(ADMIN_HOME);
+    // Mesajlar iki modda da vardır: soğuk açılışta (bildirim, derin bağlantı) panele atılmaz.
+    if (target === "admin" && !onAdminTab && topTab !== "mesajlar") router.replace(ADMIN_HOME);
     else if (target === "member" && onAdminTab) router.replace(MEMBER_HOME);
   }, [mode.adminActive, mode.ready, router, topGroup, topTab]);
 
@@ -164,15 +171,20 @@ export default function TabsLayout() {
         /* GECE TEMASI: sekme değişince içerik kapsülle aynı yöne hafifçe
            kayarak gelir (PUSH SLIDE); alt menünün hareketiyle tek cümle. */
         screenOptions={{ headerShown: false, animation: "shift" }}
-        tabBar={(props) =>
-          /* Oyun Merkezi bir oyun dünyasıdır: uygulamanın sekme çubuğu gizlenir,
+        tabBar={(props) => {
+          /* MESAJLAR özel alt çubuğunu kendisi çizer (components/chat/MessagesTabBar):
+             genel çubuk gizlenir, ekran tüm yüksekliği alır. "Geri" için son ana
+             sekme hatırlanır (lib/messagesNav). OYUN MERKEZİ bir oyun dünyasıdır:
              ekran kendi alt menüsünü çizer (app/(tabs)/oyunlar.tsx). */
-          props.state.routes[props.state.index]?.name === "oyunlar" ? null : mode.adminActive ? (
+          const activeName = props.state.routes[props.state.index]?.name;
+          if (activeName === "mesajlar" || activeName === "oyunlar") return null;
+          rememberMainTab(activeName);
+          return mode.adminActive ? (
             <GlowTabBar {...props} tabs={adminTabs} variant="admin" center={adminCenter} />
           ) : (
             <GlowTabBar {...props} tabs={memberTabs} banner={banner} />
-          )
-        }
+          );
+        }}
       >
         <Tabs.Screen name="skorlar" options={{ title: "Maçlar" }} />
         <Tabs.Screen name="ligler" options={{ title: "Lig" }} />

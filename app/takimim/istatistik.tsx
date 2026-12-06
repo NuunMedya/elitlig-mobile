@@ -37,7 +37,7 @@ import {
 import { getTeamStatistics, type StatCombo } from "@/lib/api/club/overview";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const comboKey = (combo: { season_id: number | null; league_id: number | null }) => `${combo.season_id ?? 0}:${combo.league_id ?? 0}`;
 const comboLabel = (combo: StatCombo) => [combo.season_name, combo.league_name].filter(Boolean).join(" · ") || "Diğer maçlar";
@@ -188,7 +188,7 @@ export default function TeamStatisticsScreen() {
                     <PanelRow
                       icon="trending-up"
                       tone="win"
-                      title={`${totals.biggest_win.score} · ${totals.biggest_win.opponent ?? "Rakip"}`}
+                      title={`${totals.biggest_win.score} · ${displayName(totals.biggest_win.opponent ?? "Rakip")}`}
                       hint={`En farklı galibiyet${totals.biggest_win.date ? ` · ${formatDateShort(totals.biggest_win.date)}` : ""}`}
                       last={!totals.biggest_loss}
                     />
@@ -197,7 +197,7 @@ export default function TeamStatisticsScreen() {
                     <PanelRow
                       icon="trending-down"
                       tone="danger"
-                      title={`${totals.biggest_loss.score} · ${totals.biggest_loss.opponent ?? "Rakip"}`}
+                      title={`${totals.biggest_loss.score} · ${displayName(totals.biggest_loss.opponent ?? "Rakip")}`}
                       hint={`En farklı mağlubiyet${totals.biggest_loss.date ? ` · ${formatDateShort(totals.biggest_loss.date)}` : ""}`}
                       last
                     />
@@ -213,7 +213,7 @@ export default function TeamStatisticsScreen() {
                     <PanelRow
                       key={player.id}
                       leading={<Avatar name={player.name} image={mediaUrl(player.image)} size={layout.crestMd} />}
-                      title={player.name}
+                      title={displayName(player.name)}
                       hint={[player.position, `${player.matches} maç`, player.rating != null ? `ort. ${formatDecimal(player.rating, 1)}` : null]
                         .filter(Boolean)
                         .join(" · ")}
@@ -251,7 +251,7 @@ export default function TeamStatisticsScreen() {
                     <PanelRow
                       key={match.match_id}
                       leading={<ResultDot result={match.result} />}
-                      title={`${match.is_home ? "" : "@ "}${match.opponent ?? "Rakip"}`}
+                      title={`${match.is_home ? "" : "@ "}${displayName(match.opponent ?? "Rakip")}`}
                       hint={[formatDateShort(match.date), match.league_name].filter(Boolean).join(" · ")}
                       value={match.score}
                       onPress={() => router.push(`/mac/${match.match_id}` as Href)}

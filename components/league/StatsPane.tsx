@@ -64,7 +64,7 @@ import { formatDecimal, formatNumber } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import type { PlayerRankRow, PlayerSort, StandingRow } from "@/lib/types";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { Leaderboard, type LeaderEntry } from "./Leaderboard";
 import {
   JUNK_PLAYER,
@@ -159,7 +159,7 @@ const HighlightTile = React.memo(function HighlightTile({
           <Avatar name={item.entry.name} image={item.entry.image ?? null} size={22} />
         )}
         <Text style={styles.hlName} numberOfLines={1} {...textScale.dense}>
-          {item.entry.name}
+          {displayName(item.entry.name)}
         </Text>
       </View>
     </Touchable>

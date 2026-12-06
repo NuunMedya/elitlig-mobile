@@ -35,7 +35,7 @@ import {
   Touchable,
 } from "@/components/ui";
 import { formatDateShort } from "@/lib/format";
-import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import type { ApiMatch } from "@/lib/types";
 import { PaperCard } from "./parts";
 import {
@@ -146,9 +146,9 @@ export function HeadToHeadTab({
       {/* — G / B / M: ev sahibi gözünden, büyük rakamlar — */}
       {total > 0 ? (
         <View style={styles.tiles}>
-          <ResultTile value={tally.homeWins} letter="G" label={`${shortName(match.first_team_name)} kazandı`} tone="win" index={0} />
+          <ResultTile value={tally.homeWins} letter="G" label={`${displayName(shortName(match.first_team_name))} kazandı`} tone="win" index={0} />
           <ResultTile value={tally.draws} letter="B" label="Berabere" tone="draw" index={1} />
-          <ResultTile value={tally.awayWins} letter="M" label={`${shortName(match.second_team_name)} kazandı`} tone="loss" index={2} />
+          <ResultTile value={tally.awayWins} letter="M" label={`${displayName(shortName(match.second_team_name))} kazandı`} tone="loss" index={2} />
         </View>
       ) : null}
 
@@ -201,7 +201,7 @@ const TeamSide = memo(function TeamSide({
         <TeamLogo name={name} logo={logo} size={layout.crestXl - 8} />
       </View>
       <Text style={styles.sideName} numberOfLines={2} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       {form ? <FormChips form={form} size="xs" /> : <Text style={styles.noForm}>Form yok</Text>}
     </View>
@@ -325,7 +325,7 @@ const MeetingRow = memo(function MeetingRow({
       <View style={styles.teams}>
         <View style={styles.teamLine}>
           <Text style={[styles.team, firstWon ? styles.teamWon : null]} numberOfLines={1} {...textScale.dense}>
-            {meeting.first_team_name}
+            {displayName(meeting.first_team_name)}
           </Text>
           <Text style={[styles.score, firstWon ? styles.scoreWon : null]} {...textScale.dense}>
             {first ?? "-"}
@@ -333,7 +333,7 @@ const MeetingRow = memo(function MeetingRow({
         </View>
         <View style={styles.teamLine}>
           <Text style={[styles.team, secondWon ? styles.teamWon : null]} numberOfLines={1} {...textScale.dense}>
-            {meeting.second_team_name}
+            {displayName(meeting.second_team_name)}
           </Text>
           <Text style={[styles.score, secondWon ? styles.scoreWon : null]} {...textScale.dense}>
             {second ?? "-"}

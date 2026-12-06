@@ -93,7 +93,7 @@ import {
   type QuestTab,
 } from "@/lib/quests";
 import { useAuth } from "@/providers/AuthProvider";
-import { animateNextLayout, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { animateNextLayout, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Filter = "all" | QuestTab;
 
@@ -428,7 +428,7 @@ export default function QuestsScreen() {
             </Touchable>
           ) : team.data?.team && team.data.periods ? (
             <>
-              <SectionHeader title="Takım görevleri" icon="people" iconTone="gold" subtitle={team.data.team.name} inset="flush" />
+              <SectionHeader title="Takım görevleri" icon="people" iconTone="gold" subtitle={displayName(team.data.team.name)} inset="flush" />
               <SegmentedControl
                 items={[
                   { key: "week", label: "Bu hafta" },

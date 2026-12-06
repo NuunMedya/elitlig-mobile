@@ -90,7 +90,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { mediaUrl } from "@/lib/format";
 import { matchWhen } from "@/components/club/NextMatchCard";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type } from "@/theme";
+import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Ekranda tutulan satır — sunucu biçimine kaydederken MatchPlanPlayer'a çevrilir. */
 interface Entry extends MatchPlanPlayer {
@@ -561,7 +561,7 @@ export default function MacKadrosuScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
-        title={match?.opponent_name ? `vs ${match.opponent_name}` : "Maç Kadrosu"}
+        title={match?.opponent_name ? `vs ${displayName(match.opponent_name)}` : "Maç Kadrosu"}
         subtitle={match ? matchWhen(match.date, match.time) : undefined}
         back
         tabs={<Tabs items={tabItems} value={tab} onChange={setTab} sticky />}
@@ -765,7 +765,7 @@ export default function MacKadrosuScreen() {
                   size={28}
                 />
                 <Text style={styles.addName} numberOfLines={1}>
-                  {player.player_name}
+                  {displayName(player.player_name)}
                 </Text>
                 <Text style={styles.addPos}>{positionLabel(player.team_position ?? player.profile_position)}</Text>
                 <Ionicons name="add-circle-outline" size={20} color={colors.brandAccent} />
@@ -892,7 +892,7 @@ export default function MacKadrosuScreen() {
               guestPool.map((player) => (
                 <Touchable key={player.id} feedback="row" onPress={() => addGuestFromPool(player)} style={styles.addRow} accessibilityLabel={`${player.player_name} misafir olarak ekle`}>
                   <Avatar name={player.player_name} image={player.player_img ? mediaUrl(player.player_img) : undefined} size={28} />
-                  <Text style={styles.addName} numberOfLines={1}>{player.player_name}</Text>
+                  <Text style={styles.addName} numberOfLines={1}>{displayName(player.player_name)}</Text>
                   <Text style={styles.addPos}>{positionLabel(player.player_position)}</Text>
                   <Ionicons name="add-circle-outline" size={20} color={colors.brandAccent} />
                 </Touchable>
@@ -1037,7 +1037,7 @@ function AttendancePanel({
                   <View key={p.player_id} style={[styles.attendanceRow, index ? styles.rowDivided : null]}>
                     <Ionicons name={look.icon} size={18} color={look.color} />
                     <Text style={styles.attendanceName} numberOfLines={1} {...textScale.dense}>
-                      {p.name}
+                      {displayName(p.name)}
                       {p.role ? ` · ${p.role === "starter" ? "AS" : "YEDEK"}` : ""}
                     </Text>
                     <Text style={styles.attendanceStatus} {...textScale.dense}>

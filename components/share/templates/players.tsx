@@ -81,6 +81,7 @@ function PlayerLine({ f, row, focus, h, bar, max }: { f: ShareFrame; row: Ranked
           f={f}
           k="row"
           text={row.name}
+          caps
           room={story ? 19 : 22}
           lines={1}
           align="left"
@@ -94,7 +95,7 @@ function PlayerLine({ f, row, focus, h, bar, max }: { f: ShareFrame; row: Ranked
             <FillBox f={f} radius={1.5} style={{ height: u(3), width: `${Math.max(4, (row.amount / max) * 100)}%` }} />
           </View>
         ) : row.teamName && !dense ? (
-          <FitName f={f} k="body" text={row.teamName} room={story ? 30 : 36} lines={1} align="left" scale={dense ? 0.72 : story ? 0.88 : 0.78} color={t.inkMuted} />
+          <FitName caps f={f} k="body" text={row.teamName} room={story ? 30 : 36} lines={1} align="left" scale={dense ? 0.72 : story ? 0.88 : 0.78} color={t.inkMuted} />
         ) : null}
       </View>
       <CText f={f} k="numStrong" scale={story ? 1.3 : 1.05} color={focus ? t.accent : t.ink} align="right" style={{ minWidth: u(30) }}>
@@ -140,7 +141,7 @@ function PlayersLeader({ f, d }: { f: ShareFrame; d: PlayersShareData }) {
           {lead.teamName ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), marginTop: u(story ? 6 : 3) }}>
               <Crest f={f} logo={lead.teamLogo} name={lead.teamName} size={story ? 18 : 14} />
-              <FitName f={f} k="body" text={lead.teamName} width={story ? 140 : 120} lines={1} align="left" color={t.inkSoft} style={{ flexShrink: 1 }} />
+              <FitName caps f={f} k="body" text={lead.teamName} width={story ? 140 : 120} lines={1} align="left" color={t.inkSoft} style={{ flexShrink: 1 }} />
             </View>
           ) : null}
           {story ? (
@@ -198,7 +199,7 @@ function PodiumStep({ f, row, unit, height, size, gold }: { f: ShareFrame; row: 
         </View>
       </View>
       <FitName f={f} k="name" text={last || row.name} width={96} lines={1} caps scale={gold ? 1.05 : 0.92} min={0.55} style={{ marginTop: u(8) }} />
-      {row.teamName ? <FitName f={f} k="body" text={row.teamName} width={96} lines={1} scale={0.82} color={t.inkMuted} min={0.6} /> : null}
+      {row.teamName ? <FitName caps f={f} k="body" text={row.teamName} width={96} lines={1} scale={0.82} color={t.inkMuted} min={0.6} /> : null}
       <FillBox
         f={f}
         radius={12}

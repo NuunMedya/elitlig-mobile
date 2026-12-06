@@ -25,6 +25,18 @@ export interface MetaSeason extends MetaOption {
   season_year?: number | null;
 }
 
+/** GET /api/meta/groups?seasonId=84 → { groups: [...] } */
+export interface MetaGroup {
+  id: number;
+  label: string;
+  season_id?: number;
+  group_priority?: number | null;
+  /** "grup" (puan tablolu) | "etap" (eleme). */
+  group_kind?: string | null;
+  team_count?: number | null;
+  team_ids?: number[] | null;
+}
+
 /** GET /api/meta/default-scope?cityId=1 */
 export interface DefaultScope {
   cityId: number;
@@ -64,6 +76,8 @@ export interface ApiMatch {
   time: string;
   match_field?: string | null;
   league_name: string;
+  /** Sezon içi grup (A / B …); grup açılmamış sezonda null. */
+  group_id?: number | null;
   match_season?: string | null;
   match_title?: string | null;
   match_comment?: string | null;

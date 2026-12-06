@@ -56,7 +56,7 @@ import { getTeamRoster, updateTeamSettings } from "@/lib/api/team";
 import { ApiError } from "@/lib/http";
 import { KIT_DEFAULTS, KIT_SWATCHES, isHex, type Kit, type KitKey } from "@/lib/kitColors";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, displayName } from "@/theme";
 
 type Segment = "kimlik" | "formalar" | "sayfa";
 const SEGMENTS: SegmentedItem<Segment>[] = [
@@ -121,7 +121,7 @@ export default function TeamInfoScreen() {
     <AuthShell
       title="Takım bilgileri"
       variant="form"
-      overline={team?.team_name ?? "Takımım"}
+      overline={displayName(team?.team_name ?? "Takımım")}
       heading="Takım bilgileri"
       lede="Kimlik değişiklikleri yönetim onayından geçer; formalar ve takım sayfası hemen yayınlanır."
       icon="shield-half-outline"

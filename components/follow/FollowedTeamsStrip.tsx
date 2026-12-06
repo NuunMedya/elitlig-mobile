@@ -22,7 +22,7 @@ import { FollowBell } from "@/components/FollowControls";
 import { LinearGradient } from "expo-linear-gradient";
 import { FormChips, IconTile, Skeleton, TeamLogo, Touchable, type FormResult } from "@/components/ui";
 import type { FavoriteTeam } from "@/providers/FavoriteProvider";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const TILE_W = 148;
 /** elevate(1) gölgesi ScrollView kenarında kırpılmasın diye dikey pay. */
@@ -113,7 +113,7 @@ const TeamTile = React.memo(function TeamTile({
         <FollowBell target={target} size={15} />
       </View>
       <Text style={styles.name} numberOfLines={2} {...textScale.dense}>
-        {team.name}
+        {displayName(team.name)}
       </Text>
       <View style={styles.formRow}>
         {summary ? (

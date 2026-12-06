@@ -10,7 +10,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { TeamLogo, type Tone } from "@/components/ui";
 import type { PredictionMatch } from "@/lib/api/career";
 import { formatDateShort, formatTime } from "@/lib/format";
-import { colors, radius, space, textScale, type } from "@/theme";
+import { colors, radius, space, textScale, type, displayName } from "@/theme";
 
 export type Outcome = NonNullable<NonNullable<PredictionMatch["prediction"]>["outcome"]>;
 
@@ -79,7 +79,7 @@ export const TeamColumn = memo(function TeamColumn({ name, dimmed = false }: { n
     <View style={styles.team}>
       <TeamLogo name={name} size={40} dimmed={dimmed} />
       <Text style={[styles.teamName, dimmed && styles.teamDim]} numberOfLines={2} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
     </View>
   );

@@ -115,6 +115,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -656,7 +657,7 @@ function MyMatchesTab({
     {reviewing ? (
       <MatchReviewSheet
         matchId={reviewing.id}
-        title={`${reviewing.opponent_name ?? (reviewing.is_home ? reviewing.second_team_name : reviewing.first_team_name)} maçı`}
+        title={`${displayName(reviewing.opponent_name ?? (reviewing.is_home ? reviewing.second_team_name : reviewing.first_team_name))} maçı`}
         subtitle={formatDateShort(reviewing.date)}
         onClose={closeReview}
       />
@@ -709,7 +710,7 @@ const NextMatchHero = React.memo(function NextMatchHero({ match, onPress }: { ma
           <View style={styles.nextTeam}>
             <TeamLogo name={match.first_team_name} size={48} />
             <Text style={styles.nextTeamName} numberOfLines={2} {...textScale.dense}>
-              {match.first_team_name}
+              {displayName(match.first_team_name)}
             </Text>
           </View>
           <View style={styles.nextCenter}>
@@ -736,7 +737,7 @@ const NextMatchHero = React.memo(function NextMatchHero({ match, onPress }: { ma
           <View style={styles.nextTeam}>
             <TeamLogo name={match.second_team_name} size={48} />
             <Text style={styles.nextTeamName} numberOfLines={2} {...textScale.dense}>
-              {match.second_team_name}
+              {displayName(match.second_team_name)}
             </Text>
           </View>
         </View>
@@ -1319,7 +1320,7 @@ function ContractTab({ scrollProps }: { scrollProps: ScrollChrome }) {
                     size={layout.crestMd}
                   />
                 }
-                title={contract.team?.team_name ?? "Takım"}
+                title={displayName(contract.team?.team_name ?? "Takım")}
                 subtitle={contractPeriod(contract)}
                 badge={
                   <Badge
@@ -1422,7 +1423,7 @@ const ActiveContractCard = React.memo(function ActiveContractCard({
             {upperTR("Kulübüm")}
           </Text>
           <Text style={styles.contractTeam} numberOfLines={1} {...textScale.dense}>
-            {contract.team?.team_name ?? "Takım"}
+            {displayName(contract.team?.team_name ?? "Takım")}
           </Text>
         </View>
         <Badge

@@ -25,7 +25,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { FormChips, RankBadge, TeamLogo, Touchable } from "@/components/ui";
 /* Barrel yalnız TeamRowProps'u dışa aktarıyor; sütun kümesi tipi kaynağından. */
 import type { TeamRowColumns } from "@/components/ui/TeamRow";
-import { colors, fonts, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, fonts, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { SignatureStripe } from "./kit";
 
 /** Satır yüksekliği — 40px: 20px arma + madalya rahat sığar, tablo yine sıkı. */
@@ -121,7 +121,7 @@ export const StandingsRow = React.memo(function StandingsRow({
       <View style={styles.nameCell}>
         {/* Dar ekranda tam sütunlu görünümde ad kırpılmasın: iki satıra kırılır. */}
         <Text style={[styles.name, highlighted ? styles.nameStrong : null]} numberOfLines={2} {...textScale.dense}>
-          {name}
+          {displayName(name)}
         </Text>
         {highlighted && !trailing ? <Ionicons name="star" size={9} color={colors.star} /> : null}
       </View>

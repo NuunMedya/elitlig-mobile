@@ -25,8 +25,9 @@ import { formatDateShort } from "@/lib/format";
 import { matchState } from "@/lib/match";
 import { queryKeys } from "@/lib/queryKeys";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, dark, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, dark, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { DUEL_A, DUEL_B, DuelBar, HaloFrame, duelWinner } from "@/components/teampage/ProfileKit";
+import { PlayerDuelSection } from "@/components/h2h/PlayerDuelSection";
 import { CompareShare } from "@/components/share/CompareShare";
 import type { ApiMatch, StandingRow } from "@/lib/types";
 
@@ -405,7 +406,7 @@ export default function H2HScreen() {
 
   const header = (
     <ScreenHeader
-      title={hasTargets ? `${homeName} – ${awayName}` : "Karşılaştırma"}
+      title={hasTargets ? `${displayName(homeName)} – ${displayName(awayName)}` : "Karşılaştırma"}
       overline={hasTargets ? undefined : "KARŞILAŞTIRMA"}
       scrollY={scrollY}
       back
@@ -513,9 +514,9 @@ export default function H2HScreen() {
                   </Text>
                   <SplitBar home={tally.homeWins} draws={tally.draws} away={tally.awayWins} />
                   <View style={styles.splitLegend}>
-                    <SplitLabel value={tally.homeWins} label={homeName} tone="home" />
+                    <SplitLabel value={tally.homeWins} label={displayName(homeName)} tone="home" />
                     <SplitLabel value={tally.draws} label="Beraberlik" tone="draw" />
-                    <SplitLabel value={tally.awayWins} label={awayName} tone="away" align="right" />
+                    <SplitLabel value={tally.awayWins} label={displayName(awayName)} tone="away" align="right" />
                   </View>
                 </View>
               ) : null}
@@ -545,12 +546,12 @@ export default function H2HScreen() {
                       <View style={styles.duelLegendItem}>
                         <View style={[styles.duelDot, { backgroundColor: DUEL_A }]} />
                         <Text style={styles.splitName} numberOfLines={1} {...textScale.dense}>
-                          {homeName}
+                          {displayName(homeName)}
                         </Text>
                       </View>
                       <View style={[styles.duelLegendItem, styles.duelLegendRight]}>
                         <Text style={[styles.splitName, styles.textRight]} numberOfLines={1} {...textScale.dense}>
-                          {awayName}
+                          {displayName(awayName)}
                         </Text>
                         <View style={[styles.duelDot, { backgroundColor: DUEL_B }]} />
                       </View>
@@ -574,13 +575,19 @@ export default function H2HScreen() {
                 </View>
               ) : null}
 
+              {/* ————— Oyuncu kıyası: her takımdan bir oyuncu ————— */}
+              <PlayerDuelSection
+                teamA={{ id: homeId, name: homeName }}
+                teamB={{ id: awayId, name: awayName }}
+              />
+
               {meetings.length > 0 ? (
                 <View style={styles.listLabel}>
                   <Text style={styles.overline} {...textScale.badge}>
                     {upperTR("Geçmiş karşılaşmalar")}
                   </Text>
                   <Text style={styles.listLabelMeta} numberOfLines={1} {...textScale.dense}>
-                    sonuç {homeName} gözünden
+                    sonuç {displayName(homeName)} gözünden
                   </Text>
                 </View>
               ) : null}
@@ -673,12 +680,12 @@ function TeamPicker({
               onPress={() => onPick(item)}
               style={styles.pickerRow}
               accessibilityRole="button"
-              accessibilityLabel={item.team_name}
+              accessibilityLabel={displayName(item.team_name)}
             >
               <TeamLogo name={item.team_name} logo={item.logo} size={layout.crestLg} />
               <View style={styles.pickerRowBody}>
                 <Text style={styles.pickerName} numberOfLines={1} {...textScale.dense}>
-                  {item.team_name}
+                  {displayName(item.team_name)}
                 </Text>
                 <Text style={styles.pickerMeta} numberOfLines={1} {...textScale.dense}>
                   {`${rows.indexOf(item) + 1}. sıra · ${item.display_points} puan`}
@@ -733,7 +740,7 @@ const HeroTeam = memo(function HeroTeam({
         <TeamLogo name={name} logo={logo} size={layout.crestXl} plain onDark />
       </HaloFrame>
       <Text style={styles.heroName} numberOfLines={2} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       {rank != null ? (
         <View style={styles.heroMetaPill}>
@@ -816,7 +823,7 @@ const FormLine = memo(function FormLine({
       <View style={[styles.formSide, { backgroundColor: side === "a" ? DUEL_A : DUEL_B }]} />
       <TeamLogo name={name} logo={logo} size={layout.crestMd} />
       <Text style={styles.formName} numberOfLines={1} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       {form ? (
         <>
@@ -880,7 +887,7 @@ const MeetingRow = memo(function MeetingRow({
         numberOfLines={1}
         {...textScale.dense}
       >
-        {meeting.first_team_name}
+        {displayName(meeting.first_team_name)}
       </Text>
       <View style={styles.meetScoreBox}>
         <Text style={styles.meetScore} {...textScale.dense}>
@@ -888,7 +895,7 @@ const MeetingRow = memo(function MeetingRow({
         </Text>
       </View>
       <Text style={[styles.meetTeam, awayWon && styles.meetTeamWon]} numberOfLines={1} {...textScale.dense}>
-        {meeting.second_team_name}
+        {displayName(meeting.second_team_name)}
       </Text>
 
       <View

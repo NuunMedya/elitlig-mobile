@@ -18,7 +18,7 @@ import React, { useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GradientBar, Odometer, RankBadge, TeamLogo, Touchable } from "@/components/ui";
 import type { StandingRow } from "@/lib/types";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { StageCard } from "./kit";
 import { num } from "./shared";
 
@@ -56,7 +56,7 @@ const Runner = React.memo(function Runner({
       <View style={styles.runnerBody}>
         <View style={styles.runnerLine}>
           <Text style={styles.runnerName} numberOfLines={1} {...textScale.dense}>
-            {row.team_name}
+            {displayName(row.team_name)}
           </Text>
           <Text style={styles.runnerGap} {...textScale.badge}>
             {gap === 0 ? "eşit" : formatDiff(gap)}
@@ -131,7 +131,7 @@ export const StandingsPodium = React.memo(function StandingsPodium({
           </View>
           <View style={styles.leaderBody}>
             <Text style={styles.leaderName} numberOfLines={2} {...textScale.dense}>
-              {leader.team_name}
+              {displayName(leader.team_name)}
             </Text>
             <Text style={styles.leaderMeta} numberOfLines={1} {...textScale.dense}>
               {`${num(leader.wins)}G ${num(leader.draws)}B ${num(leader.losses)}M · AV ${formatDiff(

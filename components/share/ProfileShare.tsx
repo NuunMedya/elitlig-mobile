@@ -22,6 +22,7 @@ import { ShareStudio } from "./ShareStudio";
 import { playerTemplates, teamTemplates } from "./templates/profiles";
 import { tableTemplates } from "./templates/table";
 import { weeklyTemplates, type WeeklyPerson } from "./templates/weekly";
+import { displayName } from "@/theme";
 
 /* ══════════════════════════ TAKIM ══════════════════════════ */
 
@@ -91,7 +92,7 @@ export function TeamShare({ visible, onClose, teamId, name, logo, league, season
       visible={visible}
       onClose={onClose}
       title="Takım kartı"
-      subtitle={[name, league].filter(Boolean).join(" · ")}
+      subtitle={[displayName(name), league].filter(Boolean).join(" · ")}
       templates={templates}
       fileParts={["takim", name]}
     />
@@ -139,7 +140,7 @@ export function PlayerShare(props: PlayerShareProps) {
       visible={visible}
       onClose={onClose}
       title="Oyuncu kartı"
-      subtitle={[data.name, data.teamName].filter(Boolean).join(" · ")}
+      subtitle={[displayName(data.name), displayName(data.teamName)].filter(Boolean).join(" · ")}
       templates={templates}
       fileParts={["oyuncu", data.name]}
     />

@@ -17,7 +17,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import type { PredictionBoardEntry } from "@/lib/api/career";
 import { medalTone } from "@/lib/predictionsPalette";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 export interface StandingsProps {
   entries: PredictionBoardEntry[];
@@ -126,7 +126,7 @@ const Row = memo(function Row({ entry, mine, last }: { entry: PredictionBoardEnt
         </Text>
         {entry.teamName ? (
           <Text style={styles.team} numberOfLines={1} {...textScale.dense}>
-            {entry.teamName}
+            {displayName(entry.teamName)}
           </Text>
         ) : null}
       </View>

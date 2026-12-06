@@ -52,7 +52,7 @@ import { getPanelNotifications } from "@/lib/api/panel";
 import { getMyListings, formatMoney } from "@/lib/api/transfers";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, space, textScale, type } from "@/theme";
+import { colors, layout, space, textScale, type, displayName } from "@/theme";
 
 export default function TransferDeskScreen() {
   const auth = useAuth();
@@ -213,7 +213,7 @@ export default function TransferDeskScreen() {
               <ToneRow
                 key={item.public_id}
                 leading={<Avatar name={item.player.name ?? "?"} image={mediaUrl(item.player.image ?? null)} size={38} />}
-                title={item.player.name ?? "Oyuncu"}
+                title={displayName(item.player.name ?? "Oyuncu")}
                 meta={[item.player.position, item.asking_fee != null ? `İstenen ${formatMoney(item.asking_fee)}` : null].filter(Boolean).join(" · ")}
                 trailing={<Badge label={item.type_label} tone={item.listing_type === "loan" ? "info" : "warn"} size="xs" />}
                 onPress={() => router.push("/takimim/borsa?bolum=ilanlarim" as Href)}

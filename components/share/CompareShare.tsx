@@ -15,6 +15,7 @@ import { useScope } from "@/providers/ScopeProvider";
 import { instagramHandle } from "./MatchShare";
 import { ShareStudio } from "./ShareStudio";
 import { compareTemplates, type CompareShareData } from "./templates/compare";
+import { displayName } from "@/theme";
 
 export type { CompareMeeting, CompareMetric, CompareSide } from "./templates/compare";
 
@@ -46,7 +47,7 @@ export function CompareShare({ visible, onClose, data }: CompareShareProps) {
       visible={visible}
       onClose={onClose}
       title={data.kind === "player" ? "Oyuncu karşılaştırması" : "Takım karşılaştırması"}
-      subtitle={`${data.a.name} – ${data.b.name}`}
+      subtitle={displayName(`${data.a.name} – ${data.b.name}`)}
       templates={templates}
       fileParts={[data.kind === "player" ? "oyuncu-karsilastirma" : "takim-karsilastirma", data.a.name, data.b.name]}
       status={templates.length ? null : { kind: "empty", message: "Karşılaştırılacak rakam henüz yok." }}
