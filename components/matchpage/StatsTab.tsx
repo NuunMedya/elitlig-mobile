@@ -60,7 +60,7 @@ import { PaperCard, TeamLegend } from "./parts";
 import { statLabel, type ScrollChrome } from "./shared";
 
 const STAT_GROUPS: { title: string; labels: string[]; icon: keyof typeof Ionicons.glyphMap; tone: IconTileTone }[] = [
-  { title: "Hücum", labels: ["Goller", "Asistler", "Fırsat Yarat."], icon: "flash", tone: "violet" },
+  { title: "Hücum", labels: ["Goller", "Fırsat Yarat."], icon: "flash", tone: "violet" },
   { title: "Mücadele", labels: ["Kurtarışlar", "Kritik Blok", "Hava Topu", "İkili Müc."], icon: "shield-half", tone: "cyan" },
   { title: "Disiplin", labels: ["Fauller", "Sarı Kart", "Kırmızı Kart", "Sakatlık", "Değişiklik"], icon: "flag", tone: "gold" },
 ];
@@ -103,7 +103,8 @@ export function StatsTab({
   const sections = useMemo<StatSection[]>(() => {
     const byLabel = new Map(statRows.map((row) => [row.label, row]));
     const known = new Set(STAT_GROUPS.flatMap((group) => group.labels));
-    const unknown = statRows.filter((row) => !known.has(row.label));
+    // Asist verisi güvenilir değil (kullanıcı kararı): hiçbir grupta gösterilmez.
+    const unknown = statRows.filter((row) => !known.has(row.label) && row.label !== "Asistler");
     const keep = (row: StatRow) => row.label === "Goller" || row.home > 0 || row.away > 0;
 
     return STAT_GROUPS.map((group) => {
@@ -380,7 +381,6 @@ const TopPlayerRow = memo(function TopPlayerRow({
   const open = useCallback(() => onOpen(player.playerId), [onOpen, player.playerId]);
   const meta = [
     player.goals ? `${player.goals} gol` : null,
-    player.assists ? `${player.assists} asist` : null,
   ]
     .filter(Boolean)
     .join(" · ");
