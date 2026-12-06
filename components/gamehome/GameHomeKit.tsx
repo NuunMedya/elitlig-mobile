@@ -40,6 +40,8 @@ import { ChestObj, GameObject, TrophyObj, type ObjectName } from "@/components/g
 import { TOOL_COLOR, WP, gameColor, gameDeep } from "@/lib/game/worldPalette";
 
 import { Bob } from "./GameMotion";
+import { ToonPanel, ToonText } from "@/components/game3d/Toon";
+import { TOON } from "@/lib/game/toon";
 
 
 /** Sayı kısaltma: 10.000 ve üstü "12,5B" (dar telefonda kapsül kesilmesin). */
@@ -372,19 +374,32 @@ export function HomeModal({
           accessibilityViewIsModal
           style={[{ width: Math.min(380, width - space.lg * 2), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }, style]}
         >
-          <View style={[styles.card, { maxHeight: height - 64 }]}>
-            <View style={styles.cardBand} accessibilityRole="header">
-              {top ? <Text style={[styles.cardTop, { color: tone[0] === GH.modalHead[0] ? WP.soft : WP.night ? tone[0] : tone[1] }]} numberOfLines={1} {...textScale.badge}>{top}</Text> : null}
-              <Text style={styles.cardTitle} numberOfLines={2} {...textScale.badge}>{title}</Text>
+          {/* v11: oyun penceresi — mor başlık panosu + konturlu başlık, altın çerçeveli krem gövde */}
+          <View style={[styles.frame, { maxHeight: height - 64 }]}>
+            <ToonPanel tone={TOON.purple} rounded={radius.xl} depth={5} inner={styles.cardBand}>
+              {top ? (
+                <ToonText size={12} stroke={TOON.purple.ink} color={TOON.purple.hi}>
+                  {top.toLocaleUpperCase("tr-TR")}
+                </ToonText>
+              ) : null}
+              <View accessibilityRole="header">
+                <ToonText size={title.length > 18 ? 24 : 28} lines={2} stroke={TOON.purple.ink}>
+                  {title}
+                </ToonText>
+              </View>
+            </ToonPanel>
+            <View style={styles.card}>
+              <ScrollView contentContainerStyle={styles.cardBody} bounces={false} showsVerticalScrollIndicator={false}>
+                {art ? <View style={styles.cardArt}>{art}</View> : null}
+                {children}
+              </ScrollView>
+              {footer ? <View style={styles.cardFoot}>{footer}</View> : null}
             </View>
-            <ScrollView contentContainerStyle={styles.cardBody} bounces={false} showsVerticalScrollIndicator={false}>
-              {art ? <View style={styles.cardArt}>{art}</View> : null}
-              {children}
-            </ScrollView>
-            {footer ? <View style={styles.cardFoot}>{footer}</View> : null}
           </View>
           <Touchable onPress={onClose} hitSlop={touchSlop(34)} accessibilityRole="button" accessibilityLabel="Kapat" style={styles.close} haptic="light">
-            <Ionicons name="close" size={20} color={WP.ink} />
+            <ToonPanel tone={TOON.red} rounded={radius.pill} depth={3} inner={styles.closeFace}>
+              <Ionicons name="close" size={22} color={TOON.white} />
+            </ToonPanel>
           </Touchable>
         </Animated.View>
       </View>
@@ -454,18 +469,20 @@ const styles = StyleSheet.create({
   crown: { borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GH.panel },
   crownOn: { borderWidth: 2, borderColor: GH.coin, backgroundColor: GH.cardInk },
 
-  dim: { flex: 1, backgroundColor: WP.scrim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
-  card: { borderRadius: radius.xxl, overflow: "hidden", backgroundColor: WP.sheet, borderWidth: WP.night ? 1 : 0, borderColor: WP.line },
-  cardBand: { paddingTop: space.xl, paddingBottom: 0, paddingHorizontal: space.huge + space.sm, alignItems: "center", gap: 2 },
+  dim: { flex: 1, backgroundColor: TOON.scrim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
+  frame: { borderRadius: radius.xxl, padding: 5, backgroundColor: TOON.yellow.grad[1], borderWidth: 2, borderColor: TOON.yellow.lip },
+  card: { flexShrink: 1, marginTop: space.sm, borderRadius: radius.xl, overflow: "hidden", backgroundColor: TOON.cream.grad[0] },
+  cardBand: { paddingTop: space.md, paddingBottom: space.md, paddingHorizontal: space.huge, alignItems: "center", gap: 0 },
+  closeFace: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
   cardTop: { ...type.overline, fontFamily: fonts.bold },
   cardTitle: { ...type.h1, fontFamily: fonts.heading, color: WP.ink, textAlign: "center" },
   cardArt: { alignItems: "center", marginTop: -space.xs },
   cardBody: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
   cardFoot: { paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.xs, gap: space.sm },
-  close: { position: "absolute", top: space.m, right: space.m, width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: WP.well },
+  close: { position: "absolute", top: -10, right: -8 },
 
-  mrow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.lg, backgroundColor: WP.sheetRow },
-  mrowIcon: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: WP.night ? WP.well : WP.white },
+  mrow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.lg, backgroundColor: TOON.white, borderBottomWidth: 3, borderBottomColor: TOON.cream.lip },
+  mrowIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: TOON.cream.grad[1] },
   mrowTexts: { flex: 1, gap: 2 },
   mrowTitle: { ...type.label, fontFamily: fonts.bold, color: WP.ink },
   mrowSub: { ...type.caption, color: WP.soft },

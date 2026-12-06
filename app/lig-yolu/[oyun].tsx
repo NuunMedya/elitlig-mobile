@@ -19,11 +19,15 @@
 
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Modal, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DuelPromo } from "@/components/duel/DuelPromo";
 import { GameHome } from "@/components/gamehome/GameHome";
+import { LevelStone } from "@/components/game3d/HomeParts";
 import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
+import { ToonButton, ToonText } from "@/components/game3d/Toon";
+import { TOON } from "@/lib/game/toon";
 import { difficultyOf } from "@/components/gamehome/GameHomeKit";
 import { LevelMap, tierOf } from "@/components/puzzle/LevelMap";
 import { LevelStartSheet } from "@/components/puzzle/LevelSheets";
@@ -54,6 +58,8 @@ export default function PuzzleHomeScreen() {
   const [shop, setShop] = useState<"lives" | "all" | null>(null);
   const [busy, setBusy] = useState(false);
   const [insets, setInsets] = useState({ top: 100, bottom: 150, side: 80 });
+  const [mapOpen, setMapOpen] = useState(false);
+  const safe = useSafeAreaInsets();
   // Bu oyunun canları (her oyunun kendi 5 canı var).
   const profile = livesFor(me?.profile, module?.key);
   const streak = module ? me?.profile.gifts?.streaks?.[module.key] : undefined;
@@ -121,8 +127,6 @@ export default function PuzzleHomeScreen() {
   if (!module) return <Redirect href="/lig-yolu" />;
 
   const next = nextLevelOf(progress);
-  // Renk dünyası: bölümlü arcade (Penaltı · Kadro · Savunma) Arcade, bulmacalar Bulmaca.
-  const world = module.key === "penalti" || module.key === "kadro" || module.key === "savunma" ? "arcade" : "puzzle";
   const initials = (auth.user.fullName || auth.user.username || "")
     .split(/\s+/)
     .filter(Boolean)
@@ -132,36 +136,22 @@ export default function PuzzleHomeScreen() {
   const chest = me?.profile.gifts?.star_chest;
   const diff = difficultyOf(next);
 
-  const map = query.isLoading ? (
-    <View style={[styles.pad, { paddingTop: insets.top }]}>
-      <SkeletonCard lines={6} />
+  const tierLine = `${tierOf(next)} · ${Math.floor((next - 1) / 20) * 20 + 1}–${Math.floor((next - 1) / 20) * 20 + 20}`;
+
+  // Orta: büyük bölüm taşı + bölüm haritası düğmesi.
+  const center = query.isLoading ? (
+    <View style={styles.pad}>
+      <SkeletonCard lines={4} />
     </View>
   ) : query.isError ? (
-    <View style={[styles.fill, { paddingTop: insets.top }]}>
-      <ErrorState error={query.error} onRetry={() => query.refetch()} />
-    </View>
+    <ErrorState error={query.error} onRetry={() => query.refetch()} />
   ) : progress ? (
-    <LevelMap
-      cleared={progress.level}
-      stars={progress.stars}
-      onPlay={setLevel}
-      contentTop={insets.top}
-      contentBottom={insets.bottom}
-      avatar={initials || null}
-      game={module.key}
-      side={insets.side}
-    />
+    <View style={styles.center}>
+      <LevelStone level={next} difficulty={diff} onPress={() => setLevel(next)} size={Math.min(156, Math.max(110, insets.side ? 150 : 140))} />
+      <ToonButton label="Bölümler" tone={TOON.blue} height={36} size={16} onPress={() => setMapOpen(true)} style={styles.mapBtn} accessibilityLabel="Bölüm haritasını aç" />
+    </View>
   ) : (
-    <View style={[styles.fill, { paddingTop: insets.top }]}>
-      <EmptyState icon="game-controller-outline" title="Oyun yüklenemedi" />
-    </View>
-  );
-
-  const background = (
-    <View style={styles.fill}>
-      <WorldBackdrop world={world} />
-      {map}
-    </View>
+    <EmptyState icon="game-controller-outline" title="Oyun yüklenemedi" />
   );
 
   return (
@@ -170,14 +160,13 @@ export default function PuzzleHomeScreen() {
         title={module.title}
         livesGame={module.key}
         game={module.key}
-        tierProgress={{ value: (next - 1) % 20, max: 20 }}
-        headline={`${tierOf(next)} · ${Math.floor((next - 1) / 20) * 20 + 1}–${Math.floor((next - 1) / 20) * 20 + 20}`}
-        background={background}
+        headline={tierLine}
+        center={center}
         onInsets={onInsets}
         starChest={chest ?? null}
         play={{
-          title: `Bölüm ${next}`,
-          sub: progress ? `${progress.total_stars} yıldız toplandı` : module.tagline,
+          title: "Oyna",
+          sub: null,
           difficulty: diff,
           onPress: () => setLevel(next),
           disabled: !progress,
@@ -211,6 +200,29 @@ export default function PuzzleHomeScreen() {
           streak={streak}
         />
       ) : null}
+      <Modal visible={mapOpen} animationType="slide" onRequestClose={() => setMapOpen(false)} presentationStyle="fullScreen">
+        <View style={[styles.fill, styles.mapScreen]}>
+          <WorldBackdrop world="puzzle" />
+          {progress ? (
+            <LevelMap
+              cleared={progress.level}
+              stars={progress.stars}
+              onPlay={(n) => {
+                setMapOpen(false);
+                setLevel(n);
+              }}
+              contentTop={safe.top + 72}
+              contentBottom={safe.bottom + 24}
+              avatar={initials || null}
+              game={module.key}
+            />
+          ) : null}
+          <View style={[styles.mapHead, { paddingTop: safe.top + 10 }]}>
+            <ToonText size={22}>{module.title}</ToonText>
+            <ToonButton label="Kapat" tone={TOON.red} height={36} size={15} onPress={() => setMapOpen(false)} />
+          </View>
+        </View>
+      </Modal>
       <ShopSheet visible={shop != null} onClose={() => setShop(null)} me={me} game={module.key} focus={shop === "lives" ? "lives" : null} />
     </View>
   );
@@ -218,5 +230,9 @@ export default function PuzzleHomeScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pad: { flex: 1, padding: layout.screenPadding },
+  pad: { width: "100%", padding: layout.screenPadding },
+  center: { alignItems: "center", gap: 22 },
+  mapBtn: { minWidth: 150 },
+  mapScreen: { backgroundColor: TOON.blue.grad[1] },
+  mapHead: { position: "absolute", top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: layout.screenPadding, paddingBottom: 10, backgroundColor: TOON.blue.grad[1] },
 });

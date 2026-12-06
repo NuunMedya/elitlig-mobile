@@ -47,7 +47,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyRewardSheet } from "@/components/city/DailyReward";
@@ -62,6 +62,9 @@ import { Touchable } from "@/components/ui";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
 import { GH } from "@/lib/game/gameHomePalette";
 import { TOOL_COLOR, WP } from "@/lib/game/worldPalette";
+import { ART3D, TOON, type Art3DKey } from "@/lib/game/toon";
+import { ToonHud } from "@/components/game3d/HomeParts";
+import { ToonText } from "@/components/game3d/Toon";
 import { cityKeys, getCity, type LifeGameKey } from "@/lib/puzzle/api";
 import { puzzleGame } from "@/lib/puzzle/registry";
 import { useGameSave } from "@/lib/puzzle/saves";
@@ -361,7 +364,8 @@ export default function OyunlarScreen() {
 
   return (
     <View style={styles.screen}>
-      <WorldBackdrop world={tab} />
+      <Image source={ART3D.stadium} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <View style={styles.veil} pointerEvents="none" />
 
       <ScrollView
         ref={scroll}
@@ -370,19 +374,18 @@ export default function OyunlarScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={WP.soft} />}
       >
-        <HudBar
-          title={WP.night ? "Oyunlar" : undefined}
+        <ToonHud
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
+          lives={null}
           coins={signedIn && me ? me.profile.coins : null}
           onCoins={signedIn ? () => router.push("/kulup-sehri") : undefined}
           stars={city ? city.stars.available : null}
           onStars={signedIn ? () => router.push("/kulup-sehri") : undefined}
+          onSettings={() => setSheet("settings")}
         />
-        {WP.night ? null : (
-          <GameText size={width < 360 ? 30 : 34} lines={2} ink={WP.ink} black style={styles.headline}>
-            {"Bugün ne\noynuyoruz?"}
-          </GameText>
-        )}
+        <ToonText size={width < 360 ? 30 : 36} lines={2} align="left" style={styles.headline}>
+          {"Bugün ne\noynuyoruz?"}
+        </ToonText>
         <OfflinePill />
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
@@ -443,10 +446,10 @@ export default function OyunlarScreen() {
       </HomeModal>
 
       <HomeModal visible={sheet === "rewards"} onClose={close} top="HER GÜN" title="Günlük ödüller">
-        {signedIn ? <RewardLink icon="gift" tint={TOOL_COLOR.gift} title="Günlük hediye" sub={ready.gift ? "Bugünkü hediyen hazır" : "Yarın yeni hediye"} ready={ready.gift} onPress={() => setSheet("gift")} /> : null}
-        <RewardLink icon="aperture" tint={TOOL_COLOR.wheel} title="Şans çarkı" sub={ready.wheel ? "Ücretsiz çevirmen hazır" : "Reklamla ek çevirme"} ready={ready.wheel} onPress={() => setSheet("wheel")} />
-        <RewardLink icon="cube" tint={TOOL_COLOR.chest} title="Sandık seç" sub={ready.chest ? "Bugünkü sandığın hazır" : "Yarın yeni sandık"} ready={ready.chest} onPress={() => setSheet("chest")} />
-        <RewardLink icon="football" tint={TOOL_COLOR.penalty} title="Ödül penaltısı" sub={ready.penalty ? "Bugünkü atışın hazır" : "Yarın yeni atış"} ready={ready.penalty} onPress={() => setSheet("penalty")} />
+        {signedIn ? <RewardLink icon="gift" art="gift" tint={TOOL_COLOR.gift} title="Günlük hediye" sub={ready.gift ? "Bugünkü hediyen hazır" : "Yarın yeni hediye"} ready={ready.gift} onPress={() => setSheet("gift")} /> : null}
+        <RewardLink icon="aperture" art="wheel" tint={TOOL_COLOR.wheel} title="Şans çarkı" sub={ready.wheel ? "Ücretsiz çevirmen hazır" : "Reklamla ek çevirme"} ready={ready.wheel} onPress={() => setSheet("wheel")} />
+        <RewardLink icon="cube" art="chest" tint={TOOL_COLOR.chest} title="Sandık seç" sub={ready.chest ? "Bugünkü sandığın hazır" : "Yarın yeni sandık"} ready={ready.chest} onPress={() => setSheet("chest")} />
+        <RewardLink icon="football" art="goal" tint={TOOL_COLOR.penalty} title="Ödül penaltısı" sub={ready.penalty ? "Bugünkü atışın hazır" : "Yarın yeni atış"} ready={ready.penalty} onPress={() => setSheet("penalty")} />
       </HomeModal>
 
       <HomeModal visible={sheet === "career"} onClose={close} top="OYUN MERKEZİ" title="Daha fazla">
@@ -495,11 +498,12 @@ function WeekStat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function RewardLink({ icon, tint, title, sub, ready, onPress }: { icon: keyof typeof Ionicons.glyphMap; tint: string; title: string; sub: string; ready: boolean; onPress: () => void }) {
+function RewardLink({ icon, art, tint, title, sub, ready, onPress }: { icon: keyof typeof Ionicons.glyphMap; art?: Art3DKey; tint: string; title: string; sub: string; ready: boolean; onPress: () => void }) {
   return (
     <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`}>
       <ModalRow
         icon={icon}
+        art={art ? <Image source={ART3D[art]} style={styles.rowArt} resizeMode="contain" /> : undefined}
         tint={tint}
         title={title}
         sub={sub}
@@ -520,7 +524,9 @@ function SheetLink({ icon, tint, title, sub, onPress }: { icon: keyof typeof Ion
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: WP.bg },
+  screen: { flex: 1, backgroundColor: TOON.blue.grad[1] },
+  rowArt: { width: 40, height: 40 },
+  veil: { ...StyleSheet.absoluteFillObject, backgroundColor: TOON.scrim, opacity: 0.35 },
   readyDot: { width: 12, height: 12, borderRadius: radius.pill, backgroundColor: WP.badge },
   headline: { marginTop: space.xs },
   content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.lg },

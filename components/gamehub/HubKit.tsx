@@ -17,11 +17,13 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Animated, Easing, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
 import { Touchable, useReduceMotion } from "@/components/ui";
 import { TOOL_COLOR, WP, gameColor } from "@/lib/game/worldPalette";
+import { ART3D, TOON, gameArt3d, gameTone, type Art3DKey } from "@/lib/game/toon";
+import { Bang, ToonButton, ToonPanel, ToonText } from "@/components/game3d/Toon";
 import { HUE, type Tone } from "@/lib/game/posterPalette";
 import { fonts, radius, space, textScale, touchSlop, type } from "@/theme";
 
@@ -280,33 +282,30 @@ export function Stage({ items, width }: { items: Feature[]; width: number }) {
 }
 
 function StageCard({ f, width }: { f: Feature; width: number }) {
-  const color = f.color ?? gameColor(f.game);
-  const art = Math.round(Math.min(220, width * 0.58));
+  const tone = gameTone(f.game);
+  const art = Math.round(Math.min(190, width * 0.48));
   return (
-    <Touchable onPress={f.onPress} haptic="medium" feedback="card" accessibilityRole="button" accessibilityLabel={`${f.title}. ${f.sub}`} style={[styles.stage, { width, height: STAGE_H, backgroundColor: color }]}>
-      <Illustration game={f.game} color={color} size={art} style={{ position: "absolute", right: -art * 0.08, top: (STAGE_H - art) / 2 + 4 }} />
-      <View style={[styles.stageText, { width: width - art * 0.78 - space.lg }]}>
-        <View style={styles.stageTagRow}>
-          {f.live ? <View style={styles.liveDot} /> : null}
-          <Text style={styles.stageTag} numberOfLines={1} {...textScale.badge}>
-            {f.tag.toLocaleUpperCase("tr-TR")}
-          </Text>
+    <Touchable onPress={f.onPress} haptic="medium" feedback="card" accessibilityRole="button" accessibilityLabel={`${f.title}. ${f.sub}`} style={{ width }}>
+      <ToonPanel tone={tone} rounded={radius.xxl} depth={6} inner={[styles.stage, { height: STAGE_H }]}>
+        <Image source={gameArt3d(f.game)} style={{ position: "absolute", right: -art * 0.06, top: (STAGE_H - art) / 2 - 6, width: art, height: art }} resizeMode="contain" />
+        <View style={[styles.stageText, { width: width - art * 0.86 - space.lg }]}>
+          <View style={styles.stageTagRow}>
+            {f.live ? <View style={styles.liveDot} /> : null}
+            <ToonText size={12} align="left" stroke={tone.ink} color={tone.hi}>
+              {f.tag.toLocaleUpperCase("tr-TR")}
+            </ToonText>
+          </View>
+          <ToonText size={width < 340 ? 24 : 28} lines={2} align="left" stroke={tone.ink}>
+            {f.title}
+          </ToonText>
+          <ToonText size={13} lines={2} align="left" stroke={null} color={TOON.white}>
+            {f.sub}
+          </ToonText>
         </View>
-        <GameText size={width < 340 ? 24 : 27} lines={2} black>
-          {f.title}
-        </GameText>
-        <Text style={styles.stageSub} numberOfLines={2} {...textScale.badge}>
-          {f.sub}
-        </Text>
-      </View>
-      <View style={styles.stageCta}>
-        <View style={[styles.stageBtn, { backgroundColor: WP.night ? WP.accent : WP.white }]}>
-          <Ionicons name="play" size={14} color={WP.night ? WP.accentInk : color} />
-          <Text style={[styles.stageBtnText, { color: WP.night ? WP.accentInk : color }]} {...textScale.badge}>
-            {f.cta}
-          </Text>
+        <View style={styles.stageCta}>
+          <ToonButton label={f.cta} tone={TOON.yellow} height={40} size={18} onPress={f.onPress} style={styles.stageBtn} />
         </View>
-      </View>
+      </ToonPanel>
     </Touchable>
   );
 }
@@ -320,37 +319,31 @@ export interface TabDef<K extends string> {
   count: number;
 }
 
-/** Gündüz: beyaz dilimli bölmeli düğme. Gece: çerçeveli haplar, seçili neon. */
+/** v11: parlak hap sekmeler; seçili sarı, diğerleri lacivert. */
 export function CategoryTabs<K extends string>({ tabs, value, onChange }: { tabs: TabDef<K>[]; value: K; onChange: (k: K) => void }) {
-  const items = tabs.map((t) => {
-    const on = t.key === value;
-    return (
-      <Touchable
-        key={t.key}
-        onPress={() => onChange(t.key)}
-        haptic="selection"
-        feedback="chip"
-        style={[WP.night ? styles.pillTab : styles.segTab, on && (WP.night ? styles.pillTabOn : styles.segTabOn)]}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={`${t.label}, ${t.count} oyun`}
-      >
-        <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1} {...textScale.badge}>
-          {t.label}
-        </Text>
-      </Touchable>
-    );
-  });
-  if (!WP.night) {
-    return (
-      <View style={styles.seg} accessibilityRole="tablist">
-        {items}
-      </View>
-    );
-  }
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist">
-      {items}
+      {tabs.map((t) => {
+        const on = t.key === value;
+        const tone = on ? TOON.yellow : TOON.navy;
+        return (
+          <Touchable
+            key={t.key}
+            onPress={() => onChange(t.key)}
+            haptic="selection"
+            feedback="chip"
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${t.label}, ${t.count} oyun`}
+          >
+            <ToonPanel tone={tone} rounded={radius.pill} depth={3} inner={styles.toonTab}>
+              <ToonText size={15} stroke={tone.ink}>
+                {t.label}
+              </ToonText>
+            </ToonPanel>
+          </Touchable>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -433,74 +426,42 @@ export const GameCard = React.memo(function GameCard({
   ) : null;
   const starsText = meta.stars != null ? (meta.stars > 999 ? `${Math.floor(meta.stars / 1000)}B` : String(meta.stars)) : null;
 
-  if (WP.night) {
-    const H = wide ? 176 : Math.round(Math.max(176, Math.min(206, width * 1.16)));
-    const top = H - 64;
-    const art = wide ? Math.round(top * 1.5) : Math.round(H * 0.98);
-    return (
-      <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.nCard, { width, height: H }]}>
-        <View style={[styles.nTop, { height: top, backgroundColor: bg }]}>
-          <Illustration game={game} color={bg} size={art} style={{ position: "absolute", right: wide ? -art * 0.05 : -art * 0.08, bottom: wide ? -art * 0.3 : -art * 0.16 }} />
-          <View style={styles.nTopRow}>
-            {starsText != null ? (
-              <View style={styles.nStar}>
-                <Ionicons name="star" size={12} color={WP.star} />
-                <Text style={styles.lifeText} {...textScale.badge}>
-                  {starsText}
-                </Text>
-              </View>
-            ) : (
-              <View />
-            )}
-          </View>
-          {wide ? <View style={styles.nWideTag}>{tagEl}</View> : null}
-          {chips}
-        </View>
-        <View style={styles.nFoot}>
-          <GameText size={title.length > 13 ? 15 : 16} ink={WP.ink}>
-            {title}
-          </GameText>
-          <View style={styles.nLine}>
-            {meta.progress != null ? (
-              <View style={styles.nTrack}>
-                <View style={[styles.nBar, { width: `${Math.max(4, meta.progress * 100)}%`, backgroundColor: bg }]} />
-              </View>
-            ) : null}
-            <Text style={[styles.nLineText, meta.progress == null && styles.flex]} numberOfLines={1} {...textScale.badge}>
-              {meta.line}
-            </Text>
-          </View>
-        </View>
-      </Touchable>
-    );
-  }
-
-  const H = wide ? 150 : Math.round(Math.max(160, Math.min(186, width * 1.04)));
-  const art = wide ? 172 : Math.round(H * 1.0);
+  // v11: kart oyunun tonunda parlak panel; 3B amblem sağ üstten taşar.
+  const tone = gameTone(game);
+  const H = wide ? 150 : Math.round(Math.max(168, Math.min(196, width * 1.08)));
+  const art = wide ? 150 : Math.round(width * 0.78);
   return (
-    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={[styles.card, { width, height: H, backgroundColor: bg }]}>
-      <Illustration game={game} color={bg} size={art} style={{ position: "absolute", right: wide ? -6 : -art * 0.14, bottom: wide ? -art * 0.2 : -art * 0.16 }} />
-      <View style={[styles.cardHead, { maxWidth: wide ? width - art + 10 : width - space.lg * 2 }]}>
-        {tagEl}
-        <GameText size={wide ? 22 : title.length > 13 ? 16 : 18} lines={2} black>
-          {title}
-        </GameText>
-      </View>
-      <View style={styles.cardChip}>
-        {meta.progress != null ? <Ring value={meta.progress} /> : null}
-        <Text style={styles.cardChipText} numberOfLines={1} {...textScale.badge}>
-          {meta.line}
-        </Text>
-        {starsText != null ? (
-          <>
-            <Ionicons name="star" size={11} color={WP.white} />
-            <Text style={styles.cardChipText} {...textScale.badge}>
-              {starsText}
-            </Text>
-          </>
-        ) : null}
-      </View>
-      {chips}
+    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={{ width }}>
+      <ToonPanel tone={tone} rounded={radius.xxl} depth={5} inner={[styles.tcard, { height: H }]}>
+        <Image
+          source={gameArt3d(game)}
+          style={wide ? { position: "absolute", right: 4, top: (H - art) / 2, width: art, height: art } : { position: "absolute", alignSelf: "center", top: 6, width: art, height: art * 0.8 }}
+          resizeMode="contain"
+        />
+        <View style={[styles.tcardFoot, wide ? { right: art, top: 0, justifyContent: "center" } : null]}>
+          {tag ? (
+            <ToonText size={11} align="left" stroke={tone.ink} color={tone.hi}>
+              {tag.toLocaleUpperCase("tr-TR")}
+            </ToonText>
+          ) : null}
+          <ToonText size={wide ? 24 : title.length > 13 ? 16 : 18} lines={wide ? 2 : 1} align={wide ? "left" : "center"} stroke={tone.ink}>
+            {title}
+          </ToonText>
+          <View style={[styles.tcardLine, wide ? { alignSelf: "flex-start" } : null]}>
+            {starsText != null ? (
+              <>
+                <Image source={ART3D.star} style={styles.tcardStar} />
+                <ToonText size={12} stroke={TOON.outline}>{starsText}</ToonText>
+              </>
+            ) : null}
+            <ToonText size={12} stroke={null} color={TOON.white} style={styles.tcardLineText}>
+              {meta.line}
+            </ToonText>
+          </View>
+        </View>
+        {chips}
+        {meta.hot ? <Bang style={styles.tcardBang} /> : null}
+      </ToonPanel>
     </Touchable>
   );
 });
@@ -516,30 +477,36 @@ export interface NavItem {
   active?: boolean;
 }
 
-/** Sade alt menü: ince ikon + etiket; etkin olan gündüz koyu, gece neon. */
+const NAV_ART: Record<string, Art3DKey> = { games: "goal", rewards: "gift", boards: "trophy", city: "starchest", more: "rocket" };
+
+/** v11: mavi parlak alt menü, 3B nesneler; etkin sekme açık mavi hücre + büyük nesne. */
 export function HubNav({ items, bottomInset }: { items: NavItem[]; bottomInset: number }) {
   return (
-    <View style={[styles.nav, { paddingBottom: Math.max(bottomInset, space.sm) }]}>
-      {items.map((it) => (
-        <Touchable
-          key={it.key}
-          onPress={it.onPress}
-          haptic="selection"
-          feedback="icon"
-          style={styles.navBtn}
-          accessibilityRole="button"
-          accessibilityState={{ selected: Boolean(it.active) }}
-          accessibilityLabel={it.badge ? `${it.label}, yeni` : it.label}
-        >
-          <View>
-            <Ionicons name={it.icon} size={23} color={it.active ? WP.navOn : WP.navOff} />
-            {it.badge ? <View style={styles.navDot} /> : null}
-          </View>
-          <Text style={[styles.navLabel, it.active && styles.navLabelOn]} numberOfLines={1} {...textScale.badge}>
-            {it.label}
-          </Text>
-        </Touchable>
-      ))}
+    <View style={styles.navWrap}>
+      <ToonPanel tone={TOON.blue} rounded={0} depth={0} inner={[styles.nav, { paddingBottom: Math.max(bottomInset, space.sm) }]}>
+        {items.map((it) => (
+          <Touchable
+            key={it.key}
+            onPress={it.onPress}
+            haptic="selection"
+            feedback="icon"
+            style={[styles.navBtn, it.active ? styles.navBtnOn : null]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: Boolean(it.active) }}
+            accessibilityLabel={it.badge ? `${it.label}, yeni` : it.label}
+          >
+            <View>
+              {NAV_ART[it.key] ? (
+                <Image source={ART3D[NAV_ART[it.key]]} style={it.active ? styles.navArtOn : styles.navArt} resizeMode="contain" />
+              ) : (
+                <Ionicons name={it.icon} size={26} color={TOON.white} />
+              )}
+              {it.badge ? <Bang size={18} style={styles.navBang} /> : null}
+            </View>
+            <ToonText size={12}>{it.label}</ToonText>
+          </Touchable>
+        ))}
+      </ToonPanel>
     </View>
   );
 }
@@ -562,6 +529,18 @@ export function Rise({ index, children, style }: { index: number; children: Reac
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
 const styles = StyleSheet.create({
+  toonTab: { height: 38, paddingHorizontal: space.lg, alignItems: "center", justifyContent: "center" },
+  tcard: { overflow: "hidden" },
+  tcardFoot: { position: "absolute", left: space.md, right: space.md, bottom: space.md, gap: 2 },
+  tcardLine: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 4, paddingHorizontal: space.sm, height: 24, borderRadius: radius.pill, backgroundColor: TOON.scrim, maxWidth: "100%" },
+  tcardStar: { width: 16, height: 16 },
+  tcardLineText: { flexShrink: 1 },
+  tcardBang: { position: "absolute", top: space.sm, left: space.sm },
+  navWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  navBtnOn: { backgroundColor: TOON.blue.hi, borderRadius: radius.lg },
+  navArt: { width: 34, height: 34 },
+  navArtOn: { width: 44, height: 44, marginTop: -14 },
+  navBang: { position: "absolute", top: -4, right: -8 },
   gameText: { fontFamily: fonts.heading, color: WP.white, includeFontPadding: false },
   flex: { flex: 1 },
   lipFace: { flex: 1, overflow: "hidden" },
@@ -588,20 +567,20 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: radius.pill, backgroundColor: WP.line },
   dotOn: { width: 18, backgroundColor: WP.night ? WP.accent : WP.ink },
 
-  stage: { borderRadius: 30, overflow: "hidden", padding: space.xl },
+  stage: { overflow: "hidden", padding: space.xl },
   stageText: { gap: 3 },
   stageTagRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   liveDot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: WP.white },
   stageTag: { ...type.labelXs, fontFamily: fonts.semibold, color: WP.onColorSoft, letterSpacing: 0.5 },
   stageSub: { ...type.labelSm, fontFamily: fonts.medium, color: WP.onColorSoft },
   stageCta: { position: "absolute", left: space.xl, bottom: space.xl },
-  stageBtn: { flexDirection: "row", alignItems: "center", gap: 8, height: 42, paddingLeft: 16, paddingRight: 20, borderRadius: radius.pill },
+  stageBtn: { minWidth: 110 },
   stageBtnText: { ...type.label, fontFamily: fonts.heading },
 
   seg: { flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: WP.well },
   segTab: { flex: 1, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   segTabOn: { backgroundColor: WP.tabOn },
-  pills: { gap: 8 },
+  pills: { gap: 8, paddingVertical: 4 },
   pillTab: { paddingHorizontal: 15, height: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: WP.line },
   pillTabOn: { backgroundColor: WP.tabOn, borderColor: WP.tabOn },
   tabText: { ...type.label, fontFamily: fonts.semibold, color: WP.tabOff },
@@ -629,8 +608,8 @@ const styles = StyleSheet.create({
   nBar: { height: 5, borderRadius: radius.pill },
   nLineText: { ...type.labelXs, fontFamily: fonts.semibold, color: WP.soft, flexShrink: 1 },
 
-  nav: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", justifyContent: "space-around", paddingTop: space.sm, backgroundColor: WP.nav, borderTopWidth: 1, borderTopColor: WP.line },
-  navBtn: { flex: 1, alignItems: "center", gap: 3 },
+  nav: { flexDirection: "row", justifyContent: "space-around", paddingTop: space.sm, paddingHorizontal: space.xs },
+  navBtn: { flex: 1, alignItems: "center", gap: 0, paddingVertical: 4 },
   navLabel: { ...type.labelXs, fontFamily: fonts.semibold, color: WP.navOff },
   navLabelOn: { color: WP.navOn },
   navDot: { position: "absolute", top: -1, right: -5, width: 10, height: 10, borderRadius: radius.pill, backgroundColor: WP.badge, borderWidth: 2, borderColor: WP.bg },

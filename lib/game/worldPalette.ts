@@ -16,7 +16,6 @@
  * yeniden yüklenir. Bu yüzden palet modül yüklenirken bir kez seçilir.
  */
 
-import { isDark } from "@/theme";
 
 import { mix } from "./gameArt";
 
@@ -71,7 +70,8 @@ const DAY = {
   badge: "#F04461",
 };
 
-const NIGHT: typeof DAY = {
+/** v9 gece paleti (v11'den beri kullanılmıyor; geri dönüş için duruyor). */
+export const NIGHT: typeof DAY = {
   night: true,
   bg: "#0C0E1A",
   surface: "#171A2C",
@@ -114,8 +114,9 @@ const NIGHT: typeof DAY = {
   badge: "#F04461",
 };
 
-/** Etkin oyun dünyası paleti (açılıştaki temaya göre). */
-export const WP = isDark ? NIGHT : DAY;
+/** Etkin oyun dünyası paleti. */
+// v11: oyun dünyası tek parlak sürüm (gece/gündüz ayrımı yok).
+export const WP: WorldPalette = DAY;
 export type WorldPalette = typeof DAY;
 
 /** Her oyunun rengi (kart, çizim, OYNA dairesi, harita yolu). */

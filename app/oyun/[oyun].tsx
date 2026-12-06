@@ -15,8 +15,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { useWindowDimensions } from "react-native";
 
-import { ArenaScene, type ArenaStat } from "@/components/gamehome/ArenaScene";
+import { type ArenaStat } from "@/components/gamehome/ArenaScene";
+import { Showcase } from "@/components/game3d/HomeParts";
 import { GameHome } from "@/components/gamehome/GameHome";
 import { fmtShort } from "@/components/gamehome/GameHomeKit";
 import { getMyArenaSummary } from "@/lib/api/arena";
@@ -38,6 +40,7 @@ export default function ScoreGameHome() {
   const summary = useQuery({ queryKey: ["arena", "me", "summary"], queryFn: getMyArenaSummary, enabled: signedIn, staleTime: 60_000, retry: false });
   const city = useQuery({ queryKey: cityKeys.me(), queryFn: getCity, enabled: signedIn, staleTime: 60_000, retry: false }).data?.city;
   const bests = useGameSave("bests");
+  const { width, height } = useWindowDimensions();
 
   // Günün Testi: bugün oynandı mı (app/gunun.tsx ile aynı UTC gün anahtarı).
   const [today, setToday] = useState<{ correct: number } | null>(null);
@@ -82,7 +85,15 @@ export default function ScoreGameHome() {
       livesGame={def.lives}
       game={def.key}
       onInsets={onInsets}
-      background={<ArenaScene gameKey={def.key} title={def.title} tagline={def.tagline} stats={stats} top={insets.top} bottom={insets.bottom} side={insets.side} />}
+      center={
+        <Showcase
+          game={def.key}
+          title={def.title}
+          tagline={def.tagline}
+          stats={stats.map((x) => ({ art: x.kind === "best" ? "trophy" : x.kind === "stars" ? "star" : "hourglass", label: x.label, value: x.value }))}
+          size={Math.round(Math.max(110, Math.min(width - insets.side * 2 - 8, 220, height - insets.top - insets.bottom - 190)))}
+        />
+      }
       play={{
         title: daily && today ? "Sonucun" : "Oyna",
         sub: daily ? (today ? "Yarın yeni test" : "Bugünün 10 sorusu hazır") : best != null ? "Rekorunu geç" : "İlk rekorunu kur",
