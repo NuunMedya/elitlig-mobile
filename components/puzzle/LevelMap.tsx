@@ -25,6 +25,18 @@
  *   · Düğümler `side` kadar kenardan uzak durur: ana sayfanın yan rafları
  *     yolun üstüne binmez.
  *
+ * 2026-12 v8 "SADE": harita açık zeminde. Yol açık gri şerit; geçilen kısım
+ * oyunun renginde, kalan kesik gri. Düğümler düz daire: geçilen oyunun
+ * renginde, sıradaki büyük ve halkalı, kilitli açık gri; her 10. kupa
+ * düğümü koyu tonda altın kupalı. Pankart beyaz hap, yazılar koyu mürekkep.
+ * Mekân renkleri (mapPalette) artık yalnız pankart altyazısında (mekân adı).
+ *
+ * 2026-12 v9: GÜNDÜZ "ATÖLYE" aynı kıvrımlı yol, düğümlerin altında koyu
+ * ton dudak. GECE "GECE MAÇI" bir TAKTİK TAHTASI: zeminde silik saha
+ * çizgileri (WorldBackdrop), geçilen bölümler arasında oyunun renginde düz
+ * PAS OKLARI, kalanlar kesik çizgi; sıradaki bölüm neon daire, rakamı dar
+ * italik.
+ *
  * NEDEN TERS FLATLIST: yol aşağıdan yukarı okunur (bölüm 1 en altta) ve
  * açılışta oyuncunun bulunduğu yere kaydırılır; sabit satır yüksekliği
  * (getItemLayout) 300+ bölümde de akıcı tutar. Her satır yolun kendi
@@ -34,14 +46,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { FlatList, StyleSheet, Text, View, useWindowDimensions, type CellRendererProps } from "react-native";
-import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
+import Svg, { Circle, G, Path } from "react-native-svg";
 
 import { Bob } from "@/components/gamehome/GameMotion";
 import { GameText } from "@/components/gamehub/HubKit";
-import { StarObj } from "@/components/gamehub/Objects";
 import { Touchable } from "@/components/ui";
-import { INK } from "@/lib/game/posterPalette";
-import { MAP_COMMON as M, MAP_LIGHT as L, zoneOf, type MapZone } from "@/lib/puzzle/mapPalette";
+import { WP, gameColor, gameDeep } from "@/lib/game/worldPalette";
+import { MAP_COMMON as M, zoneOf, type MapZone } from "@/lib/puzzle/mapPalette";
 import { fonts, radius, space, textScale, type } from "@/theme";
 
 const ROW = 108;
@@ -190,14 +201,21 @@ function roadPaths(level: number, g: Geo) {
   const m = (h + ROW * 0.5) / 2;
   const lower = `M ${xb} ${h} C ${xb} ${m}, ${xn} ${m}, ${xn} ${ROW * 0.5}`;
   const upper = `M ${xn} ${ROW * 0.5} C ${xn} ${ROW * 0.25}, ${xa} ${ROW * 0.25}, ${xa} 0`;
-  return { h, xn, xa, xb, lower, upper, full: `${lower} C ${xn} ${ROW * 0.25}, ${xa} ${ROW * 0.25}, ${xa} 0` };
+  // Gece (taktik tahtası): düğümden düğüme düz çizgi; satır sınırını kestiği nokta.
+  const xp = level === 1 ? xn : nodeX(level - 1, g);
+  const xbS = xn + ((xp - xn) * (h - ROW * 0.5)) / h;
+  const xaS = xn + ((nodeX(level + 1, g) - xn) * (ROW * 0.5)) / rowHeight(level + 1);
+  return { h, xn, xa, xb, lower, upper, full: `${lower} C ${xn} ${ROW * 0.25}, ${xa} ${ROW * 0.25}, ${xa} 0`, xbS, xaS };
 }
 
 /* ═══════════════════════ satır ═══════════════════════ */
 
 const LevelRow = React.memo(function LevelRow({ row, geo, game, side, onPlay, avatar }: { row: Row; geo: Geo; game: string | null; side: number; onPlay: (level: number) => void; avatar: string | null }) {
   const zone = zoneOf(row.level, game);
-  const { h, xn, lower, upper, full } = roadPaths(row.level, geo);
+  const color = gameColor(game);
+  const deep = gameDeep(game);
+  const { h, xn, lower, upper, full, xbS, xaS } = roadPaths(row.level, geo);
+  const size = row.state === "current" ? NODE_CURRENT : row.level % 10 === 0 ? NODE_BOSS : NODE;
   const w = geo.w;
   const lowerDone = row.state !== "locked";
   const upperDone = row.state === "done";
@@ -207,30 +225,67 @@ const LevelRow = React.memo(function LevelRow({ row, geo, game, side, onPlay, av
     <View style={[styles.row, { height: h }]}>
       <Svg width={w} height={h + OVER} style={[styles.rowSvg, { top: -OVER }]} pointerEvents="none">
         <G transform={`translate(0 ${OVER})`}>
-          <Road full={full} lower={lower} upper={upper} lowerDone={lowerDone} upperDone={upperDone} />
+          {WP.night ? (
+            <PassLines x={xn} xb={row.level === 1 ? null : xbS} xa={xaS} h={h} r={size / 2} lowerDone={lowerDone} upperDone={upperDone} color={color} />
+          ) : (
+            <Road full={full} lower={lower} upper={upper} lowerDone={lowerDone} upperDone={upperDone} color={color} />
+          )}
         </G>
       </Svg>
       {tierStart ? <TierBanner level={row.level} zone={zone} width={w} side={side} /> : null}
-      <LevelNode row={row} x={xn} zone={zone} onPlay={onPlay} avatar={avatar} />
+      <LevelNode row={row} x={xn} color={color} deep={deep} onPlay={onPlay} avatar={avatar} />
     </View>
   );
 });
 
 /* ═══════════════════════ yol ═══════════════════════ */
 
-/** Yol: düz, yarı saydam beyaz şerit; geçilen kısım altın, kalan kesik beyaz (v7 "AFİŞ": ışıma yok). */
-function Road({ full, lower, upper, lowerDone, upperDone }: { full: string; lower: string; upper: string; lowerDone: boolean; upperDone: boolean }) {
+/** Yol: açık gri şerit; geçilen kısım oyunun renginde, kalan kesik gri. */
+function Road({ full, lower, upper, lowerDone, upperDone, color }: { full: string; lower: string; upper: string; lowerDone: boolean; upperDone: boolean; color: string }) {
   const part = (d: string, done: boolean) =>
     done ? (
-      <Path d={d} stroke={L.done} strokeWidth={8} fill="none" strokeLinecap="round" />
+      <Path d={d} stroke={color} strokeWidth={8} fill="none" strokeLinecap="round" />
     ) : (
-      <Path d={d} stroke={L.dash} strokeWidth={4.5} strokeDasharray="1 11" fill="none" strokeLinecap="round" />
+      <Path d={d} stroke={WP.dash} strokeWidth={5} strokeDasharray="1 11" fill="none" strokeLinecap="round" />
     );
   return (
     <G>
-      <Path d={full} stroke={L.road} strokeWidth={ROAD} fill="none" />
+      <Path d={full} stroke={WP.road} strokeWidth={ROAD} fill="none" />
       {part(lower, lowerDone)}
       {part(upper, upperDone)}
+    </G>
+  );
+}
+
+/** Gece: düz pas çizgileri; geçilen bölüme oyunun renginde ok. */
+function PassLines({ x, xb, xa, h, r, lowerDone, upperDone, color }: { x: number; xb: number | null; xa: number; h: number; r: number; lowerDone: boolean; upperDone: boolean; color: string }) {
+  const y = ROW * 0.5;
+  let lowerEl: React.ReactNode = null;
+  if (xb != null) {
+    const dx = x - xb;
+    const dy = y - h;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const ex = x - ux * (r + 3);
+    const ey = y - uy * (r + 3);
+    if (lowerDone) {
+      const bx = ex - ux * 13;
+      const by = ey - uy * 13;
+      lowerEl = (
+        <G>
+          <Path d={`M ${xb} ${h} L ${bx} ${by}`} stroke={color} strokeWidth={3.5} />
+          <Path d={`M ${ex} ${ey} L ${bx - uy * 7} ${by + ux * 7} L ${bx + uy * 7} ${by - ux * 7} Z`} fill={color} />
+        </G>
+      );
+    } else {
+      lowerEl = <Path d={`M ${xb} ${h} L ${x} ${y}`} stroke={WP.dash} strokeWidth={2.5} strokeDasharray="3 7" />;
+    }
+  }
+  return (
+    <G>
+      {lowerEl}
+      <Path d={`M ${x} ${y} L ${xa} 0`} stroke={upperDone ? color : WP.dash} strokeWidth={upperDone ? 3.5 : 2.5} strokeDasharray={upperDone ? undefined : "3 7"} />
     </G>
   );
 }
@@ -240,7 +295,7 @@ function Road({ full, lower, upper, lowerDone, upperDone }: { full: string; lowe
 /** Düğüm kutusu genişliği. */
 const BOX = 120;
 
-function LevelNode({ row, x, zone, onPlay, avatar }: { row: Row; x: number; zone: MapZone; onPlay: (level: number) => void; avatar: string | null }) {
+function LevelNode({ row, x, color, deep, onPlay, avatar }: { row: Row; x: number; color: string; deep: string; onPlay: (level: number) => void; avatar: string | null }) {
   const isCurrent = row.state === "current";
   const locked = row.state === "locked";
   const done = row.state === "done";
@@ -251,36 +306,36 @@ function LevelNode({ row, x, zone, onPlay, avatar }: { row: Row; x: number; zone
 
   return (
     <View pointerEvents="box-none" style={[styles.nodeWrap, { left: x - BOX / 2, top: top - 26, height: size + 52 }]}>
-      {isCurrent ? <Halo size={size} /> : null}
+      {isCurrent ? <Halo size={size} color={color} /> : null}
       <Touchable
         onPress={() => !locked && onPlay(row.level)}
         disabled={locked}
         haptic="selection"
         feedback="icon"
-        style={[styles.node, { width: size, height: size + 6, marginTop: 26 }]}
+        style={[styles.node, { width: size, height: size, marginTop: 26 }]}
         accessibilityRole="button"
         accessibilityLabel={`${row.level}. bölüm${boss ? ", süper zor, kupa bölümü" : hard ? ", zor" : ""}${done ? `, ${row.stars} yıldız` : locked ? ", kilitli" : ", oyna"}`}
       >
-        <NodeArt size={size} state={row.state} boss={boss} hard={hard} zone={zone} />
+        <NodeArt size={size} state={row.state} boss={boss} color={color} deep={deep} />
         {boss ? (
           <View style={styles.bossIcon} pointerEvents="none">
-            <Ionicons name="trophy" size={size * 0.4} color={locked ? L.lockedInk : M.cup} />
+            <Ionicons name="trophy" size={size * 0.42} color={locked ? WP.lockedInk : WP.star} />
           </View>
         ) : locked ? (
           <View style={styles.nodeCenter} pointerEvents="none">
-            <Ionicons name="lock-closed" size={18} color={L.lockedInk} />
+            <Ionicons name="lock-closed" size={18} color={WP.lockedInk} />
           </View>
         ) : (
           <View style={styles.nodeCenter} pointerEvents="none">
-            <Text style={[styles.nodeText, isCurrent && styles.nodeTextCurrent]} numberOfLines={1} {...textScale.badge}>
+            <Text style={[styles.nodeText, isCurrent && styles.nodeTextCurrent, done && WP.night && styles.nodeTextDoneN]} numberOfLines={1} {...textScale.badge}>
               {row.level}
             </Text>
           </View>
         )}
       </Touchable>
       {boss ? (
-        <View pointerEvents="none" style={[styles.bossRibbon, { top: 26 + size - 8 }, locked && styles.bossRibbonLocked]}>
-          <Text style={styles.bossRibbonText} {...textScale.badge}>{row.level}</Text>
+        <View pointerEvents="none" style={[styles.bossRibbon, { top: 26 + size - 10 }, locked ? styles.bossRibbonLocked : { backgroundColor: WP.ink }]}>
+          <Text style={[styles.bossRibbonText, locked && { color: WP.soft }]} {...textScale.badge}>{row.level}</Text>
         </View>
       ) : null}
       {done ? (
@@ -290,7 +345,7 @@ function LevelNode({ row, x, zone, onPlay, avatar }: { row: Row; x: number; zone
       ) : null}
       {hard && !locked ? (
         <View pointerEvents="none" style={[styles.flame, { top: 26 - 2, left: BOX / 2 + size / 2 - 14 }]}>
-          <Ionicons name="flame" size={11} color={M.white} />
+          <Ionicons name="flame" size={11} color={WP.white} />
         </View>
       ) : null}
       {isCurrent ? <AvatarPin avatar={avatar} /> : null}
@@ -298,45 +353,58 @@ function LevelNode({ row, x, zone, onPlay, avatar }: { row: Row; x: number; zone
   );
 }
 
-/** Düz düğüm (v7 "AFİŞ"): altında keskin dudak, sol üstte beyaz cila şeridi; zor/kupa düğümde renkli halka. */
-const NodeArt = React.memo(function NodeArt({ size, state, boss, hard, zone }: { size: number; state: Row["state"]; boss: boolean; hard: boolean; zone: MapZone }) {
+/**
+ * Düz daire düğüm. Gündüz: oyunun renginde, altında koyu ton dudak; sıradaki
+ * beyaz halkalı; kupa koyu tonda; kilitli açık gri. Gece: geçilen oyunun
+ * renginde, sıradaki neon, kilitli koyu daire + ince çerçeve.
+ */
+const NodeArt = React.memo(function NodeArt({ size, state, boss, color, deep }: { size: number; state: Row["state"]; boss: boolean; color: string; deep: string }) {
   const c = size / 2;
   const locked = state === "locked";
   const current = state === "current";
-  const stops = locked ? L.locked : current ? M.current : boss ? M.boss : zone.node;
-  const bezel = !locked && (boss || hard) ? (boss ? L.gold : L.hard) : null;
-  const inset = bezel ? (boss ? 5 : 4) : 0;
-  const r = c - 0.5;
+  if (WP.night) {
+    return (
+      <Svg width={size} height={size}>
+        {locked ? (
+          <>
+            <Circle cx={c} cy={c} r={c - 0.5} fill={WP.lockedEdge} />
+            <Circle cx={c} cy={c} r={c - 2} fill={WP.locked} />
+          </>
+        ) : (
+          <Circle cx={c} cy={c} r={c - 0.5} fill={current ? WP.current : boss ? deep : color} />
+        )}
+      </Svg>
+    );
+  }
+  const r = c - 2.5;
   return (
-    <Svg width={size} height={size + 6}>
-      <Circle cx={c} cy={c + 5} r={r} fill={bezel ? bezel[2] : stops[2]} opacity={locked ? 0.5 : 1} />
-      {bezel ? <Circle cx={c} cy={c} r={r} fill={bezel[1]} /> : null}
-      <Circle cx={c} cy={c} r={r - inset} fill={stops[1]} />
-      <Rect x={c - r * 0.62} y={c - r * 0.66} width={r * 0.56} height={r * 0.18} rx={r * 0.09} fill={L.white} opacity={locked ? 0.35 : 0.55} transform={`rotate(-30 ${c - r * 0.34} ${c - r * 0.57})`} />
+    <Svg width={size} height={size}>
+      <Circle cx={c} cy={c + 2} r={r} fill={locked ? WP.lockedEdge : deep} />
+      <Circle cx={c} cy={c - 2} r={r} fill={locked ? WP.locked : boss ? deep : color} />
+      {current ? <Circle cx={c} cy={c - 2} r={r - 6} fill="none" stroke={WP.white} strokeWidth={3} /> : null}
     </Svg>
   );
 });
 
-/** Sıradaki düğümün çevresinde iki düz halka (ışıma yok). */
-function Halo({ size }: { size: number }) {
-  const d = size * 1.7;
+/** Sıradaki düğümün çevresinde soluk halka (gündüz oyunun renginde, gece neon). */
+function Halo({ size, color }: { size: number; color: string }) {
+  const d = size * 1.6;
   return (
-    <View pointerEvents="none" style={[styles.halo, { width: d, height: d, top: 26 + size / 2 - d / 2 + 2, left: BOX / 2 - d / 2 }]}>
+    <View pointerEvents="none" style={[styles.halo, { width: d, height: d, top: 26 + size / 2 - d / 2, left: BOX / 2 - d / 2 }]}>
       <Svg width={d} height={d}>
-        <Circle cx={d / 2} cy={d / 2} r={d / 2 - 4} fill={L.white} opacity={0.12} />
-        <Circle cx={d / 2} cy={d / 2} r={size / 2 + 9} fill={L.white} opacity={0.18} />
+        <Circle cx={d / 2} cy={d / 2} r={d / 2 - 2} fill={WP.night ? WP.current : color} opacity={WP.night ? 0.12 : 0.14} />
       </Svg>
     </View>
   );
 }
 
-/** Üç yıldız yayı (ortadaki büyük); kazanılmayan yıldız soluk. */
+/** Üç yıldız yayı (ortadaki büyük); kazanılmayan yıldız açık gri. */
 const StarArc = React.memo(function StarArc({ lit }: { lit: number }) {
   return (
     <View style={styles.arc}>
       {[0, 1, 2].map((i) => (
-        <View key={i} style={{ opacity: i < lit ? 1 : 0.32, marginTop: i === 1 ? 0 : 5 }}>
-          <StarObj size={i === 1 ? 24 : 19} />
+        <View key={i} style={{ marginTop: i === 1 ? 0 : 5 }}>
+          <Ionicons name="star" size={i === 1 ? 22 : 17} color={i < lit ? WP.star : WP.lockedEdge} />
         </View>
       ))}
     </View>
@@ -350,15 +418,14 @@ function AvatarPin({ avatar }: { avatar: string | null }) {
       <Bob amount={4}>
         <View style={styles.pin}>
           <Svg width={46} height={56} style={StyleSheet.absoluteFill}>
-            <Path d="M 23 54 L 13 38 A 20 20 0 1 1 33 38 Z" fill={M.avatarEdge} />
-            <Circle cx={23} cy={22} r={18.5} fill={M.white} />
-            <Circle cx={23} cy={22} r={15.5} fill={M.avatar[1]} />
+            <Path d="M 23 54 L 13 38 A 20 20 0 1 1 33 38 Z" fill={WP.pin} />
+            <Circle cx={23} cy={22} r={18.5} fill={WP.pin} />
           </Svg>
           <View style={styles.pinFace}>
             {avatar ? (
               <Text style={styles.pinText} numberOfLines={1} {...textScale.badge}>{avatar}</Text>
             ) : (
-              <Ionicons name="football" size={18} color={M.white} />
+              <Ionicons name="football" size={18} color={WP.night ? WP.bg : WP.white} />
             )}
           </View>
         </View>
@@ -369,14 +436,13 @@ function AvatarPin({ avatar }: { avatar: string | null }) {
 
 /* ═══════════════════════ pankart, kapı, sis ═══════════════════════ */
 
-/** Her 20 bölümde bir: lig basamağının cam levhası (mekân renginde). */
+/** Her 20 bölümde bir: lig basamağının beyaz hapı (koyu yazı, mekân adı gri). */
 function TierBanner({ level, zone, width, side }: { level: number; zone: MapZone; width: number; side: number }) {
   const bw = Math.min(280, width - side * 2 - 24);
   return (
     <View pointerEvents="none" style={[styles.banner, { top: ROW + (BANNER - 46) / 2 - 4 }]}>
       <View style={[styles.bannerBox, { width: bw }]}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.banner[1] }]} />
-        <GameText size={19} black>
+        <GameText size={17} ink={WP.ink}>
           {tierOf(level)}
         </GameText>
         <Text style={styles.bannerSub} numberOfLines={1} {...textScale.badge}>
@@ -387,19 +453,21 @@ function TierBanner({ level, zone, width, side }: { level: number; zone: MapZone
   );
 }
 
-/** Haritanın başı: yolun doğduğu ışık havuzu ve "Başlangıç" levhası. */
+/** Haritanın başı: yolun başladığı "Başlangıç" levhası. */
 function StartGate({ geo }: { geo: Geo; game: string | null }) {
   const x = nodeX(1, geo);
   const w = geo.w;
   return (
     <View style={styles.gate}>
       <Svg width={w} height={GATE} style={StyleSheet.absoluteFill}>
-        <Path d={`M ${x} 0 L ${x} 70`} stroke={L.road} strokeWidth={ROAD} />
-        <Ellipse cx={x} cy={80} rx={86} ry={24} fill={L.white} opacity={0.14} />
-        <Ellipse cx={x} cy={80} rx={52} ry={14} fill={L.white} opacity={0.14} />
+        {WP.night ? (
+          <Path d={`M ${x} 0 L ${x} 64`} stroke={WP.dash} strokeWidth={2.5} strokeDasharray="3 7" />
+        ) : (
+          <Path d={`M ${x} 0 L ${x} 64`} stroke={WP.road} strokeWidth={ROAD} strokeLinecap="round" />
+        )}
       </Svg>
       <View style={[styles.gateTag, { left: x - 60 }]}>
-        <GameText size={16} black>
+        <GameText size={15} ink={WP.soft}>
           Başlangıç
         </GameText>
       </View>
@@ -413,24 +481,25 @@ const styles = StyleSheet.create({
   rowSvg: { position: "absolute", left: 0 },
   nodeWrap: { position: "absolute", width: BOX, alignItems: "center" },
   node: { alignItems: "center" },
-  nodeCenter: { position: "absolute", left: 0, right: 0, top: 0, bottom: 6, alignItems: "center", justifyContent: "center" },
-  bossIcon: { position: "absolute", left: 0, right: 0, top: 0, bottom: 8, alignItems: "center", justifyContent: "center" },
-  nodeText: { ...type.h1, fontFamily: fonts.heading, color: M.ink },
-  nodeTextCurrent: { ...type.scoreMd, fontFamily: fonts.heading, color: M.currentInk },
+  nodeCenter: { position: "absolute", left: 0, right: 0, top: 0, bottom: WP.night ? 0 : 4, alignItems: "center", justifyContent: "center" },
+  bossIcon: { position: "absolute", left: 0, right: 0, top: 0, bottom: 4, alignItems: "center", justifyContent: "center" },
+  nodeText: { ...type.h1, fontFamily: fonts.heading, color: WP.white },
+  nodeTextCurrent: WP.night ? { ...type.scoreMd, fontFamily: fonts.gameBlack, color: WP.currentInk } : { ...type.h1, fontFamily: fonts.heading, color: WP.white },
+  nodeTextDoneN: { ...type.label, fontFamily: fonts.heading },
   arc: { flexDirection: "row", alignItems: "flex-start", gap: 0 },
   stars: { position: "absolute", alignItems: "center" },
   halo: { position: "absolute" },
-  flame: { position: "absolute", width: 18, height: 18, borderRadius: radius.pill, backgroundColor: M.hardRim, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: M.white },
-  bossRibbon: { position: "absolute", minWidth: 40, paddingHorizontal: space.sm, height: 20, borderRadius: radius.pill, backgroundColor: M.boss[2], alignItems: "center", justifyContent: "center" },
-  bossRibbonLocked: { backgroundColor: L.locked[1] },
-  bossRibbonText: { ...type.numSmStrong, color: M.white },
+  flame: { position: "absolute", width: 18, height: 18, borderRadius: radius.pill, backgroundColor: M.hardRim, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: WP.white },
+  bossRibbon: { position: "absolute", minWidth: 40, paddingHorizontal: space.sm, height: 20, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  bossRibbonLocked: { backgroundColor: WP.locked },
+  bossRibbonText: { ...type.numSmStrong, color: WP.white },
   pinWrap: { position: "absolute", top: -27, left: BOX / 2 - 23 },
   pin: { width: 46, height: 56 },
   pinFace: { position: "absolute", top: 7, left: 8, width: 30, height: 30, alignItems: "center", justifyContent: "center" },
-  pinText: { ...type.labelSm, fontFamily: fonts.bold, color: M.white },
+  pinText: { ...type.labelSm, fontFamily: fonts.bold, color: WP.night ? WP.bg : WP.white },
   banner: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  bannerBox: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", borderBottomWidth: 4, borderColor: INK.drop, overflow: "hidden" },
-  bannerSub: { ...type.micro, fontFamily: fonts.semibold, color: M.bannerInk, opacity: 0.92, marginTop: -2 },
+  bannerBox: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: WP.surface, borderWidth: 1, borderColor: WP.line },
+  bannerSub: { ...type.micro, fontFamily: fonts.semibold, color: WP.soft, marginTop: -1 },
   gate: { height: GATE },
-  gateTag: { position: "absolute", top: 72, width: 120, alignItems: "center" },
+  gateTag: { position: "absolute", top: 74, width: 120, alignItems: "center" },
 });

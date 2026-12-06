@@ -169,12 +169,15 @@ export default function PuzzleHomeScreen() {
       <GameHome
         title={module.title}
         livesGame={module.key}
+        game={module.key}
+        tierProgress={{ value: (next - 1) % 20, max: 20 }}
+        headline={`${tierOf(next)} · ${Math.floor((next - 1) / 20) * 20 + 1}–${Math.floor((next - 1) / 20) * 20 + 20}`}
         background={background}
         onInsets={onInsets}
         starChest={chest ?? null}
         play={{
           title: `Bölüm ${next}`,
-          sub: progress ? `${tierOf(next)} · ${progress.total_stars} yıldız` : module.tagline,
+          sub: progress ? `${progress.total_stars} yıldız toplandı` : module.tagline,
           difficulty: diff,
           onPress: () => setLevel(next),
           disabled: !progress,

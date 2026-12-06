@@ -11,6 +11,14 @@
  *   · StreakCrowns seri basamakları (3 kupa)
  *   · HomeModal    oyun penceresi: renkli başlık bandı + beyaz gövde
  *
+ * 2026-12 v9 GÜNDÜZ "ATÖLYE" · GECE "GECE MAÇI" (lib/game/worldPalette):
+ *   · GameHeader  bölümlü oyunların başlık kartı: gündüz oyunun renginde,
+ *                 tonlu çizim kenardan taşar, içinde yıldız sandığı çubuğu;
+ *                 gece küçük çizimli karo + başlık + altın çubuk.
+ *   · PlayButton  gündüz koyu mürekkep hap + oyun renginde daire; gece neon
+ *                 hap + koyu daire. Yazı solda, ikinci satırda hedef/basamak.
+ *   · HomeModal   gündüz beyaz, gece koyu kart; renkli bant yok.
+ *
  * 2026-11 v3: v2'nin düz koyu hapları birbirine ve haritaya karışıyordu.
  * Şimdi katmanlı yüzeyler (koyu kontur · gradyan · iç ışık · alt dudak) ve
  * öğe türü başına ayrı renk ailesi. KIRPILMA KURALI sürer: rozetler
@@ -19,7 +27,6 @@
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef } from "react";
 import { Animated, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 
@@ -27,14 +34,13 @@ import { Touchable, useReduceMotion } from "@/components/ui";
 import { GH } from "@/lib/game/gameHomePalette";
 import { fonts, radius, space, textScale, touchSlop, type } from "@/theme";
 
-import { GameText, HudBar, Lip } from "@/components/gamehub/HubKit";
+import { GameText, HudBar } from "@/components/gamehub/HubKit";
+import { Illustration } from "@/components/gamehub/Illustration";
 import { ChestObj, GameObject, TrophyObj, type ObjectName } from "@/components/gamehub/Objects";
-import { HUE, INK } from "@/lib/game/posterPalette";
+import { TOOL_COLOR, WP, gameColor, gameDeep } from "@/lib/game/worldPalette";
 
-import { Bob, Shimmer } from "./GameMotion";
+import { Bob } from "./GameMotion";
 
-const TOP = { x: 0.5, y: 0 } as const;
-const BOTTOM = { x: 0.5, y: 1 } as const;
 
 /** Sayı kısaltma: 10.000 ve üstü "12,5B" (dar telefonda kapsül kesilmesin). */
 export const fmtShort = (n: number) => {
@@ -55,6 +61,7 @@ export interface TopBarLives {
 /** Üst şerit: Oyun Merkezi ile ortak `HudBar` (nesne ikonlu cam kapsüller). */
 export const HomeTopBar = React.memo(function HomeTopBar(props: {
   onBack: () => void;
+  title?: string;
   coins: number | null;
   onCoins?: () => void;
   lives: TopBarLives | null;
@@ -89,29 +96,29 @@ export const EventStrip = React.memo(function EventStrip({
   const prog = Math.max(0, Math.min(1, value / Math.max(1, max)));
   return (
     <Touchable onPress={onPress} disabled={!onPress} haptic="selection" feedback="card" style={styles.strip} accessibilityRole={onPress ? "button" : "text"} accessibilityLabel={`${title}: ${value}/${max}`}>
-      <Lip color={INK.white} lip={HUE.paper.shade} rounded={radius.xl} depth={4} style={styles.stripLip}>
+      <View style={styles.stripCard}>
         <View style={styles.stripBody}>
           <Bob active={Boolean(ready)} amount={2}>
-            <ChestObj size={44} open={Boolean(ready)} />
+            <View style={styles.stripIcon}>
+              <Ionicons name="cube" size={22} color={WP.white} />
+            </View>
           </Bob>
           <View style={styles.stripTexts}>
             <View style={styles.stripHead}>
-              <GameText size={16} ink={INK.ink} style={styles.stripTitle}>{title}</GameText>
+              <GameText size={15} ink={WP.ink} style={styles.stripTitle}>{title}</GameText>
               {sub ? (
                 <Text style={styles.stripSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
               ) : null}
             </View>
             <View style={styles.stripTrack}>
-              <View style={[styles.stripBar, { width: `${Math.max(prog * 100, prog > 0 ? 8 : 0)}%` }]}>
-                <View style={styles.stripShine} />
-              </View>
+              <View style={[styles.stripBar, { width: `${Math.max(prog * 100, prog > 0 ? 8 : 0)}%` }]} />
               <Text style={styles.stripValue} numberOfLines={1} {...textScale.badge}>
                 {fmtShort(Math.min(value, max))}/{fmtShort(max)}
               </Text>
             </View>
           </View>
         </View>
-      </Lip>
+      </View>
     </Touchable>
   );
 });
@@ -164,13 +171,70 @@ export const RailButton = React.memo(function RailButton({ item, size = 54, dela
           ) : null}
         </View>
       </Bob>
-      <GameText size={size < 46 ? 12 : 13}>{item.label}</GameText>
+      <GameText size={size < 46 ? 12 : 13} ink={WP.ink}>{item.label}</GameText>
     </Touchable>
   );
 });
 
 /** Raf düğmesinin toplam yüksekliği (yerleşim hesabı için). */
 export const railHeight = (size: number) => size + 16;
+
+/* ═══════════════════════ BAŞLIK KARTI ═══════════════════════ */
+
+/**
+ * Bölümlü oyunun başlık kartı (harita üstünde): oyun adı, lig basamağı ve
+ * yıldız sandığı ilerlemesi. Gündüz büyük renkli kart (çizim sağda taşar),
+ * gece küçük çizimli karo + yazı.
+ */
+export const GameHeader = React.memo(function GameHeader({ game, title, overline, chest: chestIn, tier, onChest }: { game: string; title: string; overline?: string | null; chest?: { value: number; max: number } | null; tier?: { value: number; max: number } | null; onChest?: () => void }) {
+  // Yıldız sandığı yoksa lig basamağındaki ilerleme.
+  const chest = chestIn ?? tier ?? null;
+  const barLabel = chestIn ? "Yıldız sandığı" : "Basamak";
+  const { width } = useWindowDimensions();
+  const color = gameColor(game);
+  const prog = chest ? Math.max(0, Math.min(1, chest.value / Math.max(1, chest.max))) : 0;
+  const chestText = chest ? `${fmtShort(Math.min(chest.value, chest.max))}/${fmtShort(chest.max)}` : null;
+  const label = `${title}${overline ? `, ${overline}` : ""}${chest ? `. ${barLabel} ${chest.value}/${chest.max}` : ""}`;
+  if (WP.night) {
+    return (
+      <Touchable onPress={onChest} disabled={!onChest} haptic="selection" feedback="card" style={styles.nHead} accessibilityRole={onChest ? "button" : "text"} accessibilityLabel={label}>
+        <View style={[styles.nHeadArt, { backgroundColor: color }]}>
+          <Illustration game={game} color={color} size={104} style={styles.nHeadArtIn} />
+        </View>
+        <View style={styles.nHeadTexts}>
+          {overline ? <Text style={styles.headOver} numberOfLines={1} {...textScale.badge}>{overline.toLocaleUpperCase("tr-TR")}</Text> : null}
+          <GameText size={24} ink={WP.ink}>{title}</GameText>
+          {chest ? (
+            <View style={styles.nHeadBar}>
+              <View style={styles.nTrack}>
+                <View style={[styles.nFill, { width: `${Math.max(prog * 100, prog > 0 ? 6 : 0)}%` }]} />
+              </View>
+              <Text style={styles.nHeadVal} {...textScale.badge}>{chestText}</Text>
+            </View>
+          ) : null}
+        </View>
+      </Touchable>
+    );
+  }
+  const art = Math.min(190, Math.round(width * 0.48));
+  return (
+    <Touchable onPress={onChest} disabled={!onChest} haptic="selection" feedback="card" style={[styles.dHead, { backgroundColor: color }]} accessibilityRole={onChest ? "button" : "text"} accessibilityLabel={label}>
+      <Illustration game={game} color={color} size={art} style={{ position: "absolute", right: -art * 0.12, top: -art * 0.12 }} />
+      <View style={styles.dHeadTop}>
+        {overline ? <Text style={styles.dHeadOver} numberOfLines={1} {...textScale.badge}>{overline.toLocaleUpperCase("tr-TR")}</Text> : null}
+        <GameText size={26} black>{title}</GameText>
+      </View>
+      {chest ? (
+        <View style={styles.dHeadChest}>
+          <Text style={styles.dHeadChestText} numberOfLines={1} {...textScale.badge}>{barLabel} · {chestText}</Text>
+          <View style={[styles.dTrack, { backgroundColor: gameDeep(game) }]}>
+            <View style={[styles.dFill, { width: `${Math.max(prog * 100, prog > 0 ? 6 : 0)}%` }]} />
+          </View>
+        </View>
+      ) : null}
+    </Touchable>
+  );
+});
 
 /* ═══════════════════════ OYNA DÜĞMESİ ═══════════════════════ */
 
@@ -179,12 +243,6 @@ export type Difficulty = "hard" | "super" | null;
 /** Bölüm zorluğu: her 10. bölüm "Süper Zor", her 5. "Zor" (sözleşme §6). */
 export const difficultyOf = (level: number): Difficulty => (level % 10 === 0 ? "super" : level % 5 === 0 ? "hard" : null);
 
-/** OYNA görünümü: normal yeşil, zor kırmızı-turuncu, süper zor mor (düz, dudaklı). */
-const PLAY_LOOK = {
-  normal: HUE.green,
-  hard: HUE.orange,
-  super: HUE.violet,
-};
 
 export const PlayButton = React.memo(function PlayButton({
   title,
@@ -194,7 +252,10 @@ export const PlayButton = React.memo(function PlayButton({
   disabled,
   busy,
   accessibilityLabel,
+  game,
 }: {
+  /** Oyun anahtarı: düğme oyunun renginde. */
+  game?: string | null;
   title: string;
   sub?: string | null;
   difficulty?: Difficulty;
@@ -207,7 +268,9 @@ export const PlayButton = React.memo(function PlayButton({
   const narrow = width < 360;
   const tag = difficulty === "super" ? "Süper zor" : difficulty === "hard" ? "Zor" : null;
   const H = narrow ? 62 : 70;
-  const look = PLAY_LOOK[difficulty ?? "normal"];
+  const color = gameColor(game);
+  const face = WP.accent;
+  const ink = WP.accentInk;
   return (
     <View style={styles.playWrap}>
       <Touchable
@@ -220,20 +283,17 @@ export const PlayButton = React.memo(function PlayButton({
         accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
         style={{ height: H, opacity: disabled ? 0.6 : 1 }}
       >
-        <Lip color={look.base} lip={look.deep} rounded={H / 2} depth={6} style={{ height: H }}>
-          <View style={styles.playBody}>
-            <View style={styles.playTexts}>
-              <GameText size={narrow ? 26 : 30} black>{busy ? "Hazırlanıyor…" : title}</GameText>
-              {sub && !busy ? (
-                <Text style={styles.playSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
-              ) : null}
-            </View>
-            <View style={[styles.playIcon, { width: narrow ? 42 : 48, height: narrow ? 42 : 48 }]}>
-              <Ionicons name="play" size={narrow ? 22 : 25} color={look.shade} />
-            </View>
-            <Shimmer active={!disabled && !busy} width={width} rounded={H / 2} />
+        <View style={[styles.playFace, { height: H, borderRadius: H / 2, backgroundColor: face }]}>
+          <View style={styles.playTexts}>
+            <GameText size={narrow ? 19 : 21} ink={ink}>{busy ? "Hazırlanıyor…" : title}</GameText>
+            {sub && !busy ? (
+              <Text style={[styles.playSub, { color: WP.night ? WP.bg : WP.faint }]} numberOfLines={1} {...textScale.badge}>{sub}</Text>
+            ) : null}
           </View>
-        </Lip>
+          <View style={[styles.playIcon, { width: H - 16, height: H - 16, backgroundColor: WP.night ? WP.bg : color }]}>
+            <Ionicons name="play" size={narrow ? 20 : 22} color={WP.night ? WP.accent : WP.white} />
+          </View>
+        </View>
       </Touchable>
       {tag && !busy ? (
         <View style={styles.tag} pointerEvents="none">
@@ -313,11 +373,8 @@ export function HomeModal({
           style={[{ width: Math.min(380, width - space.lg * 2), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }, style]}
         >
           <View style={[styles.card, { maxHeight: height - 64 }]}>
-            <LinearGradient colors={GH.modalBody} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
             <View style={styles.cardBand} accessibilityRole="header">
-              <LinearGradient colors={tone} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
-              <View style={styles.cardBandGloss} />
-              {top ? <Text style={styles.cardTop} numberOfLines={1} {...textScale.badge}>{top}</Text> : null}
+              {top ? <Text style={[styles.cardTop, { color: tone[0] === GH.modalHead[0] ? WP.soft : WP.night ? tone[0] : tone[1] }]} numberOfLines={1} {...textScale.badge}>{top}</Text> : null}
               <Text style={styles.cardTitle} numberOfLines={2} {...textScale.badge}>{title}</Text>
             </View>
             <ScrollView contentContainerStyle={styles.cardBody} bounces={false} showsVerticalScrollIndicator={false}>
@@ -327,7 +384,7 @@ export function HomeModal({
             {footer ? <View style={styles.cardFoot}>{footer}</View> : null}
           </View>
           <Touchable onPress={onClose} hitSlop={touchSlop(34)} accessibilityRole="button" accessibilityLabel="Kapat" style={styles.close} haptic="light">
-            <Ionicons name="close" size={20} color={GH.white} />
+            <Ionicons name="close" size={20} color={WP.ink} />
           </Touchable>
         </Animated.View>
       </View>
@@ -353,47 +410,63 @@ export function ModalRow({ icon, tint, title, sub, right, art }: { icon: keyof t
 
 const styles = StyleSheet.create({
   strip: { height: 62 },
-  stripLip: { height: 62 },
+  stripCard: { height: 62, borderRadius: radius.xl, backgroundColor: WP.surface, borderWidth: 1, borderColor: WP.line },
+  stripIcon: { width: 42, height: 42, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: TOOL_COLOR.chest },
   stripBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm, paddingLeft: space.sm, paddingRight: space.md },
   stripTexts: { flex: 1, minWidth: 0, gap: 4 },
   stripHead: { flexDirection: "row", alignItems: "baseline", gap: space.s },
   stripTitle: { flexShrink: 0 },
-  stripSub: { ...type.meta, color: INK.inkSoft, flexShrink: 1 },
-  stripTrack: { height: 16, borderRadius: radius.pill, backgroundColor: INK.well, overflow: "hidden", justifyContent: "center" },
-  stripBar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: radius.pill, overflow: "hidden", backgroundColor: HUE.gold.base },
-  stripShine: { position: "absolute", left: 6, right: 6, top: 3, height: 3, borderRadius: radius.pill, backgroundColor: HUE.gold.light },
-  stripValue: { ...type.nano, textAlign: "center", color: INK.ink },
+  stripSub: { ...type.meta, color: WP.soft, flexShrink: 1 },
+  stripTrack: { height: 16, borderRadius: radius.pill, backgroundColor: WP.well, overflow: "hidden", justifyContent: "center" },
+  stripBar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: radius.pill, backgroundColor: WP.coin },
+  stripValue: { ...type.nano, textAlign: "center", color: WP.ink },
 
   rail: { alignItems: "center", gap: 0 },
-  badge: { position: "absolute", top: -4, right: -6, minWidth: 22, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: INK.white, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, overflow: "hidden", backgroundColor: HUE.red.base },
+  badge: { position: "absolute", top: -4, right: -6, minWidth: 22, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: WP.white, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, overflow: "hidden", backgroundColor: WP.badge },
   badgeText: { ...type.nano, color: GH.white },
 
+  dHead: { height: 150, borderRadius: 28, overflow: "hidden", padding: space.lg, justifyContent: "space-between" },
+  dHeadTop: { gap: 1 },
+  dHeadOver: { ...type.labelXs, fontFamily: fonts.semibold, color: WP.onColorSoft, letterSpacing: 0.5 },
+  dHeadChest: { width: "52%", gap: 6 },
+  dHeadChestText: { ...type.labelSm, fontFamily: fonts.semibold, color: WP.white },
+  dTrack: { height: 8, borderRadius: radius.pill, overflow: "hidden" },
+  dFill: { height: 8, borderRadius: radius.pill, backgroundColor: WP.white },
+  nHead: { flexDirection: "row", alignItems: "center", gap: space.md },
+  nHeadArt: { width: 84, height: 84, borderRadius: 24, overflow: "hidden" },
+  nHeadArtIn: { position: "absolute", left: -10, top: -8 },
+  nHeadTexts: { flex: 1, minWidth: 0, gap: 1 },
+  headOver: { ...type.labelXs, fontFamily: fonts.semibold, color: WP.soft, letterSpacing: 0.5 },
+  nHeadBar: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: 6 },
+  nTrack: { flex: 1, height: 6, borderRadius: radius.pill, backgroundColor: WP.line, overflow: "hidden" },
+  nFill: { height: 6, borderRadius: radius.pill, backgroundColor: WP.coin },
+  nHeadVal: { ...type.labelSm, fontFamily: fonts.heading, color: WP.coin },
+
   playWrap: { alignSelf: "stretch", paddingTop: 10 },
-  playBody: { flex: 1, flexDirection: "row", alignItems: "center", paddingLeft: space.xl, paddingRight: space.sm },
-  playTexts: { flex: 1, minWidth: 0, alignItems: "center", paddingLeft: space.xxxl },
-  playSub: { ...type.labelXs, fontFamily: fonts.semibold, color: INK.white },
-  playIcon: { alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: INK.white, paddingLeft: 3 },
-  tag: { position: "absolute", top: 0, left: space.xl, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.sm, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: INK.white, overflow: "hidden", backgroundColor: HUE.red.base },
-  tagText: { ...type.labelXs, fontFamily: fonts.heading, color: INK.white },
+  playFace: { flexDirection: "row", alignItems: "center", paddingLeft: space.xl, paddingRight: space.sm },
+  playTexts: { flex: 1, minWidth: 0 },
+  playSub: { ...type.labelXs, fontFamily: fonts.semibold },
+  playIcon: { alignItems: "center", justifyContent: "center", borderRadius: radius.pill, paddingLeft: 3 },
+  tag: { position: "absolute", top: 0, left: space.xl, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.sm, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: WP.white, overflow: "hidden", backgroundColor: WP.badge },
+  tagText: { ...type.labelXs, fontFamily: fonts.heading, color: WP.white },
 
   crowns: { flexDirection: "row", gap: space.xs, justifyContent: "center" },
   crown: { borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GH.panel },
   crownOn: { borderWidth: 2, borderColor: GH.coin, backgroundColor: GH.cardInk },
 
-  dim: { flex: 1, backgroundColor: GH.dim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
-  card: { borderRadius: radius.xxl, overflow: "hidden", elevation: 8, shadowColor: GH.inkShadow, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
-  cardBand: { paddingTop: space.lg, paddingBottom: space.md, paddingHorizontal: space.huge + space.sm, alignItems: "center", gap: 2, overflow: "hidden" },
-  cardBandGloss: { position: "absolute", left: 0, right: 0, top: 0, height: "45%", backgroundColor: GH.shineTop },
-  cardTop: { ...type.overline, fontFamily: fonts.bold, color: GH.modalHeadInk, opacity: 0.85 },
-  cardTitle: { ...type.h1, fontFamily: fonts.heading, color: GH.modalHeadInk, textAlign: "center" },
+  dim: { flex: 1, backgroundColor: WP.scrim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
+  card: { borderRadius: radius.xxl, overflow: "hidden", backgroundColor: WP.sheet, borderWidth: WP.night ? 1 : 0, borderColor: WP.line },
+  cardBand: { paddingTop: space.xl, paddingBottom: 0, paddingHorizontal: space.huge + space.sm, alignItems: "center", gap: 2 },
+  cardTop: { ...type.overline, fontFamily: fonts.bold },
+  cardTitle: { ...type.h1, fontFamily: fonts.heading, color: WP.ink, textAlign: "center" },
   cardArt: { alignItems: "center", marginTop: -space.xs },
   cardBody: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
   cardFoot: { paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.xs, gap: space.sm },
-  close: { position: "absolute", top: space.m, right: space.m, width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GH.closeBg, borderWidth: 2, borderColor: GH.closeEdge },
+  close: { position: "absolute", top: space.m, right: space.m, width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: WP.well },
 
-  mrow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.lg, backgroundColor: GH.panel },
-  mrowIcon: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GH.white },
+  mrow: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.lg, backgroundColor: WP.sheetRow },
+  mrowIcon: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: WP.night ? WP.well : WP.white },
   mrowTexts: { flex: 1, gap: 2 },
-  mrowTitle: { ...type.label, fontFamily: fonts.bold, color: GH.cardInk },
-  mrowSub: { ...type.caption, color: GH.cardSoft },
+  mrowTitle: { ...type.label, fontFamily: fonts.bold, color: WP.ink },
+  mrowSub: { ...type.caption, color: WP.soft },
 });

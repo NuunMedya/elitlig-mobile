@@ -80,6 +80,7 @@ export default function ScoreGameHome() {
     <GameHome
       title={def.title}
       livesGame={def.lives}
+      game={def.key}
       onInsets={onInsets}
       background={<ArenaScene gameKey={def.key} title={def.title} tagline={def.tagline} stats={stats} top={insets.top} bottom={insets.bottom} />}
       play={{

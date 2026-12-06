@@ -1,7 +1,7 @@
 /**
- * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6). 2026-12 v6 "VİTRİN".
+ * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6). 2026-12 v8 "SADE".
  *
- *   ┌ ‹ [♥ 4] [● 3.650 +] [★ 240] ⚙ ┐   nesne ikonlu cam HUD
+ *   ┌ ‹ Oyun adı [♥ 4] [● 3.650] [★ 240] ⚙ ┐   beyaz haplar, açık zemin
  *   │ [▣ Yıldız sandığı ███████░ 16/40] │   (bölümlü oyunlar)
  *   │                                   │
  *   │      harita ya da vitrin sahnesi  │   tam ekran, yan raf YOK
@@ -13,7 +13,8 @@
  * biniyordu; v6'da bütün ödül ve araçlar OYNA'nın üstünde TEK bir cam
  * rafta, elde çizilmiş nesneler olarak durur (rozet yalnız alınabilir
  * ödülde). Arka plan (harita ya da sahne) `background` ile gelir ve tam
- * ekrandır. Can kapısı burada: canı biten oyuncu OYNA'ya basınca can
+ * ekrandır. v8: zemin açık; şeritler haritanın üstünde zemin rengine
+ * yumuşakça kaybolur, OYNA oyunun renginde (`game`). Can kapısı burada: canı biten oyuncu OYNA'ya basınca can
  * penceresi açılır.
  */
 
@@ -26,7 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyRewardSheet } from "@/components/city/DailyReward";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
-import { GH } from "@/lib/game/gameHomePalette";
+import { WP } from "@/lib/game/worldPalette";
 import type { LifeGameKey, PuzzleStreak } from "@/lib/puzzle/api";
 import { useGameLives } from "@/lib/puzzle/useGameLives";
 import { usePuzzleMe } from "@/lib/puzzle/usePuzzle";
@@ -35,7 +36,7 @@ import { layout, space } from "@/theme";
 
 import { DailyDock, type DockItem } from "@/components/gamehub/HubKit";
 
-import { EventStrip, HomeTopBar, PlayButton, type Difficulty } from "./GameHomeKit";
+import { EventStrip, GameHeader, HomeTopBar, PlayButton, type Difficulty } from "./GameHomeKit";
 import { AdOffersSheet, LivesSheet, MoreSheet, RulesSheet, SettingsSheet, StreakSheet } from "./HomeSheets";
 import { ChestPickSheet, PenaltySheet, StarChestSheet, WheelSheet, useRewards, useStarChestOpened } from "./Rewards";
 
@@ -76,6 +77,14 @@ export interface GameHomeProps {
   onBoard: () => void;
   /** Güçlendirici mağazası (bölümlü oyunlar); yoksa düğme yok. */
   onShop?: () => void;
+  /** Oyun anahtarı (renk). Yoksa `livesGame`. */
+  game?: string | null;
+  /** Bölümlü oyunların başlık kartı üst satırı (lig basamağı); verilirse yıldız sandığı şeridi yerine başlık kartı çizilir. */
+  headline?: string | null;
+  /** Başlık kartında yıldız sandığı yoksa gösterilecek ilerleme (lig basamağında bölüm). */
+  tierProgress?: { value: number; max: number } | null;
+  /** Üst şeritte oyun adı (dar şeritte sığmadığı için varsayılan kapalı; harita oyunun adını OYNA altyazısında taşır). */
+  hudTitle?: boolean;
   /** Bölümlü oyunlarda seri (taçlar + pencere). */
   streak?: PuzzleStreak | null;
   /** Ücretsiz güçlendirici reklamı gösterilsin mi (bölümlü). */
@@ -86,7 +95,7 @@ export interface GameHomeProps {
   onInsets?: (top: number, bottom: number, side: number) => void;
 }
 
-export function GameHome({ title, livesGame, background, eventBar, starChest, abovePlay, play, rules, starLine, onBoard, onShop, streak, adBoosters, extraRight, onInsets }: GameHomeProps) {
+export function GameHome({ title, livesGame, background, eventBar, starChest, abovePlay, play, rules, starLine, onBoard, onShop, streak, adBoosters, extraRight, onInsets, game: colorKey, hudTitle = false, headline, tierProgress }: GameHomeProps) {
   const router = useRouter();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
@@ -151,10 +160,11 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
           report();
         }}
       >
-        <LinearGradient colors={GH.scrimTop} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <LinearGradient colors={WP.fadeTop} locations={[0.72, 1]} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={[styles.topInner, { paddingTop: insets.top + space.sm, paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md }]} pointerEvents="box-none">
           <HomeTopBar
             onBack={back}
+            title={hudTitle ? title : undefined}
             coins={me ? me.profile.coins : null}
             onCoins={onShop ?? (signedIn ? () => router.push("/kulup-sehri") : undefined)}
             lives={livesGame ? { lives: lives.lives, max: lives.max, label: lives.label } : null}
@@ -165,7 +175,16 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
           />
           <OfflinePill />
           {eventBar ??
-            (starChest ? (
+            (headline != null ? (
+              <GameHeader
+                game={colorKey ?? livesGame ?? "uclu"}
+                title={title}
+                overline={headline}
+                chest={starChest ? { value: starChest.progress, max: starChest.every } : null}
+                tier={tierProgress ?? null}
+                onChest={starChest ? () => setSheet("star") : undefined}
+              />
+            ) : starChest ? (
               <EventStrip
                 title="Yıldız Sandığı"
                 sub={width >= 360 ? "Her 40 yıldızda bir sandık" : null}
@@ -187,7 +206,7 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
           report();
         }}
       >
-        <LinearGradient colors={GH.scrimBottom} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <LinearGradient colors={WP.fadeBottom} locations={[0, 0.3]} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={[styles.bottomInner, { paddingBottom: insets.bottom + space.md, paddingLeft: insets.left + layout.screenPadding, paddingRight: insets.right + layout.screenPadding }]} pointerEvents="box-none">
           <DailyDock items={dock} size={dockSize} />
           {abovePlay}
@@ -196,6 +215,7 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
             sub={gated ? (lives.label ? `Sıradaki can ${lives.label}` : "Canını doldur") : play.sub}
             difficulty={gated ? null : play.difficulty}
             onPress={onPlay}
+            game={colorKey ?? livesGame}
             busy={play.busy}
             disabled={play.disabled}
             accessibilityLabel={gated ? "Canın kalmadı, can penceresini aç" : play.accessibilityLabel}
@@ -259,7 +279,7 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: GH.sceneSky[0] },
+  screen: { flex: 1, backgroundColor: WP.bg },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
   topInner: { paddingBottom: space.md, gap: space.sm },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0 },

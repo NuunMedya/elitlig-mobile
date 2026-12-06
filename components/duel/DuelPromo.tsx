@@ -5,10 +5,9 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 
-import { EmblemTile } from "@/components/gamehub/Emblems";
-import { Lip } from "@/components/gamehub/HubKit";
+import { Glyph } from "@/components/gamehub/Glyphs";
 import { Touchable, useReduceMotion } from "@/components/ui";
-import { HUE, INK } from "@/lib/game/posterPalette";
+import { GAME_COLOR, WP } from "@/lib/game/worldPalette";
 import { listDuels } from "@/lib/api/duels";
 import { HUB } from "@/lib/game/hubPalette";
 import { queryKeys } from "@/lib/queryKeys";
@@ -73,9 +72,11 @@ export function DuelPromo({ variant }: { variant: "hub" | "bar" }) {
         accessibilityLabel={`Arkadaşınla penaltı düellosu. ${sub}`}
         style={styles.barWrap}
       >
-        <Lip color={INK.white} lip={HUE.paper.shade} rounded={radius.pill} depth={4}>
+        <View style={styles.barCard}>
           <View style={styles.bar}>
-            <EmblemTile game="penalti" size={40} rounded={20} inset={0.06} />
+            <View style={styles.barIcon}>
+              <Glyph game="seri" size={28} color={WP.white} />
+            </View>
             <View style={styles.barTexts}>
               <Text style={styles.barTitle} numberOfLines={1} {...textScale.badge}>
                 Arkadaşınla düello
@@ -86,10 +87,10 @@ export function DuelPromo({ variant }: { variant: "hub" | "bar" }) {
             </View>
             {waiting ? <CountDot n={waiting} /> : null}
             <View style={styles.barGo}>
-              <Ionicons name="chevron-forward" size={18} color={INK.white} />
+              <Ionicons name="chevron-forward" size={18} color={WP.white} />
             </View>
           </View>
-        </Lip>
+        </View>
       </Touchable>
     );
   }
@@ -255,11 +256,13 @@ const styles = StyleSheet.create({
 
   /* penaltı ana ekranı şeridi */
   barWrap: { position: "relative", marginBottom: space.sm },
+  barCard: { borderRadius: radius.pill, backgroundColor: WP.surface, borderWidth: 1, borderColor: WP.line },
+  barIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GAME_COLOR.seri },
   bar: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: 5, paddingLeft: 5, paddingRight: 6 },
   barTexts: { flex: 1, gap: 0 },
-  barTitle: { ...type.label, fontFamily: fonts.heading, color: INK.ink },
-  barSub: { ...type.micro, fontFamily: fonts.medium, color: INK.inkSoft },
-  barGo: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUE.pink.base },
+  barTitle: { ...type.label, fontFamily: fonts.heading, color: WP.ink },
+  barSub: { ...type.micro, fontFamily: fonts.medium, color: WP.soft },
+  barGo: { width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: GAME_COLOR.penalti },
   countDot: { minWidth: 24, height: 24, paddingHorizontal: space.xxs, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.star, borderWidth: 2, borderColor: HUB.white },
   countText: { ...type.micro, fontFamily: fonts.bold, color: HUB.goldInk },
 });
