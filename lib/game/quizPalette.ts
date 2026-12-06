@@ -43,19 +43,17 @@ export const QUIZ_TRIPLE_TONES: QuizToneName[] = ["blue", "purple", "orange"];
 
 export const QUIZ = {
   /**
-   * 2026-12 CANLI SAHNE: kullanıcı oyun içini "basit ve donuk" buldu. Zemin
-   * artık parlak mor-mavi bir şov sahnesi: tepede ışın demeti, altta renkli
-   * tribün ve yeşil saha. Kartlar beyaz kaldığı için soru okunurluğu korunur.
+   * 2026-12 CANLI SAHNE (v2): kullanıcı oyun içini "basit ve donuk" buldu,
+   * ardından çizgi film çizimlerini (düz tribün, konfeti, sert ışın) de
+   * reddetti. Zemin artık yalnız IŞIK: doygun mor-mavi gradyan, renkli
+   * yumuşak ışık lekeleri, solan sahne hüzmeleri, bokeh ve altta yeşil
+   * sahne ışıması. Kartlar beyaz kaldığı için soru okunurluğu korunur.
    */
-  base: ["#6A5BFF", "#4330D6", "#24168A"] as [string, string, string],
+  base: ["#5B3BFF", "#3B2BD6", "#1B1680"] as [string, string, string],
   glow: "#C6B8FF",
-  rays: "rgba(255, 255, 255, 0.07)",
-  standBack: "#2A1A8C",
-  standFront: "#3A24B0",
-  standEdge: "#1A0F5E",
-  crowdDots: ["#FFD23F", "#FF6B8B", "#7EC8FF", "#7CF06A", "#FFFFFF"] as readonly string[],
-  pitchStripe: "rgba(255, 255, 255, 0.1)",
-  confetti: ["#FFD23F", "#FF8FB1", "#7EE0FF", "#9BF27E"] as readonly string[],
+  blobs: ["#FF4FD8", "#3DB8FF", "#FFC93C", "#3DFFB0"] as readonly string[],
+  stageBeam: "#FFFFFF",
+  floor: "#2BFF88",
   pitchFaint: "rgba(255, 255, 255, 0.06)",
   edge: "rgba(12, 10, 40, 0.10)",
   edgeLight: "rgba(255, 255, 255, 0.12)",

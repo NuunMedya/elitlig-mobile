@@ -29,7 +29,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Svg, { Circle, Defs, Ellipse, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { useReduceMotion } from "@/components/ui";
 import { CARTOON } from "@/lib/game/cartoon";
@@ -145,14 +145,14 @@ export function wave(clock: Clock, phase: number, lo: number, hi: number, sample
   return clock.interpolate({ inputRange, outputRange });
 }
 
-/* ═════════════════════════ ZEMİN: CANLI ŞOV SAHNESİ ═════════════════════════ */
+/* ═════════════════════════ ZEMİN: IŞIK SAHNESİ ═════════════════════════ */
 
 /**
- * Parlak mor-mavi sahne: tepede ışın demeti ve yavaş nefes alan ışık halesi,
- * havada birkaç renkli konfeti, altta renkli kalabalıklı tribün ve çizgili
- * yeşil saha. Soru kartları beyaz olduğu için okunurluk korunur. Hale ortak
- * sonlu saatle yerel sürücüde akar; `paused`/odak dışı/arka planda donar,
- * "hareketi azalt"ta durağandır.
+ * Çizgisiz, ışıklı şov sahnesi: doygun mor-mavi gradyan, köşelerde renkli
+ * yumuşak ışık lekeleri, tepeden yelpaze gibi açılıp solan hüzmeler, havada
+ * bokeh ve altta yeşil sahne ışıması. Üstteki hale ortak sonlu saatle yerel
+ * sürücüde nefes alır; `paused`/odak dışı/arka planda donar, "hareketi
+ * azalt"ta durağandır.
  */
 export const QuizBackdrop = memo(function QuizBackdrop({ paused = false }: { paused?: boolean }) {
   const { width, height } = useWindowDimensions();
@@ -160,37 +160,61 @@ export const QuizBackdrop = memo(function QuizBackdrop({ paused = false }: { pau
   const glowClock = useLoopClock(9000, live);
   const glow = Math.max(width, height * 0.55) * 1.2;
   const scene = useMemo(() => {
+    const big = Math.max(width, height * 0.6);
+    const blobs = [
+      { cx: -0.1 * width, cy: 0.12 * height, r: big * 0.7, c: QUIZ.blobs[0], o: 0.5 },
+      { cx: 1.1 * width, cy: 0.3 * height, r: big * 0.7, c: QUIZ.blobs[1], o: 0.45 },
+      { cx: 0.1 * width, cy: 0.75 * height, r: big * 0.6, c: QUIZ.blobs[2], o: 0.28 },
+      { cx: 0.5 * width, cy: 1.08 * height, r: big * 0.75, c: QUIZ.floor, o: 0.45 },
+    ];
     const cx = width / 2;
-    const cy = height * 0.16;
-    const R = Math.max(width, height) * 1.1;
-    const rays: string[] = [];
-    const n = 18;
+    const top = -height * 0.04;
+    const beams: string[] = [];
+    const n = 7;
     for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * Math.PI * 2;
-      const a1 = a0 + Math.PI / n;
-      rays.push(`${cx},${cy} ${cx + Math.cos(a0) * R},${cy + Math.sin(a0) * R} ${cx + Math.cos(a1) * R},${cy + Math.sin(a1) * R}`);
+      const a = Math.PI * (0.15 + (0.7 * i) / (n - 1));
+      const L = height * 1.05;
+      beams.push(`${cx},${top} ${cx + Math.cos(a - 0.06) * L},${top + Math.sin(a - 0.06) * L} ${cx + Math.cos(a + 0.06) * L},${top + Math.sin(a + 0.06) * L}`);
     }
-    // Belirlenimci konfeti ve kalabalık (her açılışta aynı).
     let seed = 7;
     const rnd = () => {
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    const confetti = Array.from({ length: 14 }, (_, i) => ({ x: rnd() * width, y: height * (0.08 + rnd() * 0.5), r: 2 + rnd() * 3, c: QUIZ.confetti[i % QUIZ.confetti.length] }));
-    const standTop = height * 0.8;
-    const crowd: { x: number; y: number; c: string }[] = [];
-    for (let row = 0; row < 3; row++) for (let x = 6 + (row % 2) * 7; x < width; x += 14) crowd.push({ x, y: standTop + 10 + row * 11, c: QUIZ.crowdDots[Math.floor(rnd() * QUIZ.crowdDots.length)] });
-    const pitchTop = standTop + 44;
-    const stripes: number[] = [];
-    for (let y = pitchTop; y < height; y += 36) stripes.push(y);
-    return { rays, confetti, standTop, crowd, pitchTop, stripes };
+    const bokeh = Array.from({ length: 18 }, () => ({ x: rnd() * width, y: rnd() * height, r: 3 + rnd() * 14, o: 0.1 + rnd() * 0.25 }));
+    return { blobs, beams, bokeh };
   }, [width, height]);
   return (
     <View style={[StyleSheet.absoluteFill, styles.clip]} pointerEvents="none">
       <LinearGradient colors={QUIZ.base} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-        {scene.rays.map((p, i) => (
-          <Polygon key={i} points={p} fill={QUIZ.rays} />
+        <Defs>
+          {scene.blobs.map((b, i) => (
+            <RadialGradient key={i} id={`quizBlob${i}`} cx="0.5" cy="0.5" r="0.5">
+              <Stop offset="0" stopColor={b.c} stopOpacity={b.o} />
+              <Stop offset="0.55" stopColor={b.c} stopOpacity={b.o * 0.35} />
+              <Stop offset="1" stopColor={b.c} stopOpacity={0} />
+            </RadialGradient>
+          ))}
+          <SvgLinearGradient id="quizBeam" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={QUIZ.stageBeam} stopOpacity={0.22} />
+            <Stop offset="0.6" stopColor={QUIZ.stageBeam} stopOpacity={0.04} />
+            <Stop offset="1" stopColor={QUIZ.stageBeam} stopOpacity={0} />
+          </SvgLinearGradient>
+          <RadialGradient id="quizBokeh" cx="0.5" cy="0.5" r="0.5">
+            <Stop offset="0" stopColor={QUIZ.stageBeam} stopOpacity={1} />
+            <Stop offset="0.5" stopColor={QUIZ.stageBeam} stopOpacity={0.4} />
+            <Stop offset="1" stopColor={QUIZ.stageBeam} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        {scene.blobs.map((b, i) => (
+          <Circle key={i} cx={b.cx} cy={b.cy} r={b.r} fill={`url(#quizBlob${i})`} />
+        ))}
+        {scene.beams.map((p, i) => (
+          <Polygon key={i} points={p} fill="url(#quizBeam)" />
+        ))}
+        {scene.bokeh.map((b, i) => (
+          <Circle key={`k${i}`} cx={b.x} cy={b.y} r={b.r} fill="url(#quizBokeh)" opacity={b.o} />
         ))}
       </Svg>
       <Animated.View
@@ -211,23 +235,6 @@ export const QuizBackdrop = memo(function QuizBackdrop({ paused = false }: { pau
           <Rect x="0" y="0" width={glow} height={glow} fill="url(#quizGlow)" />
         </Svg>
       </Animated.View>
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-        {scene.confetti.map((c, i) => (
-          <Circle key={i} cx={c.x} cy={c.y} r={c.r} fill={c.c} opacity={0.75} />
-        ))}
-        {/* Tribün: arka kat, kalabalık, ön korkuluk */}
-        <Path d={`M0 ${scene.standTop + 8} Q ${width / 2} ${scene.standTop - 22} ${width} ${scene.standTop + 8} L ${width} ${scene.pitchTop} L 0 ${scene.pitchTop} Z`} fill={QUIZ.standBack} />
-        {scene.crowd.map((d, i) => (
-          <Circle key={`c${i}`} cx={d.x} cy={d.y} r={4} fill={d.c} />
-        ))}
-        <Rect x={0} y={scene.pitchTop - 10} width={width} height={10} fill={QUIZ.standFront} />
-        <Rect x={0} y={scene.pitchTop - 2} width={width} height={2} fill={QUIZ.standEdge} />
-        {/* Saha */}
-        <Rect x={0} y={scene.pitchTop} width={width} height={height - scene.pitchTop} fill={QUIZ.pitch[1]} />
-        {scene.stripes.map((y, i) => (i % 2 === 0 ? <Rect key={`s${y}`} x={0} y={y} width={width} height={18} fill={QUIZ.pitchStripe} /> : null))}
-        <Ellipse cx={width / 2} cy={scene.pitchTop + 70} rx={width * 0.3} ry={26} fill="none" stroke={QUIZ.pitchLine} strokeWidth={2} />
-        <Rect x={0} y={scene.pitchTop + 69} width={width} height={2} fill={QUIZ.pitchLine} />
-      </Svg>
     </View>
   );
 });

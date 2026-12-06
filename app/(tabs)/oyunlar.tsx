@@ -44,11 +44,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyRewardSheet } from "@/components/city/DailyReward";
 import { XpTransferBanner } from "@/components/city/XpTransferBanner";
-import { HomeModal, HomeTopBar, ModalRow, RailButton, type RailItem } from "@/components/gamehome/GameHomeKit";
+import { HomeModal, ModalRow } from "@/components/gamehome/GameHomeKit";
 import { SettingsSheet } from "@/components/gamehome/HomeSheets";
 import { ChestPickSheet, PenaltySheet, WheelSheet, useRewards } from "@/components/gamehome/Rewards";
 import { HubBackdrop } from "@/components/gamehub/HubBackdrop";
-import { CategoryTabs, CityStrip, FeatureDeck, GameText, GameTile, HubNav, Rise, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
+import { CategoryTabs, CityStrip, FeatureDeck, GameText, GameTile, HubNav, HubTopBar, RewardBubble, Rise, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
@@ -71,7 +71,7 @@ const P = HUB.park;
 
 /* ═══════════════════════ OYUN KATALOĞU (saf veri) ═══════════════════════ */
 
-type Category = "puzzle" | "arcade" | "quiz" | "league";
+type Category = "puzzle" | "arcade" | "quiz" | "league" | "online";
 
 interface GameRow {
   key: string;
@@ -90,6 +90,8 @@ interface GameRow {
   lives?: boolean;
   /** Arkadaşla online düellosu var (karoda "DÜELLO" rozeti, /duello). */
   duel?: boolean;
+  /** Karo rengi başka bir oyundan (Online sekmesindeki kopyalar). */
+  colorKey?: string;
 }
 
 /** Bölümlü arcade (Penaltı · Kadro · Savunma): Lig Yolu modülü kayıtlıysa ana sayfası /lig-yolu/<oyun>. */
@@ -119,6 +121,9 @@ const GAMES: GameRow[] = [
   { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", icon: "podium", route: "/tahmin-ligi" },
   { key: "finalTahmin", category: "league", title: "Final Kuponu", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", icon: "ticket", route: "/final-tahmin" },
   { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", icon: "shield-half", route: "/kulup-arenasi" },
+  // ONLINE — arkadaşla gerçek zamanlı oynanan modlar (oyunlar kendi sekmelerinde de durur)
+  { key: "penaltiOnline", category: "online", title: "Penaltı", blurb: "Arkadaşını çağır: sırayla sen at, o kurtarsın", icon: "football", route: "/duello", auth: true, colorKey: "penalti" },
+  { key: "eliteleagueOnline", category: "online", title: "ELITELEAGUE", blurb: "Davet koduyla arkadaşınla 7'ye 7 maç", icon: "trophy", route: "/eliteleague", colorKey: "eliteleague" },
 ];
 
 const CATEGORIES: { key: Category; label: string; icon: keyof typeof Ionicons.glyphMap; hint: string }[] = [
@@ -126,6 +131,7 @@ const CATEGORIES: { key: Category; label: string; icon: keyof typeof Ionicons.gl
   { key: "arcade", label: "Arcade", icon: "game-controller", hint: "Bölüm bölüm ilerle ya da rekorunu kır" },
   { key: "quiz", label: "Bilgi", icon: "bulb", hint: "Rekorunu kır: yeni eşik = yeni yıldız" },
   { key: "league", label: "Lig", icon: "trophy", hint: "Gerçek maçlarla puan · haftalık yıldız" },
+  { key: "online", label: "Online", icon: "globe", hint: "Arkadaşınla gerçek zamanlı oyna" },
 ];
 
 /** Lig yarışmalarının karo satırı. */
@@ -135,6 +141,8 @@ const LEAGUE_LINE: Record<string, string> = {
   kulupArenasi: "Haftalık yarış",
   finalTahmin: "Kupon kur, paylaş",
   eliteleague: "Sezon ve kupa",
+  penaltiOnline: "Arkadaşınla düello",
+  eliteleagueOnline: "Davet koduyla maç",
 };
 
 /** Rekoru gösterilen oyunlar (kişisel rekor: hesabın oyun kaydı `bests`, oyun adıyla). */
@@ -250,6 +258,7 @@ export default function OyunlarScreen() {
   );
 
   const metaOf = (g: GameRow): TileMeta => {
+    if (g.category === "online") return { line: LEAGUE_LINE[g.key] ?? "Arkadaşınla oyna", stars: null, flag: "ONLINE" };
     if (g.puzzle) {
       const p = me?.games[g.puzzle];
       const lives = me?.profile.lives_by_game?.[g.puzzle]?.lives ?? null;
@@ -324,13 +333,13 @@ export default function OyunlarScreen() {
 
   /* Günlük ödüller (rozet YALNIZ alınabilir ödülde) */
   const dailyReady = Boolean(signedIn && me?.profile.daily?.available);
-  const rewardItems: RailItem[] = [
-    { key: "gift", kind: "gift", label: "Hediye", onPress: () => setSheet("gift"), badge: dailyReady },
-    { key: "wheel", kind: "wheel", label: "Çark", onPress: () => setSheet("wheel"), badge: Boolean(rewards?.wheel.free) },
-    { key: "chest", kind: "chest", label: "Sandık", onPress: () => setSheet("chest"), badge: Boolean(rewards?.chest.available) },
-    { key: "penalty", kind: "penalty", label: "Penaltı", onPress: () => setSheet("penalty"), badge: Boolean(rewards?.penalty.available) },
+  const rewardItems: { key: Sheet & string; icon: keyof typeof Ionicons.glyphMap; ink: string; label: string; ready: boolean }[] = [
+    { key: "gift", icon: "gift", ink: P.reward.gift, label: "Hediye", ready: dailyReady },
+    { key: "wheel", icon: "aperture", ink: P.reward.wheel, label: "Çark", ready: Boolean(rewards?.wheel.free) },
+    { key: "chest", icon: "cube", ink: P.reward.chest, label: "Sandık", ready: Boolean(rewards?.chest.available) },
+    { key: "penalty", icon: "football", ink: P.reward.penalty, label: "Penaltı", ready: Boolean(rewards?.penalty.available) },
   ];
-  const rewardSize = width < 360 ? 46 : 52;
+  const rewardSize = width < 360 ? 48 : 54;
 
   const tabs: TabDef<Category>[] = CATEGORIES.map((c) => ({ key: c.key, label: c.label, icon: c.icon, count: GAMES.filter((g) => g.category === c.key).length }));
   const cat = CATEGORIES.find((c) => c.key === tab) ?? CATEGORIES[0];
@@ -347,11 +356,10 @@ export default function OyunlarScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={HUB.white} />}
       >
-        <HomeTopBar
+        <HubTopBar
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
           coins={signedIn && me ? me.profile.coins : null}
           onCoins={signedIn ? () => router.push("/kulup-sehri") : undefined}
-          lives={null}
           stars={city ? city.stars.available : null}
           onStars={signedIn ? () => router.push("/kulup-sehri") : undefined}
           onSettings={() => setSheet("settings")}
@@ -359,14 +367,14 @@ export default function OyunlarScreen() {
         <OfflinePill />
 
         <Rise index={0}>
-          <CityStrip title={city ? city.tier.title : "Kendi şehrini kur"} progress={prog} progressText={cityLine} claim={city?.xp.claimable_stars ?? 0} signedIn={signedIn} onOpen={() => go("/kulup-sehri", true)} />
+          <CityStrip title={city ? city.tier.title : "Kendi şehrini kur"} progress={prog} progressText={cityLine} claim={city?.xp.claimable_stars ?? 0} signedIn={signedIn} onOpen={() => go("/kulup-sehri", true)} width={cw} />
         </Rise>
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
         {signedIn ? (
           <Rise index={1} style={styles.rewards}>
             {rewardItems.map((it, i) => (
-              <RailButton key={it.key} item={it} size={rewardSize} delay={i * 220} />
+              <RewardBubble key={it.key} icon={it.icon} ink={it.ink} label={it.label} ready={it.ready} size={rewardSize} delay={i * 220} onPress={() => setSheet(it.key)} />
             ))}
           </Rise>
         ) : null}
@@ -390,11 +398,11 @@ export default function OyunlarScreen() {
                   key={g.key}
                   title={g.title}
                   icon={g.icon}
-                  colors={HUB.game[g.key] ?? HUB.game.uclu}
+                  colors={HUB.game[g.colorKey ?? g.key] ?? HUB.game.uclu}
                   meta={meta}
                   width={tileW}
                   onPress={() => go(g.route, g.auth)}
-                  onFlag={g.duel ? () => go("/duello", true) : undefined}
+                  onFlag={g.duel && g.category !== "online" ? () => go("/duello", true) : undefined}
                   accessibilityLabel={`${g.title}. ${g.blurb}. ${meta.line}`}
                 />
               );
@@ -490,7 +498,7 @@ const styles = StyleSheet.create({
   content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.md },
   rewards: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-start" },
   games: { gap: space.sm },
-  hint: { alignSelf: "center", paddingHorizontal: space.md, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: P.band },
+  hint: { alignSelf: "center", paddingHorizontal: space.md, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: P.glassDeep },
   hintText: { ...type.labelXs, fontFamily: fonts.bold, color: HUB.white },
   grid: { flexDirection: "row", flexWrap: "wrap" },
 
