@@ -1,51 +1,37 @@
 /**
- * SOHBETLER — WhatsApp düzeninde sohbet listesi (web ve masaüstü Mesajlar ile
- * aynı süzgeçler ve kurallar).
+ * SOHBETLER — tek, sade gelen kutusu.
  *
- *   · BAŞLIK: büyük "Mesajlar", sağda çıplak eylemler (bildirim zili, yeni
- *     sohbet, menü). Okunmamış özeti cümleyle değil hap sayaçları ve satır
- *     rozetleriyle söylenir. Çizimi `InboxChrome.tsx` içindedir.
- *   · ARAMA: başlığın altındaki alana dokununca ekranı devralır; sonuçlar
- *     SOHBETLER (ad eşleşmesi, arşiv dahil) · KİŞİLER (rehberde olup henüz
- *     sohbeti olmayanlar; dokununca sohbet açılır) · MESAJLAR (2+ harf, tüm
- *     sohbetlerin mesajları; dokununca sohbet o mesajda açılır) diye gruplanır.
- *   · SÜZGEÇLER: Tümü · Okunmamış · Sabitlenen · Gruplar · Üye mesajları
- *     (messages.view) · Arşiv. Haplar listeyle birlikte kayar.
- *   · SATIR: `InboxRow.tsx` — 54 px avatar, ad + saat, tik + önizleme, sağda
- *     bahsetme / sessiz / sabit / okunmamış sayacı; satırlar arasında ayraç yok.
- *     Sabitlenenler üsttedir; arşiv varsa en üstte "Arşivlenmiş" satırı durur.
- *   · SIRALAMA (tek kural, `lib/chatUtils.ts`): her listede (sohbetler, üye
- *     mesajları, arama, arşiv, hızlı erişim) son mesaj zamanına göre en yeni
- *     üstte. Yalnız elle sabitlenenler ayrı "Sabitlenen" grubunda üstte durur,
- *     kendi içinde de en yeni üsttedir. Okunmamış / bekleyen / sessiz olmak
- *     sırayı DEĞİŞTİRMEZ; durum renkle söylenir (mor şerit + sayaç, turuncu
- *     bekleyen, soluk sessiz, tik renkleri). Özet karoları ve renk lejantı
- *     `InboxSummary.tsx`tedir. Yeni mesajla satır en üste kayar
- *     (Reanimated `itemLayoutAnimation`; "hareketi azalt"ta kapalı).
+ *   · VARSAYILAN GÖRÜNÜM: başlık + arama + TEK liste. Kişisel sohbetler ve
+ *     (yönetim yetkisinde) üye mesajları AYNI listede, son mesaja göre en yeni
+ *     üstte akar. Süzgeç sırası, özet karoları, hızlı erişim şeridi, kutu
+ *     satırları ve renk lejantı yoktur.
+ *   · SIRALAMA (tek kural, `lib/chatUtils.ts`): son mesaj zamanı, en yeni üstte.
+ *     Yalnız elle sabitlenenler başta durur (bölüm başlığı olmadan, raptiye
+ *     simgesiyle). Okunmamış / bekleyen / sessiz olmak sırayı DEĞİŞTİRMEZ.
+ *   · DURUM: okunmamış → kalın ad, mor saat ve sayaç; yanıt bekleyen üye
+ *     mesajı → altın nokta ve süre; üye mesajı → ad yanında ince tür etiketi
+ *     (Takım · Ankara). Üye mesajına dokununca yönetim adına yanıt ekranı
+ *     (`/yonetim/sohbet/[id]`, `inbox: true`) açılır.
+ *   · İKİNCİL KONTROL: yalnız başlıktaki ⋯ menüsü (Okunmamış · Gruplar · Yanıt
+ *     bekleyenler · Üye mesajları · Arşiv · ayarlar). Açılan görünüm başlığın
+ *     altında kapatılabilir tek etiketle belirtilir. Arşiv ayrıca listenin
+ *     en altında küçük bir satırdır.
+ *   · GİZLİ GÖRÜNÜMLER (derin bağlantı): `admin` → Üye mesajları, `inboxView`
+ *     ("awaiting" · "unread" · "team" · "player" · "member") → ilgili görünüm.
+ *   · ARAMA: büyük başlık altındaki alana dokununca çubuk arama alanına döner;
+ *     sonuçlar SOHBETLER (üye mesajları dahil) · KİŞİLER · MESAJLAR diye gruplanır.
  *   · KAYDIRMA: sağa çek → okundu / okunmadı, daha uzağa → sabitle; sola çek →
- *     arşivle, daha uzağa → sessiz. Aynı eylemler uzun basma menüsünde de vardır.
- *     Üye mesajında yalnız okundu kaydırması. (Çoklu seçim yoktur.)
- *   · Sağ altta yüzen "yeni sohbet" düğmesi; menüde yeni grup, yıldızlı
- *     mesajlar, tümünü okundu say, mesaj tercihleri, engellenenler, (yetkiyle)
- *     arama kayıtları.
- *
- * ÜYE MESAJLARI: üyelerin "ElitLig Yönetimi" sohbetleri ortak gelen kutusudur
- * (/api/admin/chat); Yanıt bekleyen / Okunmamış / Takımlar / Oyuncular /
- * Üyeler alt süzgeci. Satırda gönderen (kişi / takım · il) ve "Bekliyor · 3 sa"
- * rozeti; okunmamış ve en uzun bekleyen üstte. Sohbetlerim listesinin başında
- * okunmamış ya da yanıt bekleyen varsa göze çarpan "Üye mesajları" satırı
- * durur. Eski talep
- * kartıyla biten ve ekip (staff) sohbetleri burada listelenmez — ekip
- * sohbetleri zaten kişisel listededir (masaüstü `inboxThreads` kuralı).
+ *     arşivle, daha uzağa → sessiz. Üye mesajında yalnız okundu. Aynı eylemler
+ *     uzun basma menüsünde de vardır.
+ *   · HAREKET: büyük başlık kayarken kompakt çubuğa dönüşür, ilk satırlar sırayla
+ *     belirir, yeni mesajla satır yumuşakça en üste kayar (Reanimated
+ *     `itemLayoutAnimation`); "hareketi azalt"ta hepsi kapalıdır.
  *
  * PERFORMANS: liste sanaldır ve satır yükseklikleri sabittir (`getItemLayout`).
- * Satır `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur
- * (useSyncExternalStore) — bu olaylar listeyi yeniden çizmez. Satırlara giriş
- * animasyonu yalnız ilk 8 satırda (Reveal) vardır.
+ * Satır `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur.
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, BackHandler, Keyboard, StyleSheet, View, type FlatList, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
@@ -53,98 +39,75 @@ import ReAnimated, { LinearTransition } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ChatPrefsSheet } from "@/components/chat/ChatPrefsSheet";
-import { FILTER_BAR_HEIGHT, FilterPills, InboxFab, InboxHeader, type FilterPillItem, type InboxHeaderAction } from "@/components/chat/InboxChrome";
-import { InboxLegend, InboxSummary, LEGEND_HEIGHT, SUMMARY_HEIGHT } from "@/components/chat/InboxSummary";
+import { BAR_HEIGHT, InboxFab, InboxHeader, InboxLargeTitle, LARGE_TITLE_HEIGHT, VIEW_CHIP_HEIGHT, type InboxHeaderAction } from "@/components/chat/InboxChrome";
+import { InboxEmpty } from "@/components/chat/InboxEmpty";
 import { PresenceBridge } from "@/components/chat/inboxPresence";
 import {
   ArchiveRow,
   ConversationRow,
-  MemberInboxRow,
   HitRow,
   INBOX_ARCHIVE_HEIGHT,
   INBOX_NOTE_HEIGHT,
-  INBOX_MEMBER_ROW_HEIGHT,
   INBOX_ROW_HEIGHT,
   INBOX_SECTION_HEIGHT,
   InboxNote,
   InboxSection,
   InboxSkeleton,
   PersonRow,
-  QUICK_RAIL_HEIGHT,
-  QuickRail,
-  type RowPosition,
   type SwipeAction,
 } from "@/components/chat/InboxRow";
 import { ActionMenu, type MessageMenuItem } from "@/components/chat/MessageSheets";
 import { useConversationActions } from "@/components/chat/useConversationActions";
-import { ChatStatusBar, EmptyState, ErrorState, errorMessage, useRefresh } from "@/components/chat/kit";
+import { ChatStatusBar, ErrorState, errorMessage, useRefresh } from "@/components/chat/kit";
 import { Reveal, useFabAutoHide, useReduceMotion, useToast } from "@/components/ui";
 import { useAdminConversations, useConversations } from "@/hooks/useChat";
 import { hasAnyPermission } from "@/lib/admin/access";
 import { adminChat, getDirectory, openConversation, searchMessages, type ChatConversation, type ChatSearchHit, type ChatUser } from "@/lib/api/chat";
-import { byRecency, chatCounts, filterChats, isUnread, lastActivity, sortChats, splitPinned, type ChatFilter } from "@/lib/chatUtils";
+import { byRecency, chatCounts, filterChats, isUnread, lastActivity, splitPinned } from "@/lib/chatUtils";
 import { isAwaiting, sortMemberThreads } from "@/lib/memberInbox";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors } from "@/lib/chatPalette";
 import { duration, easing, space, upperTR } from "@/theme";
 
-type Filter = ChatFilter | "inbox";
+/** Görünüm: varsayılan "all" tek listedir; ötekiler menüden / derin bağlantıdan açılır. */
+type InboxView = "all" | "unread" | "groups" | "archive" | "awaiting" | "members";
 export type InboxKind = "all" | "awaiting" | "unread" | "team" | "player" | "member";
 
-const INBOX_KINDS: [InboxKind, string][] = [
-  ["all", "Tümü"],
-  ["awaiting", "Yanıt bekleyen"],
-  ["unread", "Okunmamış"],
-  ["team", "Takımlar"],
-  ["player", "Oyuncular"],
-  ["member", "Üyeler"],
-];
+const VIEW_LABEL: Record<Exclude<InboxView, "all">, string> = {
+  unread: "Okunmamış",
+  groups: "Gruplar",
+  archive: "Arşiv",
+  awaiting: "Yanıt bekleyenler",
+  members: "Üye mesajları",
+};
 const inKind = (item: ChatConversation, kind: InboxKind) =>
   kind === "all" ? true : kind === "awaiting" ? isAwaiting(item) : kind === "unread" ? isUnread(item) : (item.entity?.kind ?? "member") === kind;
-const INBOX_SUB_HEIGHT = FILTER_BAR_HEIGHT - space.sm;
 const MAX_PEOPLE = 8;
 const MAX_HITS = 40;
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR");
 
 type Row =
   | { type: "archive"; key: string; count: number; unread: number }
-  | { type: "members"; key: string; unread: number; awaiting: number }
-  | { type: "chat"; key: string; conversation: ChatConversation; inbox: boolean; position?: RowPosition }
-  | { type: "section"; key: string; title: string; count?: number; icon?: keyof typeof Ionicons.glyphMap }
-  | { type: "hit"; key: string; hit: ChatSearchHit; position?: RowPosition }
-  | { type: "person"; key: string; user: ChatUser; position?: RowPosition }
+  | { type: "chat"; key: string; conversation: ChatConversation; inbox: boolean }
+  | { type: "section"; key: string; title: string; count?: number }
+  | { type: "hit"; key: string; hit: ChatSearchHit }
+  | { type: "person"; key: string; user: ChatUser }
   | { type: "note"; key: string; text: string };
 
-/** Hızlı erişim şeridindeki en çok sohbet. */
-const MAX_RAIL = 10;
-
-/**
- * Ardışık sohbet / sonuç / kişi satırları tek kart olur: ilk satır üst, son
- * satır alt köşeleri yuvarlar. Bölüm başlığı, not ve arşiv satırı kartı böler.
- */
-function withPositions(rows: Row[]): Row[] {
-  const carded = (row: Row | undefined) => row?.type === "chat" || row?.type === "hit" || row?.type === "person";
-  return rows.map((row, index) => {
-    if (!carded(row)) return row;
-    const prev = carded(rows[index - 1]);
-    const next = carded(rows[index + 1]);
-    const position: RowPosition = prev ? (next ? "middle" : "last") : next ? "first" : "single";
-    return { ...row, position } as Row;
-  });
-}
+type Entry = { conversation: ChatConversation; inbox: boolean };
 
 const rowHeight = (row: Row): number =>
-  row.type === "archive" || row.type === "members" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : row.type === "chat" && row.inbox ? INBOX_MEMBER_ROW_HEIGHT : INBOX_ROW_HEIGHT;
+  row.type === "archive" ? INBOX_ARCHIVE_HEIGHT : row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : INBOX_ROW_HEIGHT;
 
 export interface ChatInboxProps {
-  /** Açılışta "Üye mesajları" süzgeci seçili gelir (messages.view gerekir). */
+  /** Açılışta "Üye mesajları" görünümü (messages.view gerekir). */
   admin?: boolean;
-  /** Üye mesajlarında açılış alt süzgeci (ör. "awaiting": yanıt bekleyenler). */
+  /** Açılış görünümü: "awaiting" yanıt bekleyenler, "unread" okunmamışlar, team / player / member türe göre üye mesajları. */
   inboxView?: InboxKind;
   /** Sekme kökünde çizilir: geri oku yoktur, güvenli alanı ekran verir. */
   embedded?: boolean;
-  /** Başlıkta "yeni sohbet" ve menüden ÖNCE duran eylemler (ör. bildirim zili). */
+  /** Çubukta ⋯ menüsünden ÖNCE duran eylemler (ör. bildirim zili). */
   headerActions?: InboxHeaderAction[];
   /** Liste kaydırma olayı (isteğe bağlı dinleyici). */
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -160,26 +123,37 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
   const reduceMotion = useReduceMotion();
   const fab = useFabAutoHide();
   const listRef = useRef<FlatList<Row>>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
 
   const meId = auth.user?.id ?? null;
   const canInbox = auth.isManagement && hasAnyPermission(auth.user, ["messages.view"]);
   const canCalls = auth.isManagement && hasAnyPermission(auth.user, ["messages.calls_view"]);
-  const [filter, setFilter] = useState<Filter>(admin && canInbox ? "inbox" : "all");
-  const [inboxKind, setInboxKind] = useState<InboxKind>(inboxView ?? "all");
+  /** Derin bağlantıdan gelen açılış görünümü ve (gizli) üye türü süzgeci. */
+  const initial = useMemo<{ view: InboxView; kind: InboxKind }>(() => {
+    if (!canInbox || (!admin && !inboxView)) return { view: inboxView === "unread" ? "unread" : "all", kind: "all" };
+    if (inboxView === "awaiting") return { view: "awaiting", kind: "all" };
+    if (inboxView === "unread") return { view: "unread", kind: "all" };
+    if (inboxView === "team" || inboxView === "player" || inboxView === "member") return { view: "members", kind: inboxView };
+    return { view: admin ? "members" : "all", kind: "all" };
+  }, [admin, canInbox, inboxView]);
+  const [view, setView] = useState<InboxView>(initial.view);
+  const [inboxKind, setInboxKind] = useState<InboxKind>(initial.kind);
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(false);
   const [rowMenu, setRowMenu] = useState<{ conversation: ChatConversation; inbox: boolean } | null>(null);
 
+  /* Derin bağlantı parametreleri sonradan değişirse görünüm onlara uyar. */
+  const seen = useRef(`${initial.view}|${initial.kind}`);
   useEffect(() => {
-    if (admin && canInbox) setFilter("inbox");
-  }, [admin, canInbox]);
-  useEffect(() => {
-    if (inboxView) setInboxKind(inboxView);
-  }, [inboxView]);
+    const key = `${initial.view}|${initial.kind}`;
+    if (seen.current === key) return;
+    seen.current = key;
+    setView(initial.view);
+    setInboxKind(initial.kind);
+  }, [initial]);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 300);
     return () => clearTimeout(timer);
@@ -224,10 +198,9 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
   );
   const counts = useMemo(() => chatCounts(conversations), [conversations]);
   const inboxUnread = useMemo(() => inboxList.filter(isUnread).length, [inboxList]);
-  const inboxAwaiting = useMemo(() => inboxList.filter(isAwaiting).length, [inboxList]);
   const byId = useMemo(() => new Map(conversations.map((item) => [item.id, item])), [conversations]);
 
-  const deepSearch = Boolean(auth.user) && searching && query.length >= 2 && filter !== "inbox";
+  const deepSearch = Boolean(auth.user) && searching && query.length >= 2;
   const hits = useQuery({
     queryKey: ["chat", "search", query] as const,
     queryFn: () => searchMessages(query),
@@ -250,40 +223,36 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
     const data = directory.data;
     if (!deepSearch || !data) return [];
     const known = new Set(presenceIds);
-    const seen = new Set<number>();
+    const seenIds = new Set<number>();
     const out: ChatUser[] = [];
     [...(data.staff ?? []), ...data.managers, ...data.players, ...(data.members ?? [])].forEach((user) => {
-      if (user.user_id === meId || known.has(user.user_id) || seen.has(user.user_id)) return;
-      seen.add(user.user_id);
+      if (user.user_id === meId || known.has(user.user_id) || seenIds.has(user.user_id)) return;
+      seenIds.add(user.user_id);
       out.push(user);
     });
     return out.slice(0, MAX_PEOPLE);
   }, [deepSearch, directory.data, meId, presenceIds]);
 
-  const rows = useMemo<Row[]>(() => withPositions(buildRows()), // eslint-disable-next-line react-hooks/exhaustive-deps
-  [conversations, counts.archive, counts.archiveUnread, filter, hits.data, hits.isFetching, inboxAwaiting, inboxKind, inboxList, inboxUnread, people, query, searching]);
+  const rows = useMemo<Row[]>(() => buildRows(), // eslint-disable-next-line react-hooks/exhaustive-deps
+  [conversations, counts.archive, counts.archiveUnread, hits.data, hits.isFetching, inboxKind, inboxList, people, query, searching, view]);
   function buildRows(): Row[] {
     const out: Row[] = [];
     const needle = normalize(query);
-    const inboxRows = () =>
-      sortMemberThreads(
-        inboxList
-          .filter((item) => inKind(item, inboxKind))
-          .filter((item) => !needle || normalize(`${item.title} ${item.subtitle ?? ""} ${item.entity?.name ?? ""} ${item.member?.person_name ?? ""} ${item.member?.city ?? ""} ${item.last_message?.body ?? ""}`).includes(needle)),
-      );
+    const personal = (list: ChatConversation[]): Entry[] => list.map((conversation) => ({ conversation, inbox: false }));
+    const member = (list: ChatConversation[]): Entry[] => list.map((conversation) => ({ conversation, inbox: true }));
+    const newest = (list: Entry[]) => list.slice().sort((a, b) => byRecency(a.conversation, b.conversation));
+    const push = (entry: Entry) => out.push({ type: "chat", key: `${entry.inbox ? "i" : "p"}${entry.conversation.id}`, conversation: entry.conversation, inbox: entry.inbox });
+    const memberText = (item: ChatConversation) => `${item.title} ${item.subtitle ?? ""} ${item.entity?.name ?? ""} ${item.member?.person_name ?? ""} ${item.member?.city ?? ""} ${item.last_message?.body ?? ""}`;
 
     if (searching) {
       if (!needle) return out;
-      if (filter === "inbox") {
-        const found = inboxRows();
-        if (found.length) out.push({ type: "section", key: "s-inbox", title: "Üye mesajları", count: found.length });
-        found.forEach((conversation) => out.push({ type: "chat", key: `i${conversation.id}`, conversation, inbox: true }));
-        return out;
-      }
-      const chats = conversations.slice().sort(byRecency).filter((item) => normalize(`${item.title} ${item.subtitle ?? ""} ${item.other_user?.team_name ?? ""} ${item.entity?.name ?? ""}`).includes(needle));
+      const chats = newest([
+        ...personal(conversations.filter((item) => normalize(`${item.title} ${item.subtitle ?? ""} ${item.other_user?.team_name ?? ""} ${item.entity?.name ?? ""}`).includes(needle))),
+        ...member(sortMemberThreads(inboxList.filter((item) => normalize(memberText(item)).includes(needle)))),
+      ]);
       if (chats.length) {
         out.push({ type: "section", key: "s-chats", title: "Sohbetler", count: chats.length });
-        chats.forEach((conversation) => out.push({ type: "chat", key: `p${conversation.id}`, conversation, inbox: false }));
+        chats.forEach(push);
       }
       if (people.length) {
         out.push({ type: "section", key: "s-people", title: "Kişiler", count: people.length });
@@ -299,46 +268,36 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
       return out;
     }
 
-    if (filter === "inbox") {
-      inboxRows().forEach((conversation) => out.push({ type: "chat", key: `i${conversation.id}`, conversation, inbox: true }));
+    if (view === "members" || view === "awaiting") {
+      newest(member(sortMemberThreads(inboxList.filter((item) => inKind(item, view === "awaiting" ? "awaiting" : inboxKind))))).forEach(push);
       return out;
     }
-    if (filter === "all" && (inboxUnread > 0 || inboxAwaiting > 0)) out.push({ type: "members", key: "members", unread: inboxUnread, awaiting: inboxAwaiting });
-    if (filter === "all" && counts.archive > 0) out.push({ type: "archive", key: "archive", count: counts.archive, unread: counts.archiveUnread });
-    const sorted = filterChats(conversations, filter, "");
-    const { pinned, rest } = splitPinned(sorted);
-    const grouped = filter !== "archive" && filter !== "pinned" && pinned.length > 0 && rest.length > 0;
-    if (grouped) out.push({ type: "section", key: "s-pinned", title: "Sabitlenen", count: pinned.length, icon: "pin" });
-    pinned.forEach((conversation) => out.push({ type: "chat", key: `p${conversation.id}`, conversation, inbox: false }));
-    if (grouped) out.push({ type: "section", key: "s-recent", title: "Son mesajlar", count: rest.length });
-    rest.forEach((conversation) => out.push({ type: "chat", key: `p${conversation.id}`, conversation, inbox: false }));
+    if (view === "archive") {
+      personal(filterChats(conversations, "archive", "")).forEach(push);
+      return out;
+    }
+    if (view === "groups") {
+      personal(filterChats(conversations, "groups", "")).forEach(push);
+      return out;
+    }
+    if (view === "unread") {
+      const mine = splitPinned(filterChats(conversations, "unread", ""));
+      personal(mine.pinned).forEach(push);
+      newest([...personal(mine.rest), ...member(inboxList.filter(isUnread))]).forEach(push);
+      return out;
+    }
+    /* Varsayılan: sabitlenenler başta, sonra kişisel + üye mesajları tek akışta. */
+    const { pinned, rest } = splitPinned(filterChats(conversations, "all", ""));
+    personal(pinned).forEach(push);
+    newest([...personal(rest), ...member(inboxList)]).forEach(push);
+    if (counts.archive > 0) out.push({ type: "archive", key: "archive", count: counts.archive, unread: counts.archiveUnread });
     return out;
   }
 
-  /* Hızlı erişim: sabitlenenler önce, sonra en yeni konuşmalar (okunmamış sırayı değiştirmez). */
-  const showRail = !searching && filter === "all" && conversations.filter((item) => !item.archived).length >= 3;
-  const railItems = useMemo(
-    () =>
-      showRail
-        ? sortChats(conversations.filter((item) => !item.archived)).slice(0, MAX_RAIL)
-        : [],
-    [conversations, showRail],
-  );
-  const unreadMessages = useMemo(() => conversations.filter((item) => !item.archived && !item.muted).reduce((sum, item) => sum + (item.unread || 0), 0), [conversations]);
-
-  /* Başlık özeti: okunmamış · yanıt bekleyen · bugün (bulunulan listeye göre). */
-  const summary = useMemo(() => {
-    const scope = filter === "inbox" ? inboxList : conversations.filter((item) => !item.archived);
-    const todayKey = new Date().toDateString();
-    return {
-      unread: filter === "inbox" ? inboxUnread : counts.unread,
-      awaiting: canInbox ? inboxAwaiting : null,
-      today: scope.filter((item) => lastActivity(item) > 0 && new Date(lastActivity(item)).toDateString() === todayKey).length,
-    };
-  }, [canInbox, conversations, counts.unread, filter, inboxAwaiting, inboxList, inboxUnread]);
+  const unreadTotal = counts.unread + inboxUnread;
 
   /* Sabit yükseklikler: satırın konumu ölçmeden bilinir. */
-  const headerHeight = searching ? 0 : (showRail ? QUICK_RAIL_HEIGHT : 0) + SUMMARY_HEIGHT + (legendOpen ? LEGEND_HEIGHT : 0) + FILTER_BAR_HEIGHT + (filter === "inbox" ? INBOX_SUB_HEIGHT : 0) + LIST_GAP;
+  const headerHeight = searching ? BAR_HEIGHT : LARGE_TITLE_HEIGHT + (view !== "all" ? VIEW_CHIP_HEIGHT : 0);
   const offsets = useMemo(() => {
     const out = new Array<number>(rows.length);
     let y = 0;
@@ -353,7 +312,7 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
     [headerHeight, offsets],
   );
 
-  const activeQuery = filter === "inbox" ? inboxQuery : memberQuery;
+  const activeQuery = view === "members" || view === "awaiting" ? inboxQuery : memberQuery;
   const refetch = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.chatConversations() });
     if (canInbox) void queryClient.invalidateQueries({ queryKey: ["chat", "admin"] });
@@ -370,18 +329,18 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
   );
   const openHit = useCallback((hit: ChatSearchHit) => router.push({ pathname: "/sohbet/[id]", params: { id: String(hit.conversation_id), mesaj: String(hit.id) } }), [router]);
   const onLongPress = useCallback((conversation: ChatConversation, inbox: boolean) => setRowMenu({ conversation, inbox }), []);
-  const compose = useCallback(() => router.push((filter === "inbox" ? "/yonetim/sohbet/yeni" : "/sohbet/yeni") as never), [filter, router]);
-  const showArchive = useCallback(() => setFilter("archive"), []);
-  const showMembers = useCallback(() => {
-    setFilter("inbox");
-    setInboxKind(inboxAwaiting > 0 ? "awaiting" : "unread");
-  }, [inboxAwaiting]);
-
-  const showUnread = useCallback(() => {
-    if (filter === "inbox") setInboxKind("unread");
-    else setFilter("unread");
-  }, [filter]);
-  const toggleLegend = useCallback(() => setLegendOpen((value) => !value), []);
+  const compose = useCallback(() => router.push((view === "members" || view === "awaiting" ? "/yonetim/sohbet/yeni" : "/sohbet/yeni") as never), [router, view]);
+  const showArchive = useCallback(() => setView("archive"), []);
+  const backToAll = useCallback(() => {
+    setView("all");
+    setInboxKind("all");
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, []);
+  const pickView = useCallback((next: InboxView) => {
+    setView(next);
+    setInboxKind("all");
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, []);
 
   const opening = useRef(false);
   const openPerson = useCallback(
@@ -421,10 +380,11 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.setValue(event.nativeEvent.contentOffset.y);
       onScroll?.(event);
       fab.onScroll(event);
     },
-    [fab, onScroll],
+    [fab, onScroll, scrollY],
   );
 
   const renderRow = useCallback(
@@ -432,30 +392,28 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
       switch (item.type) {
         case "archive":
           return <ArchiveRow count={item.count} unread={item.unread} onPress={showArchive} />;
-        case "members":
-          return <MemberInboxRow unread={item.unread} awaiting={item.awaiting} onPress={showMembers} />;
         case "section":
-          return <InboxSection title={upperTR(item.title)} count={item.count} icon={item.icon} />;
+          return <InboxSection title={upperTR(item.title)} count={item.count} />;
         case "note":
           return <InboxNote text={item.text} />;
         case "hit":
-          return <HitRow hit={item.hit} conversation={byId.get(item.hit.conversation_id)} query={query} onPress={openHit} position={item.position} />;
+          return <HitRow hit={item.hit} conversation={byId.get(item.hit.conversation_id)} query={query} onPress={openHit} />;
         case "person":
-          return <PersonRow user={item.user} query={query} onPress={openPerson} position={item.position} />;
+          return <PersonRow user={item.user} query={query} onPress={openPerson} />;
         default:
-          return <ConversationRow conversation={item.conversation} inbox={item.inbox} meId={meId} onPress={open} onLongPress={onLongPress} position={item.position} onSwipe={onSwipe} />;
+          return <ConversationRow conversation={item.conversation} inbox={item.inbox} meId={meId} onPress={open} onLongPress={onLongPress} onSwipe={onSwipe} />;
       }
     },
-    [byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query, showArchive, showMembers],
+    [byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query, showArchive],
   );
-  /* İlk 8 satır sırayla aşağıdan belirir; süzgeç değişince yeniden oynar. */
+  /* İlk 9 satır sırayla aşağıdan belirir; görünüm değişince yeniden oynar. */
   const renderItem = useCallback(
     ({ item, index }: { item: Row; index: number }) => (
-      <Reveal index={index} limit={8} distance={14} replayKey={searching ? "ara" : filter}>
+      <Reveal index={index} limit={9} distance={12} replayKey={searching ? "ara" : view}>
         {renderRow(item)}
       </Reveal>
     ),
-    [filter, renderRow, searching],
+    [renderRow, searching, view],
   );
 
   /* ---------- menüler ---------- */
@@ -466,7 +424,13 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
   }, [actions, conversations, toast]);
 
   const listMenu: MessageMenuItem[] = [
-    { key: "group", label: "Yeni grup", icon: "people-outline", onPress: () => router.push({ pathname: "/sohbet/yeni", params: { sekme: "grup" } }) },
+    ...(view !== "all" ? [{ key: "all", label: "Tüm mesajlar", icon: "chatbubbles-outline" as const, onPress: backToAll }] : []),
+    ...(view !== "unread" ? [{ key: "v-unread", label: "Okunmamış", icon: "mail-unread-outline" as const, onPress: () => pickView("unread") }] : []),
+    ...(view !== "groups" ? [{ key: "v-groups", label: "Gruplar", icon: "people-outline" as const, onPress: () => pickView("groups") }] : []),
+    ...(canInbox && view !== "awaiting" ? [{ key: "v-awaiting", label: "Yanıt bekleyenler", icon: "time-outline" as const, onPress: () => pickView("awaiting") }] : []),
+    ...(canInbox && view !== "members" ? [{ key: "v-members", label: "Üye mesajları", icon: "file-tray-full-outline" as const, onPress: () => pickView("members") }] : []),
+    ...(view !== "archive" ? [{ key: "v-archive", label: "Arşiv", icon: "archive-outline" as const, onPress: () => pickView("archive") }] : []),
+    { key: "group", label: "Yeni grup", icon: "person-add-outline", onPress: () => router.push({ pathname: "/sohbet/yeni", params: { sekme: "grup" } }) },
     { key: "starred", label: "Yıldızlı mesajlar", icon: "star-outline", onPress: () => router.push("/sohbet/yildizli" as never) },
     { key: "read", label: "Tümünü okundu say", icon: "checkmark-done-outline", onPress: markAllRead },
     ...(canCalls ? [{ key: "calls", label: "Arama kayıtları", icon: "recording-outline" as const, onPress: () => router.push("/yonetim/kayitlar") }] : []),
@@ -506,70 +470,18 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
     return items.filter(Boolean) as MessageMenuItem[];
   }, [actions, queryClient, rowMenu, toast]);
 
-  /* ---------- başlık ve haplar ---------- */
+  /* ---------- başlık ---------- */
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const barActions = useMemo<InboxHeaderAction[]>(
-    () => [
-      ...(headerActions ?? []),
-      { icon: "create-outline", onPress: compose, accessibilityLabel: "Yeni sohbet" },
-      { icon: "ellipsis-vertical", onPress: openMenu, accessibilityLabel: "Mesajlar menüsü: yeni grup, yıldızlı mesajlar, ayarlar" },
-    ],
-    [compose, headerActions, openMenu],
+    () => [...(headerActions ?? []), { icon: "ellipsis-horizontal", onPress: openMenu, accessibilityLabel: "Mesajlar menüsü: görünümler, yeni grup, yıldızlı mesajlar, ayarlar" }],
+    [headerActions, openMenu],
   );
 
-  const filterItems = useMemo<FilterPillItem<Filter>[]>(() => {
-    const items: (FilterPillItem<Filter> | false)[] = [
-      { key: "all", label: "Tümü" },
-      { key: "unread", label: "Okunmamış", count: counts.unread || undefined },
-      (counts.pinned > 0 || filter === "pinned") && { key: "pinned", label: "Sabitlenen", count: counts.pinned || undefined },
-      { key: "groups", label: "Gruplar", count: counts.groups || undefined },
-      canInbox && { key: "inbox", label: "Üye mesajları", icon: "file-tray-full-outline", count: inboxUnread || inboxAwaiting || undefined },
-      (counts.archive > 0 || filter === "archive") && { key: "archive", label: "Arşiv", count: counts.archive || undefined },
-    ];
-    return items.filter(Boolean) as FilterPillItem<Filter>[];
-  }, [canInbox, counts.archive, counts.groups, counts.pinned, counts.unread, filter, inboxAwaiting, inboxUnread]);
-
-  const kindItems = useMemo<FilterPillItem<InboxKind>[]>(
-    () =>
-      INBOX_KINDS.map(([key, label]) => ({
-        key,
-        label,
-        count:
-          key === "all"
-            ? undefined
-            : key === "awaiting" || key === "unread"
-              ? inboxList.filter((item) => inKind(item, key)).length || undefined
-              : inboxList.filter((item) => inKind(item, key) && isUnread(item)).length || undefined,
-      })),
-    [inboxList],
-  );
-
-  const pickFilter = useCallback((next: Filter) => {
-    setFilter(next);
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, []);
-
-  const chips = useMemo(
-    () =>
-      searching ? null : (
-        <View style={styles.listHead}>
-          <InboxSummary
-            unread={summary.unread}
-            awaiting={summary.awaiting}
-            today={summary.today}
-            activeFilter={filter === "unread" || (filter === "inbox" && inboxKind === "unread") ? "unread" : filter === "inbox" && inboxKind === "awaiting" ? "awaiting" : null}
-            onUnread={showUnread}
-            onAwaiting={showMembers}
-            legendOpen={legendOpen}
-            onToggleLegend={toggleLegend}
-          />
-          {legendOpen ? <InboxLegend /> : null}
-          {showRail ? <QuickRail items={railItems} unread={unreadMessages} onPress={open} /> : null}
-          <FilterPills items={filterItems} value={filter} onChange={pickFilter} accessibilityLabel="Sohbet süzgeçleri" />
-          {filter === "inbox" ? <FilterPills items={kindItems} value={inboxKind} onChange={setInboxKind} secondary accessibilityLabel="Üye mesajı türü" /> : null}
-        </View>
-      ),
-    [filter, filterItems, inboxKind, kindItems, legendOpen, open, pickFilter, railItems, searching, showMembers, showRail, showUnread, summary, toggleLegend, unreadMessages],
+  const viewChip = view === "all" ? null : { label: VIEW_LABEL[view], onClear: backToAll };
+  const listHead = searching ? (
+    <View style={styles.barSpace} />
+  ) : (
+    <InboxLargeTitle title="Mesajlar" unread={unreadTotal} placeholder={canInbox ? "Sohbet, üye ya da mesaj ara" : "Sohbet, kişi ya da mesaj ara"} searchLabel="Sohbetlerde ve mesajlarda ara" onOpenSearch={openSearch} view={viewChip} inset={!embedded} />
   );
 
   /* ---------- ilk çizim: liste bir kez belirir ---------- */
@@ -586,13 +498,10 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
     return (
       <View style={styles.pane}>
         <ChatStatusBar />
-        <InboxHeader title="Mesajlar" actions={headerActions ?? []} searchable={false} searching={false} value="" placeholder="" onChangeText={setSearch} onOpenSearch={openSearch} onCloseSearch={closeSearch} />
-        <EmptyState
-          icon="chatbubbles-outline"
-          title="Mesajların hesabına bağlı"
-          body="Yönetimle, takımınla ve takım arkadaşlarınla yazışmak için giriş yap."
-          action={{ label: "Giriş yap", onPress: () => router.push("/giris") }}
-        />
+        <InboxHeader title="Mesajlar" actions={headerActions ?? []} searchable={false} searching={false} value="" placeholder="" onChangeText={setSearch} onCloseSearch={closeSearch} />
+        <View style={styles.guest}>
+          <InboxEmpty icon="chatbubbles-outline" title="Mesajların hesabına bağlı" body="Yönetimle, takımınla ve takım arkadaşlarınla yazışmak için giriş yap." action={{ label: "Giriş yap", onPress: () => router.push("/giris") }} />
+        </View>
       </View>
     );
   }
@@ -601,33 +510,27 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
   const searchBusy = searching && Boolean(query) && (search.trim() !== query || (deepSearch && (hits.isFetching || directory.isFetching)));
   const emptyTitle = searching
     ? "Sonuç bulunamadı"
-    : filter === "inbox" ? (inboxKind === "awaiting" ? "Yanıt bekleyen üye mesajı yok" : inboxKind === "unread" ? "Okunmamış üye mesajı yok" : "Üye mesajı yok")
-      : filter === "archive" ? "Arşiv boş"
-        : filter === "unread" ? "Okunmamış sohbet yok"
-          : filter === "groups" ? "Henüz grup yok"
-            : filter === "pinned" ? "Sabitlenen sohbet yok" : "Henüz sohbet yok";
+    : view === "members" ? "Üye mesajı yok"
+      : view === "awaiting" ? "Yanıt bekleyen mesaj yok"
+        : view === "archive" ? "Arşiv boş"
+          : view === "unread" ? "Okunmamış mesaj yok"
+            : view === "groups" ? "Henüz grup yok" : "Henüz mesaj yok";
   const emptyBody = searching
     ? "Başka bir ad ya da kelime dene."
-    : filter === "inbox" ? "Takım, oyuncu ve üyelerin Elitlig Yönetimi'ne yazdığı mesajlar burada toplanır. Onay bekleyen talepler Talepler'dedir."
-      : filter === "all" ? (auth.isManagement ? "Yönetimdeki arkadaşların, takım başkanları, oyuncular ve üyelerle yazışmaya başla." : "Yönetimle, takımınla ve takım arkadaşlarınla yazışmaya başla.")
-        : "Bütün sohbetlerine dönmek için Tümü'ne dokun.";
+    : view === "members" || view === "awaiting" ? "Takım, oyuncu ve üyelerin ElitLig Yönetimi'ne yazdığı mesajlar burada toplanır."
+      : view === "all" ? (auth.isManagement ? "Yönetimdeki arkadaşların, takım başkanları, oyuncular ve üyelerle yazışmaya başla." : "Yönetimle, takımınla ve takım arkadaşlarınla yazışmaya başla.")
+        : "Tüm mesajlarına dönmek için başlığın altındaki etikete dokun.";
 
   const empty = searchEmpty ? (
-    <EmptyState
-      icon="search-outline"
-      title={filter === "inbox" ? "Üye mesajlarında ara" : "Sohbet, kişi ya da mesaj ara"}
-      body={filter === "inbox" ? "Takım, oyuncu ya da üye adını yaz." : "Ad yaz ya da bir mesajda geçen kelimeyi ara; sonuca dokununca sohbet o mesajda açılır."}
-      variant="inline"
-    />
+    <InboxEmpty icon="search-outline" title={canInbox ? "Sohbet, üye ya da mesaj ara" : "Sohbet, kişi ya da mesaj ara"} body="Ad yaz ya da bir mesajda geçen kelimeyi ara; sonuca dokununca sohbet o mesajda açılır." />
   ) : searchBusy ? (
     <InboxNote text="Aranıyor…" />
   ) : (
-    <EmptyState
-      icon={searching ? "search-outline" : filter === "inbox" ? "file-tray-outline" : filter === "archive" ? "archive-outline" : "chatbubbles-outline"}
+    <InboxEmpty
+      icon={searching ? "search-outline" : view === "archive" ? "archive-outline" : view === "members" || view === "awaiting" ? "file-tray-outline" : "chatbubbles-outline"}
       title={emptyTitle}
       body={emptyBody}
-      variant={searching ? "inline" : "screen"}
-      action={searching ? undefined : filter === "all" ? { label: "Yeni sohbet", onPress: compose } : filter === "inbox" ? undefined : { label: "Tümünü göster", onPress: () => setFilter("all") }}
+      action={searching ? undefined : view === "all" ? { label: "Yeni sohbet", icon: "create-outline", onPress: compose } : view === "members" || view === "awaiting" ? undefined : { label: "Tüm mesajlar", onPress: backToAll }}
     />
   );
 
@@ -635,27 +538,19 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
     <View style={styles.pane}>
       <ChatStatusBar />
       <PresenceBridge userIds={presenceIds} />
-      <InboxHeader
-        title="Mesajlar"
-        onBack={embedded ? undefined : router.back}
-        actions={barActions}
-        searching={searching}
-        value={search}
-        placeholder={filter === "inbox" ? "Takım, oyuncu ya da üye ara" : "Ara…"}
-        searchLabel={filter === "inbox" ? undefined : "Sohbetlerde ve mesajlarda ara"}
-        onChangeText={setSearch}
-        onOpenSearch={openSearch}
-        onCloseSearch={closeSearch}
-      />
-      {activeQuery.isError && rows.length > 0 ? <ErrorState error={activeQuery.error} onRetry={refetch} variant="banner" /> : null}
+      {activeQuery.isError && rows.length > 0 ? (
+        <View style={styles.banner}>
+          <ErrorState error={activeQuery.error} onRetry={refetch} variant="banner" />
+        </View>
+      ) : null}
       {activeQuery.isLoading ? (
         <View style={styles.pane}>
-          {chips}
+          {listHead}
           <InboxSkeleton />
         </View>
       ) : activeQuery.isError && rows.length === 0 && !searching ? (
         <View style={styles.pane}>
-          {chips}
+          {listHead}
           <ErrorState error={activeQuery.error} onRetry={refetch} />
         </View>
       ) : (
@@ -668,21 +563,33 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
             renderItem={renderItem}
             getItemLayout={getItemLayout}
             onScroll={handleScroll}
-            scrollEventThrottle={32}
+            scrollEventThrottle={16}
             contentContainerStyle={styles.list}
             refreshControl={searching ? undefined : refresh.control}
-            initialNumToRender={10}
+            initialNumToRender={11}
             maxToRenderPerBatch={8}
             updateCellsBatchingPeriod={50}
             windowSize={9}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
-            ListHeaderComponent={chips}
+            ListHeaderComponent={listHead}
             ListEmptyComponent={empty}
           />
         </Animated.View>
       )}
+      <InboxHeader
+        title="Mesajlar"
+        onBack={embedded ? undefined : router.back}
+        actions={barActions}
+        searching={searching}
+        value={search}
+        placeholder={canInbox ? "Sohbet, üye ya da mesaj ara" : "Sohbet, kişi ya da mesaj ara"}
+        searchLabel="Sohbetlerde ve mesajlarda ara"
+        scrollY={scrollY}
+        onChangeText={setSearch}
+        onCloseSearch={closeSearch}
+      />
       <InboxFab visible={fab.visible && !searching} bottom={(embedded ? 0 : insets.bottom) + space.lg} onPress={compose} />
       <ActionMenu visible={menuOpen} title="Mesajlar" items={listMenu} onClose={() => setMenuOpen(false)} />
       <ActionMenu visible={Boolean(rowMenu) && rowMenuItems.length > 0} title={rowMenu?.conversation.title} items={rowMenuItems} onClose={() => setRowMenu(null)} />
@@ -699,13 +606,13 @@ export function ChatInbox({ admin = false, inboxView, embedded = false, headerAc
 }
 
 const keyOf = (item: Row) => item.key;
-/** Süzgeç şeridi ile ilk kart arasındaki boşluk. */
-const LIST_GAP = space.xs;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  pane: { flex: 1 },
+  pane: { flex: 1, backgroundColor: colors.bg },
+  guest: { flex: 1, paddingTop: BAR_HEIGHT },
+  banner: { position: "absolute", top: BAR_HEIGHT, left: 0, right: 0, zIndex: 4 },
+  barSpace: { height: BAR_HEIGHT },
   /* Alt boşluk: son satır yüzen düğmenin altında kalmasın. */
   list: { paddingBottom: space.giant * 2, flexGrow: 1 },
-  listHead: { paddingBottom: LIST_GAP },
 });
