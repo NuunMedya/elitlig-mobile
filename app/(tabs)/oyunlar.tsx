@@ -47,7 +47,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BackHandler, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyRewardSheet } from "@/components/city/DailyReward";
@@ -201,6 +201,18 @@ export default function OyunlarScreen() {
       // Oyun merkezine girince bekleyen çevrimdışı sonuçlar gönderilir (sözleşme §7).
       requestOfflineFlush();
     }, [loadLocal]),
+  );
+
+  // Android geri tuşu/kenar hareketi ‹ ile aynı yere döner (ilk sekmeye değil).
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/(tabs)/menu");
+        return true;
+      });
+      return () => sub.remove();
+    }, [router]),
   );
 
   // Son seçilen kategori hatırlanır; ilk açılışta girişliye Bulmaca, misafire Bilgi.

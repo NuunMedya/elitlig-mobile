@@ -9,6 +9,7 @@ import { DuelInviteListener } from "@/components/duel/DuelInviteListener";
 import { AdLaunchPopup } from "@/components/ads/AdLaunchPopup";
 import { OfflineSyncSetup } from "@/components/offline/OfflineSync";
 import { CrashCatcher } from "@/components/CrashCatcher";
+import { EdgeSwipeBack, GAME_SCREENS } from "@/components/navigation/EdgeSwipeBack";
 import { ScopeSheet } from "@/components/ScopeSheet";
 import { ToastProvider } from "@/components/ui";
 import { useNotificationBridge } from "@/hooks/useNotificationBridge";
@@ -145,6 +146,7 @@ export default function RootLayout() {
                     durum çubuğu simgeleri o bloğun üstünde duruyor. */}
                 <StatusBar style="light" />
                 <AuthGate>
+                <EdgeSwipeBack>
                 <Stack
                   initialRouteName="(tabs)"
                   screenOptions={{
@@ -156,6 +158,11 @@ export default function RootLayout() {
                     // Uygulama dikeydir; yalnız mobil reji (canlı yayın) yatay açılır.
                     // app.json "orientation": "default" — kilit ekran başına buradan.
                     orientation: "portrait",
+                    // Soldan sağa kaydırma her yerde bir geri (iOS: ekranın her
+                    // yerinden). Oyun ekranlarında kapalı: aşağıdaki GAME_SCREENS.
+                    // Android ve Oyun Merkezi (sekme): components/navigation/EdgeSwipeBack.
+                    gestureEnabled: true,
+                    fullScreenGestureEnabled: true,
                   }}
                 >
                   {/* Kök: sekme çubuğu. Yığının dibi olduğu için kaydırma değil, sönüm. */}
@@ -239,7 +246,12 @@ export default function RootLayout() {
                   <Stack.Screen name="giris" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
                   <Stack.Screen name="kayit" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: false }} />
                   <Stack.Screen name="sifremi-unuttum" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: false }} />
+                  {/* Oyun ekranları: kaydırarak geri kapalı (oyun içi hareketle karışmasın). */}
+                  {GAME_SCREENS.filter((n) => n !== "eliteleague" && n !== "duello/[id]").map((name) => (
+                    <Stack.Screen key={name} name={name} options={{ gestureEnabled: false }} />
+                  ))}
                 </Stack>
+                </EdgeSwipeBack>
                 </AuthGate>
 
                 {/* Kapsam seçici — uygulamada TEK örnek. */}
