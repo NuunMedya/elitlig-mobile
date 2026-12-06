@@ -786,7 +786,7 @@ function CalendarScene({ b }: { b: Box }) {
 const styles = StyleSheet.create({
   titleWrap: { alignItems: "center" },
   titleTextBox: { position: "absolute", top: 2, alignItems: "center", justifyContent: "center", paddingHorizontal: space.sm },
-  title: { ...type.h1, fontFamily: fonts.bold, color: H.white, letterSpacing: 1, textShadowColor: H.titleShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  title: { ...type.h1, fontFamily: fonts.game, color: H.white, letterSpacing: 1, textShadowColor: H.titleShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
 
   stats: { flexDirection: "row", gap: space.sm },
   stat: { flex: 1, minWidth: 0, height: 52, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: space.sm, borderRadius: radius.lg, borderWidth: 2, borderColor: H.cardEdge, overflow: "hidden" },

@@ -1285,7 +1285,7 @@ const styles = StyleSheet.create({
   setupWrap: { alignSelf: "center", maxWidth: 420, width: "100%", paddingTop: 20 },
   setupRibbon: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
   card: { alignItems: "center", gap: space.s, paddingTop: space.xxxl },
-  setupTitle: { ...type.largeTitle, fontFamily: fonts.heading, color: CARTOON.cardInk, textAlign: "center", marginTop: space.xs },
+  setupTitle: { ...type.largeTitle, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center", marginTop: space.xs },
   setupSub: { ...type.bodySm, fontFamily: fonts.semibold, color: CARTOON.cardMuted, textAlign: "center" },
   rules: { alignSelf: "stretch", gap: space.sm, marginVertical: space.sm },
   rule: { flexDirection: "row", gap: space.m, alignItems: "center" },
@@ -1375,7 +1375,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   qTagText: { ...type.micro, fontFamily: fonts.bold, color: QUIZ.indigoInk },
-  qPrompt: { ...type.h1, fontFamily: fonts.heading, color: CARTOON.cardInk },
+  qPrompt: { ...type.h1, fontFamily: fonts.game, color: CARTOON.cardInk },
 
   avatarRing: { borderRadius: radius.pill, borderWidth: OUTLINE, borderColor: QUIZ.edge, backgroundColor: CARTOON.white, padding: 2 },
 
@@ -1392,7 +1392,7 @@ const styles = StyleSheet.create({
   },
   duelCardOk: { borderColor: CARTOON.greenLip },
   duelShine: { position: "absolute", top: 3, left: 8, right: 8, height: 22, borderRadius: radius.md, backgroundColor: QUIZ.shineSoft },
-  duelName: { ...type.h3, fontFamily: fonts.heading, color: CARTOON.white, textAlign: "center", marginTop: space.xs, minHeight: 40, ...shadow },
+  duelName: { ...type.h3, fontFamily: fonts.game, color: CARTOON.white, textAlign: "center", marginTop: space.xs, minHeight: 40, ...shadow },
   duelTeam: { ...type.caption, fontFamily: fonts.semibold, letterSpacing: 0, color: QUIZ.muted, textAlign: "center" },
   duelValue: {
     marginTop: space.xs,
@@ -1440,7 +1440,7 @@ const styles = StyleSheet.create({
   vsText: { ...type.label, fontFamily: fonts.bold, color: CARTOON.goldInk },
 
   spot: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },
-  spotName: { ...type.h1, fontFamily: fonts.heading, color: CARTOON.cardInk },
+  spotName: { ...type.h1, fontFamily: fonts.game, color: CARTOON.cardInk },
   spotCaption: { ...type.caption, fontFamily: fonts.semibold, letterSpacing: 0, color: CARTOON.cardMuted, marginTop: 2 },
 
   mystery: { flexDirection: "row", gap: space.md, alignItems: "center", marginTop: space.xs },
@@ -1474,7 +1474,7 @@ const styles = StyleSheet.create({
   matchMeta: { ...type.micro, color: CARTOON.cardMuted, textAlign: "center" },
   matchRow: { flexDirection: "row", alignItems: "center", gap: space.s },
   matchTeam: { flex: 1, alignItems: "center", gap: space.xs },
-  matchName: { ...type.h4, fontFamily: fonts.heading, color: CARTOON.cardInk, textAlign: "center" },
+  matchName: { ...type.h4, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center" },
   matchScoreBox: {
     alignItems: "center",
     minWidth: 96,
@@ -1503,7 +1503,7 @@ const styles = StyleSheet.create({
   },
   markText: { ...type.label, fontFamily: fonts.bold, color: CARTOON.white },
   optionAvatar: { borderRadius: radius.pill },
-  optionLabel: { ...type.h2, fontFamily: fonts.heading, color: CARTOON.white, ...shadow },
+  optionLabel: { ...type.h2, fontFamily: fonts.game, color: CARTOON.white, ...shadow },
   optionStruck: { textDecorationLine: "line-through" },
   optionSub: { ...type.caption, fontFamily: fonts.semibold, letterSpacing: 0, color: QUIZ.muted },
 

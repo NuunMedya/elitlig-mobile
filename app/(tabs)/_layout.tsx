@@ -165,7 +165,9 @@ export default function TabsLayout() {
            kayarak gelir (PUSH SLIDE); alt menünün hareketiyle tek cümle. */
         screenOptions={{ headerShown: false, animation: "shift" }}
         tabBar={(props) =>
-          mode.adminActive ? (
+          /* Oyun Merkezi bir oyun dünyasıdır: uygulamanın sekme çubuğu gizlenir,
+             ekran kendi alt menüsünü çizer (app/(tabs)/oyunlar.tsx). */
+          props.state.routes[props.state.index]?.name === "oyunlar" ? null : mode.adminActive ? (
             <GlowTabBar {...props} tabs={adminTabs} variant="admin" center={adminCenter} />
           ) : (
             <GlowTabBar {...props} tabs={memberTabs} banner={banner} />

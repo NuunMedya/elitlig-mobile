@@ -991,7 +991,7 @@ const styles = StyleSheet.create({
   reveal: { alignItems: "center", gap: space.sm, paddingTop: space.sm },
   revealIcon: { height: 76, alignItems: "center", justifyContent: "center" },
   burst: { position: "absolute", top: -34, left: "50%" },
-  revealTitle: { ...type.h2, fontFamily: fonts.bold, color: GH.cardInk },
+  revealTitle: { ...type.h2, fontFamily: fonts.game, color: GH.cardInk },
   revealLines: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.s },
   revealChip: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.xs, paddingRight: space.md, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: GH.panel, borderWidth: 1.5, borderColor: GH.panelEdge },
   revealChipText: { ...type.label, fontFamily: fonts.bold, color: GH.cardInk },
@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
   penBanner: { paddingHorizontal: space.lg, paddingVertical: space.s, borderRadius: radius.pill, borderWidth: 3, borderColor: GH.white },
   penBannerGoal: { backgroundColor: GH.meter.good },
   penBannerMiss: { backgroundColor: GH.meter.bad },
-  penBannerText: { ...type.h1, fontFamily: fonts.bold, color: GH.white, letterSpacing: 1, textShadowColor: GH.textShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  penBannerText: { ...type.h1, fontFamily: fonts.game, color: GH.white, letterSpacing: 1, textShadowColor: GH.textShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
 
   meter: { alignSelf: "center", gap: 3 },
   meterTrack: { height: 18, borderRadius: radius.pill, overflow: "hidden", borderWidth: 2, borderColor: GH.hudCapEdge },

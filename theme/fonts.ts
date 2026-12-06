@@ -50,6 +50,9 @@ export const fonts = {
   display: "Archivo-SemiBold",
   /** Archivo 700 — skor, dakika, büyük metrik. */
   bold: "Archivo-Bold",
+  /** Baloo 2 800 — YALNIZ oyun dünyası (Oyun Merkezi, oyun ana sayfaları):
+   *  yuvarlak, tombul oyun yazısı. Uygulamanın geri kalanında kullanılmaz. */
+  game: "Baloo2-ExtraBold",
 } as const;
 
 export type FontFamily = (typeof fonts)[keyof typeof fonts];
@@ -68,6 +71,7 @@ export function useAppFonts(): boolean {
     [fonts.heading]: require("../assets/fonts/PlusJakartaSans-Bold.ttf"),
     [fonts.display]: require("../assets/fonts/Archivo-SemiBold.ttf"),
     [fonts.bold]: require("../assets/fonts/Archivo-Bold.ttf"),
+    [fonts.game]: require("../assets/fonts/Baloo2-ExtraBold.ttf"),
   });
   return loaded || error != null;
 }

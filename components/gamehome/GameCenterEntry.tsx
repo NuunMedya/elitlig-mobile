@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   badge: { width: 48, height: 48, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: GH.entryTile },
   texts: { flex: 1, minWidth: 0 },
   over: { ...type.overline, fontFamily: fonts.bold, color: GH.white, opacity: 0.9 },
-  title: { ...type.display, fontFamily: fonts.bold, color: GH.white },
+  title: { ...type.display, fontFamily: fonts.game, color: GH.white },
   stars: { flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: GH.hud },
   starsText: { ...type.label, fontFamily: fonts.bold, color: GH.white },
   strip: { flexDirection: "row", gap: space.sm },
@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
   chip: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: GH.hud },
   chipText: { ...type.micro, fontFamily: fonts.bold, color: GH.white, flexShrink: 1 },
   play: { height: 44, paddingHorizontal: space.xl, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, borderRadius: radius.pill, backgroundColor: GH.playFlat, borderBottomWidth: 3, borderBottomColor: GH.playFlatEdge },
-  playText: { ...type.h3, fontFamily: fonts.bold, color: GH.white, letterSpacing: 1 },
+  playText: { ...type.h3, fontFamily: fonts.game, color: GH.white, letterSpacing: 1 },
 });

@@ -36,15 +36,26 @@ export const QUIZ_TONES = {
 
 export type QuizToneName = keyof typeof QUIZ_TONES;
 
-/** A·B·C·D şıklarının sırası. */
-export const QUIZ_LETTER_TONES: QuizToneName[] = ["option", "option", "option", "option"];
-/** 1 · X · 2 şıkları: aynı nötr ton; işaret (1/X/2) ayırt eder. */
-export const QUIZ_TRIPLE_TONES: QuizToneName[] = ["option", "option", "option"];
+/** A·B·C·D şıklarının sırası: her şık kendi canlı renginde (yeşil/kırmızı yalnız doğru/yanlışa ayrılır). */
+export const QUIZ_LETTER_TONES: QuizToneName[] = ["blue", "purple", "orange", "teal"];
+/** 1 · X · 2 şıkları: mavi · mor · turuncu. */
+export const QUIZ_TRIPLE_TONES: QuizToneName[] = ["blue", "purple", "orange"];
 
 export const QUIZ = {
-  /** SADE GÖRÜNÜM (2026-11 düzeltmesi): kontur yok, yumuşak gölge + ince kenar. */
-  base: ["#1E1B4F", "#141238", "#0B0A22"] as [string, string, string],
-  glow: "#6E7BFF",
+  /**
+   * 2026-12 CANLI SAHNE: kullanıcı oyun içini "basit ve donuk" buldu. Zemin
+   * artık parlak mor-mavi bir şov sahnesi: tepede ışın demeti, altta renkli
+   * tribün ve yeşil saha. Kartlar beyaz kaldığı için soru okunurluğu korunur.
+   */
+  base: ["#6A5BFF", "#4330D6", "#24168A"] as [string, string, string],
+  glow: "#C6B8FF",
+  rays: "rgba(255, 255, 255, 0.07)",
+  standBack: "#2A1A8C",
+  standFront: "#3A24B0",
+  standEdge: "#1A0F5E",
+  crowdDots: ["#FFD23F", "#FF6B8B", "#7EC8FF", "#7CF06A", "#FFFFFF"] as readonly string[],
+  pitchStripe: "rgba(255, 255, 255, 0.1)",
+  confetti: ["#FFD23F", "#FF8FB1", "#7EE0FF", "#9BF27E"] as readonly string[],
   pitchFaint: "rgba(255, 255, 255, 0.06)",
   edge: "rgba(12, 10, 40, 0.10)",
   edgeLight: "rgba(255, 255, 255, 0.12)",

@@ -14,7 +14,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -29,7 +29,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, Path, Polygon, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { useReduceMotion } from "@/components/ui";
 import { CARTOON } from "@/lib/game/cartoon";
@@ -145,22 +145,54 @@ export function wave(clock: Clock, phase: number, lo: number, hi: number, sample
   return clock.interpolate({ inputRange, outputRange });
 }
 
-/* ═════════════════════════ ZEMİN: SAKİN GECE ═════════════════════════ */
+/* ═════════════════════════ ZEMİN: CANLI ŞOV SAHNESİ ═════════════════════════ */
 
 /**
- * Sade zemin: koyu indigo degrade, üstte tek yumuşak ışık halesi (çok yavaş
- * nefes alır) ve altta silik bir saha çizgisi. Kalabalık süs yok — göz soruda
- * kalsın. Hale ortak sonlu saatle yerel sürücüde akar; `paused`/odak dışı/arka
- * planda donar, "hareketi azalt"ta durağandır.
+ * Parlak mor-mavi sahne: tepede ışın demeti ve yavaş nefes alan ışık halesi,
+ * havada birkaç renkli konfeti, altta renkli kalabalıklı tribün ve çizgili
+ * yeşil saha. Soru kartları beyaz olduğu için okunurluk korunur. Hale ortak
+ * sonlu saatle yerel sürücüde akar; `paused`/odak dışı/arka planda donar,
+ * "hareketi azalt"ta durağandır.
  */
 export const QuizBackdrop = memo(function QuizBackdrop({ paused = false }: { paused?: boolean }) {
   const { width, height } = useWindowDimensions();
   const live = useAmbient(paused);
   const glowClock = useLoopClock(9000, live);
   const glow = Math.max(width, height * 0.55) * 1.2;
+  const scene = useMemo(() => {
+    const cx = width / 2;
+    const cy = height * 0.16;
+    const R = Math.max(width, height) * 1.1;
+    const rays: string[] = [];
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = a0 + Math.PI / n;
+      rays.push(`${cx},${cy} ${cx + Math.cos(a0) * R},${cy + Math.sin(a0) * R} ${cx + Math.cos(a1) * R},${cy + Math.sin(a1) * R}`);
+    }
+    // Belirlenimci konfeti ve kalabalık (her açılışta aynı).
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const confetti = Array.from({ length: 14 }, (_, i) => ({ x: rnd() * width, y: height * (0.08 + rnd() * 0.5), r: 2 + rnd() * 3, c: QUIZ.confetti[i % QUIZ.confetti.length] }));
+    const standTop = height * 0.8;
+    const crowd: { x: number; y: number; c: string }[] = [];
+    for (let row = 0; row < 3; row++) for (let x = 6 + (row % 2) * 7; x < width; x += 14) crowd.push({ x, y: standTop + 10 + row * 11, c: QUIZ.crowdDots[Math.floor(rnd() * QUIZ.crowdDots.length)] });
+    const pitchTop = standTop + 44;
+    const stripes: number[] = [];
+    for (let y = pitchTop; y < height; y += 36) stripes.push(y);
+    return { rays, confetti, standTop, crowd, pitchTop, stripes };
+  }, [width, height]);
   return (
     <View style={[StyleSheet.absoluteFill, styles.clip]} pointerEvents="none">
       <LinearGradient colors={QUIZ.base} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        {scene.rays.map((p, i) => (
+          <Polygon key={i} points={p} fill={QUIZ.rays} />
+        ))}
+      </Svg>
       <Animated.View
         style={[
           styles.glow,
@@ -171,21 +203,31 @@ export const QuizBackdrop = memo(function QuizBackdrop({ paused = false }: { pau
         <Svg width={glow} height={glow}>
           <Defs>
             <RadialGradient id="quizGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={QUIZ.glow} stopOpacity={0.32} />
-              <Stop offset="0.6" stopColor={QUIZ.glow} stopOpacity={0.08} />
+              <Stop offset="0" stopColor={QUIZ.glow} stopOpacity={0.45} />
+              <Stop offset="0.6" stopColor={QUIZ.glow} stopOpacity={0.1} />
               <Stop offset="1" stopColor={QUIZ.glow} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Rect x="0" y="0" width={glow} height={glow} fill="url(#quizGlow)" />
         </Svg>
       </Animated.View>
-      <View
-        style={[
-          styles.pitchArc,
-          { width: width * 0.9, height: width * 0.9, borderRadius: width * 0.45, left: width * 0.05, top: height - width * 0.28 },
-        ]}
-      />
-      <View style={[styles.pitchLine, { top: height - width * 0.28 + width * 0.45 }]} />
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        {scene.confetti.map((c, i) => (
+          <Circle key={i} cx={c.x} cy={c.y} r={c.r} fill={c.c} opacity={0.75} />
+        ))}
+        {/* Tribün: arka kat, kalabalık, ön korkuluk */}
+        <Path d={`M0 ${scene.standTop + 8} Q ${width / 2} ${scene.standTop - 22} ${width} ${scene.standTop + 8} L ${width} ${scene.pitchTop} L 0 ${scene.pitchTop} Z`} fill={QUIZ.standBack} />
+        {scene.crowd.map((d, i) => (
+          <Circle key={`c${i}`} cx={d.x} cy={d.y} r={4} fill={d.c} />
+        ))}
+        <Rect x={0} y={scene.pitchTop - 10} width={width} height={10} fill={QUIZ.standFront} />
+        <Rect x={0} y={scene.pitchTop - 2} width={width} height={2} fill={QUIZ.standEdge} />
+        {/* Saha */}
+        <Rect x={0} y={scene.pitchTop} width={width} height={height - scene.pitchTop} fill={QUIZ.pitch[1]} />
+        {scene.stripes.map((y, i) => (i % 2 === 0 ? <Rect key={`s${y}`} x={0} y={y} width={width} height={18} fill={QUIZ.pitchStripe} /> : null))}
+        <Ellipse cx={width / 2} cy={scene.pitchTop + 70} rx={width * 0.3} ry={26} fill="none" stroke={QUIZ.pitchLine} strokeWidth={2} />
+        <Rect x={0} y={scene.pitchTop + 69} width={width} height={2} fill={QUIZ.pitchLine} />
+      </Svg>
     </View>
   );
 });
@@ -788,8 +830,6 @@ const styles = StyleSheet.create({
   shadowed: { textShadowColor: QUIZ.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
 
   glow: { position: "absolute" },
-  pitchArc: { position: "absolute", borderWidth: 1.5, borderColor: QUIZ.pitchFaint },
-  pitchLine: { position: "absolute", left: 0, right: 0, height: 1.5, backgroundColor: QUIZ.pitchFaint },
 
   lip: { position: "absolute", left: 0, right: 0, bottom: 0 },
   face: {
@@ -799,8 +839,8 @@ const styles = StyleSheet.create({
   },
   shine: { position: "absolute", top: 0, left: 0, right: 0, height: "45%", backgroundColor: QUIZ.shineFaint },
   btnRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  btnTextLg: { ...type.h1, fontFamily: fonts.bold, letterSpacing: 0.6 },
-  btnText: { ...type.h2, fontFamily: fonts.bold, letterSpacing: 0.5 },
+  btnTextLg: { ...type.h1, fontFamily: fonts.game, letterSpacing: 0.6 },
+  btnText: { ...type.h2, fontFamily: fonts.game, letterSpacing: 0.5 },
   btnTextSm: { ...type.label, fontFamily: fonts.bold, letterSpacing: 0.4 },
 
   roundLip: { position: "absolute", left: 0 },
@@ -840,7 +880,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  bannerText: { ...type.h1, fontFamily: fonts.bold, letterSpacing: 1.2 },
+  bannerText: { ...type.h1, fontFamily: fonts.game, letterSpacing: 1.2 },
 
   panelWrap: { alignSelf: "stretch" },
   panelLip: {
@@ -878,7 +918,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  ribbonText: { ...type.label, fontFamily: fonts.bold, letterSpacing: 1 },
+  ribbonText: { ...type.label, fontFamily: fonts.game, letterSpacing: 1 },
 
   bubble: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
 
@@ -888,7 +928,7 @@ const styles = StyleSheet.create({
   pauseRibbon: { position: "absolute", top: 0, left: 0, right: 0, alignItems: "center" },
   pauseCard: { alignItems: "center", gap: space.md, paddingTop: space.xxxl },
   pauseIcon: { marginTop: -space.xs },
-  pauseTitle: { ...type.display, fontFamily: fonts.bold, color: CARTOON.cardInk, textAlign: "center" },
+  pauseTitle: { ...type.display, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center" },
   pauseNote: { ...type.bodySm, fontFamily: fonts.semibold, color: CARTOON.cardMuted, textAlign: "center" },
   pauseExtra: { flexDirection: "row", gap: space.sm, alignSelf: "stretch" },
 });
