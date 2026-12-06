@@ -95,6 +95,8 @@ export interface FieldDef {
    * sürdürür.
    */
   group?: string;
+  /** Etiketin yanında görünen "?" açıklama düğmesi (ör. <Help k="kpi" />). */
+  help?: React.ReactNode;
 }
 
 export function FormFields({
@@ -158,9 +160,7 @@ function FieldList({
     onChange(next);
   };
 
-  return (
-    <View style={styles.fields}>
-      {fields.map((field) => {
+  const renderOne = (field: FieldDef) => {
         if (field.hidden?.(values)) return null;
         const value = values[field.key];
         const error = errors?.[field.key];
@@ -296,6 +296,21 @@ function FieldList({
             );
           }
         }
+  };
+
+  return (
+    <View style={styles.fields}>
+      {fields.map((field) => {
+        const node = renderOne(field);
+        if (!node || !field.help) return node;
+        return (
+          <View key={field.key}>
+            {node}
+            <View style={styles.helpPos} pointerEvents="box-none">
+              {field.help}
+            </View>
+          </View>
+        );
       })}
     </View>
   );
@@ -417,6 +432,7 @@ export function FormSheet({
 
 const styles = StyleSheet.create({
   fields: { gap: space.md },
+  helpPos: { position: "absolute", top: space.sm, right: space.sm },
   groups: { gap: space.lg },
   groupWrap: { gap: space.sm },
   groupTitle: { ...type.overline, color: colors.textTertiary, paddingHorizontal: space.xs },

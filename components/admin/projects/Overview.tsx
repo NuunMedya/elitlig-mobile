@@ -32,7 +32,7 @@ import {
 import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
 import { useProject } from "./ProjectContext";
-import { ContactActions, Dot, ProgressBar } from "./ui";
+import { ContactActions, Dot, Help, ProgressBar } from "./ui";
 
 export function Overview() {
   const { data, stats, settings, nav, closed, personName } = useProject();
@@ -62,7 +62,7 @@ export function Overview() {
         <StatTile icon="briefcase-outline" tone="cyan" label="Portföy" value={String(data.portfolio.length)} hint={formatMoney(data.portfolio.reduce((n, x) => n + (Number(x.value) || 0), 0), true)} onPress={() => nav.go("portfoy")} />
       </View>
 
-      <Panel title="Adım durumları">
+      <Panel title="Adım durumları" titleAccessory={<Help k="step" />}>
         <View style={styles.stack}>
           {STEP_STATUSES.map((k) => (ss.by_status[k] ? <View key={k} style={[styles.stackPart, { flex: ss.by_status[k], backgroundColor: STEP_STATUS_META[k].color }]} /> : null))}
         </View>
@@ -111,7 +111,7 @@ export function Overview() {
         </Panel>
       ) : null}
 
-      <Panel title="Kişi hunisi" action={{ label: "Kişiler", onPress: () => nav.go("kisiler") }}>
+      <Panel title="Kişi hunisi" titleAccessory={<Help k="lead" />} action={{ label: "Kişiler", onPress: () => nav.go("kisiler") }}>
         {!ls.total ? (
           <EmptyState compact variant="inline" icon="people-outline" title="Henüz kişi yok" body="Aranacak kişileri Kişiler sekmesinden ekleyin ya da rehberden aktarın." />
         ) : (
@@ -128,7 +128,7 @@ export function Overview() {
         )}
       </Panel>
 
-      <Panel title={`Bugünün aramaları · ${ls.due + suppliers.due}`} action={{ label: "Tümü", onPress: () => nav.go("kisiler", { takip: true }) }}>
+      <Panel title={`Bugünün aramaları · ${ls.due + suppliers.due}`} titleAccessory={<Help k="contact" />} action={{ label: "Tümü", onPress: () => nav.go("kisiler", { takip: true }) }}>
         {!dueLeads.length ? (
           <EmptyState compact variant="inline" icon="cafe-outline" title="Bugün aranacak kimse yok" body="Görüşme sonucu girildikçe sonraki arama tarihi kendiliğinden ayarlanır." />
         ) : (
