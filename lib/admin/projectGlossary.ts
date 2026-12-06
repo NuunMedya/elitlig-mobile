@@ -46,6 +46,11 @@ export const GLOSSARY = {
   review: { term: "Değerlendirme", body: "Proje bittikten sonra nasıl geçtiği ve öğrenilenler. Sonraki projelerde tekrar etmemek için yazılır." },
   completeness: { term: "Doluluk", body: "Künyede doldurulmuş zorunlu alanların oranı. %100 olunca künye tamamdır." },
   stage: { term: "Evre (aşama)", body: "Projenin yaşam döngüsünde nerede olduğu: Fikir → Planlama → Hazırlık → Yürütme → Kapanış." },
+  timeline: {
+    term: "Proje takvimi",
+    body: "Bütün projelerin dönemlerini tek bir zaman çizgisinde gösterir; her proje tek satırdır. Hangi projenin ne zaman yoğun olduğunu, nerede çakıştığını bir bakışta görürsün. Kırmızı çizgi bugündür.",
+    example: 'Bir dönemin parçasına dokunursan ayrıntısı açılır; üstteki "Hafta / Ay / Çeyrek / Yıl" ile yakınlaşır, "Bugün" ile bugüne dönersin.',
+  },
   period: { term: "Dönem", body: "Tarihler sekmesinde başlangıcı ve bitişi olan süreç parçası (Hazırlık, Kayıt, Play-Off…)." },
   milestone: { term: "Kilometre taşı", body: "Tek bir güne bağlı önemli olay (Final, Kura çekimi). Takvimde elmas olarak görünür." },
   dashed: { term: "Kesikli çizgi", body: "Proje takviminde aynı projenin iki dönemi aynı tarihlere denk geliyorsa çakışan aralık kesikli gösterilir." },
