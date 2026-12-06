@@ -10,13 +10,14 @@
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
-import { FormFields, Panel, type FieldDef, type FormValues } from "@/components/admin";
+import { Panel } from "@/components/admin";
 import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
-import { Avatar, BottomSheet, Button, Chip, ChipGroup, EmptyState, Input, SkeletonCard, Touchable, withAlpha } from "@/components/ui";
+import { Avatar, Button, EmptyState, Input, SkeletonCard, Touchable, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import {
   BRIEF_SECTIONS,
@@ -45,7 +46,10 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
 import { useProject } from "./ProjectContext";
 import { useBrief } from "./useLifecycle";
-import { ListEditor } from "./ui";
+import { BriefSheet } from "./BriefEditor";
+import { Help } from "./ui";
+import type { GlossaryKey } from "@/lib/admin/projectGlossary";
+import { TOOL_APPS } from "@/lib/admin/toolApps";
 
 const ROLE_TEXT = { owner: "Sahip", editor: "Düzenleyici", viewer: "İzleyici" } as const;
 
@@ -160,11 +164,13 @@ export function BriefSection() {
   const days = cd ? daysFrom(cd.date) : null;
   const budgetPct = c.budget.used_pct;
   const open = (section: BriefSection) => setEditing(section);
+  const accent = TOOL_APPS.projeler.accent;
 
   return (
     <View style={styles.wrap}>
       {/* künye özeti */}
       <View style={styles.card}>
+        <LinearGradient pointerEvents="none" colors={[withAlpha(accent, 0.14), withAlpha(accent, 0)]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.cardWash} />
         <View style={styles.eyebrowRow}>
           <Ionicons name="id-card-outline" size={14} color={colors.textTertiary} />
           <Text style={styles.eyebrow} {...textScale.badge}>
@@ -215,11 +221,12 @@ export function BriefSection() {
         </View>
         <View style={styles.completeRow}>
           <View style={styles.flex}>
-            <GrowBar ratio={view.completeness.percent / 100} color={colors.brandAccent} height={6} replayKey={`complete-${view.completeness.percent}`} />
+            <GrowBar ratio={view.completeness.percent / 100} color={accent} height={8} replayKey={`complete-${view.completeness.percent}`} />
           </View>
-          <Text style={styles.completeText} {...textScale.badge}>
+          <Text style={[styles.completeText, { color: accent }]} {...textScale.badge}>
             %{view.completeness.percent} dolu
           </Text>
+          <Help k="completeness" />
         </View>
         <View style={styles.btnRow}>
           <Button label={canEdit ? "Künyeyi düzenle" : "Künyeyi gör"} icon={canEdit ? "create-outline" : "eye-outline"} size="sm" onPress={() => open("identity")} />
@@ -228,7 +235,7 @@ export function BriefSection() {
       </View>
 
       {/* yaşam döngüsü */}
-      <Panel title="Yaşam döngüsü">
+      <Panel title="Yaşam döngüsü" titleAccessory={<Help k="stage" />}>
         <Text style={styles.muted} {...textScale.dense}>
           Genel ilerleme %{lc.progress}
         </Text>
@@ -237,11 +244,11 @@ export function BriefSection() {
       </Panel>
 
       {/* kartlar */}
-      <Panel title="Tarih ve takvim" action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("dates") }}>
+      <Panel title="Tarih ve takvim" titleAccessory={<Help k="period_dates" />} action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("dates") }}>
         <TimelineStrip brief={b} />
         <View style={styles.dl}>
           <Dl label="Başlangıç" value={startShown ? formatDay(startShown) : null} note={!b.start_date && startShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
-          <Dl label="Etkinlik" value={eventShown ? `${formatDay(eventShown)} · ${countdownText(daysFrom(eventShown))}` : null} note={eventFromPeriods && eventShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
+          <Dl help="event_date" label="Etkinlik" value={eventShown ? `${formatDay(eventShown)} · ${countdownText(daysFrom(eventShown))}` : null} note={eventFromPeriods && eventShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
           <Dl label="Bitiş" value={endShown ? formatDay(endShown) : null} note={!b.end_date && endShown ? FROM_PERIODS : undefined} onFill={() => open("dates")} />
         </View>
         {keyShown.slice(0, 6).map((k) => (
@@ -293,7 +300,7 @@ export function BriefSection() {
         )}
       </Panel>
 
-      <Panel title="Hedef kitle" action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("audience") }}>
+      <Panel title="Hedef kitle" titleAccessory={<Help k="audience" />} action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("audience") }}>
         {b.audience ? (
           <Text style={styles.body} {...textScale.long}>
             {b.audience}
@@ -302,20 +309,28 @@ export function BriefSection() {
           <Fill label="Hedef kitleyi tanımlayın" onPress={() => open("audience")} />
         )}
         {b.segments.length ? (
-          <View style={styles.chips}>
-            {b.segments.map((s) => (
-              <InfoChip key={s} text={s} />
-            ))}
+          <View style={styles.segBlock}>
+            <View style={styles.subLabel}>
+              <Text style={styles.dlLabel} {...textScale.badge}>
+                KİTLE SEGMENTLERİ
+              </Text>
+              <Help k="segments" />
+            </View>
+            <View style={styles.chips}>
+              {b.segments.map((s) => (
+                <InfoChip key={s} text={s} />
+              ))}
+            </View>
           </View>
         ) : null}
         <View style={styles.dl}>
-          <Dl label="Yaş" value={b.age_min != null || b.age_max != null ? `${b.age_min ?? "…"}–${b.age_max ?? "…"}` : "—"} />
-          <Dl label="Katılımcı" value={b.expected_count != null ? num(b.expected_count) : "—"} />
+          <Dl help="age" label="Yaş" value={b.age_min != null || b.age_max != null ? `${b.age_min ?? "…"}–${b.age_max ?? "…"}` : "—"} />
+          <Dl help="expected" label="Katılımcı" value={b.expected_count != null ? num(b.expected_count) : "—"} />
           <Dl label="Takım" value={b.expected_teams != null ? num(b.expected_teams) : "—"} />
         </View>
       </Panel>
 
-      <Panel title="Hedefler ve KPI" action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("goals") }}>
+      <Panel title="Hedefler ve KPI" titleAccessory={<Help k="kpi" />} action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("goals") }}>
         {!b.kpis.length ? (
           <Fill label="Ölçülebilir hedef ekleyin" onPress={() => open("goals")} />
         ) : (
@@ -343,14 +358,14 @@ export function BriefSection() {
         ))}
         {b.revenue_target != null || b.sponsorship_target != null ? (
           <View style={styles.dl}>
-            {b.revenue_target != null ? <Dl label="Gelir hedefi" value={money(b.revenue_target)} /> : null}
-            {b.sponsorship_target != null ? <Dl label="Sponsorluk hedefi" value={money(b.sponsorship_target)} /> : null}
+            {b.revenue_target != null ? <Dl help="revenue_target" label="Gelir hedefi" value={money(b.revenue_target)} /> : null}
+            {b.sponsorship_target != null ? <Dl help="sponsorship_target" label="Sponsorluk hedefi" value={money(b.sponsorship_target)} /> : null}
             {c.budget.revenue_gap != null ? <Dl label="Hedefe kalan" value={money(Math.max(0, c.budget.revenue_gap))} tone={c.budget.revenue_gap > 0 ? "warn" : "win"} /> : null}
           </View>
         ) : null}
       </Panel>
 
-      <Panel title="Ekip" action={{ label: "Paydaşlar", onPress: () => open("team") }}>
+      <Panel title="Ekip" titleAccessory={<Help k="stakeholders" />} action={{ label: "Paydaşlar", onPress: () => open("team") }}>
         {team.map((m) => (
           <View key={m.user_id} style={styles.person}>
             <Avatar name={m.name} size={32} />
@@ -376,7 +391,7 @@ export function BriefSection() {
         {team.length === 1 && canEdit ? <Fill label="Ekibe üye ekleyin" onPress={() => nav.go("ayarlar")} /> : null}
       </Panel>
 
-      <Panel title="Riskler" action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("risks") }}>
+      <Panel title="Riskler" titleAccessory={<Help k="risks" />} action={{ label: canEdit ? "Düzenle" : "Ayrıntı", onPress: () => open("risks") }}>
         {!b.risks.length ? (
           <Fill label="Riskleri değerlendirin" onPress={() => open("risks")} />
         ) : (
@@ -632,13 +647,16 @@ function InfoChip({ icon, text }: { icon?: keyof typeof Ionicons.glyphMap; text:
   );
 }
 const FROM_PERIODS = "Tarihler'den";
-function Dl({ label, value, onFill, tone, note }: { label: string; value: string | null; onFill?: () => void; tone?: "win" | "danger" | "warn"; note?: string }) {
+function Dl({ label, value, onFill, tone, note, help }: { label: string; value: string | null; onFill?: () => void; tone?: "win" | "danger" | "warn"; note?: string; help?: GlossaryKey }) {
   const tint = tone === "danger" ? colors.danger : tone === "warn" ? colors.warn : tone === "win" ? colors.win : colors.textPrimary;
   return (
     <View style={styles.dlItem}>
-      <Text style={styles.dlLabel} {...textScale.badge}>
-        {label.toLocaleUpperCase("tr-TR")}
-      </Text>
+      <View style={styles.subLabel}>
+        <Text style={styles.dlLabel} {...textScale.badge}>
+          {label.toLocaleUpperCase("tr-TR")}
+        </Text>
+        {help ? <Help k={help} /> : null}
+      </View>
       {value == null ? (
         <Touchable onPress={onFill} accessibilityRole="button" accessibilityLabel={`${label}: belirle`} style={styles.fillInline}>
           <Ionicons name="add" size={14} color={colors.brandAccent} />
@@ -690,407 +708,13 @@ function Missing() {
   );
 }
 
-/* ============================== künye düzenleyici ============================== */
-
-const blank = (v: unknown) => (v === "" || v == null ? null : v);
-const numOrNull = (v: unknown) => {
-  const n = blank(v);
-  return n == null ? null : Number(String(n).replace(",", "."));
-};
-
-interface Draft {
-  summary: string;
-  start_date: string;
-  end_date: string;
-  event_date: string;
-  key_dates: KeyDate[];
-  organizer: string;
-  venue: string;
-  city: string;
-  audience: string;
-  segments: string[];
-  age_min: string;
-  age_max: string;
-  expected_count: string;
-  expected_teams: string;
-  kpis: { id: string; name: string; target: string; actual: string; unit: string }[];
-  success_criteria: string[];
-  budget_limit: string;
-  revenue_target: string;
-  sponsorship_target: string;
-  stakeholders: Stakeholder[];
-  risks: Risk[];
-  review: string;
-}
-
-const s = (v: unknown) => (v == null ? "" : String(v));
-const toDraft = (b: Brief): Draft => ({
-  summary: b.summary || "",
-  start_date: b.start_date || "",
-  end_date: b.end_date || "",
-  // Dönemlerden türetilen değer elle girilmiş sayılmaz: geri gönderilmez.
-  event_date: b.event_date_source === "periods" ? "" : b.event_date || "",
-  key_dates: (b.key_dates || []).filter((k) => k.source !== "periods").map((k) => ({ ...k })),
-  organizer: b.organizer || "",
-  venue: b.venue || "",
-  city: b.city || "",
-  audience: b.audience || "",
-  segments: [...(b.segments || [])],
-  age_min: s(b.age_min),
-  age_max: s(b.age_max),
-  expected_count: s(b.expected_count),
-  expected_teams: s(b.expected_teams),
-  kpis: (b.kpis || []).map((k: Kpi) => ({ id: k.id, name: k.name, target: s(k.target), actual: s(k.actual), unit: k.unit || "" })),
-  success_criteria: [...(b.success_criteria || [])],
-  budget_limit: s(b.budget_limit),
-  revenue_target: s(b.revenue_target),
-  sponsorship_target: s(b.sponsorship_target),
-  stakeholders: (b.stakeholders || []).map((p) => ({ ...p })),
-  risks: (b.risks || []).map((r) => ({ ...r })),
-  review: b.review || "",
-});
-const toBody = (d: Draft) => ({
-  ...d,
-  age_min: numOrNull(d.age_min),
-  age_max: numOrNull(d.age_max),
-  expected_count: numOrNull(d.expected_count),
-  expected_teams: numOrNull(d.expected_teams),
-  budget_limit: numOrNull(d.budget_limit),
-  revenue_target: numOrNull(d.revenue_target),
-  sponsorship_target: numOrNull(d.sponsorship_target),
-  start_date: d.start_date || null,
-  end_date: d.end_date || null,
-  event_date: d.event_date || null,
-  organizer: d.organizer.trim() || null,
-  kpis: d.kpis.filter((k) => k.name.trim()).map((k) => ({ ...k, target: numOrNull(k.target), actual: numOrNull(k.actual) })),
-  key_dates: d.key_dates.filter((k) => String(k.label || "").trim()).map((k) => ({ ...k, date: k.date || null })),
-  stakeholders: d.stakeholders.filter((p) => String(p.name || "").trim()),
-  risks: d.risks.filter((r) => String(r.title || "").trim()),
-});
-
-export function BriefSheet({
-  view,
-  section,
-  onClose,
-  onSection,
-  onSave,
-}: {
-  view: BriefView;
-  section: BriefSection | null;
-  onClose: () => void;
-  onSection: (s: BriefSection) => void;
-  onSave: (body: Record<string, unknown>) => Promise<void>;
-}) {
-  const { canEdit, nav, data, personName } = useProject();
-  const [draft, setDraft] = useState<Draft>(() => toDraft(view.brief));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const ro = !canEdit;
-  const visible = section != null;
-  // Sayfa her açılışta güncel künyeyle başlar.
-  const openKey = React.useRef<BriefSection | null>(null);
-  if (visible && openKey.current == null) {
-    openKey.current = section;
-    setDraft(toDraft(view.brief));
-    setError("");
-  }
-  if (!visible && openKey.current != null) openKey.current = null;
-
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const missing = useMemo(() => new Set((view.completeness?.missing || []).map((m) => sectionOfField(m.key))), [view]);
-  const linked = (field: string) => (view.questions?.[field] ? (view.questions[field].status === "open" ? "Soru açık" : "Soru cevaplandı") : undefined);
-
-  const submit = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await onSave(toBody(draft));
-      onClose();
-    } catch (err) {
-      setError(errorText(err, "Künye kaydedilemedi."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const values = draft as unknown as FormValues;
-  const apply = (next: FormValues) => set(next as Partial<Draft>);
-  const fieldsFor = (key: BriefSection): FieldDef[] => {
-    const d = ro;
-    switch (key) {
-      case "identity":
-        return [
-          { key: "summary", label: "Amaç / özet", kind: "multiline", placeholder: "Bu proje neden var, ne yapacağız, sonunda ne olacak?", hint: linked("summary"), disabled: d },
-          { key: "organizer", label: "Organizatör / marka", kind: "text", placeholder: "ör. ElitLig", hint: "Projeler takviminde proje adının altında görünür", disabled: d },
-        ];
-      case "dates":
-        return [
-          { key: "start_date", label: "Başlangıç", kind: "date", clearable: true, hint: linked("start_date"), disabled: d },
-          { key: "event_date", label: "Etkinlik / ana gün", kind: "date", clearable: true, hint: linked("event_date") || (view.brief.event_date_source === "periods" && view.brief.event_date ? "Boş bırakılırsa Tarihler'den gelir" : undefined), disabled: d },
-          { key: "end_date", label: "Bitiş", kind: "date", clearable: true, hint: linked("end_date"), disabled: d },
-        ];
-      case "place":
-        return [
-          { key: "venue", label: "Mekân / tesis", kind: "text", placeholder: "ör. Yıldız Halı Saha", hint: linked("venue"), disabled: d },
-          { key: "city", label: "Şehir", kind: "text", placeholder: "ör. Ankara", hint: linked("city"), disabled: d },
-        ];
-      case "audience":
-        return [
-          { key: "audience", label: "Hedef kitle", kind: "multiline", placeholder: "Kime ulaşıyoruz? Kim katılacak, kim izleyecek?", hint: linked("audience"), disabled: d },
-          { key: "age_min", label: "Yaş (en az)", kind: "number", hint: linked("age_range"), disabled: d },
-          { key: "age_max", label: "Yaş (en çok)", kind: "number", disabled: d },
-          { key: "expected_count", label: "Beklenen katılımcı", kind: "number", hint: linked("expected_count") || "Maliyet hesabında katılımcı başı kalemlerin çarpanı", disabled: d },
-          { key: "expected_teams", label: "Beklenen takım", kind: "number", hint: linked("expected_teams"), disabled: d },
-        ];
-      case "budget":
-        return [
-          { key: "budget_limit", label: "Bütçe tavanı (₺)", kind: "money", hint: linked("budget_limit"), disabled: d },
-          { key: "revenue_target", label: "Gelir hedefi (₺)", kind: "money", hint: linked("revenue_target"), disabled: d },
-          { key: "sponsorship_target", label: "Sponsorluk hedefi (₺)", kind: "money", hint: linked("sponsorship_target"), disabled: d },
-        ];
-      case "closing":
-        return [{ key: "review", label: "Değerlendirme", kind: "multiline", placeholder: "Ne iyi gitti, ne aksadı, bir dahaki sefere ne yapacağız?", hint: linked("review"), disabled: d }];
-      default:
-        return [];
-    }
-  };
-
-  const key = section || "identity";
-  const fields = fieldsFor(key);
-  const team = [{ user_id: data.item.owner_id, role: "owner" as const }, ...data.members];
-
-  return (
-    <BottomSheet
-      visible={visible}
-      onClose={busy ? () => undefined : onClose}
-      title="Proje künyesi"
-      snap="full"
-      footer={
-        <View style={styles.sheetFoot}>
-          {error ? (
-            <Text style={styles.error} {...textScale.dense}>
-              {error}
-            </Text>
-          ) : null}
-          <View style={styles.sheetBtns}>
-            <Button label={ro ? "Kapat" : "Vazgeç"} variant="secondary" onPress={onClose} />
-            {!ro ? (
-              <View style={styles.flex}>
-                <Button label="Künyeyi kaydet" icon="checkmark" onPress={() => void submit()} loading={busy} fullWidth haptic="success" />
-              </View>
-            ) : null}
-          </View>
-        </View>
-      }
-    >
-      <View style={styles.sheetBody}>
-        <ChipGroup contentPadding={0}>
-          {BRIEF_SECTIONS.map((sec) => (
-            <Chip key={sec.key} label={missing.has(sec.key) ? `${sec.label} •` : sec.label} icon={sec.icon} size="sm" selected={key === sec.key} onPress={() => onSection(sec.key)} />
-          ))}
-        </ChipGroup>
-
-        {fields.length ? <FormFields fields={fields} values={values} onChange={apply} /> : null}
-
-        {key === "dates" ? (
-          <View style={styles.listBlock}>
-            <Text style={styles.blockTitle} {...textScale.dense}>
-              Önemli tarihler
-            </Text>
-            <RowList
-              rows={draft.key_dates}
-              disabled={ro}
-              onChange={(rows) => set({ key_dates: rows })}
-              addLabel="Önemli tarih ekle"
-              make={() => ({ id: uid("d"), label: "", date: "", done: false })}
-              render={(r, patch) => (
-                <View style={styles.rowFields}>
-                  <Input size="sm" value={r.label} onChangeText={(t) => patch({ label: t })} placeholder="ör. Kayıtların kapanışı" editable={!ro} />
-                  <FormFields fields={[{ key: "date", label: "Tarih", kind: "date", clearable: true, disabled: ro }]} values={{ date: r.date || "" }} onChange={(v) => patch({ date: String(v.date || "") })} />
-                  <Chip label="Geçti" icon="checkmark" size="sm" selected={Boolean(r.done)} onPress={() => !ro && patch({ done: !r.done })} />
-                </View>
-              )}
-            />
-          </View>
-        ) : null}
-
-        {key === "audience" ? (
-          <View style={styles.listBlock}>
-            <Text style={styles.blockTitle} {...textScale.dense}>
-              Segmentler {linked("segments") ? `· ${linked("segments")}` : ""}
-            </Text>
-            <ListEditor items={draft.segments} onChange={(v) => set({ segments: v })} disabled={ro} placeholder="Segment ekle…" />
-          </View>
-        ) : null}
-
-        {key === "goals" ? (
-          <>
-            <View style={styles.listBlock}>
-              <Text style={styles.blockTitle} {...textScale.dense}>
-                Hedefler ve KPI&apos;lar {linked("kpis") ? `· ${linked("kpis")}` : ""}
-              </Text>
-              <RowList
-                rows={draft.kpis}
-                disabled={ro}
-                onChange={(rows) => set({ kpis: rows })}
-                addLabel="KPI ekle"
-                make={() => ({ id: uid("k"), name: "", target: "", actual: "", unit: "" })}
-                render={(r, patch) => (
-                  <View style={styles.rowFields}>
-                    <Input size="sm" value={r.name} onChangeText={(t) => patch({ name: t })} placeholder="ör. Katılımcı sayısı" editable={!ro} />
-                    <View style={styles.row3}>
-                      <View style={styles.flex}>
-                        <Input size="sm" value={r.target} onChangeText={(t) => patch({ target: t })} placeholder="Hedef" keyboardType="decimal-pad" editable={!ro} />
-                      </View>
-                      <View style={styles.flex}>
-                        <Input size="sm" value={r.actual} onChangeText={(t) => patch({ actual: t })} placeholder="Gerçekleşen" keyboardType="decimal-pad" editable={!ro} />
-                      </View>
-                      <View style={styles.flex}>
-                        <Input size="sm" value={r.unit} onChangeText={(t) => patch({ unit: t })} placeholder="Birim" editable={!ro} />
-                      </View>
-                    </View>
-                  </View>
-                )}
-              />
-            </View>
-            <View style={styles.listBlock}>
-              <Text style={styles.blockTitle} {...textScale.dense}>
-                Başarı ölçütleri {linked("success_criteria") ? `· ${linked("success_criteria")}` : ""}
-              </Text>
-              <ListEditor items={draft.success_criteria} onChange={(v) => set({ success_criteria: v })} disabled={ro} placeholder="Ölçüt ekle…" />
-            </View>
-          </>
-        ) : null}
-
-        {key === "budget" ? (
-          <View style={styles.sum}>
-            <Text style={styles.muted} {...textScale.dense}>
-              Maliyet hesabına göre planlanan: <Text style={styles.strong}>{money(view.costs?.cost?.total)}</Text>
-            </Text>
-            <Text style={styles.muted} {...textScale.dense}>
-              Planlanan gelir: <Text style={styles.strong}>{money(view.costs?.revenue?.total)}</Text>
-            </Text>
-            <Button label="Maliyet hesabını aç" variant="ghost" size="sm" icon="calculator-outline" onPress={() => { onClose(); nav.go("maliyet"); }} />
-          </View>
-        ) : null}
-
-        {key === "team" ? (
-          <>
-            <View style={styles.listBlock}>
-              <Text style={styles.blockTitle} {...textScale.dense}>
-                Proje ekibi
-              </Text>
-              {team.map((m) => (
-                <View key={m.user_id} style={styles.person}>
-                  <Avatar name={personName(m.user_id)} size={28} />
-                  <Text style={[styles.personName, styles.flex]} numberOfLines={1} {...textScale.dense}>
-                    {personName(m.user_id)}
-                  </Text>
-                  <Text style={styles.muted} {...textScale.badge}>
-                    {m.role === "owner" ? "Sahip" : m.role === "viewer" ? "İzleyici" : "Düzenleyici"}
-                  </Text>
-                </View>
-              ))}
-              <Button label="Üyeleri Ayarlar'dan yönet" variant="ghost" size="sm" icon="options-outline" onPress={() => { onClose(); nav.go("ayarlar"); }} />
-            </View>
-            <View style={styles.listBlock}>
-              <Text style={styles.blockTitle} {...textScale.dense}>
-                Paydaşlar {linked("stakeholders") ? `· ${linked("stakeholders")}` : ""}
-              </Text>
-              <RowList
-                rows={draft.stakeholders}
-                disabled={ro}
-                onChange={(rows) => set({ stakeholders: rows })}
-                addLabel="Paydaş ekle"
-                make={() => ({ id: uid("p"), name: "", role: "", contact: "" })}
-                render={(r, patch) => (
-                  <View style={styles.rowFields}>
-                    <Input size="sm" value={r.name} onChangeText={(t) => patch({ name: t })} placeholder="Kurum / kişi" editable={!ro} />
-                    <View style={styles.row3}>
-                      <View style={styles.flex}>
-                        <Input size="sm" value={r.role || ""} onChangeText={(t) => patch({ role: t })} placeholder="Rol (ör. Ana sponsor)" editable={!ro} />
-                      </View>
-                      <View style={styles.flex}>
-                        <Input size="sm" value={r.contact || ""} onChangeText={(t) => patch({ contact: t })} placeholder="İletişim" editable={!ro} />
-                      </View>
-                    </View>
-                  </View>
-                )}
-              />
-            </View>
-          </>
-        ) : null}
-
-        {key === "risks" ? (
-          <View style={styles.listBlock}>
-            <Text style={styles.blockTitle} {...textScale.dense}>
-              Riskler {linked("risks") ? `· ${linked("risks")}` : ""}
-            </Text>
-            <RowList
-              rows={draft.risks}
-              disabled={ro}
-              onChange={(rows) => set({ risks: rows })}
-              addLabel="Risk ekle"
-              make={() => ({ id: uid("r"), title: "", level: "medium" as const, mitigation: "", owner: "", status: "open" as const })}
-              render={(r, patch) => (
-                <View style={styles.rowFields}>
-                  <Input size="sm" value={r.title} onChangeText={(t) => patch({ title: t })} placeholder="Risk (ör. Kötü hava)" editable={!ro} />
-                  <ChipGroup contentPadding={0}>
-                    {(["low", "medium", "high"] as const).map((lv) => (
-                      <Chip key={lv} label={RISK_LABELS[lv]} size="sm" selected={(r.level || "medium") === lv} onPress={() => !ro && patch({ level: lv })} />
-                    ))}
-                    {(["open", "watching", "closed"] as const).map((st) => (
-                      <Chip key={st} label={RISK_STATUS_LABELS[st]} size="sm" tone="neutral" selected={(r.status || "open") === st} onPress={() => !ro && patch({ status: st })} />
-                    ))}
-                  </ChipGroup>
-                  <Input size="sm" value={r.mitigation || ""} onChangeText={(t) => patch({ mitigation: t })} placeholder="Önlem / B planı" editable={!ro} />
-                  <Input size="sm" value={r.owner || ""} onChangeText={(t) => patch({ owner: t })} placeholder="Sorumlu" editable={!ro} />
-                </View>
-              )}
-            />
-          </View>
-        ) : null}
-      </View>
-    </BottomSheet>
-  );
-}
-
-function RowList<T extends { id?: string }>({
-  rows,
-  onChange,
-  render,
-  make,
-  addLabel,
-  disabled,
-}: {
-  rows: T[];
-  onChange: (rows: T[]) => void;
-  render: (row: T, patch: (p: Partial<T>) => void) => React.ReactNode;
-  make: () => T;
-  addLabel: string;
-  disabled?: boolean;
-}) {
-  return (
-    <View style={styles.rowList}>
-      {rows.map((r, i) => (
-        <View key={r.id || i} style={styles.rowItem}>
-          <View style={styles.flex}>{render(r, (p) => onChange(rows.map((x, j) => (j === i ? { ...x, ...p } : x))))}</View>
-          {!disabled ? (
-            <Touchable feedback="icon" haptic="warning" onPress={() => onChange(rows.filter((_, j) => j !== i))} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Satırı sil">
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
-            </Touchable>
-          ) : null}
-        </View>
-      ))}
-      {!disabled ? <Button label={addLabel} icon="add" variant="secondary" size="sm" onPress={() => onChange([...rows, make()])} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   wrap: { gap: space.md },
-  card: { gap: space.sm, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  card: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
+  cardWash: { position: "absolute", top: 0, left: 0, right: 0, height: 120 },
+  segBlock: { gap: space.xs },
+  subLabel: { flexDirection: "row", alignItems: "center", gap: space.xs },
   eyebrowRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   eyebrow: { ...type.overline, color: colors.textTertiary },
   heroRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
@@ -1161,16 +785,4 @@ const styles = StyleSheet.create({
   tlDone: { backgroundColor: colors.win },
   fromPeriods: { ...type.nano, color: colors.brandAccent },
   tlEnds: { flexDirection: "row", justifyContent: "space-between" },
-  sheetFoot: { gap: space.sm },
-  sheetBtns: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  sheetBody: { gap: space.md, paddingBottom: space.lg },
-  error: { ...type.bodySm, color: colors.danger },
-  listBlock: { gap: space.sm },
-  blockTitle: { ...type.h3, color: colors.textPrimary },
-  rowList: { gap: space.sm },
-  rowItem: { flexDirection: "row", alignItems: "flex-start", gap: space.xs, padding: space.sm, borderRadius: radius.lg, backgroundColor: colors.surface2 },
-  rowFields: { gap: space.sm },
-  row3: { flexDirection: "row", gap: space.sm },
-  sum: { gap: space.xs },
-  strong: { ...type.tableNumStrong, color: colors.textPrimary },
 });

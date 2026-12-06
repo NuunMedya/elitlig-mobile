@@ -48,7 +48,7 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
 import { useProject } from "./ProjectContext";
 import { PeriodStrip } from "./timeline/PeriodStrip";
-import { Pill } from "./ui";
+import { Help, Pill } from "./ui";
 
 interface Draft {
   id: number | null;
@@ -148,7 +148,7 @@ export function DatesSection() {
 
   return (
     <View style={styles.wrap}>
-      <Panel title="Proje çizgisi">
+      <Panel title="Proje çizgisi" titleAccessory={<Help k="dashed" />}>
         {items.length ? (
           <>
             <PeriodStrip periods={items} />
@@ -181,7 +181,7 @@ export function DatesSection() {
         </Panel>
       ) : null}
 
-      <Panel title={`Dönemler ve kilometre taşları${items.length ? ` (${items.length})` : ""}`}>
+      <Panel title={`Dönemler ve kilometre taşları${items.length ? ` (${items.length})` : ""}`} titleAccessory={<Help k="period" />}>
         {!items.length ? (
           <EmptyState compact variant="inline" icon="calendar-outline" title="Dönem eklenmedi" body="Eklediğiniz tarihler Projeler takvimine ve Ajanda'ya da yansır." />
         ) : (
@@ -247,6 +247,13 @@ function PeriodSheet({ draft, presets, busy, error, onChange, onClose, onSave, o
           onChange={(k) => set({ kind: k as PeriodKind, preset: null, end: k === "milestone" ? d.start : d.end })}
           size="sm"
         />
+        <View style={styles.kindHelp}>
+          <Text style={styles.kindHelpText} {...textScale.dense}>
+            Dönem mi, kilometre taşı mı?
+          </Text>
+          <Help k="period" />
+          <Help k="milestone" />
+        </View>
         <View style={styles.chips}>
           {presets.map((p) => (
             <Chip key={p.key} label={shortPresetLabel(p.label)} size="sm" selected={d.preset === p.key} onPress={() => set({ preset: p.key, name: shortPresetLabel(p.label), color: null })} />
@@ -274,6 +281,8 @@ function PeriodSheet({ draft, presets, busy, error, onChange, onClose, onSave, o
 }
 
 const styles = StyleSheet.create({
+  kindHelp: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  kindHelpText: { ...type.caption, color: colors.textSecondary },
   wrap: { gap: space.md },
   flex: { flex: 1, minWidth: 0 },
   muted: { ...type.caption, color: colors.textTertiary },

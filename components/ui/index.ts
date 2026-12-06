@@ -89,6 +89,7 @@ export type { TabsProps, TabItem } from "./Tabs";
 
 /* — Rozet ve ton sözlüğü (tek kaynak) — */
 export { Badge, toneColors, withAlpha } from "./Badge";
+export { HelpTip, type HelpTipProps } from "./HelpTip";
 export type { BadgeProps, Tone, ToneColors } from "./Badge";
 
 /* — Form öğeleri — */

@@ -168,12 +168,15 @@ export const RecordCard = React.memo(function RecordCard({
 export function Panel({
   title,
   action,
+  titleAccessory,
   children,
   style,
   padded = true,
 }: {
   title?: string;
   action?: { label: string; onPress: () => void };
+  /** Başlığın yanındaki küçük öğe (ör. "?" yardım düğmesi). */
+  titleAccessory?: React.ReactNode;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
@@ -188,6 +191,7 @@ export function Panel({
               <Text style={styles.panelTitle} numberOfLines={1} accessibilityRole="header" accessibilityLabel={title} {...textScale.dense}>
                 {upperTR(title)}
               </Text>
+              {titleAccessory}
             </View>
           ) : <View />}
           {action ? (

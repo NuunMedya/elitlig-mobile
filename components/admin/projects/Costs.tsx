@@ -43,7 +43,7 @@ import { colors, hairline, radius, space, textScale, type } from "@/theme";
 import { useProject } from "./ProjectContext";
 import { SelectMark, useBulkBar, useSelection } from "./shell/useBulkBar";
 import { useCosts } from "./useLifecycle";
-import { Muted, shareCsv } from "./ui";
+import { Help, Muted, shareCsv } from "./ui";
 
 export function Costs() {
   const { data: project, canEdit, notify, nav, compose } = useProject();
@@ -276,6 +276,7 @@ export function Costs() {
                   <Text style={styles.groupTitle} {...textScale.dense}>
                     {title} · {rows.length}
                   </Text>
+                  {kind === "cost" ? <Help k="cost_items" /> : null}
                   <View style={styles.flex} />
                   <Text style={styles.groupTotal} {...textScale.badge}>
                     {money(total)}
