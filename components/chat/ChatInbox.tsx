@@ -4,7 +4,7 @@
  *   · ÜST: büyük başlık (görünüm adı) + arama + bildirim zili; yalnız "Tümü"nde
  *     altında hızlı erişim şeridi. Süzgeç sırası, özet karoları ve renk lejantı
  *     YOKTUR: bütün süzgeçleme Mesajlar'a özel alt çubuktadır
- *     (`MessagesTabBar.tsx`: Geri · Tümü · Okunmamış · (+) · Gruplar · Daha).
+ *     (`MessagesTabBar.tsx`: Tümü · Okunmamış · (+) · Gruplar · Daha; geri: soldan sağa kenar kaydırması (useEdgeSwipeBack) ve Android geri tuşu).
  *   · GÖRÜNÜMLER (`MessagesView`): all · unread · groups · pinned · archive ·
  *     awaiting (yalnız `messages.view`). Tümü / Okunmamış alt çubukta, Sabitlenen /
  *     Arşiv / Yanıt bekleyen "Daha" sayfasındadır.
@@ -60,6 +60,7 @@ import {
   type SwipeAction,
 } from "@/components/chat/InboxRow";
 import { MessagesMoreSheet, type MoreEntry } from "@/components/chat/MessagesMoreSheet";
+import { useEdgeSwipeBack } from "@/components/chat/useEdgeSwipeBack";
 import { MessagesTabBar, MORE_VIEWS, VIEW_TITLE, type MessagesView } from "@/components/chat/MessagesTabBar";
 import { ActionMenu, type MessageMenuItem } from "@/components/chat/MessageSheets";
 import { useConversationActions } from "@/components/chat/useConversationActions";
@@ -174,6 +175,9 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
     if (target && target !== "yonetim-isler" && adminTab === mode.adminActive) router.navigate(`/(tabs)/${target}` as never);
     else router.navigate((mode.adminActive ? ADMIN_HOME : MEMBER_HOME) as never);
   }, [mode.adminActive, router]);
+
+  // Soldan sağa kenar kaydırması: Mesajlar'dan çık (arama açıkken kapalı).
+  const edgeSwipe = useEdgeSwipeBack(exit, { enabled: embedded && !searching, reduce: reduceMotion });
 
   // Android geri tuşu: önce arama, sonra Tümü görünümü, sonra önceki sekme.
   useEffect(() => {
@@ -544,7 +548,7 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
   );
 
   const content = (
-    <View style={styles.pane}>
+    <Animated.View style={[styles.pane, embedded ? edgeSwipe.style : null]} {...(embedded ? edgeSwipe.panHandlers : {})}>
       <ChatStatusBar />
       <PresenceBridge userIds={presenceIds} />
       <InboxHeader
@@ -601,7 +605,6 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
           moreAttention={canInbox && inboxAwaiting > 0 && !MORE_VIEWS.includes(view)}
           hidden={searching}
           onSelect={pickView}
-          onBack={exit}
           onAdd={compose}
           onMore={() => setMoreOpen(true)}
         />
@@ -609,7 +612,7 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
       <MessagesMoreSheet visible={moreOpen} views={moreViews} actions={moreActions} onClose={() => setMoreOpen(false)} onSelectView={pickView} />
       <ActionMenu visible={Boolean(rowMenu) && rowMenuItems.length > 0} title={rowMenu?.conversation.title} items={rowMenuItems} onClose={() => setRowMenu(null)} />
       {auth.isManagement ? null : <ChatPrefsSheet visible={prefsOpen} onClose={() => setPrefsOpen(false)} />}
-    </View>
+    </Animated.View>
   );
 
   if (embedded) return content;

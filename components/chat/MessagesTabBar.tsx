@@ -1,7 +1,7 @@
 /**
  * MESAJLAR ALT ÇUBUĞU — Mesajlar sekmesine girince genel sekme çubuğunun YERİNE geçer.
  *
- *   [ ‹ Geri ] [ Tümü ] [ Okunmamış ³ ]  ( + )  [ Gruplar ] [ Daha ]
+ *   [ Tümü ] [ Okunmamış ³ ]  ( + )  [ Gruplar ] [ Daha ]
  *
  *   · GERİ: solda, belirgin (marka tonlu hap); kullanıcının geldiği ana sekmeye
  *     döner. Seçilebilir bir görünüm DEĞİLDİR; kayan hap onu taşımaz.
@@ -64,7 +64,6 @@ export interface MessagesTabBarProps {
   /** "Daha" üstündeki küçük nokta: yanıt bekleyen üye yazışması var. */
   moreAttention?: boolean;
   onSelect: (view: MessagesView) => void;
-  onBack: () => void;
   onAdd: () => void;
   onMore: () => void;
   /** Arama gibi durumlarda çubuğu gizler. */
@@ -73,7 +72,7 @@ export interface MessagesTabBarProps {
 
 const slotOf = (view: MessagesView): SlotKey => (view === "all" ? "all" : view === "unread" ? "unread" : view === "groups" ? "groups" : "more");
 
-export const MessagesTabBar = memo(function MessagesTabBar({ value, unread, moreAttention, onSelect, onBack, onAdd, onMore, hidden = false }: MessagesTabBarProps) {
+export const MessagesTabBar = memo(function MessagesTabBar({ value, unread, moreAttention, onSelect, onAdd, onMore, hidden = false }: MessagesTabBarProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
   const [keyboard, setKeyboard] = useState(false);
@@ -131,12 +130,6 @@ export const MessagesTabBar = memo(function MessagesTabBar({ value, unread, more
     <Animated.View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.xs) }, barStyle]} accessibilityRole="tablist" accessibilityLabel="Mesajlar gezintisi">
       <Animated.View pointerEvents="none" style={[styles.pill, { transform: [{ translateX: pillX }] }]} />
       <View style={styles.row}>
-        <View style={styles.backSlot}>
-          <Touchable feedback="chip" haptic="light" onPress={onBack} accessibilityRole="button" accessibilityLabel="Geri: Mesajlar'dan çık" testID="messages-back" style={styles.back}>
-            <Ionicons name="chevron-back" size={20} color={colors.brandAccent} />
-            <Text style={styles.backText} numberOfLines={1} {...textScale.badge}>Geri</Text>
-          </Touchable>
-        </View>
 
         <TabButton label="Tümü" icon="chatbubbles-outline" iconOn="chatbubbles" selected={active === "all"} onPress={() => onSelect("all")} onCenter={onCenter("all")} />
         <TabButton label="Okunmamış" icon="mail-unread-outline" iconOn="mail-unread" selected={active === "unread"} badge={unread} onPress={() => onSelect("unread")} onCenter={onCenter("unread")} />
@@ -239,9 +232,6 @@ const styles = StyleSheet.create({
   label: { ...type.micro, letterSpacing: 0 },
   pill: { position: "absolute", top: space.xs + space.xxs, left: 0, width: PILL_WIDTH, height: PILL_HEIGHT, borderRadius: radius.pill, backgroundColor: colors.brandDim },
 
-  backSlot: { width: 76, paddingLeft: space.md, height: BAR_HEIGHT, alignItems: "flex-start", justifyContent: "center" },
-  back: { height: 38, paddingLeft: space.xxs, paddingRight: space.s + space.xxs, borderRadius: radius.pill, flexDirection: "row", alignItems: "center", gap: 0, backgroundColor: colors.surface2, borderWidth: hairline, borderColor: colors.brandBorder },
-  backText: { ...type.label, color: colors.brandAccent },
 
   addSlot: { width: ADD_SIZE + space.lg, height: BAR_HEIGHT, alignItems: "center", justifyContent: "center" },
   add: { width: ADD_SIZE, height: ADD_SIZE, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", marginTop: -space.xl },

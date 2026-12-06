@@ -53,7 +53,7 @@ interface Blob {
 
 const STAGE = {
   violet: "rgba(110, 91, 255, 0.75)",
-  cyan: "rgba(56, 198, 255, 0.45)",
+  cyan: "rgba(192, 132, 252, 0.45)",
   pink: "rgba(255, 92, 168, 0.35)",
 };
 

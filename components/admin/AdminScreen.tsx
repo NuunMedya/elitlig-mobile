@@ -183,6 +183,7 @@ export function AdminScreen({
         {toolBar ? <ToolBarPlacementContext.Provider value="bottom">{appTabs}</ToolBarPlacementContext.Provider> : null}
         {overlay}
       </ToolBarInsetContext.Provider>
+
     </SafeAreaView>
   );
 }
