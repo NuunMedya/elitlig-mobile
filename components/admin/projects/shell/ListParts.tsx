@@ -15,12 +15,14 @@ import { Donut, sliceColor } from "@/components/admin/tools/charts/Donut";
 import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
 import { Ring } from "@/components/admin/tools/charts/Ring";
 import { STAGE_TONE } from "@/components/admin/tools/ToolKit";
-import { Aurora, Touchable } from "@/components/ui";
+import { Aurora, HelpTip, Touchable, withAlpha } from "@/components/ui";
+import { GLOSSARY } from "@/lib/admin/projectGlossary";
 import { formatMoney } from "@/lib/admin/format";
 import { PROJECT_STATUSES, PROJECT_STATUS_META } from "@/lib/admin/projectUtils";
 import type { Project } from "@/lib/api/admin/projects";
 import { colors, fonts, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
+import { SectionTitle, SoftCard } from "./HomeKit";
 import type { PortfolioStats } from "./portfolioStats";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -38,10 +40,15 @@ export function ListHero({ stats, onStat }: { stats: PortfolioStats; onStat: (ke
   return (
     <View style={styles.stage}>
       <LinearGradient colors={colors.gradientAdminStage} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <LinearGradient colors={[withAlpha(colors.brand, 0.42), withAlpha(colors.brand, 0)]} start={{ x: 1, y: 0 }} end={{ x: 0.2, y: 0.8 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <Aurora variant="stage" />
-      <Text style={styles.overline} numberOfLines={1} {...textScale.badge}>
-        {upperTR("Portföy ilerlemesi")}
-      </Text>
+      <View style={styles.topLine} pointerEvents="none" />
+      <View style={styles.overlineRow}>
+        <Text style={styles.overline} numberOfLines={1} {...textScale.badge}>
+          {upperTR("Portföy ilerlemesi")}
+        </Text>
+        <HelpTip term={GLOSSARY.portfolio.term} body={GLOSSARY.portfolio.body} accent={colors.tileTones.violet[0]} onAccent={colors.onDark} style={styles.heroHelp} />
+      </View>
       <View style={styles.head}>
         <Ring value={stats.share} size={108} stroke={12} color={stats.share >= 1 ? STAGE_TONE.win : STAGE_TONE.accent} track={colors.inkPill} replayKey="list-hero" accessibilityLabel={`Portföy ilerlemesi yüzde ${pct}`}>
           <Text style={styles.ringValue} {...textScale.badge}>
@@ -61,22 +68,25 @@ export function ListHero({ stats, onStat }: { stats: PortfolioStats; onStat: (ke
         </View>
       </View>
       <View style={styles.stats}>
-        <HeroStat label="Aktif" value={stats.active} onPress={() => onStat("active")} />
-        <HeroStat label="Geciken" value={stats.overdue} color={stats.overdue ? STAGE_TONE.danger : undefined} onPress={() => onStat("overdue")} divided />
-        <HeroStat label="Bu hafta" value={stats.endingWeek} onPress={() => onStat("ending")} divided />
-        <HeroStat label="Açık aday" value={stats.openLeads} color={STAGE_TONE.win} onPress={() => onStat("leads")} divided />
+        <HeroStat icon="flash-outline" label="Aktif" value={stats.active} onPress={() => onStat("active")} />
+        <HeroStat icon="alert-circle-outline" label="Geciken" value={stats.overdue} color={stats.overdue ? STAGE_TONE.danger : undefined} onPress={() => onStat("overdue")} divided />
+        <HeroStat icon="calendar-outline" label="Bu hafta" value={stats.endingWeek} onPress={() => onStat("ending")} divided />
+        <HeroStat icon="people-outline" label="Açık aday" value={stats.openLeads} color={STAGE_TONE.win} onPress={() => onStat("leads")} divided />
       </View>
     </View>
   );
 }
 
-function HeroStat({ label, value, color, onPress, divided }: { label: string; value: number; color?: string; onPress: () => void; divided?: boolean }) {
+function HeroStat({ icon, label, value, color, onPress, divided }: { icon: IconName; label: string; value: number; color?: string; onPress: () => void; divided?: boolean }) {
   return (
     <Touchable feedback="chip" haptic="selection" onPress={onPress} style={[styles.stat, divided ? styles.statDivided : null]} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}>
       <CountNumber value={value} style={[styles.statValue, color ? { color } : null]} />
-      <Text style={styles.statLabel} numberOfLines={1} {...textScale.badge}>
-        {upperTR(label)}
-      </Text>
+      <View style={styles.statLabelRow}>
+        <Ionicons name={icon} size={11} color={color ?? colors.onDarkMuted} />
+        <Text style={styles.statLabel} numberOfLines={1} {...textScale.badge}>
+          {upperTR(label)}
+        </Text>
+      </View>
     </Touchable>
   );
 }
@@ -130,7 +140,9 @@ export function ListAttention({
   }
   if (!rows.length) return null;
   return (
-    <View style={[styles.card, stats.overdue ? styles.cardLate : null]}>
+    <View style={styles.attention}>
+      <SectionTitle icon="flash" title="Dikkat gerekenler" count={rows.length} />
+      <SoftCard padded={false} tint={stats.overdue ? colors.danger : undefined}>
       {rows.map((row, index) => (
         <Touchable
           key={row.key}
@@ -154,9 +166,12 @@ export function ListAttention({
               </Text>
             ) : null}
           </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+          <View style={styles.chev}>
+            <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+          </View>
         </Touchable>
       ))}
+      </SoftCard>
     </View>
   );
 }
@@ -174,17 +189,11 @@ export function PortfolioCharts({ stats, onProject }: { stats: PortfolioStats; o
     .sort((a, b) => (b.stats?.steps?.overdue || 0) - (a.stats?.steps?.overdue || 0) || (a.stats?.steps?.progress || 0) - (b.stats?.steps?.progress || 0))
     .slice(0, 6);
   return (
-    <View style={styles.chartCard}>
-      <View style={styles.chartHead}>
-        <View style={styles.flex}>
-          <Text style={styles.chartTitle} {...textScale.dense}>
-            Durum ve ilerleme
-          </Text>
-          <Text style={styles.rowSub} numberOfLines={1} {...textScale.dense}>
-            {stats.live.length} proje · halkaya dokunarak durum seç
-          </Text>
-        </View>
-      </View>
+    <SoftCard>
+      <SectionTitle icon="pie-chart" title="Durum ve ilerleme" />
+      <Text style={styles.rowSub} numberOfLines={1} {...textScale.dense}>
+        {stats.live.length} proje · halkaya dokunarak durum seç
+      </Text>
       <View style={styles.donutRow}>
         <Donut slices={slices} selected={selected} onSelect={(i) => setSelected(selected === i ? null : i)} centerTop={sel ? sel.name : "Proje"} centerBottom={String(sel ? sel.value : stats.live.length)} replayKey={`donut-${stats.live.length}`} size={150} stroke={20} />
         <View style={styles.legend}>
@@ -208,6 +217,7 @@ export function PortfolioCharts({ stats, onProject }: { stats: PortfolioStats; o
           return (
             <Touchable key={p.id} feedback="row" haptic="selection" onPress={() => onProject(p.id)} style={styles.barRow} accessibilityRole="button" accessibilityLabel={`${p.name}: yüzde ${steps?.progress || 0}`}>
               <View style={styles.barHead}>
+                <View style={[styles.barDot, { backgroundColor: p.color || colors.brand }]} />
                 <Text style={styles.barName} numberOfLines={1} {...textScale.dense}>
                   {p.name}
                 </Text>
@@ -225,7 +235,7 @@ export function PortfolioCharts({ stats, onProject }: { stats: PortfolioStats; o
           );
         })}
       </View>
-    </View>
+    </SoftCard>
   );
 }
 
@@ -235,7 +245,10 @@ export const progressOf = (p: Project) => p.stats?.steps?.progress || 0;
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: space.xs },
   stage: { borderRadius: radius.xxl, overflow: "hidden", backgroundColor: colors.adminBar, padding: space.lg, gap: space.md, borderWidth: hairline, borderColor: colors.inkTileBorder },
+  overlineRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   overline: { ...type.overline, color: colors.onDarkMuted },
+  heroHelp: { backgroundColor: colors.inkPill },
+  topLine: { position: "absolute", top: 0, left: space.xl, right: space.xl, height: 1, backgroundColor: colors.inkTileBorder },
   head: { flexDirection: "row", alignItems: "center", gap: space.lg },
   ringValue: { ...type.scoreLg, color: colors.onDark },
   ringLabel: { ...type.nano, color: colors.onDarkMuted, marginTop: space.xxs },
@@ -245,17 +258,16 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: "center", gap: space.xxs, paddingVertical: space.md, paddingHorizontal: space.xs, minHeight: 64 },
   statDivided: { borderLeftWidth: hairline, borderLeftColor: colors.inkTileBorder },
   statValue: { ...type.metricSm, color: colors.onDark },
+  statLabelRow: { flexDirection: "row", alignItems: "center", gap: space.xxs },
   statLabel: { ...type.micro, color: colors.onDarkMuted },
-  card: { borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
-  cardLate: { borderColor: colors.danger },
+  attention: { gap: space.sm },
+  chev: { width: 26, height: 26, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.sm },
   rowDivided: { borderTopWidth: hairline, borderTopColor: colors.separator },
-  icon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  icon: { width: 40, height: 40, borderRadius: radius.lg, alignItems: "center", justifyContent: "center" },
   rowTitle: { ...type.h3, color: colors.textPrimary },
   rowSub: { ...type.caption, color: colors.textSecondary },
-  chartCard: { gap: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
-  chartHead: { flexDirection: "row", alignItems: "center", gap: space.md },
-  chartTitle: { ...type.h3, color: colors.textPrimary },
+  barDot: { width: 8, height: 8, borderRadius: radius.pill },
   donutRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   legend: { flex: 1, gap: space.xxs },
   legendRow: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 36 },

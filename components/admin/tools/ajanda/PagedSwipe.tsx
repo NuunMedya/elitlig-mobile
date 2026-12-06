@@ -9,6 +9,7 @@
  * "Hareketi azalt" açıksa sayfa anında değişir.
  */
 
+import { wantsRowSwipe } from "@/lib/swipeGesture";
 import React, { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 
@@ -57,7 +58,7 @@ export const PagedSwipe = forwardRef<PagedSwipeHandle, { children: React.ReactNo
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => !busy.current && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+        onMoveShouldSetPanResponder: (_e, g) => !busy.current && wantsRowSwipe(g, 24),
         onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_e, g) => {
           if (!latest.current.reduce) x.setValue(g.dx * 0.9);

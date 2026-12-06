@@ -38,7 +38,8 @@ import {
 import { getTimeline, timelineKeys, type Period, type TimelineProject } from "@/lib/api/admin/projectTimeline";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
-import { Pill } from "../ui";
+import { SoftCard } from "../shell/HomeKit";
+import { Help, Pill } from "../ui";
 import { PeriodLines } from "./PeriodLines";
 
 const HEADER_H = 32;
@@ -97,7 +98,7 @@ export function ProjectGantt({ projects, onOpenProject, surface = colors.surface
   }, [zoom, width, goToday]);
 
   return (
-    <View style={styles.wrap}>
+    <SoftCard padded={false} style={styles.wrap}>
       <View style={styles.bar}>
         <View style={styles.flex}>
           <SegmentedControl items={ZOOMS.map((z) => ({ key: z.key, label: z.label }))} value={zoom} onChange={setZoom} size="sm" />
@@ -195,8 +196,26 @@ export function ProjectGantt({ projects, onOpenProject, surface = colors.surface
         </View>
       </View>
 
+      <View style={styles.legend}>
+        <View style={styles.legendItem}>
+          <View style={styles.swatchPeriod} />
+          <Text style={styles.legendText} {...textScale.badge}>Dönem</Text>
+          <Help k="period" />
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.swatchMile} />
+          <Text style={styles.legendText} {...textScale.badge}>Kilometre taşı</Text>
+          <Help k="milestone" />
+        </View>
+        <View style={styles.legendItem}>
+          <View style={styles.swatchDash} />
+          <Text style={styles.legendText} {...textScale.badge}>Çakışma</Text>
+          <Help k="dashed" />
+        </View>
+      </View>
+
       <Detail picked={picked} onClose={() => setPicked(null)} onOpenProject={onOpenProject} />
-    </View>
+    </SoftCard>
   );
 }
 
@@ -284,13 +303,19 @@ export function ProjectTimelineBoard({ onOpenProject, surface }: { onOpenProject
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.sm },
+  wrap: { padding: space.md, gap: space.sm },
+  legend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.lg, rowGap: space.xs, paddingHorizontal: space.xs },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  legendText: { ...type.labelXs, color: colors.textSecondary },
+  swatchPeriod: { width: 18, height: 6, borderRadius: radius.pill, backgroundColor: colors.brand },
+  swatchMile: { width: 8, height: 8, borderRadius: radius.none, backgroundColor: colors.danger, transform: [{ rotate: "45deg" }] },
+  swatchDash: { width: 18, height: 0, borderTopWidth: 2, borderStyle: "dashed", borderColor: colors.textTertiary },
   gap: { gap: space.sm },
   flex: { flex: 1, minWidth: 0 },
   bar: { flexDirection: "row", alignItems: "center", gap: space.sm },
   todayBtn: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
   todayText: { ...type.labelXs, color: colors.danger },
-  chart: { borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
+  chart: { borderRadius: radius.lg, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
   tick: { position: "absolute", top: 3, ...type.nano, color: colors.textTertiary },
   todayTag: { position: "absolute", top: HEADER_H - 16, paddingHorizontal: space.xs, borderRadius: radius.sm, backgroundColor: colors.danger },
   todayTagText: { ...type.nano, color: colors.onDark },

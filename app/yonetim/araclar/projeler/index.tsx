@@ -27,11 +27,12 @@ import { StyleSheet, Text, View } from "react-native";
 import { ActionSheet, AdminScreen, RecordCard, ToggleField, confirmAction, type SheetAction } from "@/components/admin";
 import { GlobalPortfolio } from "@/components/admin/projects/Portfolio";
 import { NewProjectSheet } from "@/components/admin/projects/NewProjectSheet";
+import { SectionTitle, SoftCard } from "@/components/admin/projects/shell/HomeKit";
 import { ListAttention, ListHero, PortfolioCharts } from "@/components/admin/projects/shell/ListParts";
 import { portfolioStats } from "@/components/admin/projects/shell/portfolioStats";
-import { ContactActions, Pill, ProgressBar, SubHead, shareCsv } from "@/components/admin/projects/ui";
+import { ContactActions, Help, Pill, ProgressBar, SubHead, shareCsv } from "@/components/admin/projects/ui";
 import { ProjectTimelineBoard } from "@/components/admin/projects/timeline/ProjectGantt";
-import { GrowBar } from "@/components/admin/tools/charts/MiniTrend";
+import { Ring } from "@/components/admin/tools/charts/Ring";
 import { PillTabBar } from "@/components/admin/tools/PillTabBar";
 import { SwipeRow } from "@/components/admin/tools/SwipeRow";
 import {
@@ -79,7 +80,7 @@ import {
   type Project,
   type ProjectStatus,
 } from "@/lib/api/admin/projects";
-import { colors, haptics, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, haptics, hairline, radius, space, textScale, type, upperTR } from "@/theme";
 
 type View3 = "projeler" | "takip" | "portfoy";
 type SortKey = "recent" | "progress" | "overdue" | "end" | "name";
@@ -296,17 +297,19 @@ export default function ProjectsHome() {
                 <Reveal index={1}>
                   <ListAttention stats={stats} questions={follow.data ? follow.data.questions.length : null} onProject={(id, extra) => open(id, extra)} onFollow={() => setView("takip")} />
                 </Reveal>
-            <Reveal index={1}>
-              <Text style={styles.overline} {...textScale.badge}>{upperTR("Proje takvimi")}</Text>
-              <ProjectTimelineBoard onOpenProject={(id, extra) => open(id, extra)} />
-            </Reveal>
-
-                <Reveal index={2}>
+                <Reveal index={2} style={styles.section}>
+                  <SectionTitle icon="calendar" title="Proje takvimi" help="timeline" />
+                  <ProjectTimelineBoard onOpenProject={(id, extra) => open(id, extra)} />
+                </Reveal>
+                <Reveal index={3}>
                   <PortfolioCharts stats={stats} onProject={(id) => open(id)} />
                 </Reveal>
               </>
             )}
 
+            <Reveal index={4}>
+              <SectionTitle icon="git-branch" title="Tüm projeler" count={list.isLoading ? undefined : shown.length} style={styles.listTitle} />
+            </Reveal>
             <View style={styles.searchRow}>
               <View style={styles.flex}>
                 <Input variant="search" value={q} onChangeText={setQ} placeholder="Proje ara…" />
@@ -349,7 +352,7 @@ export default function ProjectsHome() {
               />
             ) : (
               shown.map((p, i) => (
-                <Reveal key={p.id} index={i + 3}>
+                <Reveal key={p.id} index={i + 5}>
                   <SwipeRow
                     rounded
                     left={p.access?.can_edit !== false ? { label: p.archived ? "Arşivden çıkar" : "Arşivle", icon: "archive-outline", color: colors.warn, onTrigger: () => archive(p) } : undefined}
@@ -364,15 +367,28 @@ export default function ProjectsHome() {
 
         {view === "takip" ? (
           <>
-            <SegmentedControl items={DAY_OPTIONS} value={days} onChange={setDays} size="sm" />
-            <Text style={styles.muted} {...textScale.dense}>{overdueCalls ? `${overdueCalls} gecikmiş arama var.` : "Gecikmiş arama yok."}</Text>
+            <Reveal index={0}>
+              <SoftCard tint={overdueCalls ? colors.danger : undefined}>
+                <SectionTitle icon="notifications" title="Takip" help="followup" count={followCount} />
+                <Text style={styles.muted} {...textScale.dense}>
+                  Bugün yapman gerekenler: aramalar, sana atanan adımlar ve cevap bekleyen sorular.
+                </Text>
+                <SegmentedControl items={DAY_OPTIONS} value={days} onChange={setDays} size="sm" />
+                <View style={styles.statusLine}>
+                  <Ionicons name={overdueCalls ? "alert-circle" : "checkmark-circle"} size={16} color={overdueCalls ? colors.danger : colors.win} />
+                  <Text style={[styles.statusText, { color: overdueCalls ? colors.danger : colors.win }]} {...textScale.dense}>
+                    {overdueCalls ? `${overdueCalls} gecikmiş arama var.` : "Gecikmiş arama yok."}
+                  </Text>
+                </View>
+              </SoftCard>
+            </Reveal>
             {follow.isLoading ? (
               [0, 1, 2].map((i) => <SkeletonCard key={i} />)
             ) : follow.error ? (
               <ErrorState error={follow.error} onRetry={() => void follow.refetch()} variant="inline" />
             ) : (
               <>
-                <SubHead icon="call-outline" title="Aranacaklar" count={follow.data?.leads.length || 0} />
+                <SubHead icon="call-outline" title="Aranacaklar" count={follow.data?.leads.length || 0} right={<Help k="contact" />} />
                 {!follow.data?.leads.length ? (
                   <EmptyState compact variant="inline" icon="cafe-outline" title="Arama listesi boş" body="Görüşme sonucu girdiğinizde sonraki arama tarihi burada görünür." />
                 ) : (
@@ -389,7 +405,7 @@ export default function ProjectsHome() {
                     />
                   ))
                 )}
-                <SubHead icon="list-outline" title="Adımlar" count={follow.data?.steps.length || 0} />
+                <SubHead icon="list-outline" title="Adımlar" count={follow.data?.steps.length || 0} right={<Help k="step" />} />
                 {!follow.data?.steps.length ? (
                   <EmptyState compact variant="inline" icon="checkmark-done-outline" title="Yaklaşan adım yok" body="Size atanan ve son tarihi yaklaşan adımlar burada." />
                 ) : (
@@ -426,7 +442,14 @@ export default function ProjectsHome() {
           </>
         ) : null}
 
-        {view === "portfoy" ? <GlobalPortfolio projects={items || []} onOpenProject={(id) => open(id, { sekme: "portfoy" })} /> : null}
+        {view === "portfoy" ? (
+          <>
+            <Reveal index={0}>
+              <SectionTitle icon="briefcase" title="Portföy" help="portfolio" />
+            </Reveal>
+            <GlobalPortfolio projects={items || []} onOpenProject={(id) => open(id, { sekme: "portfoy" })} />
+          </>
+        ) : null}
 
         <NewProjectSheet visible={creating} onClose={() => setCreating(false)} onCreated={(item) => { setCreating(false); open(item.id); }} />
         <ActionSheet visible={menuFor != null} onClose={() => setMenuFor(null)} title={menuFor?.name} actions={menuFor ? menuActions(menuFor) : []} />
@@ -534,8 +557,8 @@ export default function ProjectsHome() {
   );
 }
 
-/** Proje kartı: proje renginde degrade baş (simge, ad, durum, yüzde), animasyonlu
-    ilerleme çubuğu, dört rakam, sahip avatarı ve sıradaki adım. */
+/** Proje kartı: proje renginde degrade baş (simge, ad, durum, ilerleme halkası),
+    dört rakam, sahip avatarı ve sıradaki adım. */
 function ProjectCard({ p, onPress, onLongPress, onMore }: { p: Project; onPress: () => void; onLongPress: () => void; onMore: () => void }) {
   const s = p.stats;
   const st = PROJECT_STATUS_META[p.status] || PROJECT_STATUS_META.active;
@@ -548,7 +571,7 @@ function ProjectCard({ p, onPress, onLongPress, onMore }: { p: Project; onPress:
       feedback="card"
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[styles.card, p.archived ? styles.cardMuted : null]}
+      style={[styles.card, elevate(1), { borderColor: withAlpha(tint, 0.28) }, p.archived ? styles.cardMuted : null]}
       accessibilityRole="button"
       accessibilityLabel={`${p.name}. ${st.label}. İlerleme yüzde ${steps.progress}. ${steps.done}/${steps.total} adım`}
       accessibilityActions={[{ name: "more", label: "İşlemler" }]}
@@ -573,15 +596,16 @@ function ProjectCard({ p, onPress, onLongPress, onMore }: { p: Project; onPress:
             {p.access?.role === "viewer" ? <Badge label="İzleyici" tone="info" size="xs" /> : null}
           </View>
         </View>
-        <Text style={[styles.pct, { color: steps.progress >= 100 ? colors.win : colors.textPrimary }]} {...textScale.badge}>
-          %{steps.progress}
-        </Text>
+        <Ring value={steps.progress / 100} size={50} stroke={6} color={steps.progress >= 100 ? colors.win : tint} track={withAlpha(tint, 0.2)} replayKey={`card-${p.id}-${steps.progress}`} accessibilityLabel={`İlerleme yüzde ${steps.progress}`}>
+          <Text style={[styles.pct, { color: steps.progress >= 100 ? colors.win : colors.textPrimary }]} {...textScale.badge}>
+            %{steps.progress}
+          </Text>
+        </Ring>
         <Touchable feedback="icon" onPress={onMore} style={styles.more} accessibilityRole="button" accessibilityLabel={`${p.name} işlemleri`}>
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
         </Touchable>
       </LinearGradient>
       <View style={styles.cardBody}>
-        <GrowBar ratio={steps.progress / 100} color={steps.progress >= 100 ? colors.win : tint} height={8} replayKey={`card-${p.id}-${steps.progress}`} />
         <View style={styles.figures}>
           <Figure icon="git-commit-outline" label="Adım" value={`${steps.done}/${steps.total}`} />
           <Figure icon="people-outline" label="Kişi" value={String(s?.leads?.total ?? 0)} alert={calls ? `${calls} ara` : null} />
@@ -633,8 +657,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   muted: { ...type.bodySm, color: colors.textTertiary },
   overline: { ...type.overline, color: colors.textTertiary, marginTop: space.lg, marginBottom: space.sm },
+  section: { gap: space.sm },
+  listTitle: { marginTop: space.xs },
+  statusLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  statusText: { ...type.label },
   searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  filterBtn: { width: 48, height: 48, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  filterBtn: { width: 48, height: 48, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border, ...elevate(1) },
   filterOn: { backgroundColor: APP.accent, borderColor: APP.accent },
   filterBadge: { position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.danger, paddingHorizontal: space.xxs },
   filterBadgeText: { ...type.nano, color: colors.onDark },
@@ -642,13 +670,13 @@ const styles = StyleSheet.create({
   footer: { flexDirection: "row", alignItems: "center", gap: space.sm },
   card: { borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1, overflow: "hidden" },
   cardMuted: { opacity: 0.7 },
-  cardHead: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md },
-  cardIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  cardHead: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md },
+  cardIcon: { width: 46, height: 46, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", ...elevate(2) },
   cardTitle: { ...type.h3, color: colors.textPrimary },
   cardDesc: { ...type.caption, color: colors.textSecondary, marginTop: 1 },
   cardPills: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, marginTop: space.xs },
-  pct: { ...type.metricSm },
-  more: { width: 44, height: 44, marginRight: -space.sm, alignItems: "center", justifyContent: "center" },
+  pct: { ...type.labelXs },
+  more: { width: 36, height: 44, marginRight: -space.xs, alignItems: "center", justifyContent: "center" },
   cardBody: { gap: space.sm, padding: space.md, paddingTop: space.sm },
   figures: { flexDirection: "row", gap: space.xs },
   figure: { flex: 1, gap: 2, paddingVertical: space.xs, paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: colors.surface2 },
@@ -656,7 +684,7 @@ const styles = StyleSheet.create({
   figureLabel: { ...type.nano, color: colors.textTertiary },
   figureValue: { ...type.tableNumStrong, color: colors.textPrimary },
   figureAlert: { ...type.nano, color: colors.warn },
-  nextRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  nextRow: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingTop: space.sm, borderTopWidth: hairline, borderTopColor: colors.separator },
   members: { ...type.labelXs, color: colors.textTertiary },
   nextText: { ...type.caption, color: colors.textSecondary, flex: 1 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

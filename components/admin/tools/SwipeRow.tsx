@@ -10,6 +10,7 @@
  * olmalıdır (erişilebilirlik): kaydırma yalnız kısayoldur.
  */
 
+import { wantsRowSwipe } from "@/lib/swipeGesture";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useMemo, useRef, useState } from "react";
 import { Animated, PanResponder, StyleSheet, Text, View } from "react-native";
@@ -47,7 +48,7 @@ export function SwipeRow({ children, right, left, rounded }: { children: React.R
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6 && (g.dx > 0 ? Boolean(latest.current.right) : Boolean(latest.current.left)),
+        onMoveShouldSetPanResponder: (_e, g) => wantsRowSwipe(g) && (g.dx > 0 ? Boolean(latest.current.right) : Boolean(latest.current.left)),
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => setLock(true),
         onPanResponderMove: (_e, g) => {

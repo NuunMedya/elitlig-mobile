@@ -28,6 +28,7 @@
  * dokunuşta kurulur (ekrandaki her sesli mesaj için yerel oynatıcı açılmaz).
  */
 
+import { wantsRowSwipe } from "@/lib/swipeGesture";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { LinearGradient } from "expo-linear-gradient";
@@ -602,7 +603,7 @@ export function RowShell({ mine, selecting, selected, highlighted, last, onPress
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+        onMoveShouldSetPanResponder: (_e, g) => g.dx > 0 && wantsRowSwipe(g, 16),
         onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_e, g) => {
           const x = Math.max(0, g.dx);
