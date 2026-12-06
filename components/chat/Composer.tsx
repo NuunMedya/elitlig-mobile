@@ -1,24 +1,21 @@
 /**
- * YAZMA ALANI — üçüncü tur: yüzen cam hap.
+ * YAZMA ALANI — WhatsApp işlevi, Gece dili (ikinci tur).
  *
- *   ( [+]  yazı alanı ……………………  📷 )  ( ➤ / 🎤 )
+ *   [ + ]  ( cam metin hapı ……………… 📷 )  ( degrade ➤ / 🎤 )
  *
- *   · Çubuk şeffaftır: duvar degradesi arkadan görünür, hap kenarlardan
- *     boşlukla yüzer (gölge + cam zemin; web'de bulanık). "+" (ek menüsü)
- *     hapın İÇİNDE solda, kamera sağdadır.
- *   · Gönder / mikrofon düğmesi giden balonla aynı mor degradedir: gönderdiğin
- *     mesaj düğmenin renginde belirir.
+ *   · Çubuk yarı saydam cam zemindir, üstünde ince ışık çizgisi. Solda cam
+ *     daire "+" (ek menüsü), ortada cam metin hapı (odakta mor kenar), hapın
+ *     içinde kamera; en sağda mor degrade, parıltılı yuvarlak düğme.
  *   · MİKROFONA DÖNÜŞEN DÜĞME: metin yokken mikrofon (basılı tut: sesli mesaj),
  *     metin yazılınca simge dönerek gönder okuna dönüşür (yaylı "pop").
  *   · ARROW LAUNCH: gönderince ok sağ üste fırlayıp kaybolur, ardından düğme
  *     mikrofona döner. Bunun için gönder düğmesi gönderimden sonra ~260 ms
  *     daha bağlı kalır.
- *   · Yanıt / düzenleme önizlemesi hapın üstünde, yan çubuklu cam kart.
  *
  *   · Metin durumu BURADA yaşar: her tuş vuruşunda yalnız bu bileşen çizilir,
  *     mesaj listesi çizilmez.
  *   · Sohbet başına taslak (lib/chatDrafts.ts): çıkıp dönünce metin durur.
- *   · Grupta "@" ile katılımcı önerisi.
+ *   · Yanıt / düzenleme çubuğu, grupta "@" ile katılımcı önerisi.
  *   · Mikrofon: basılı tut → kayıt; sola kaydır → iptal; bırak → gönder.
  *     Kısa dokunuşta "basılı tut" ipucu gösterilir.
  *   · "Yazıyor…" bildirimi 2,5 sn'de bir, yazma durunca kapanır.
@@ -27,15 +24,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, PanResponder, Platform, StyleSheet, Text, TextInput, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from "react-native";
+import { Animated, PanResponder, StyleSheet, Text, TextInput, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from "react-native";
 
 import { Avatar, Touchable, errorMessage, fireHaptic } from "@/components/chat/kit";
 import { useReduceMotion, useToast } from "@/components/ui";
 import { formatDurationMs, type ChatMessage, type ChatParticipant } from "@/lib/api/chat";
 import { getDraft, loadChatDrafts, setDraft } from "@/lib/chatDrafts";
 import { MAX_VOICE_MS, useVoiceRecorder, type VoiceRecording } from "@/lib/chatMedia";
-import { chatPalette, colors, elevate, senderColor, wa } from "@/lib/chatPalette";
-import { glassWeb } from "@/components/chat/RoomParts";
+import { chatPalette, colors, senderColor, wa } from "@/lib/chatPalette";
 import { emitTyping } from "@/lib/chatSocket";
 import { extractMentions, insertMention, mentionQuery, messageSummary } from "@/lib/chatUtils";
 import type { QuickReply } from "@/lib/memberInbox";
@@ -303,7 +299,7 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
       ) : null}
 
       {banner && bannerSummary ? (
-        <View style={[styles.banner, glassWeb]}>
+        <View style={styles.banner}>
           <View style={[styles.bannerBar, { backgroundColor: bannerTint }]} />
           <View style={styles.bannerBody}>
             <Text style={[styles.bannerTitle, { color: bannerTint }]} numberOfLines={1} {...textScale.dense}>
@@ -331,8 +327,13 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
       ) : null}
 
       <View style={styles.bar}>
+        {editing || recording ? null : (
+          <Touchable feedback="icon" haptic="light" onPress={onAttach} hitSlop={4} accessibilityRole="button" accessibilityLabel="Ek gönder: fotoğraf, video, konum, anket" style={styles.plus}>
+            <Ionicons name="add" size={24} color={colors.textPrimary} />
+          </Touchable>
+        )}
         {recording ? (
-          <View style={[styles.field, styles.recording, glassWeb]} accessibilityLiveRegion="polite">
+          <View style={[styles.field, styles.recording]} accessibilityLiveRegion="polite">
             <View style={styles.recDot} />
             <Text style={styles.recTime} {...textScale.badge}>{formatDurationMs(recorder.durationMs || recorder.elapsedMs)}</Text>
             <View style={styles.recHint}>
@@ -343,12 +344,7 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
             </View>
           </View>
         ) : (
-          <View style={[styles.field, glassWeb, focused ? styles.fieldFocused : null]}>
-            {editing ? null : (
-              <Touchable feedback="icon" haptic="light" onPress={onAttach} hitSlop={4} accessibilityRole="button" accessibilityLabel="Ek gönder: fotoğraf, video, konum, anket" style={styles.plus}>
-                <Ionicons name="add" size={22} color={colors.brandAccent} />
-              </Touchable>
-            )}
+          <View style={[styles.field, focused ? styles.fieldFocused : null]}>
             <TextInput
               ref={inputRef}
               value={text}
@@ -361,7 +357,6 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
               selectionColor={colors.brand}
               cursorColor={colors.brand}
               multiline
-              numberOfLines={Platform.OS === "web" ? 1 : undefined}
               maxLength={8000}
               accessibilityLabel="Mesaj metni"
               style={styles.input}
@@ -376,8 +371,8 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
         )}
 
         {trimmed || editing || launching ? (
-          <Touchable feedback="fab" haptic="medium" onPress={submit} disabled={!trimmed} accessibilityRole="button" accessibilityLabel={editing ? "Düzenlemeyi kaydet" : "Gönder"} style={[styles.send, glowStyle(colors.glow, 1), !trimmed && !launching ? styles.sendOff : null]}>
-            <LinearGradient colors={[chatPalette.mineFill, chatPalette.mineFillEdge]} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.sendFill]} />
+          <Touchable feedback="fab" haptic="medium" onPress={submit} disabled={!trimmed} accessibilityRole="button" accessibilityLabel={editing ? "Düzenlemeyi kaydet" : "Gönder"} style={[styles.send, glowStyle(colors.glow, 2), !trimmed && !launching ? styles.sendOff : null]}>
+            <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.sendFill]} />
             <MorphIcon spin={-90}>
               <Animated.View
                 style={{
@@ -402,7 +397,7 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
             accessibilityHint="Kaydetmek için basılı tut, göndermek için bırak, iptal için sola kaydır"
             style={[styles.send, glowStyle(willCancel ? colors.danger : colors.glow, recording ? 3 : 1), recording ? styles.sendRecording : null]}
           >
-            {willCancel ? <View style={[StyleSheet.absoluteFill, styles.sendFill, styles.sendCancel]} /> : <LinearGradient colors={[chatPalette.mineFill, chatPalette.mineFillEdge]} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.sendFill]} />}
+            {willCancel ? <View style={[StyleSheet.absoluteFill, styles.sendFill, styles.sendCancel]} /> : <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.sendFill]} />}
             <MorphIcon spin={60}>
               <Ionicons name={recorder.busy ? "ellipsis-horizontal" : willCancel ? "trash" : "mic"} size={recording ? 24 : 22} color={palette.textOnBrand} />
             </MorphIcon>
@@ -414,30 +409,31 @@ export const Composer = memo(function Composer({ conversationId, placeholder, pa
 });
 
 const styles = StyleSheet.create({
-  /* Şeffaf çubuk: duvar degradesi arkadan görünür; hap yüzer. */
-  wrap: { backgroundColor: "transparent" },
-  bar: { flexDirection: "row", alignItems: "flex-end", gap: space.s, paddingHorizontal: space.m, paddingTop: space.xs, paddingBottom: space.m },
-  plus: { width: 36, height: 36, marginLeft: space.xs, marginBottom: space.xs, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
-  field: { ...elevate(2), flex: 1, minHeight: 48, flexDirection: "row", alignItems: "flex-end", borderRadius: radius.xxl, backgroundColor: chatPalette.glassField, borderWidth: 1, borderColor: chatPalette.glassLine },
+  /* Çubuk duvar kâğıdı rengindedir (WhatsApp): üst çizgi yok, hap zeminden ayrışır. */
+  /* Cam çubuk: yarı saydam zemin + üstte ince ışık çizgisi. */
+  wrap: { backgroundColor: colors.glass, borderTopWidth: hairline, borderTopColor: colors.glassLine },
+  bar: { flexDirection: "row", alignItems: "flex-end", gap: space.s, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.sm },
+  plus: { width: 44, height: 46, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface3, borderWidth: hairline, borderColor: colors.glassLine },
+  field: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "flex-end", borderRadius: radius.xxl, backgroundColor: wa.composerField, borderWidth: 1, borderColor: colors.glassLine },
   fieldFocused: { borderColor: colors.brandBorder },
-  fieldButton: { width: 40, height: 48, alignItems: "center", justifyContent: "center" },
+  fieldButton: { width: 40, height: 46, alignItems: "center", justifyContent: "center" },
   fieldButtonLast: { marginRight: space.xs },
   clip: { transform: [{ rotate: "-45deg" }] },
   input: {
     ...type.body,
     fontSize: type.article.fontSize,
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     maxHeight: 132,
     color: colors.textPrimary,
     paddingTop: space.md,
     paddingBottom: space.md,
     paddingRight: space.xs,
-    paddingLeft: space.s,
+    paddingLeft: space.lg,
     textAlignVertical: "center",
     ...({ outlineStyle: "none" } as object),
   },
-  send: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  send: { width: 46, height: 46, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   sendFill: { borderRadius: radius.pill },
   /* Kâğıt uçak simgesinin görsel ağırlığı solda; 2 px sağa alınca daireye oturur. */
   sendGlyph: { marginLeft: space.xxs },
@@ -445,15 +441,15 @@ const styles = StyleSheet.create({
   sendRecording: { transform: [{ scale: 1.25 }] },
   sendCancel: { backgroundColor: colors.danger },
 
-  recording: { alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, minHeight: 48, borderColor: colors.dangerDim },
+  recording: { alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, minHeight: 46, borderColor: colors.dangerDim },
   recDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.danger },
   recTime: { ...type.tableNum, fontSize: type.bodyLg.fontSize, color: colors.textPrimary, minWidth: 44 },
   recHint: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space.xs },
   recHintText: { ...type.bodySm, color: colors.textSecondary },
   recCancel: { color: colors.danger },
 
-  /* Yanıt / düzenleme önizlemesi: hapın üstünde cam kart, solda renkli çubuk. */
-  banner: { ...elevate(1), flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.m, marginTop: space.sm, borderRadius: radius.lg, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine, overflow: "hidden" },
+  /* Yanıt / düzenleme çubuğu: hap renginde kart, solda renkli çubuk (yanıtta gönderenin rengi, düzenlemede yeşil). */
+  banner: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.sm, marginTop: space.sm, borderRadius: radius.lg, backgroundColor: wa.composerField, borderWidth: hairline, borderColor: colors.glassLine, overflow: "hidden" },
   bannerBar: { width: 4, alignSelf: "stretch" },
   bannerBody: { flex: 1, minWidth: 0, paddingVertical: space.s, gap: space.px },
   bannerTitle: { ...type.labelSm },
@@ -461,7 +457,7 @@ const styles = StyleSheet.create({
   bannerText: { ...type.bodySm, color: colors.textSecondary, flexShrink: 1 },
   bannerClose: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 
-  mentions: { ...elevate(2), marginHorizontal: space.m, marginTop: space.sm, borderRadius: radius.lg, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine, overflow: "hidden" },
+  mentions: { marginHorizontal: space.sm, marginTop: space.sm, borderRadius: radius.lg, backgroundColor: wa.composerField, borderWidth: hairline, borderColor: colors.border, overflow: "hidden" },
   mentionRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, minHeight: 44 },
   mentionName: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
   mentionSub: { ...type.caption, color: colors.textTertiary, flex: 1 },

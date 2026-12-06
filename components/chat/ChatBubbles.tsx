@@ -13,8 +13,8 @@ import { Button, Touchable, withAlpha } from "@/components/chat/kit";
 import { Touchable as AppTouchable } from "@/components/ui";
 import { formatDurationMs, type ChatAction, type ChatMessage } from "@/lib/api/chat";
 import type { AttendancePlayer } from "@/lib/api/team";
-import { chatPalette, colors, elevate } from "@/lib/chatPalette";
-import { colors as app, hairline, radius, space, textScale, type } from "@/theme";
+import { chatPalette, colors } from "@/lib/chatPalette";
+import { colors as app, glowStyle, hairline, radius, space, textScale, type } from "@/theme";
 
 export function clockLabel(iso: string): string {
   const date = new Date(iso);
@@ -342,10 +342,12 @@ const styles = StyleSheet.create({
   attStatus: { ...type.caption, color: chatPalette.bubbleMeta },
   attRemove: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
 
-  /* Üçüncü tur: kartlar gönderenden bağımsız sakin yüzey kartıdır (giden de gelen de aynı). */
+  /* Kartlar balon renklerinde durur: giden açık yeşil (koyuda koyu yeşil), gelen
+     beyaz (koyuda gri); metin her ikisinde balon metni rengidir. */
+  /* Gece dili: 20 px köşe; giden kart mor + hafif parıltı, gelen kart yüzey + ışıklı kenar. */
   bubble: { maxWidth: "86%", borderRadius: radius.xl, padding: space.md, gap: space.s },
-  bubbleMine: { ...elevate(1), alignSelf: "flex-end", backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
-  bubbleTheirs: { ...elevate(1), alignSelf: "flex-start", backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
+  bubbleMine: { alignSelf: "flex-end", backgroundColor: chatPalette.bubbleMine, ...glowStyle(colors.glow, 1), shadowOpacity: 0.18 },
+  bubbleTheirs: { alignSelf: "flex-start", backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
   stamp: { ...type.meta, color: chatPalette.bubbleMeta, alignSelf: "flex-end", marginTop: space.xxs },
   stampMine: { color: chatPalette.bubbleMeta },
   textMine: { color: chatPalette.bubbleText },
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
 
   /* Sistem / arama satırı: ortalanmış WhatsApp hapı (gün hapıyla aynı yüzey). */
   chipRow: { alignItems: "center", paddingVertical: space.s },
-  chip: { maxWidth: "88%", paddingHorizontal: space.md, paddingVertical: space.s, borderRadius: radius.lg, backgroundColor: chatPalette.glassBar, gap: space.xs, borderWidth: hairline, borderColor: chatPalette.glassLine },
+  chip: { maxWidth: "88%", paddingHorizontal: space.md, paddingVertical: space.s, borderRadius: radius.lg, backgroundColor: chatPalette.systemPill, gap: space.xs, borderWidth: hairline, borderColor: colors.glassLine },
   chipWide: { minWidth: 260 },
   chipLine: { flexDirection: "row", alignItems: "center", gap: space.s },
   chipText: { ...type.caption, color: chatPalette.dayText, flexShrink: 1 },

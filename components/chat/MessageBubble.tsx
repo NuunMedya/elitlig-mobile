@@ -1,28 +1,26 @@
 /**
- * MESAJ BALONU — üçüncü tur: "Arena Kâğıdı".
+ * MESAJ BALONU — WhatsApp işlevselliği, Gece dili (ikinci tur).
  *
- * TASARIM YÖNÜ: iMessage berraklığı + ElitLig kimliği. Giden balon dolgun mor
- * degradedir, üstünde beyaz metin; gelen balon beyaz yüzey + ince çizgi. Altın
- * (sarı) yalnız anlam taşır: okundu tiki, yıldız, sabit, yönetim adına etiketi.
+ * GECE DİLİ:
+ *   · Giden balon mor tonlu degradedir (sağda `bubbleMine`, solda bir tık
+ *     maviye kayan `bubbleMineEdge`); gelen balon yüzey rengi + ışıklı ince
+ *     kenar. Köşeler 18 px; dizinin ilk balonunda kuyruk tarafındaki üst köşe
+ *     4 px'e iner ve küçük bir kuyruk çıkar.
+ *   · BUBBLE RISE: oda açıldıktan SONRA gelen ya da gönderilen mesaj, kendi
+ *     köşesinden (gidende sağ alt, gelende sol alt) küçükten büyüyüp yukarı
+ *     yaylanarak girer. Açılışta zaten var olan mesajlar ve kaydırınca yeniden
+ *     bağlanan satırlar oynamaz (kimlik kümesi).
+ *   · READ RECEIPTS: tik "okundu"ya döndüğünde camgöbeği çift tik zıplar.
+ *   · SWIPE TO REPLY: balon sağa çekilince solunda yanıt oku belirir; eşik
+ *     geçilip bırakılırsa mesaj yanıtlanır (uzun basma menüsündeki "Yanıtla").
+ *   · Alıntı kutusu, belge / konum / ses kartları, gün hapı ve okunmamış
+ *     ayracı aynı cam + degrade diliyle çizilir.
  *
- *   · GRUPLAMA: ardışık mesajlarda gönderen tarafındaki köşeler 6 px'e iner
- *     (birleşir), dizinin son balonunda alt köşe 4 px "kuyruk" olur. Kuyruk
- *     üçgeni yoktur; şekil yeter.
- *   · Grupta gönderen adı dizinin ilk mesajında (kişiye özgü renk), kişinin
- *     avatarı dizinin SON balonunun yanında durur; diğerlerinde boşluk kalır.
- *   · BUBBLE RISE: oda açıldıktan SONRA gelen ya da gönderilen mesaj kendi
- *     köşesinden küçükten büyüyüp yaylanarak girer; açılıştaki mesajlar ve
- *     kaydırınca yeniden bağlanan satırlar oynamaz.
- *   · READ RECEIPTS: tik "okundu"ya dönünce çift tik altına boyanır ve zıplar.
- *   · SWIPE TO REPLY: balon sağa çekilince solunda yanıt düğmesi büyüyerek
- *     belirir; eşikte hafif titreşim, bırakınca mesaj yanıtlanır.
- *   · Tepkiler balonun alt kenarına biner (küçük hap), yanıt alıntısı balonun
- *     içinde renkli çubuklu sakin kutudur.
- *
- * İşlev: grupta renkli gönderen adı, yanıt alıntısı (dokununca o mesaja gider),
- * iletildi etiketi, bağlantı ve @bahsetme ayrıştırması, fotoğraf (yüklenmeden
- * ÖNCE boyutlandırılır) ve albüm ızgarası, belge, dalga biçimli sesli mesaj
- * (hız: 1× / 1,5× / 2×), konum kartı; sağ altta düzenlendi · yıldız · saat · tik.
+ * Balon: kuyruk (dizinin ilk mesajında), grupta renkli gönderen adı, yanıt
+ * alıntısı (dokununca o mesaja gider), iletildi etiketi, bağlantı ve @bahsetme
+ * ayrıştırması, fotoğraf (yüklenmeden ÖNCE boyutlandırılır) ve albüm ızgarası,
+ * belge, dalga biçimli sesli mesaj (hız: 1× / 1,5× / 2×), konum kartı; sağ
+ * altta düzenlendi · yıldız · saat · tik; balonun altında tepki hapları.
  *
  * PERFORMANS: bileşen `memo`dur ve yalnız kendi mesajı / seçimi değişince
  * çizilir. Eylemler tek bir kararlı nesneyle (`BubbleActions`) gelir; yazma
@@ -36,12 +34,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Image, Linking, PanResponder, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { Avatar, Touchable, fireHaptic } from "@/components/chat/kit";
+import { Touchable, fireHaptic } from "@/components/chat/kit";
 import { useReduceMotion } from "@/components/ui";
 import { formatDurationMs, type ChatMessage, type ChatParticipant } from "@/lib/api/chat";
 import { openMap } from "@/lib/chatMedia";
-import { chatPalette, colors, elevate, senderColor } from "@/lib/chatPalette";
-import { glassWeb } from "@/components/chat/RoomParts";
+import { chatPalette, colors, senderColor } from "@/lib/chatPalette";
 import { clockTime, emojiOnlyCount, formatBytes, isVideoFile, messageSummary, parseRich, tickStatus, waveform, type TickStatus } from "@/lib/chatUtils";
 import { fonts, glowStyle, hairline, palette, radius, space, spring, textScale, type } from "@/theme";
 
@@ -102,8 +99,8 @@ function useRise(message: ChatMessage | undefined): { style: Animated.WithAnimat
       opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }),
       transformOrigin: mine ? "right bottom" : "left bottom",
       transform: [
-        { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
-        { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
+        { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) },
+        { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) },
       ],
     } as Animated.WithAnimatedObject<ViewStyle>,
   };
@@ -132,7 +129,7 @@ const TICK_LABEL: Record<TickStatus, string> = {
 };
 
 /** READ RECEIPTS: tik "okundu"ya döndüğünde çift tik yaylanarak zıplar. */
-export const Ticks = memo(function Ticks({ status, size = 15, color, readColor }: { status: TickStatus | null; size?: number; color?: string; readColor?: string }) {
+export const Ticks = memo(function Ticks({ status, size = 15, color }: { status: TickStatus | null; size?: number; color?: string }) {
   const reduceMotion = useReduceMotion();
   const pop = useRef(new Animated.Value(1)).current;
   const previous = useRef(status);
@@ -144,7 +141,7 @@ export const Ticks = memo(function Ticks({ status, size = 15, color, readColor }
     Animated.spring(pop, { toValue: 1, ...spring.pop }).start();
   }, [pop, reduceMotion, status]);
   if (!status) return null;
-  const tint = status === "read" ? readColor ?? chatPalette.tickRead : status === "failed" ? colors.danger : color ?? chatPalette.tickSent;
+  const tint = status === "read" ? chatPalette.tickRead : status === "failed" ? colors.danger : color ?? chatPalette.tickSent;
   return (
     <Animated.View style={{ transform: [{ scale: pop }] }}>
       <Ionicons name={TICK_ICON[status]} size={size} color={tint} accessibilityLabel={TICK_LABEL[status]} />
@@ -155,16 +152,14 @@ export const Ticks = memo(function Ticks({ status, size = 15, color, readColor }
 /* ---------- balon altı bilgi satırı ---------- */
 
 function MetaRow({ message, pinned, onMedia }: { message: ChatMessage; pinned: boolean; onMedia?: boolean }) {
-  const mine = message.sender.is_me;
-  const tint = onMedia ? chatPalette.viewerText : mine ? chatPalette.onMineSoft : chatPalette.bubbleMeta;
-  const gold = onMedia || mine ? chatPalette.mineTickRead : chatPalette.goldText;
+  const tint = onMedia ? chatPalette.viewerText : chatPalette.bubbleMeta;
   return (
     <View style={[styles.meta, onMedia ? styles.metaOnMedia : null]} pointerEvents="none">
       {pinned ? <Ionicons name="pin" size={11} color={tint} /> : null}
-      {message.starred ? <Ionicons name="star" size={11} color={gold} /> : null}
+      {message.starred ? <Ionicons name="star" size={11} color={tint} /> : null}
       {message.edited_at && !message.deleted ? <Text style={[styles.metaText, { color: tint }]} {...textScale.badge}>düzenlendi</Text> : null}
       <Text style={[styles.metaText, styles.metaClock, { color: tint }]} {...textScale.badge}>{clockTime(message.created_at)}</Text>
-      <Ticks status={tickStatus(message)} color={tint} readColor={chatPalette.mineTickRead} />
+      <Ticks status={tickStatus(message)} color={tint} />
     </View>
   );
 }
@@ -191,16 +186,16 @@ const RichText = memo(function RichText({ message, participants, pinned, onOpenE
   const parts = useMemo(() => parseRich(body, participants), [body, participants]);
   const big = message.kind === "text" && !message.reply_to ? emojiOnlyCount(body) : 0;
   return (
-    <Text style={[styles.text, message.sender.is_me ? styles.textMine : null, big ? styles.textEmoji : null]} {...textScale.long}>
+    <Text style={[styles.text, big ? styles.textEmoji : null]} {...textScale.long}>
       {parts.map((part, index) => {
         if (part.t === "link") {
           return (
-            <Text key={index} style={[styles.link, message.sender.is_me ? styles.linkMine : null]} onPress={() => void Linking.openURL(part.v).catch(onOpenError)} accessibilityRole="link">
+            <Text key={index} style={styles.link} onPress={() => void Linking.openURL(part.v).catch(onOpenError)} accessibilityRole="link">
               {part.v}
             </Text>
           );
         }
-        if (part.t === "mention") return <Text key={index} style={[styles.mention, message.sender.is_me ? styles.mentionMine : null]}>{part.v}</Text>;
+        if (part.t === "mention") return <Text key={index} style={styles.mention}>{part.v}</Text>;
         if (part.t === "bold") return <Text key={index} style={styles.bold}>{part.v}</Text>;
         return part.v;
       })}
@@ -215,8 +210,7 @@ function Quote({ message, onJump, onLong }: { message: ChatMessage; onJump: (id:
   const reply = message.reply_to;
   if (!reply) return null;
   const summary = messageSummary({ kind: reply.kind, body: reply.body, meta: null, deleted: reply.body == null && reply.kind === "text" });
-  const onMine = message.sender.is_me;
-  const tint = onMine ? chatPalette.mineTickRead : senderColor(reply.sender_name ?? reply.id);
+  const tint = senderColor(reply.sender_name ?? reply.id);
   return (
     <Touchable
       feedback="none"
@@ -226,16 +220,17 @@ function Quote({ message, onJump, onLong }: { message: ChatMessage; onJump: (id:
       delayLongPress={260}
       accessibilityRole="button"
       accessibilityLabel={`Yanıtlanan mesaj: ${reply.sender_name ?? "Üye"}, ${summary.text}. Mesaja gitmek için dokun`}
-      style={[styles.quote, onMine ? styles.quoteOnMine : { backgroundColor: chatPalette.quoteTheirs }]}
+      style={[styles.quote, { backgroundColor: message.sender.is_me ? chatPalette.quoteMine : chatPalette.quoteTheirs }]}
     >
       <View style={[styles.quoteBar, { backgroundColor: tint }]} />
       <View style={styles.quoteBody}>
         <View style={styles.quoteHead}>
-          <Text style={[styles.quoteName, { color: onMine ? chatPalette.onMine : tint }]} numberOfLines={1} {...textScale.dense}>{reply.sender_name ?? "Üye"}</Text>
+          <Ionicons name="arrow-undo" size={10} color={tint} />
+          <Text style={[styles.quoteName, { color: tint }]} numberOfLines={1} {...textScale.dense}>{reply.sender_name ?? "Üye"}</Text>
         </View>
         <View style={styles.quoteLine}>
-          {summary.icon ? <Ionicons name={summary.icon} size={12} color={onMine ? chatPalette.onMineSoft : chatPalette.bubbleMeta} /> : null}
-          <Text style={[styles.quoteText, onMine ? styles.quoteTextOnMine : null]} numberOfLines={2} {...textScale.dense}>{summary.text || "Mesaj"}</Text>
+          {summary.icon ? <Ionicons name={summary.icon} size={12} color={chatPalette.bubbleMeta} /> : null}
+          <Text style={styles.quoteText} numberOfLines={2} {...textScale.dense}>{summary.text || "Mesaj"}</Text>
         </View>
       </View>
     </Touchable>
@@ -339,7 +334,7 @@ function FileBody({ message, onOpenError, onLong }: { message: ChatMessage; onOp
       disabled={!file?.url}
       accessibilityRole="link"
       accessibilityLabel={`${file?.name ?? "Belge"}. Açmak için dokun`}
-      style={[styles.file, message.sender.is_me ? styles.fileOnMine : { backgroundColor: chatPalette.quoteTheirs }]}
+      style={[styles.file, { backgroundColor: message.sender.is_me ? chatPalette.quoteMine : chatPalette.quoteTheirs }]}
     >
       <View style={[styles.fileIcon, glowStyle(fileTone(ext, video)[1], 1)]}>
         <LinearGradient colors={fileTone(ext, video)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.fileIconFill]} />
@@ -347,13 +342,13 @@ function FileBody({ message, onOpenError, onLong }: { message: ChatMessage; onOp
         {ext && !video ? <Text style={styles.fileExt} numberOfLines={1} {...textScale.badge}>{ext}</Text> : null}
       </View>
       <View style={styles.fileBody}>
-        <Text style={[styles.fileName, message.sender.is_me ? styles.textMine : null]} numberOfLines={2} {...textScale.dense}>{file?.name ?? "Belge"}</Text>
-        <Text style={[styles.fileMeta, message.sender.is_me ? styles.metaMine : null]} numberOfLines={1} {...textScale.dense}>
+        <Text style={styles.fileName} numberOfLines={2} {...textScale.dense}>{file?.name ?? "Belge"}</Text>
+        <Text style={styles.fileMeta} numberOfLines={1} {...textScale.dense}>
           {[message.pending ? "Yükleniyor…" : null, formatBytes(file?.size), ext].filter(Boolean).join(" · ")}
         </Text>
       </View>
       <View style={styles.fileAction}>
-        <Ionicons name={message.pending ? "cloud-upload-outline" : "arrow-down"} size={16} color={message.sender.is_me ? chatPalette.onMine : chatPalette.bubbleText} />
+        <Ionicons name={message.pending ? "cloud-upload-outline" : "arrow-down"} size={16} color={chatPalette.bubbleText} />
       </View>
     </Touchable>
   );
@@ -366,7 +361,7 @@ const SPEED_LABEL: Record<number, string> = { 1: "1×", 1.5: "1,5×", 2: "2×" }
 /** Aynı anda tek sesli mesaj çalar: yeni başlayan öncekini duraklatır. */
 let pauseCurrent: (() => void) | null = null;
 
-function Wave({ bars, progress, mine }: { bars: number[]; progress: number; mine: boolean }) {
+function Wave({ bars, progress }: { bars: number[]; progress: number }) {
   const cut = Math.round(progress * bars.length);
   const half = bars.length / 2;
   return (
@@ -377,9 +372,7 @@ function Wave({ bars, progress, mine }: { bars: number[]; progress: number; mine
           style={[
             styles.waveBar,
             // Çalınan kısım imza degradesini taklit eder: ilk yarı mor, ikinci yarı camgöbeği.
-            mine
-              ? { height: Math.round(4 + h * 20), backgroundColor: index < cut ? chatPalette.mineTickRead : chatPalette.onMine, opacity: index < cut ? 1 : 0.5 }
-              : { height: Math.round(4 + h * 20), backgroundColor: index < cut ? (index < half ? colors.gradientSignature[0] : colors.gradientSignature[1]) : chatPalette.waveIdle },
+            { height: Math.round(4 + h * 20), backgroundColor: index < cut ? (index < half ? colors.gradientSignature[0] : colors.gradientSignature[1]) : chatPalette.waveIdle },
           ]}
         />
       ))}
@@ -421,22 +414,22 @@ function VoiceFrame({
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={playing ? "Sesli mesajı duraklat" : "Sesli mesajı oynat"}
-        style={[styles.voicePlay, mine ? styles.voicePlayMine : null, mine || disabled ? null : glowStyle(colors.glow, 1)]}
+        style={[styles.voicePlay, disabled ? null : glowStyle(colors.glow, 1)]}
       >
-        {mine ? null : <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.voicePlayFill]} />}
-        <Ionicons name={disabled ? "cloud-upload-outline" : playing ? "pause" : "play"} size={disabled ? 18 : 20} color={mine ? chatPalette.mineFill : palette.textOnBrand} style={playing || disabled ? null : styles.playNudge} />
+        <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.voicePlayFill]} />
+        <Ionicons name={disabled ? "cloud-upload-outline" : playing ? "pause" : "play"} size={disabled ? 18 : 20} color={palette.textOnBrand} style={playing || disabled ? null : styles.playNudge} />
       </Touchable>
       <View style={styles.voiceBody}>
-        <Wave bars={bars} progress={progress} mine={mine} />
-        <Text style={[styles.voiceTime, mine ? styles.metaMine : null]} {...textScale.badge}>{label}</Text>
+        <Wave bars={bars} progress={progress} />
+        <Text style={styles.voiceTime} {...textScale.badge}>{label}</Text>
       </View>
       {onSpeed ? (
-        <Touchable feedback="chip" haptic="selection" onPress={onSpeed} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Oynatma hızı ${SPEED_LABEL[speed ?? 1]}. Değiştirmek için dokun`} style={[styles.speed, mine ? styles.speedMine : null]}>
-          <Text style={[styles.speedText, mine ? styles.textMine : null]} {...textScale.badge}>{SPEED_LABEL[speed ?? 1]}</Text>
+        <Touchable feedback="chip" haptic="selection" onPress={onSpeed} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Oynatma hızı ${SPEED_LABEL[speed ?? 1]}. Değiştirmek için dokun`} style={styles.speed}>
+          <Text style={styles.speedText} {...textScale.badge}>{SPEED_LABEL[speed ?? 1]}</Text>
         </Touchable>
       ) : null}
-      <View style={[styles.voiceMic, mine ? styles.speedMine : null]}>
-        <Ionicons name="mic" size={13} color={mine ? (played ? chatPalette.mineTickRead : chatPalette.onMineSoft) : played ? chatPalette.voiceMicPlayed : chatPalette.voiceMic} accessibilityLabel={played ? "Dinlendi" : "Sesli mesaj"} />
+      <View style={styles.voiceMic}>
+        <Ionicons name="mic" size={13} color={played ? chatPalette.voiceMicPlayed : chatPalette.voiceMic} accessibilityLabel={played ? "Dinlendi" : "Sesli mesaj"} />
       </View>
     </View>
   );
@@ -536,11 +529,11 @@ function LocationBody({ message, onLong }: { message: ChatMessage; onLong: () =>
         </View>
       </View>
       <View style={styles.locationBody}>
-        <Text style={[styles.fileName, message.sender.is_me ? styles.textMine : null]} numberOfLines={2} {...textScale.dense}>{title}</Text>
-        {location?.address ? <Text style={[styles.fileMeta, message.sender.is_me ? styles.metaMine : null]} numberOfLines={2} {...textScale.dense}>{location.address}</Text> : null}
+        <Text style={styles.fileName} numberOfLines={2} {...textScale.dense}>{title}</Text>
+        {location?.address ? <Text style={styles.fileMeta} numberOfLines={2} {...textScale.dense}>{location.address}</Text> : null}
         <View style={styles.locationChip}>
-          <Ionicons name="navigate" size={12} color={message.sender.is_me ? chatPalette.mineTickRead : chatPalette.link} />
-          <Text style={[styles.locationLink, message.sender.is_me ? styles.linkGoldMine : null]} {...textScale.dense}>Haritada aç</Text>
+          <Ionicons name="navigate" size={12} color={chatPalette.link} />
+          <Text style={styles.locationLink} {...textScale.dense}>Haritada aç</Text>
         </View>
       </View>
     </Touchable>
@@ -549,35 +542,24 @@ function LocationBody({ message, onLong }: { message: ChatMessage; onLong: () =>
 
 /* ---------- tepkiler ---------- */
 
-/** Balonun alt kenarına binen küçük hap; ilk çizildiğinde yaylanarak belirir. */
 export const ReactionChips = memo(function ReactionChips({ message, onPress }: { message: ChatMessage; onPress: (message: ChatMessage) => void }) {
-  const reduceMotion = useReduceMotion();
   const list = message.reactions;
-  const total = list ? list.reduce((sum, item) => sum + item.count, 0) : 0;
-  const pop = useRef(new Animated.Value(reduceMotion ? 1 : 0.4)).current;
-  useEffect(() => {
-    if (reduceMotion || !total) return;
-    pop.setValue(0.5);
-    Animated.spring(pop, { toValue: 1, ...spring.pop }).start();
-  }, [pop, reduceMotion, total]);
   if (!list?.length || message.deleted) return null;
+  const total = list.reduce((sum, item) => sum + item.count, 0);
   const mine = list.some((item) => item.mine);
-  const emojis = list.slice(0, 3).map((item) => item.emoji).join("");
   return (
-    <Animated.View style={[styles.reactionsWrap, message.sender.is_me ? styles.reactionsRight : styles.reactionsLeft, { transform: [{ scale: pop }] }]}>
-      <Touchable
-        feedback="chip"
-        haptic="selection"
-        onPress={() => onPress(message)}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`${total} tepki. Kimlerin tepki verdiğini görmek için dokun`}
-        style={[styles.reactions, mine ? styles.reactionsMine : null]}
-      >
-        <Text style={styles.reactionEmoji} {...textScale.badge}>{emojis}</Text>
-        {total > 1 ? <Text style={[styles.reactionCount, mine ? styles.reactionCountMine : null]} {...textScale.badge}>{total}</Text> : null}
-      </Touchable>
-    </Animated.View>
+    <Touchable
+      feedback="chip"
+      haptic="selection"
+      onPress={() => onPress(message)}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={`${total} tepki. Kimlerin tepki verdiğini görmek için dokun`}
+      style={[styles.reactions, mine ? styles.reactionsMine : null]}
+    >
+      <Text style={styles.reactionEmoji} {...textScale.badge}>{list.slice(0, 3).map((item) => item.emoji).join("")}</Text>
+      {total > 1 ? <Text style={styles.reactionCount} {...textScale.badge}>{total}</Text> : null}
+    </Touchable>
   );
 });
 
@@ -588,8 +570,6 @@ export interface RowShellProps {
   selecting: boolean;
   selected: boolean;
   highlighted: boolean;
-  /** Dizinin ilk mesajı: üstünde daha geniş boşluk. */
-  first?: boolean;
   /** Dizinin son mesajı: altında daha geniş boşluk. */
   last: boolean;
   onPress?: () => void;
@@ -607,19 +587,12 @@ export interface RowShellProps {
   message?: ChatMessage;
   /** Verilirse satır sağa çekilerek yanıtlanır. */
   onSwipeReply?: () => void;
-  /** Grup: gelen satırların solunda avatar sütunu ayrılır. */
-  gutter?: boolean;
-  /** Sütunda çizilecek avatar (dizinin son balonunda). */
-  avatar?: ReactNode;
-  /** Altında tepki hapı var: avatar bu kadar yukarıdan hizalanır. */
-  lift?: boolean;
 }
 
 const REPLY_TRIGGER = 64;
-const GUTTER = 34;
 
-/** Hizalama, seçim işareti, avatar sütunu ve "mesaja git" vurgusu — balonlar ve kartlar ortak kullanır. */
-export function RowShell({ mine, selecting, selected, highlighted, first = false, last, onPress, onLongPress, center, children, accessibilityLabel, whole = false, message, onSwipeReply, gutter = false, avatar, lift = false }: RowShellProps) {
+/** Hizalama, seçim işareti ve "mesaja git" vurgusu — balonlar ve kartlar ortak kullanır. */
+export function RowShell({ mine, selecting, selected, highlighted, last, onPress, onLongPress, center, children, accessibilityLabel, whole = false, message, onSwipeReply }: RowShellProps) {
   const rise = useRise(message);
   const dx = useRef(new Animated.Value(0)).current;
   const armed = useRef(false);
@@ -652,15 +625,10 @@ export function RowShell({ mine, selecting, selected, highlighted, first = false
       }),
     [dx],
   );
-  /* Yanıt düğmesi çekilen balonun solunda büyür; eşikte altın dolar. */
   const arrow = {
-    opacity: dx.interpolate({ inputRange: [0, 16, REPLY_TRIGGER], outputRange: [0, 0.5, 1], extrapolate: "clamp" }),
-    transform: [
-      { translateX: dx.interpolate({ inputRange: [0, REPLY_TRIGGER], outputRange: [-14, 0], extrapolate: "clamp" }) },
-      { scale: dx.interpolate({ inputRange: [0, REPLY_TRIGGER, REPLY_TRIGGER + 20], outputRange: [0.3, 1, 1.18], extrapolate: "clamp" }) },
-    ],
+    opacity: dx.interpolate({ inputRange: [0, 20, REPLY_TRIGGER], outputRange: [0, 0.3, 1], extrapolate: "clamp" }),
+    transform: [{ scale: dx.interpolate({ inputRange: [0, REPLY_TRIGGER, REPLY_TRIGGER + 20], outputRange: [0.4, 1, 1.15], extrapolate: "clamp" }) }],
   };
-  const fill = { opacity: dx.interpolate({ inputRange: [REPLY_TRIGGER - 4, REPLY_TRIGGER], outputRange: [0, 1], extrapolate: "clamp" }) };
 
   // Kaydırma tutamağı satırın ATASINDADIR: basılı Touchable yanıtlayıcıyken
   // hareket ancak bir ata tarafından devralınabilir (RN yanıtlayıcı kuralı).
@@ -668,7 +636,6 @@ export function RowShell({ mine, selecting, selected, highlighted, first = false
     <View>
       {swipeable ? (
         <Animated.View pointerEvents="none" style={[styles.replyHint, arrow]}>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.replyFill, fill]} />
           <Ionicons name="arrow-undo" size={16} color={colors.brandAccent} />
         </Animated.View>
       ) : null}
@@ -684,14 +651,13 @@ export function RowShell({ mine, selecting, selected, highlighted, first = false
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={selecting ? undefined : whole ? "Mesaj seçenekleri için basılı tut" : undefined}
           accessibilityState={selecting ? { checked: selected } : undefined}
-          style={[styles.row, first ? styles.rowFirst : null, last ? styles.rowLast : null, selected || highlighted ? styles.rowMarked : null]}
+          style={[styles.row, last ? styles.rowLast : null, selected || highlighted ? styles.rowMarked : null]}
         >
           {selecting ? (
             <View style={styles.check}>
               <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? colors.brand : chatPalette.bubbleMeta} />
             </View>
           ) : null}
-          {gutter && !mine && !center ? <View style={[styles.gutter, lift ? styles.gutterLift : null]}>{avatar}</View> : null}
           <Animated.View style={[styles.rowBody, center ? styles.rowCenter : mine ? styles.rowMine : styles.rowTheirs, rise.style]} pointerEvents={selecting ? "none" : "box-none"}>
             {children}
           </Animated.View>
@@ -709,7 +675,7 @@ export interface MessageBubbleProps {
   album?: ChatMessage[];
   first: boolean;
   last: boolean;
-  /** Grup sohbeti: karşı tarafın adı dizinin ilk mesajında, avatarı sonunda görünür. */
+  /** Grup sohbeti: karşı tarafın adı dizinin ilk mesajında görünür. */
   grouped: boolean;
   participants: ChatParticipant[];
   pinned: boolean;
@@ -719,19 +685,6 @@ export interface MessageBubbleProps {
   /** Üye mesajları kutusu: yönetim adına yazan yöneticinin adı. */
   adminName?: string | null;
   actions: BubbleActions;
-}
-
-const BIG = radius.xl;
-const SMALL = radius.xs - 1;
-const TAIL = radius.xs - 3;
-
-/** Gruplama köşeleri: gönderen tarafı ardışık mesajlarda birleşir, dizinin sonunda kuyruk olur. */
-function corners(mine: boolean, first: boolean, last: boolean): ViewStyle {
-  const top = first ? BIG : SMALL;
-  const bottom = last ? TAIL : SMALL;
-  return mine
-    ? { borderTopLeftRadius: BIG, borderBottomLeftRadius: BIG, borderTopRightRadius: top, borderBottomRightRadius: bottom }
-    : { borderTopRightRadius: BIG, borderBottomRightRadius: BIG, borderTopLeftRadius: top, borderBottomLeftRadius: bottom };
 }
 
 export const MessageBubble = memo(function MessageBubble({ message, album, first, last, grouped, participants, pinned, selecting, selected, highlighted, adminName, actions }: MessageBubbleProps) {
@@ -746,9 +699,6 @@ export const MessageBubble = memo(function MessageBubble({ message, album, first
   const summary = messageSummary(message);
   const onLong = () => actions.onLongPress(message);
   const textual = deleted || Boolean(caption) || (!album && !["image", "file", "audio", "location"].includes(kind));
-  const shape = corners(mine, first, last);
-  const hasReactions = Boolean(message.reactions?.length) && !deleted;
-  const avatar = grouped && !mine && last ? <Avatar name={message.sender.name} image={message.sender.avatar} size={28} /> : null;
 
   return (
     <RowShell
@@ -756,11 +706,7 @@ export const MessageBubble = memo(function MessageBubble({ message, album, first
       selecting={selecting}
       selected={selected}
       highlighted={highlighted}
-      first={first}
       last={last}
-      gutter={grouped}
-      avatar={avatar}
-      lift={hasReactions}
       onPress={() => actions.onPress(message)}
       onLongPress={onLong}
       whole={deleted || (kind === "text" && !message.reply_to)}
@@ -768,8 +714,17 @@ export const MessageBubble = memo(function MessageBubble({ message, album, first
       message={album ? album[album.length - 1] : message}
       onSwipeReply={actions.onReply && !deleted && message.id > 0 && !message.failed ? () => actions.onReply?.(message) : undefined}
     >
-      <View style={[styles.bubble, shape, mine ? styles.bubbleMine : styles.bubbleTheirs, mediaOnly ? styles.bubbleMedia : null, message.pending ? styles.bubblePending : null]}>
-        {mine ? <LinearGradient pointerEvents="none" colors={[chatPalette.mineFill, chatPalette.mineFillEdge]} start={G_START} end={G_END} style={StyleSheet.absoluteFill} /> : null}
+      <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs, first ? (mine ? styles.tailCornerMine : styles.tailCornerTheirs) : null, mediaOnly ? styles.bubbleMedia : null, message.pending ? styles.bubblePending : null]}>
+        {first ? <View style={[styles.tail, mine ? styles.tailMine : styles.tailTheirs]} pointerEvents="none" /> : null}
+        {mine ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[chatPalette.bubbleMine, chatPalette.bubbleMineEdge]}
+            start={G_START}
+            end={G_END}
+            style={[StyleSheet.absoluteFill, styles.bubbleFill, first ? styles.tailCornerMine : null]}
+          />
+        ) : null}
         {showName ? (
           <View style={[styles.nameRow, mediaOnly ? styles.padded : null]}>
             {message.sender.is_management ? <Ionicons name="shield-checkmark" size={12} color={nameTint} /> : null}
@@ -779,23 +734,20 @@ export const MessageBubble = memo(function MessageBubble({ message, album, first
           </View>
         ) : null}
         {mine && adminName && first ? (
-          <View style={[styles.adminChip, mediaOnly ? styles.padded : null]}>
-            <Ionicons name="shield-checkmark" size={11} color={chatPalette.mineTickRead} />
-            <Text style={styles.adminName} numberOfLines={1} {...textScale.dense}>Yönetim adına · {adminName}</Text>
-          </View>
+          <Text style={[styles.adminName, mediaOnly ? styles.padded : null]} numberOfLines={1} {...textScale.dense}>Yönetim adına · {adminName}</Text>
         ) : null}
         {forwarded ? (
           <View style={[styles.forwarded, mediaOnly ? styles.padded : null]}>
-            <Ionicons name="arrow-redo" size={11} color={mine ? chatPalette.onMineSoft : chatPalette.bubbleMeta} />
-            <Text style={[styles.forwardedText, mine ? styles.metaMine : null]} {...textScale.badge}>İletildi</Text>
+            <Ionicons name="arrow-redo" size={11} color={chatPalette.bubbleMeta} />
+            <Text style={styles.forwardedText} {...textScale.badge}>İletildi</Text>
           </View>
         ) : null}
         {!deleted ? <Quote message={message} onJump={actions.onJump} onLong={onLong} /> : null}
 
         {deleted ? (
           <View style={styles.deleted}>
-            <Ionicons name="ban" size={14} color={mine ? chatPalette.onMineSoft : chatPalette.bubbleMeta} />
-            <Text style={[styles.deletedText, mine ? styles.metaMine : null]} {...textScale.long}>
+            <Ionicons name="ban" size={14} color={chatPalette.bubbleMeta} />
+            <Text style={styles.deletedText} {...textScale.long}>
               Bu mesaj silindi
               <Text style={styles.spacer}>{metaSpacer(message, false)}</Text>
             </Text>
@@ -834,67 +786,73 @@ export const MessageBubble = memo(function MessageBubble({ message, album, first
 
 /* ---------- gün ayracı, okunmamış ayracı ---------- */
 
-/** Gün hapı: ortada küçük cam kapsül (Bugün · Dün · 3 Aralık). */
+/** Gün hapı: cam kapsül, büyük harf etiket, iki yanında sönen ince çizgi. */
 export const DayDivider = memo(function DayDivider({ label }: { label: string }) {
   return (
     <View style={styles.dayRow} accessibilityRole="header">
-      <View style={[styles.dayPill, glassWeb]}>
-        <Text style={styles.dayText} {...textScale.badge}>{label}</Text>
+      <View style={styles.dayLine} />
+      <View style={styles.dayPill}>
+        <Ionicons name="calendar-clear-outline" size={11} color={chatPalette.dayText} />
+        <Text style={styles.dayText} {...textScale.badge}>{label.toLocaleUpperCase("tr-TR")}</Text>
       </View>
+      <View style={styles.dayLine} />
     </View>
   );
 });
 
-/** Okunmamış ayracı: altın ince çizgi + ortada altın kapsül. */
+/** Okunmamış ayracı: imza degradesi çizgi + ortada mor kapsül. */
 export const UnreadDivider = memo(function UnreadDivider({ count }: { count: number }) {
   return (
     <View style={styles.unreadRow}>
-      <View style={styles.unreadLine} />
-      <View style={styles.unreadPill}>
-        <Ionicons name="arrow-down" size={11} color={chatPalette.goldText} />
+      <LinearGradient colors={colors.gradientSignature} start={G_START} end={G_END} style={styles.unreadLine} />
+      <View style={[styles.unreadPill, glowStyle(colors.glow, 1)]}>
+        <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.unreadPillFill]} />
+        <Ionicons name="arrow-down" size={11} color={palette.textOnBrand} />
         <Text style={styles.unreadText} {...textScale.badge}>{count > 0 ? `${count} okunmamış mesaj` : "Okunmamış mesajlar"}</Text>
       </View>
     </View>
   );
 });
 
+const TAIL = 7;
+const BUBBLE_R = 18;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "flex-end", paddingHorizontal: space.md, paddingVertical: space.px },
-  rowFirst: { paddingTop: space.s },
-  rowLast: { paddingBottom: space.xs },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, paddingVertical: space.px },
+  rowLast: { paddingBottom: space.s },
   rowMarked: { backgroundColor: chatPalette.highlight },
-  check: { width: 30, alignSelf: "center", alignItems: "flex-start", justifyContent: "center" },
-  gutter: { width: GUTTER, alignItems: "flex-start", justifyContent: "flex-end" },
-  gutterLift: { paddingBottom: space.md },
+  check: { width: 30, alignItems: "flex-start", justifyContent: "center" },
   rowBody: { flex: 1, minWidth: 0 },
   rowMine: { alignItems: "flex-end" },
   rowTheirs: { alignItems: "flex-start" },
   rowCenter: { alignItems: "stretch" },
 
-  /* Dolgun balon: köşeleri `corners()` verir; degrade katmanı kırpılsın diye taşma gizli. */
-  bubble: { maxWidth: "82%", minWidth: 76, overflow: "hidden", paddingHorizontal: space.md + space.xxs, paddingTop: space.sm, paddingBottom: space.sm },
-  bubbleMine: { backgroundColor: chatPalette.mineFill },
+  /* WhatsApp balonu: 8 px köşe, altta 1 px gölge çizgisi. Genişlik satırın en çok
+     %84'ü: 360 pt ekranda seçim kipinde (30 pt işaret sütunu) 248 pt medya sığsın. */
+  bubble: { maxWidth: "84%", minWidth: 76, borderRadius: BUBBLE_R, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm },
+  /* Giden: degrade katmanı `bubbleFill` çizer; zemin rengi kuyruk ve yedek içindir. */
+  bubbleMine: { backgroundColor: chatPalette.bubbleMine, ...glowStyle(colors.glow, 1), shadowOpacity: 0.18 },
   bubbleTheirs: { backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
+  bubbleFill: { borderRadius: BUBBLE_R },
   bubbleMedia: { paddingHorizontal: space.xs, paddingTop: space.xs, paddingBottom: space.xs },
-  bubblePending: { opacity: 0.8 },
+  bubblePending: { opacity: 0.86 },
+  tailCornerMine: { borderTopRightRadius: radius.xs - 3 },
+  tailCornerTheirs: { borderTopLeftRadius: radius.xs - 3 },
+  tail: { position: "absolute", top: 0, width: 0, height: 0, borderTopWidth: TAIL, borderBottomWidth: 0, borderBottomColor: "transparent" },
+  tailMine: { right: -TAIL + 1, borderTopColor: chatPalette.bubbleMine, borderRightWidth: TAIL, borderRightColor: "transparent" },
+  tailTheirs: { left: -TAIL, borderTopColor: chatPalette.bubbleTheirs, borderLeftWidth: TAIL, borderLeftColor: "transparent" },
   padded: { paddingHorizontal: space.s, paddingTop: space.xxs },
 
   nameRow: { flexDirection: "row", alignItems: "center", gap: space.xs, marginBottom: space.xxs },
   name: { ...type.labelSm, flexShrink: 1 },
-  adminChip: { flexDirection: "row", alignItems: "center", gap: space.xs, marginBottom: space.xs },
-  adminName: { ...type.labelXs, color: chatPalette.onMineSoft },
+  adminName: { ...type.meta, color: chatPalette.bubbleMeta, marginBottom: space.xxs },
   forwarded: { flexDirection: "row", alignItems: "center", gap: space.xs, marginBottom: space.xxs },
   forwardedText: { ...type.meta, color: chatPalette.bubbleMeta, fontStyle: "italic" },
 
-  text: { ...type.body, fontSize: type.bodyLg.fontSize, lineHeight: 22, color: chatPalette.bubbleText },
-  textMine: { color: chatPalette.onMine },
-  metaMine: { color: chatPalette.onMineSoft },
+  text: { ...type.body, fontSize: type.bodyLg.fontSize, lineHeight: 21, color: chatPalette.bubbleText },
   textEmoji: { fontSize: type.scoreLg.fontSize, lineHeight: type.scoreHero.lineHeight },
   link: { color: chatPalette.link, textDecorationLine: "underline" },
-  linkMine: { color: chatPalette.onMine },
-  linkGoldMine: { color: chatPalette.mineTickRead },
   mention: { color: chatPalette.mention, fontFamily: fonts.semibold },
-  mentionMine: { color: chatPalette.mineTickRead },
   bold: { fontFamily: fonts.semibold },
   spacer: { ...type.meta, color: "transparent" },
   deleted: { flexDirection: "row", alignItems: "center", gap: space.xs },
@@ -903,21 +861,19 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", gap: space.xs },
   metaText: { ...type.meta },
   metaClock: { ...type.numSm, fontSize: type.meta.fontSize, lineHeight: type.meta.lineHeight },
-  metaFloat: { position: "absolute", right: space.md + space.xxs, bottom: space.s },
+  metaFloat: { position: "absolute", right: space.sm, bottom: space.xs },
   metaFlow: { alignSelf: "flex-end", marginTop: space.xxs },
   metaOnMedia: { position: "absolute", right: space.sm, bottom: space.sm, paddingHorizontal: space.s, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: chatPalette.viewerChrome },
 
-  quote: { flexDirection: "row", borderRadius: radius.md, overflow: "hidden", marginBottom: space.s, minWidth: 160 },
-  quoteOnMine: { backgroundColor: chatPalette.mineInset },
+  quote: { flexDirection: "row", borderRadius: radius.md, overflow: "hidden", marginBottom: space.s, minWidth: 160, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
   quoteBar: { width: 3 },
   quoteBody: { flexShrink: 1, paddingHorizontal: space.sm, paddingVertical: space.s, gap: space.px },
   quoteHead: { flexDirection: "row", alignItems: "center", gap: space.xs },
   quoteName: { ...type.labelXs },
   quoteLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
   quoteText: { ...type.bodySm, color: chatPalette.bubbleMeta, flexShrink: 1 },
-  quoteTextOnMine: { color: chatPalette.onMineSoft },
 
-  photo: { borderRadius: radius.lg, overflow: "hidden", backgroundColor: chatPalette.quoteTheirs },
+  photo: { borderRadius: radius.md, overflow: "hidden", backgroundColor: chatPalette.quoteTheirs },
   photoCaptioned: { marginBottom: space.xs },
   photoPlaceholder: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
   photoBusy: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.viewerChrome },
@@ -925,8 +881,7 @@ const styles = StyleSheet.create({
   photoMoreText: { ...type.scoreMd, color: chatPalette.viewerText },
   album: { width: MEDIA_W, flexDirection: "row", flexWrap: "wrap", gap: space.xxs },
 
-  file: { width: MEDIA_W, flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.md },
-  fileOnMine: { backgroundColor: chatPalette.mineInset },
+  file: { width: MEDIA_W, flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, borderRadius: radius.md, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
   fileIcon: { width: 42, height: 48, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", gap: space.px },
   fileIconFill: { borderRadius: radius.sm },
   fileExt: { ...type.nano, color: colors.onDark },
@@ -937,7 +892,6 @@ const styles = StyleSheet.create({
 
   voice: { width: MEDIA_W, flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xxs },
   voicePlay: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  voicePlayMine: { backgroundColor: chatPalette.onMine },
   voicePlayFill: { borderRadius: radius.pill },
   playNudge: { marginLeft: 2 },
   voiceMic: { width: 22, height: 22, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.bubbleInset },
@@ -946,7 +900,6 @@ const styles = StyleSheet.create({
   waveBar: { width: 3, borderRadius: 2 },
   voiceTime: { ...type.numSm, color: chatPalette.bubbleMeta },
   speed: { minWidth: 40, height: 24, paddingHorizontal: space.sm, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.bubbleInset },
-  speedMine: { backgroundColor: chatPalette.mineInset },
   speedText: { ...type.labelXs, color: chatPalette.bubbleText },
 
   location: { width: MEDIA_W, borderRadius: radius.md, overflow: "hidden" },
@@ -958,25 +911,22 @@ const styles = StyleSheet.create({
   locationChip: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.xs, alignSelf: "flex-start" },
   locationLink: { ...type.labelSm, color: chatPalette.link },
 
-  reactionsWrap: { marginTop: -space.md },
-  reactionsRight: { alignSelf: "flex-end", marginRight: space.md },
-  reactionsLeft: { alignSelf: "flex-start", marginLeft: space.md },
-  reactions: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, height: 24, borderRadius: radius.pill, backgroundColor: chatPalette.glassField, borderWidth: 1.5, borderColor: chatPalette.wallBottom, ...elevate(1) },
-  reactionsMine: { backgroundColor: chatPalette.goldDim },
+  reactions: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: -space.s, marginHorizontal: space.md, paddingHorizontal: space.sm, height: 24, borderRadius: radius.pill, backgroundColor: chatPalette.bubbleTheirs, borderWidth: 1.5, borderColor: chatPalette.wall },
+  reactionsMine: { backgroundColor: colors.brandDim },
   reactionEmoji: { ...type.label, color: chatPalette.bubbleText },
   reactionCount: { ...type.numSmStrong, color: chatPalette.bubbleMeta },
-  reactionCountMine: { color: chatPalette.goldText },
 
   failed: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xs },
   failedText: { ...type.labelXs, color: colors.danger },
 
-  dayRow: { alignItems: "center", paddingVertical: space.md },
-  dayPill: { paddingHorizontal: space.md, height: 26, justifyContent: "center", borderRadius: radius.pill, backgroundColor: chatPalette.glassBar, borderWidth: hairline, borderColor: chatPalette.glassLine },
-  dayText: { ...type.labelXs, color: chatPalette.dayText },
+  dayRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.md },
+  dayLine: { flex: 1, height: hairline, backgroundColor: chatPalette.bubbleLine },
+  dayPill: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, height: 24, borderRadius: radius.pill, backgroundColor: chatPalette.dayPill, borderWidth: hairline, borderColor: colors.glassLine },
+  dayText: { ...type.overline, color: chatPalette.dayText },
   unreadRow: { alignItems: "center", justifyContent: "center", paddingVertical: space.md, marginVertical: space.xs },
-  unreadLine: { position: "absolute", left: space.xl, right: space.xl, height: hairline, backgroundColor: chatPalette.gold, opacity: 0.6 },
-  unreadPill: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, height: 26, borderRadius: radius.pill, backgroundColor: chatPalette.goldDim, borderWidth: hairline, borderColor: chatPalette.gold },
-  unreadText: { ...type.labelXs, color: chatPalette.goldText },
-  replyHint: { position: "absolute", left: space.md, top: "50%", marginTop: -17, width: 34, height: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine },
-  replyFill: { borderRadius: radius.pill, backgroundColor: colors.brandDim },
+  unreadLine: { position: "absolute", left: space.xl, right: space.xl, height: 1.5, borderRadius: radius.pill, opacity: 0.7 },
+  unreadPill: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, height: 24, borderRadius: radius.pill },
+  unreadPillFill: { borderRadius: radius.pill },
+  unreadText: { ...type.labelXs, color: palette.textOnBrand },
+  replyHint: { position: "absolute", left: space.md, top: "50%", marginTop: -15, width: 30, height: 30, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
 });
