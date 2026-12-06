@@ -1,6 +1,8 @@
 /**
- * SOHBET ODASI — WhatsApp düzeni; web ve masaüstü Mesajlar ile aynı görünüm ve
- * (masaüstüyle) aynı özellikler. Üye (/sohbet/[id]) ve yönetim
+ * SOHBET ODASI — üçüncü tur "Arena Kâğıdı": yumuşak mor duvar degradesi (üstte
+ * hafif ışık, sahadan esinli çember çizgileri), cam başlık, dolgun giden balon,
+ * altı yüzen cam yazma hapı, yaylı "en alta in" düğmesi, listenin altında
+ * "yazıyor" balonu. Web ve masaüstü Mesajlar ile aynı özellikler. Üye (/sohbet/[id]) ve yönetim
  * (/yonetim/sohbet/[id], "Üye mesajları" ortak kutusu) ortak kullanır.
  *
  *   · Başlık: avatar, ad, yazıyor… / çevrimiçi / son görülme; sesli arama,
@@ -31,12 +33,13 @@ import * as Clipboard from "expo-clipboard";
 import { Redirect, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AttachPreviewSheet, AttachSheet, SHEET_SWAP_MS, type AttachMode, type AttachPick, type ContentKey } from "@/components/chat/AttachSheet";
 import { AttendanceCard, CallChip, MatchOfferBubble, NotificationCard, SystemChip } from "@/components/chat/ChatBubbles";
 import { ChatHeader, SelectionHeader, type HeaderAction } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
+import { ScrollDownButton, TypingBubble, glassWeb } from "@/components/chat/RoomParts";
 import { MemberStrip } from "@/components/chat/MemberInbox";
 import { adminQuickReplies } from "@/lib/memberInbox";
 import { AwardSheet, MatchesSheet, SignupSheet } from "@/components/chat/ContentSheets";
@@ -118,8 +121,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCall } from "@/providers/CallProvider";
 import { LinearGradient } from "expo-linear-gradient";
-import { Aurora } from "@/components/ui";
-import { glowStyle, hairline, layout, palette, radius, space, textScale, type } from "@/theme";
+import { hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const EMPTY_MESSAGES: ChatMessage[] = [];
 const EMPTY_PARTICIPANTS: ChatParticipant[] = [];
@@ -153,7 +155,6 @@ export interface ChatRoomProps {
 
 export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatRoomProps) {
   const auth = useAuth();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
   const call = useCall();
@@ -1094,7 +1095,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
         );
       }
       const shell = (children: React.ReactNode, center = false) => (
-        <RowShell mine={message.sender.is_me} selecting={selecting && canInteract(message)} selected={isSelected} highlighted={isHighlighted} last={item.last} center={center} message={message} onSwipeReply={center ? undefined : () => actions.onReply?.(message)} onPress={() => actions.onPress(message)} onLongPress={() => actions.onLongPress(message)}>
+        <RowShell mine={message.sender.is_me} selecting={selecting && canInteract(message)} selected={isSelected} highlighted={isHighlighted} first={item.first} last={item.last} gutter={grouped && !center} lift={Boolean(message.reactions?.length)} center={center} message={message} onSwipeReply={center ? undefined : () => actions.onReply?.(message)} onPress={() => actions.onPress(message)} onLongPress={() => actions.onLongPress(message)}>
           {children}
           {center ? null : <ReactionChips message={message} onPress={actions.onReactions} />}
         </RowShell>
@@ -1266,11 +1267,11 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <ChatStatusBar />
-      {/* Üst güvenli alan başlık rengindedir; alt güvenli alan yazma çubuğunun (duvarın) rengini alır. */}
-      <View pointerEvents="none" style={[styles.topInset, { height: insets.top }]} />
+      {/* Duvar tüm ekranın arkasındadır: cam başlık ve yüzen yazma hapı onun üstünde durur. */}
+      <Wallpaper />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {header}
-        {memberView && !selecting ? <MemberStrip conversation={memberView} /> : null}
+        {memberView && !selecting ? <View style={styles.memberWrap}><MemberStrip conversation={memberView} /></View> : null}
 
         {searchOpen ? (
           <View style={styles.searchBar}>
@@ -1306,10 +1307,9 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
         ) : null}
 
         {pinnedId && !selecting ? (
-          <Touchable feedback="card" haptic="selection" onPress={() => void jumpToMessage(pinnedId)} accessibilityRole="button" accessibilityLabel={`Sabitlenmiş mesaj: ${pinnedSummary?.text ?? "görmek için dokun"}`} style={styles.pinBar}>
-            <LinearGradient colors={colors.gradientSignature} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.pinStrip} />
+          <Touchable feedback="card" haptic="selection" onPress={() => void jumpToMessage(pinnedId)} accessibilityRole="button" accessibilityLabel={`Sabitlenmiş mesaj: ${pinnedSummary?.text ?? "görmek için dokun"}`} style={[styles.pinBar, glassWeb]}>
             <View style={styles.pinIcon}>
-              <Ionicons name="pin" size={14} color={colors.brandAccent} />
+              <Ionicons name="pin" size={13} color={chatPalette.goldText} />
             </View>
             <View style={styles.pinBody}>
               <Text style={styles.pinTitle} {...textScale.badge}>Sabitlenmiş mesaj</Text>
@@ -1334,7 +1334,6 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
         ) : null}
 
         <View style={styles.wall}>
-          <Wallpaper />
           {rows.length ? (
             <FlatList
               ref={listRef}
@@ -1354,6 +1353,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
               initialNumToRender={18}
               maxToRenderPerBatch={12}
               windowSize={11}
+              ListHeaderComponent={<TypingBubble conversationId={conversationId} group={grouped} />}
               ListFooterComponent={
                 loadingOlder ? (
                   <SystemChip text="Eski mesajlar yükleniyor…" icon="time-outline" />
@@ -1367,17 +1367,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
               {query.isLoading ? <SkeletonListRow count={5} avatar={false} /> : <SystemChip text={emptyText} icon="lock-closed" />}
             </View>
           )}
-          {!atBottom && rows.length ? (
-            <Touchable feedback="fab" haptic="light" onPress={() => scrollToBottom(true)} accessibilityRole="button" accessibilityLabel={newBelow ? `${newBelow} yeni mesaj. En alta git` : "En alta git"} style={[elevate(3), styles.down]}>
-              <Ionicons name="chevron-down" size={22} color={colors.textPrimary} />
-              {newBelow ? (
-                <View style={[styles.downBadge, glowStyle(colors.glow, 1)]}>
-                  <LinearGradient colors={colors.gradientBrand} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={[StyleSheet.absoluteFill, styles.downBadgeFill]} />
-                  <Text style={styles.downBadgeText} {...textScale.badge}>{newBelow > 99 ? "99+" : newBelow}</Text>
-                </View>
-              ) : null}
-            </Touchable>
-          ) : null}
+          <ScrollDownButton visible={!atBottom && rows.length > 0} count={newBelow} onPress={() => scrollToBottom(true)} />
         </View>
 
         {selecting ? null : conversation.blocked_by_me ? (
@@ -1490,30 +1480,16 @@ function mergeMessagesKeepLocal(list: ChatMessage[], message: ChatMessage): Chat
 
 /* ---------- duvar kâğıdı ---------- */
 
-const DOODLES: (keyof typeof Ionicons.glyphMap)[] = ["football-outline", "trophy-outline", "chatbubble-outline", "shirt-outline", "star-outline", "flag-outline", "stopwatch-outline", "medal-outline"];
-
 /**
- * GECE DUVARI: üstte yavaş kayan aurora ışığı, altında "takımyıldız" nokta
- * ızgarası ve seyrek, soluk futbol çizimleri. Sabit, dokunulmaz, bir kez çizilir.
+ * DUVAR: üstte mor ışıktan zemine inen yumuşak degrade ve sahadan esinli iki
+ * büyük çember çizgisi (orta daire + santra). Sabit, dokunulmaz, bir kez çizilir.
  */
 const Wallpaper = memo(function Wallpaper() {
   return (
     <View style={styles.wallpaper} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Aurora height={260} fadeTo={chatPalette.wall} />
-      <View style={styles.dotGrid}>
-        {Array.from({ length: 96 }, (_unused, index) => (
-          <View key={index} style={styles.dotCell}>
-            <View style={[styles.dot, index % 7 === 3 ? styles.dotBright : null]} />
-          </View>
-        ))}
-      </View>
-      <View style={styles.doodles}>
-        {Array.from({ length: 12 }, (_unused, index) => (
-          <View key={index} style={[styles.doodle, index % 2 ? styles.doodleShift : null]}>
-            <Ionicons name={DOODLES[(index * 3) % DOODLES.length]} size={22} color={chatPalette.wallPattern} />
-          </View>
-        ))}
-      </View>
+      <LinearGradient colors={[chatPalette.wallTop, chatPalette.wallBottom]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.ringBig} />
+      <View style={styles.ringSmall} />
     </View>
   );
 });
@@ -1521,47 +1497,37 @@ const Wallpaper = memo(function Wallpaper() {
 const styles = StyleSheet.create({
   /* Zemin yazma çubuğunun rengidir (alt güvenli alan onunla dolar); üst güvenli
      alanı `topInset` başlık rengine boyar. */
-  screen: { flex: 1, backgroundColor: colors.surface1 },
-  screenPlain: { flex: 1, backgroundColor: colors.surface1 },
-  topInset: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.surface1 },
+  screen: { flex: 1, backgroundColor: chatPalette.wallBottom },
+  screenPlain: { flex: 1, backgroundColor: chatPalette.wallBottom },
   flex: { flex: 1 },
   skeleton: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
   banner: { marginHorizontal: layout.screenPadding, marginVertical: space.xs },
-  wall: { flex: 1, backgroundColor: chatPalette.wall },
+  /* Üye şeridi başlık kapsülünün altında yuvarlak, kenarlardan boşluklu durur. */
+  memberWrap: { marginHorizontal: space.m, marginTop: space.s, borderRadius: radius.lg, overflow: "hidden" },
+  wall: { flex: 1 },
   wallpaper: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
-  dotGrid: { ...StyleSheet.absoluteFillObject, flexDirection: "row", flexWrap: "wrap" },
-  dotCell: { width: "12.5%", height: 64, alignItems: "center", justifyContent: "center" },
-  dot: { width: 2, height: 2, borderRadius: radius.pill, backgroundColor: chatPalette.wallPattern },
-  dotBright: { width: 3, height: 3, backgroundColor: colors.brandBorder },
-  doodles: { ...StyleSheet.absoluteFillObject, flexDirection: "row", flexWrap: "wrap", paddingTop: space.giant },
-  doodle: { width: "33.3%", height: 150, alignItems: "center", justifyContent: "center" },
-  doodleShift: { transform: [{ translateY: 48 }, { rotate: "-14deg" }] },
-  thread: { paddingVertical: space.sm },
+  ringBig: { position: "absolute", width: 520, height: 520, borderRadius: radius.pill, borderWidth: 1.5, borderColor: chatPalette.wallRing, right: -220, top: "34%" },
+  ringSmall: { position: "absolute", width: 220, height: 220, borderRadius: radius.pill, borderWidth: 1.5, borderColor: chatPalette.wallRing, right: -70, top: "34%", marginTop: 150 },
+  thread: { paddingTop: space.xs, paddingBottom: space.sm },
   empty: { flex: 1, justifyContent: "flex-end", paddingHorizontal: layout.screenPadding, paddingBottom: space.lg },
 
-  searchBar: { flexDirection: "row", alignItems: "center", gap: space.xs, marginHorizontal: space.md, marginTop: space.xs, paddingLeft: space.xs, paddingRight: space.xxs, minHeight: 46, borderRadius: radius.pill, backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.brandBorder },
+  searchBar: { ...elevate(2), flexDirection: "row", alignItems: "center", gap: space.xs, marginHorizontal: space.m, marginTop: space.s, paddingLeft: space.xs, paddingRight: space.xxs, minHeight: 46, borderRadius: radius.pill, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: colors.brandBorder },
   searchIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
   searchInput: { ...type.body, flex: 1, color: colors.textPrimary, paddingVertical: space.sm, ...({ outlineStyle: "none" } as object) },
   searchCount: { ...type.numSm, color: colors.textTertiary },
   searchButton: { width: 38, height: 44, alignItems: "center", justifyContent: "center" },
 
-  pinBar: { ...elevate(2), flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.md, marginTop: space.xs, paddingLeft: space.md, minHeight: 50, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
-  pinStrip: { position: "absolute", left: 0, top: 0, bottom: 0, width: 3 },
-  pinIcon: { width: 28, height: 28, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
+  pinBar: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.m, marginTop: space.s, paddingLeft: space.s, minHeight: 44, borderRadius: radius.lg, backgroundColor: chatPalette.glassBar, borderWidth: hairline, borderColor: chatPalette.glassLine },
+  pinIcon: { width: 28, height: 28, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.goldDim },
   pinBody: { flex: 1, minWidth: 0 },
-  pinTitle: { ...type.labelXs, color: colors.brandAccent },
+  pinTitle: { ...type.labelXs, color: chatPalette.goldText },
   pinText: { ...type.bodySm, color: colors.textSecondary },
-  pinClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  pinClose: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
 
   connecting: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, backgroundColor: colors.surface1, borderBottomWidth: hairline, borderBottomColor: colors.separator },
   connectingText: { ...type.caption, color: colors.textSecondary, flex: 1 },
 
-  down: { position: "absolute", right: space.md, bottom: space.md, width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
-  downBadge: { position: "absolute", top: -space.s, right: -space.xs, minWidth: 20, height: 20, paddingHorizontal: space.xs, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  downBadgeFill: { borderRadius: radius.pill },
-  downBadgeText: { ...type.nano, color: palette.textOnBrand },
-
-  notice: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.md, marginVertical: space.sm, paddingHorizontal: space.md, paddingVertical: space.md, borderRadius: radius.xl, backgroundColor: colors.glass, borderWidth: hairline, borderColor: colors.glassLine },
+  notice: { ...elevate(1), flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.m, marginVertical: space.sm, paddingHorizontal: space.md, paddingVertical: space.md, borderRadius: radius.xl, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine },
   noticeIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface3 },
   noticeText: { ...type.caption, color: colors.textSecondary, flex: 1 },
 

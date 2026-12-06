@@ -331,6 +331,14 @@ const CHAT_PAIRS = (c) => [
   [c.positive, c.bubbleMine, 4.5, "olumlu metin / giden balon"],
   [c.onAccent, c.positive, 4.5, "etiket / yoklama sahası"],
   [c.onAccent, c.danger, 4.5, "rozet metni / bildirim rozeti"],
+  [c.onMine, c.mineFill, 4.5, "giden balon metni / dolgun mor (başlangıç)"],
+  [c.onMine, c.mineFillEdge, 4.5, "giden balon metni / dolgun mor (bitiş)"],
+  [c.onMineSoft, c.mineFill, 4.5, "giden balon saati / dolgun mor (başlangıç)"],
+  [c.onMineSoft, c.mineFillEdge, 4.5, "giden balon saati / dolgun mor (bitiş)"],
+  [c.mineTickRead, c.mineFillEdge, 3.0, "okundu tiki (altın) / giden balon; simge, etiketi var"],
+  [c.onGold, c.gold, 4.5, "sayaç metni / altın rozet"],
+  [c.goldText, c.surface, 4.5, "altın metin / yüzey"],
+  [c.goldText, c.goldDim, 4.5, "altın metin / altın dolgu"],
 ];
 
 {

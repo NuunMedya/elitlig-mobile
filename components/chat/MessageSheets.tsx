@@ -7,16 +7,19 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
-import { memo, useMemo, useRef, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, FlatList, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 
 import { InboxAvatar } from "@/components/chat/AvatarArt";
 import { Avatar, BottomSheet, Button, EmptyState, ErrorState, Input, SkeletonListRow, Touchable } from "@/components/chat/kit";
 import { useConversations } from "@/hooks/useChat";
 import { getMessageInfo, type ChatConversation, type ChatMessage, type ChatParticipant } from "@/lib/api/chat";
 import { MORE_REACTIONS, QUICK_REACTIONS, clockTime, dayLabel, filterChats, isGroupChat, messageSummary } from "@/lib/chatUtils";
-import { avatarTone, colors } from "@/lib/chatPalette";
-import { hairline, layout, radius, space, textScale, type } from "@/theme";
+import { avatarTone, chatPalette, colors, elevate } from "@/lib/chatPalette";
+import { glassWeb } from "@/components/chat/RoomParts";
+import { useReduceMotion } from "@/components/ui";
+import { easing, hairline, layout, radius, space, spring, textScale, type } from "@/theme";
 
 /**
  * Menü kapanırken (220 ms) açılan onay kutusu iOS'ta sayfayla birlikte
@@ -52,8 +55,17 @@ export interface MessageMenuProps {
   onClose: () => void;
 }
 
+/**
+ * UZUN BASIŞ MENÜSÜ (üçüncü tur): alt sayfa değil, odağa alınmış mesaj.
+ * Arka plan kararır (web'de bulanır); mesaj önizlemesi ortada yaylanarak
+ * büyür, üstünde tepki hapı (emojiler sırayla zıplar), altında cam eylem
+ * kartı durur. Giden mesajda sağa, gelende sola yaslanır. Hareketi azalt
+ * açıkken geçişler anlıktır.
+ */
 export function MessageMenu({ message: liveMessage, items: liveItems, onReact: liveReact, onClose }: MessageMenuProps) {
   const [more, setMore] = useState(false);
+  const reduceMotion = useReduceMotion();
+  const { width } = useWindowDimensions();
   const message = useLast(liveMessage);
   const items = useLast(liveItems.length ? liveItems : null) ?? liveItems;
   const reactRef = useRef(liveReact);
@@ -61,6 +73,29 @@ export function MessageMenu({ message: liveMessage, items: liveItems, onReact: l
   const onReact = reactRef.current;
   const mine = message?.reactions?.find((item) => item.mine)?.emoji ?? null;
   const summary = message ? messageSummary(message) : null;
+  const own = Boolean(message?.sender.is_me);
+  const visible = Boolean(liveMessage);
+
+  const enter = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      if (reduceMotion) enter.setValue(1);
+      else {
+        enter.setValue(0);
+        Animated.spring(enter, { toValue: 1, ...spring.sheet, damping: 15, stiffness: 240 }).start();
+      }
+      return;
+    }
+    if (reduceMotion) {
+      enter.setValue(0);
+      setMounted(false);
+      return;
+    }
+    Animated.timing(enter, { toValue: 0, duration: 160, easing: easing.accelerate, useNativeDriver: true }).start(() => setMounted(false));
+  }, [enter, reduceMotion, visible]);
+
   const close = () => {
     setMore(false);
     onClose();
@@ -69,59 +104,91 @@ export function MessageMenu({ message: liveMessage, items: liveItems, onReact: l
     close();
     onReact?.(emoji);
   };
+  const cardWidth = Math.min(300, width - layout.screenPadding * 2);
+  const pop = (index: number, count: number) => {
+    const start = 0.15 + (index / Math.max(1, count)) * 0.45;
+    return { transform: [{ scale: enter.interpolate({ inputRange: [0, start, Math.min(1, start + 0.5), 1], outputRange: [0, 0, 1, 1], extrapolate: "clamp" }) }] };
+  };
   return (
-    <BottomSheet visible={Boolean(liveMessage)} onClose={close} snap="content">
-      {summary ? (
-        <View style={styles.preview}>
-          {summary.icon ? <Ionicons name={summary.icon} size={14} color={colors.textSecondary} /> : null}
-          <Text style={styles.previewText} numberOfLines={2} {...textScale.dense}>
-            {message?.sender.is_me ? "Sen: " : message?.sender.name ? `${message.sender.name}: ` : ""}
-            {summary.text || "Mesaj"}
-          </Text>
-        </View>
-      ) : null}
-      {onReact ? (
-        more ? (
-          <View style={styles.emojiGrid}>
-            {MORE_REACTIONS.map((emoji) => (
-              <Touchable key={emoji} feedback="chip" haptic="selection" onPress={() => react(emoji)} accessibilityRole="button" accessibilityLabel={`${emoji} tepkisi ver`} style={[styles.emojiCell, mine === emoji ? styles.emojiMine : null]}>
-                <Text style={styles.emoji} {...textScale.badge}>{emoji}</Text>
-              </Touchable>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.quick}>
-            {QUICK_REACTIONS.map((emoji) => (
-              <Touchable key={emoji} feedback="chip" haptic="selection" onPress={() => react(emoji)} accessibilityRole="button" accessibilityLabel={mine === emoji ? `${emoji} tepkini kaldır` : `${emoji} tepkisi ver`} style={[styles.quickCell, mine === emoji ? styles.emojiMine : null]}>
-                <Text style={styles.emoji} {...textScale.badge}>{emoji}</Text>
-              </Touchable>
-            ))}
-            <Touchable feedback="chip" haptic="selection" onPress={() => setMore(true)} accessibilityRole="button" accessibilityLabel="Başka tepki seç" style={[styles.quickCell, styles.quickMore]}>
-              <Ionicons name="add" size={22} color={colors.textSecondary} />
-            </Touchable>
-          </View>
-        )
-      ) : null}
-      <View style={styles.menu}>
-        {items.map((item) => (
-          <Touchable
-            key={item.key}
-            feedback="row"
-            haptic="selection"
-            onPress={() => {
-              close();
-              runAfterSheet(item.onPress);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={item.label}
-            style={styles.menuRow}
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={close} statusBarTranslucent>
+      <View style={styles.menuRoot}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.menuBackdrop, glassWeb, { opacity: enter }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Menüyü kapat" />
+        </Animated.View>
+        <View style={styles.menuStage} pointerEvents="box-none">
+          <Animated.View
+            style={[
+              styles.menuStack,
+              own ? styles.stackMine : styles.stackTheirs,
+              {
+                opacity: enter.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }),
+                transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }, { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }],
+              },
+            ]}
           >
-            <Ionicons name={item.icon} size={20} color={item.danger ? colors.danger : colors.textSecondary} />
-            <Text style={[styles.menuLabel, item.danger ? styles.danger : null]} {...textScale.dense}>{item.label}</Text>
-          </Touchable>
-        ))}
+            {onReact ? (
+              more ? (
+                <View style={[styles.reactCard, glassWeb, { width: cardWidth }]}>
+                  <View style={styles.emojiGrid}>
+                    {MORE_REACTIONS.map((emoji) => (
+                      <Touchable key={emoji} feedback="chip" haptic="selection" onPress={() => react(emoji)} accessibilityRole="button" accessibilityLabel={`${emoji} tepkisi ver`} style={[styles.emojiCell, mine === emoji ? styles.emojiMine : null]}>
+                        <Text style={styles.emoji} {...textScale.badge}>{emoji}</Text>
+                      </Touchable>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                <View style={[styles.reactPill, glassWeb]}>
+                  {QUICK_REACTIONS.map((emoji, index) => (
+                    <Animated.View key={emoji} style={pop(index, QUICK_REACTIONS.length + 1)}>
+                      <Touchable feedback="chip" haptic="selection" onPress={() => react(emoji)} accessibilityRole="button" accessibilityLabel={mine === emoji ? `${emoji} tepkini kaldır` : `${emoji} tepkisi ver`} style={[styles.quickCell, mine === emoji ? styles.emojiMine : null]}>
+                        <Text style={styles.emoji} {...textScale.badge}>{emoji}</Text>
+                      </Touchable>
+                    </Animated.View>
+                  ))}
+                  <Animated.View style={pop(QUICK_REACTIONS.length, QUICK_REACTIONS.length + 1)}>
+                    <Touchable feedback="chip" haptic="selection" onPress={() => setMore(true)} accessibilityRole="button" accessibilityLabel="Başka tepki seç" style={[styles.quickCell, styles.quickMore]}>
+                      <Ionicons name="add" size={20} color={colors.textSecondary} />
+                    </Touchable>
+                  </Animated.View>
+                </View>
+              )
+            ) : null}
+
+            {summary ? (
+              <View style={[styles.menuBubble, own ? styles.menuBubbleMine : styles.menuBubbleTheirs]}>
+                {own ? <LinearGradient pointerEvents="none" colors={[chatPalette.mineFill, chatPalette.mineFillEdge]} start={{ x: 1, y: 0.5 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} /> : null}
+                {message && !own && message.sender.name ? <Text style={styles.menuName} numberOfLines={1} {...textScale.dense}>{message.sender.name}</Text> : null}
+                <View style={styles.menuBubbleLine}>
+                  {summary.icon ? <Ionicons name={summary.icon} size={14} color={own ? chatPalette.onMineSoft : colors.textSecondary} /> : null}
+                  <Text style={[styles.menuBubbleText, own ? styles.menuBubbleTextMine : null]} numberOfLines={6} {...textScale.long}>{summary.text || "Mesaj"}</Text>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={[styles.actionCard, glassWeb, { width: cardWidth }]}>
+              {items.map((item, index) => (
+                <Touchable
+                  key={item.key}
+                  feedback="row"
+                  haptic="selection"
+                  onPress={() => {
+                    close();
+                    runAfterSheet(item.onPress);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  style={[styles.actionRow, index ? styles.actionDivided : null]}
+                >
+                  <Text style={[styles.actionLabel, item.danger ? styles.danger : null]} {...textScale.dense}>{item.label}</Text>
+                  <Ionicons name={item.icon} size={20} color={item.danger ? colors.danger : colors.textSecondary} />
+                </Touchable>
+              ))}
+            </View>
+          </Animated.View>
+        </View>
       </View>
-    </BottomSheet>
+    </Modal>
   );
 }
 
@@ -349,14 +416,33 @@ export const ChatAvatar = memo(function ChatAvatar({ conversation, size = 48, on
 });
 
 const styles = StyleSheet.create({
+  menuRoot: { flex: 1 },
+  menuBackdrop: { backgroundColor: chatPalette.viewerChrome },
+  menuStage: { flex: 1, justifyContent: "center", paddingHorizontal: layout.screenPadding },
+  menuStack: { gap: space.md },
+  stackMine: { alignItems: "flex-end" },
+  stackTheirs: { alignItems: "flex-start" },
+  reactPill: { ...elevate(3), flexDirection: "row", alignItems: "center", gap: space.xxs, padding: space.xs, borderRadius: radius.pill, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine },
+  reactCard: { ...elevate(3), padding: space.sm, borderRadius: radius.xl, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine },
+  menuBubble: { maxWidth: "88%", overflow: "hidden", paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xxs, borderRadius: radius.xl },
+  menuBubbleMine: { backgroundColor: chatPalette.mineFill, borderBottomRightRadius: radius.xs - 3 },
+  menuBubbleTheirs: { backgroundColor: chatPalette.bubbleTheirs, borderBottomLeftRadius: radius.xs - 3 },
+  menuName: { ...type.labelSm, color: colors.brandAccent },
+  menuBubbleLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  menuBubbleText: { ...type.bodyLg, color: chatPalette.bubbleText, flexShrink: 1 },
+  menuBubbleTextMine: { color: chatPalette.onMine },
+  actionCard: { ...elevate(3), overflow: "hidden", borderRadius: radius.xl, backgroundColor: chatPalette.glassField, borderWidth: hairline, borderColor: chatPalette.glassLine },
+  actionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 50, paddingHorizontal: space.lg },
+  actionDivided: { borderTopWidth: hairline, borderTopColor: chatPalette.glassLine },
+  actionLabel: { ...type.bodyLg, color: colors.textPrimary, flexShrink: 1 },
   preview: { flexDirection: "row", alignItems: "center", gap: space.xs, marginHorizontal: layout.screenPadding, marginBottom: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: colors.surface2 },
   previewText: { ...type.bodySm, color: colors.textSecondary, flex: 1 },
   quick: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: layout.screenPadding, paddingBottom: space.sm },
-  quickCell: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
+  quickCell: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   quickMore: { borderWidth: hairline, borderColor: colors.border },
   emojiGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.xs, paddingHorizontal: layout.screenPadding, paddingBottom: space.sm },
   emojiCell: { width: 48, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  emojiMine: { backgroundColor: colors.brandDim },
+  emojiMine: { backgroundColor: chatPalette.goldDim },
   emoji: { fontSize: type.display.fontSize, lineHeight: type.display.lineHeight + space.xs, color: colors.textPrimary },
   menu: { paddingBottom: space.sm },
   menuRow: { flexDirection: "row", alignItems: "center", gap: space.xl, minHeight: 52, paddingHorizontal: layout.screenPadding + space.xs },

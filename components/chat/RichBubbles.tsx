@@ -11,8 +11,10 @@
  *   SignupCard     "Ben talibim" görev anketi: satır satır talip ol / vazgeç
  *   AwardPollCard  Haftanın Enleri aday çağrısı → Yapılacaklar'daki aday kartı
  *
- * GECE DİLİ (ikinci tur): kart 20 px köşeli; giden kart mor degrade, gelen
- * kart yüzey + ışıklı kenar. Başlıkta degrade ikon karosu + tür etiketi.
+ * ÜÇÜNCÜ TUR: kartlar gönderenden bağımsız, sakin yüzey kartlarıdır (giden
+ * ya da gelen aynı görünür; yalnız hizalama değişir). 20 px köşe, ince çizgi,
+ * hafif gölge. Başlıkta ikon karosu + tür etiketi. Düello kartı istisnadır:
+ * koyu "sahne" yüzeyinde iki oyuncu karşı karşıya, skor ortada, altın eylem.
  * Anket seçenekleri yüzde ve imza degradesi çubuk (GradientBar) taşır; en çok
  * oy alan seçenek "önde" işaretlenir. Maç kartı saat karosu + alt alta iki
  * takım + saha / lig satırıyla bilet gibi okunur.
@@ -31,8 +33,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Touchable } from "@/components/chat/kit";
 import { GradientBar, IconTile, type IconTileTone } from "@/components/ui";
 import { getAwardStatus, type ChatMessage } from "@/lib/api/chat";
-import { chatPalette, colors } from "@/lib/chatPalette";
-import { fonts, glowStyle, hairline, palette, radius, space, textScale, type } from "@/theme";
+import { chatPalette, colors, elevate } from "@/lib/chatPalette";
+import { initials } from "@/lib/format";
+import { fonts, hairline, palette, radius, space, textScale, type } from "@/theme";
 
 /** Degrade yönü: sağdan sola (açık uç sağda). */
 const G_START = { x: 1, y: 0.5 } as const;
@@ -43,7 +46,7 @@ const G_END = { x: 0, y: 0.5 } as const;
  * iki balonda da 4,5:1 okunan tondur; gömme zemin ve çizgiler yarı saydamdır,
  * böylece aynı stil iki tarafta da çalışır.
  */
-const ACCENT = chatPalette.bubbleAccentMine;
+const ACCENT = chatPalette.bubbleAccentTheirs;
 
 const clock = (iso: string) => {
   const d = new Date(iso);
@@ -67,7 +70,6 @@ function Frame({ message, showSender, icon, label, children }: { message: ChatMe
   const mine = message.sender.is_me;
   return (
     <View style={[styles.card, mine ? styles.mine : styles.theirs]}>
-      {mine ? <LinearGradient pointerEvents="none" colors={[chatPalette.bubbleMine, chatPalette.bubbleMineEdge]} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.cardFill]} /> : null}
       <View style={styles.head}>
         <IconTile icon={icon} tone={TONE_BY_ICON[icon] ?? "violet"} size={26} glow={false} />
         <Text style={styles.kind} numberOfLines={1} {...textScale.badge}>
@@ -444,32 +446,68 @@ export const DuelCard = memo(function DuelCard({
   if (duel.status === "pending") cta = hostMine ? "Daveti gör" : "Kabul et";
   else if (open && party) cta = "Oyuna dön";
   else if (duel.status === "finished" && party) cta = "Sonucu gör";
+  const ctaPrimary = duel.status === "pending" && !hostMine;
   return (
-    <Frame message={message} showSender={showSender} icon="football" label="Penaltı düellosu">
-      <Text style={styles.title} {...textScale.dense}>
-        {duel.host_name ?? "Üye"}
-        {duel.guest_name ? ` – ${duel.guest_name}` : ""}
-      </Text>
-      <Text style={styles.body} {...textScale.dense}>
-        {score ? `${duel.score.host} – ${duel.score.guest} · ` : ""}
-        {duel.status === "finished" ? (winner ? `${winner} kazandı` : "Berabere") : DUEL_STATUS[duel.status] ?? ""}
-      </Text>
-      {duel.status === "pending" ? (
-        <Text style={styles.muted} {...textScale.dense}>
-          {duel.game === "eliteleague" ? "ELITELEAGUE arkadaş maçı." : "Seri penaltı: bir atış, bir kurtarış."}{duel.code ? ` Kod: ${duel.code}` : ""}
+    <View style={[styles.duel, message.sender.is_me ? styles.mine : styles.theirsStage]}>
+      <LinearGradient pointerEvents="none" colors={colors.gradientInk} start={G_START} end={G_END} style={StyleSheet.absoluteFill} />
+      <View style={styles.head}>
+        <View style={styles.duelIcon}>
+          <Ionicons name="football" size={14} color={chatPalette.onGold} />
+        </View>
+        <Text style={styles.duelKind} numberOfLines={1} {...textScale.badge}>
+          {duel.game === "eliteleague" ? "ELITELEAGUE DÜELLOSU" : "PENALTI DÜELLOSU"}
         </Text>
-      ) : null}
+        <Text style={styles.duelStamp} {...textScale.badge}>
+          {showSender || !message.sender.is_me ? `${message.sender.name ?? "Üye"} · ` : ""}
+          {clock(message.created_at)}
+        </Text>
+      </View>
+      <View style={styles.versus}>
+        <DuelSide name={duel.host_name} caption="Davet eden" />
+        <View style={styles.vsCenter}>
+          {score ? (
+            <Text style={styles.vsScore} {...textScale.badge}>{duel.score.host} – {duel.score.guest}</Text>
+          ) : (
+            <Text style={styles.vsText} {...textScale.badge}>VS</Text>
+          )}
+        </View>
+        <DuelSide name={duel.guest_name ?? "Rakip"} caption={duel.guest_name ? "Rakip" : "henüz yok"} empty={!duel.guest_name} />
+      </View>
+      <View style={styles.duelFoot}>
+        <View style={[styles.duelStatus, duel.status === "finished" ? styles.duelStatusDone : null]}>
+          <Text style={[styles.duelStatusText, duel.status === "finished" ? styles.duelStatusTextDone : null]} {...textScale.badge}>
+            {duel.status === "finished" ? (winner ? `${winner} kazandı` : "Berabere") : DUEL_STATUS[duel.status] ?? ""}
+          </Text>
+        </View>
+        {duel.status === "pending" ? (
+          <Text style={styles.duelNote} numberOfLines={2} {...textScale.dense}>
+            {duel.game === "eliteleague" ? "ELITELEAGUE arkadaş maçı." : "Seri penaltı: bir atış, bir kurtarış."}{duel.code ? ` Kod: ${duel.code}` : ""}
+          </Text>
+        ) : null}
+      </View>
       {cta ? (
-        <Touchable feedback="chip" haptic="selection" onPress={() => onOpen(duel.id)} style={[styles.slotBtn, duel.status === "pending" && !hostMine ? styles.slotBtnOn : null]} accessibilityRole="button" accessibilityLabel={cta}>
-          <Ionicons name={duel.status === "pending" && !hostMine ? "football" : "arrow-forward"} size={14} color={duel.status === "pending" && !hostMine ? colors.textOnBrand : ACCENT} />
-          <Text style={[styles.slotBtnText, duel.status === "pending" && !hostMine ? styles.slotBtnTextOn : null]} {...textScale.badge}>
+        <Touchable feedback="chip" haptic="selection" onPress={() => onOpen(duel.id)} style={[styles.duelCta, ctaPrimary ? styles.duelCtaOn : null]} accessibilityRole="button" accessibilityLabel={cta}>
+          <Ionicons name={ctaPrimary ? "football" : "arrow-forward"} size={15} color={ctaPrimary ? chatPalette.onGold : colors.onDark} />
+          <Text style={[styles.duelCtaText, ctaPrimary ? styles.duelCtaTextOn : null]} {...textScale.badge}>
             {cta}
           </Text>
         </Touchable>
       ) : null}
-    </Frame>
+    </View>
   );
 });
+
+function DuelSide({ name, caption, empty = false }: { name: string | null; caption: string; empty?: boolean }) {
+  return (
+    <View style={styles.side2}>
+      <View style={[styles.duelAvatar, empty ? styles.duelAvatarEmpty : null]}>
+        {empty ? <Ionicons name="help" size={20} color={colors.onDarkMuted} /> : <Text style={styles.duelInitials} {...textScale.badge}>{initials(name ?? "")}</Text>}
+      </View>
+      <Text style={styles.duelName} numberOfLines={1} {...textScale.dense}>{name ?? "—"}</Text>
+      <Text style={styles.duelCaption} numberOfLines={1} {...textScale.dense}>{caption}</Text>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   slotIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
@@ -481,9 +519,33 @@ const styles = StyleSheet.create({
     padding: space.md,
     borderRadius: radius.xl,
   },
-  cardFill: { borderRadius: radius.xl },
-  mine: { alignSelf: "flex-end", backgroundColor: chatPalette.bubbleMine, ...glowStyle(colors.glow, 1), shadowOpacity: 0.18 },
-  theirs: { alignSelf: "flex-start", backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
+  mine: { alignSelf: "flex-end" },
+  theirs: { ...elevate(1), alignSelf: "flex-start", backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: chatPalette.bubbleLine },
+  theirsStage: { alignSelf: "flex-start" },
+  duel: { width: "86%", gap: space.md, padding: space.md, borderRadius: radius.xl, overflow: "hidden", backgroundColor: colors.inkBlock },
+  duelIcon: { width: 24, height: 24, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.gold },
+  duelKind: { ...type.overline, color: chatPalette.gold, flex: 1 },
+  duelStamp: { ...type.meta, color: colors.onDarkMuted },
+  versus: { flexDirection: "row", alignItems: "center", paddingVertical: space.xs },
+  side2: { flex: 1, alignItems: "center", gap: space.xs, minWidth: 0 },
+  duelAvatar: { width: 52, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: chatPalette.mineFill, borderWidth: 2, borderColor: chatPalette.gold },
+  duelAvatarEmpty: { backgroundColor: "transparent", borderColor: colors.onDarkMuted, borderStyle: "dashed" },
+  duelInitials: { ...type.h2, color: colors.onDark },
+  duelName: { ...type.label, color: colors.onDark, maxWidth: "100%" },
+  duelCaption: { ...type.caption, color: colors.onDarkMuted },
+  vsCenter: { minWidth: 56, alignItems: "center" },
+  vsText: { ...type.scoreSm, color: chatPalette.gold },
+  vsScore: { ...type.scoreMd, color: colors.onDark },
+  duelFoot: { gap: space.xs, alignItems: "center" },
+  duelStatus: { paddingHorizontal: space.md, height: 24, borderRadius: radius.pill, justifyContent: "center", backgroundColor: colors.inkPill },
+  duelStatusDone: { backgroundColor: chatPalette.gold },
+  duelStatusText: { ...type.labelXs, color: colors.onDark },
+  duelStatusTextDone: { color: chatPalette.onGold },
+  duelNote: { ...type.caption, color: colors.onDarkMuted, textAlign: "center" },
+  duelCta: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, minHeight: 40, borderRadius: radius.pill, backgroundColor: colors.inkPill },
+  duelCtaOn: { backgroundColor: chatPalette.gold },
+  duelCtaText: { ...type.labelSm, color: colors.onDark },
+  duelCtaTextOn: { color: chatPalette.onGold },
   head: { flexDirection: "row", alignItems: "center", gap: space.sm },
   kind: { ...type.overline, color: ACCENT, flex: 1 },
   stamp: { ...type.meta, color: chatPalette.bubbleMeta },
@@ -513,10 +575,10 @@ const styles = StyleSheet.create({
   optionCount: { ...type.numSm, color: chatPalette.bubbleMeta, minWidth: 34, textAlign: "right" },
   lead: { flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.xs, height: 16, borderRadius: radius.pill, backgroundColor: colors.winDim },
   leadText: { ...type.micro, color: colors.win },
-  rows: { borderRadius: radius.lg, borderWidth: hairline, borderColor: chatPalette.bubbleLine, backgroundColor: chatPalette.bubbleInset, overflow: "hidden" },
+  rows: { borderRadius: radius.lg, borderWidth: hairline, borderColor: chatPalette.bubbleLine, backgroundColor: chatPalette.quoteTheirs, overflow: "hidden" },
   divided: { borderTopWidth: hairline, borderTopColor: chatPalette.bubbleLine },
   matchRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.sm, paddingVertical: space.sm, minHeight: 64 },
-  ticket: { width: 52, paddingVertical: space.s, borderRadius: radius.sm, alignItems: "center", gap: space.px, backgroundColor: chatPalette.bubbleInset, borderWidth: hairline, borderColor: colors.brandBorder },
+  ticket: { width: 52, paddingVertical: space.s, borderRadius: radius.sm, alignItems: "center", gap: space.px, backgroundColor: chatPalette.bubbleTheirs, borderWidth: hairline, borderColor: colors.brandBorder },
   ticketPlayed: { borderColor: colors.win },
   ticketLabel: { ...type.micro, color: chatPalette.bubbleMeta },
   matchTime: { ...type.scoreXs, color: chatPalette.bubbleText },
