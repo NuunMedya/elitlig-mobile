@@ -930,8 +930,9 @@ export default function ScoresScreen() {
 
   const listHeader = (
     <View onLayout={onListHeaderLayout}>
+      {/* Boşken yer kaplamasın: üst boşluk kartın kendi stilinde. */}
       <View style={styles.wrappedBanner}>
-        <WrappedBanner />
+        <WrappedBanner style={styles.wrappedCard} />
       </View>
       {/* Üstteki özet kartı (Canlı · Bitti · Yaklaşan sayaçları) ve "öne çıkan
           maç" sahnesi kaldırıldı: segmentler zaten aynı süzmeyi yapıyor, sayfa
@@ -1196,7 +1197,8 @@ const ScoreSectionHeader = memo(function ScoreSectionHeader({
 /* ═══════════════════════════════ STİLLER ═══════════════════════════════ */
 
 const styles = StyleSheet.create({
-  wrappedBanner: { paddingHorizontal: layout.screenPadding, paddingTop: space.md },
+  wrappedBanner: { paddingHorizontal: layout.screenPadding },
+  wrappedCard: { marginTop: space.md },
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -1223,7 +1225,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   listTitle: {
-    marginTop: space.xl,
+    marginTop: space.md,
   },
   skeletonGroup: {
     borderRadius: radius.xl,
