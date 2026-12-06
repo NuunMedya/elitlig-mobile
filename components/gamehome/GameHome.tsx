@@ -1,23 +1,20 @@
 /**
- * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6).
+ * OYUN ANA SAYFASI — her oyunun evi (sözleşme §6). 2026-12 v6 "VİTRİN".
  *
- *   ┌ ‹ · [♥ 4 12:31] [● 3.650 +] [★ 136] · ⚙ ┐   renkli HUD kapsülleri
- *   │ [▣ Yıldız sandığı ███████░░ 16/40]        │   etkinlik şeridi
- *   │ [Hediye]                       [Sıralama] │
- *   │ [Çark]      harita / sahne     [Mağaza]   │   yan raflar: SOL ödüller
- *   │ [Sandık]     (tam ekran)       [Diğer]    │   (mor/pembe), SAĞ araçlar
- *   │ [Penaltı]                                 │   (mavi/camgöbeği)
- *   │        (bilgi kartları: sonsuz oyunlar)   │
- *   └ [ ZOR ][        Bölüm 24          ▶ ]     ┘   tek odak: yeşil OYNA
+ *   ┌ ‹ [♥ 4] [● 3.650 +] [★ 240] ⚙ ┐   nesne ikonlu cam HUD
+ *   │ [▣ Yıldız sandığı ███████░ 16/40] │   (bölümlü oyunlar)
+ *   │                                   │
+ *   │      harita ya da vitrin sahnesi  │   tam ekran, yan raf YOK
+ *   │                                   │
+ *   │ (🎁)(🎡)(📦)(⚽)(🏆)(⚡)(▦)       │   tek cam raf: ödüller + araçlar
+ *   └ [        Bölüm 24          ▶ ]    ┘   tek odak: OYNA
  *
- * 2026-11 v3: v2'nin alt çip satırı ("Ödüller · Sıralama · Diğer") ve düz
- * yüzeyleri gitti. Gerçek günlük ödüller (Çark · Sandık Seç · Günün
- * Penaltısı · Günlük hediye) sol rafta, rozet YALNIZ alınabilir ödülde;
- * araçlar sağ rafta. Raflar harita düğümlerinin yolundan uzak durur
- * (`sideSafe` haritaya iletilir) ve kısa ekranda küçülür.
- *
- * Arka plan (harita ya da sahne) `background` ile gelir ve tam ekrandır.
- * Can kapısı burada: canı biten oyuncu OYNA'ya basınca can penceresi açılır.
+ * v3–v5'in iki yan rafı haritanın düğümlerinin ve sahnenin üstüne
+ * biniyordu; v6'da bütün ödül ve araçlar OYNA'nın üstünde TEK bir cam
+ * rafta, elde çizilmiş nesneler olarak durur (rozet yalnız alınabilir
+ * ödülde). Arka plan (harita ya da sahne) `background` ile gelir ve tam
+ * ekrandır. Can kapısı burada: canı biten oyuncu OYNA'ya basınca can
+ * penceresi açılır.
  */
 
 import type Ionicons from "@expo/vector-icons/Ionicons";
@@ -36,7 +33,9 @@ import { usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
 import { layout, space } from "@/theme";
 
-import { EventStrip, HomeTopBar, PlayButton, RailButton, railHeight, type Difficulty, type RailItem } from "./GameHomeKit";
+import { DailyDock, type DockItem } from "@/components/gamehub/HubKit";
+
+import { EventStrip, HomeTopBar, PlayButton, type Difficulty } from "./GameHomeKit";
 import { AdOffersSheet, LivesSheet, MoreSheet, RulesSheet, SettingsSheet, StreakSheet } from "./HomeSheets";
 import { ChestPickSheet, PenaltySheet, StarChestSheet, WheelSheet, useRewards, useStarChestOpened } from "./Rewards";
 
@@ -87,23 +86,16 @@ export interface GameHomeProps {
   onInsets?: (top: number, bottom: number, side: number) => void;
 }
 
-/** Raf düğmesi boyu: boş dikey alana göre 44–56. */
-function railSize(free: number, count: number, width: number) {
-  const max = width < 360 ? 48 : 56;
-  for (let s = max; s > 40; s -= 2) if (count * railHeight(s) + (count - 1) * space.s <= free) return s;
-  return 40;
-}
-
 export function GameHome({ title, livesGame, background, eventBar, starChest, abovePlay, play, rules, starLine, onBoard, onShop, streak, adBoosters, extraRight, onInsets }: GameHomeProps) {
   const router = useRouter();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const me = usePuzzleMe().data;
   const lives = useGameLives(livesGame);
   const rewards = useRewards();
   const [sheet, setSheet] = useState<null | "lives" | "settings" | "rules" | "ads" | "wheel" | "chest" | "penalty" | "gift" | "streak" | "more" | "star">(null);
-  const [bars, setBars] = useState({ top: 120, bottom: 110 });
+  const [, setBars] = useState({ top: 120, bottom: 110 });
   // Ölçüler ref'te de tutulur: iki onLayout aynı karede gelince eski değer okunmasın.
   const sizes = useRef({ top: 0, bottom: 0, side: 0 });
 
@@ -127,30 +119,24 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
   const dailyReady = Boolean(signedIn && me?.profile.daily?.available);
   const game = livesGame;
 
-  const left: RailItem[] = [
-    { key: "gift", kind: "gift", label: "Hediye", onPress: () => setSheet("gift"), badge: dailyReady },
-    { key: "wheel", kind: "wheel", label: "Çark", onPress: () => setSheet("wheel"), badge: Boolean(rewards?.wheel.free) },
-    { key: "chest", kind: "chest", label: "Sandık", onPress: () => setSheet("chest"), badge: Boolean(rewards?.chest.available) },
-    { key: "penalty", kind: "penalty", label: "Penaltı", onPress: () => setSheet("penalty"), badge: Boolean(rewards?.penalty.available) },
+  const dock: DockItem[] = [
+    { key: "gift", obj: "gift", label: "Hediye", onPress: () => setSheet("gift"), ready: dailyReady },
+    { key: "wheel", obj: "wheel", label: "Çark", onPress: () => setSheet("wheel"), ready: Boolean(rewards?.wheel.free) },
+    { key: "chest", obj: "chest", label: "Sandık", onPress: () => setSheet("chest"), ready: Boolean(rewards?.chest.available) },
+    { key: "penalty", obj: "goal", label: "Penaltı", onPress: () => setSheet("penalty"), ready: Boolean(rewards?.penalty.available) },
+    { key: "board", obj: "trophy", label: "Sıralama", onPress: onBoard },
+    ...(onShop ? [{ key: "shop", obj: "bolt" as const, label: "Mağaza", onPress: onShop }] : []),
+    { key: "more", obj: "gems", label: "Diğer", onPress: () => setSheet("more") },
   ];
-  const right: RailItem[] = [
-    { key: "board", kind: "board", label: "Sıralama", onPress: onBoard },
-    ...(onShop ? [{ key: "shop", kind: "shop" as const, label: "Mağaza", onPress: onShop }] : []),
-    { key: "more", kind: "more", label: "Diğer", onPress: () => setSheet("more") },
-  ];
-
-  const free = height - bars.top - bars.bottom - space.md * 2;
-  const rs = railSize(free, left.length, width);
-  const side = rs + 8 + 12 + space.sm;
+  const dockSize = width < 360 ? 34 : dock.length > 6 ? 38 : 42;
   const report = useCallback(() => {
     const s = sizes.current;
-    onInsets?.(s.top, s.bottom, s.side);
+    onInsets?.(s.top, s.bottom, 0);
     setBars((cur) => (Math.abs(cur.top - s.top) < 2 && Math.abs(cur.bottom - s.bottom) < 2 ? cur : { top: s.top, bottom: s.bottom }));
   }, [onInsets]);
   useEffect(() => {
-    sizes.current.side = side;
     report();
-  }, [report, side]);
+  }, [report]);
 
   return (
     <View style={styles.screen}>
@@ -192,18 +178,6 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
         </View>
       </View>
 
-      {/* Yan raflar: SOL ödüller, SAĞ araçlar */}
-      <View pointerEvents="box-none" style={[styles.rail, { top: bars.top + space.xs, left: insets.left + space.xs }]}>
-        {left.map((it, i) => (
-          <RailButton key={it.key} item={it} size={rs} delay={i * 240} />
-        ))}
-      </View>
-      <View pointerEvents="box-none" style={[styles.rail, { top: bars.top + space.xs, right: insets.right + space.xs }]}>
-        {right.map((it) => (
-          <RailButton key={it.key} item={it} size={rs} />
-        ))}
-      </View>
-
       {/* Alt: (bilgi kartları) + OYNA */}
       <View
         style={styles.bottom}
@@ -215,6 +189,7 @@ export function GameHome({ title, livesGame, background, eventBar, starChest, ab
       >
         <LinearGradient colors={GH.scrimBottom} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} pointerEvents="none" />
         <View style={[styles.bottomInner, { paddingBottom: insets.bottom + space.md, paddingLeft: insets.left + layout.screenPadding, paddingRight: insets.right + layout.screenPadding }]} pointerEvents="box-none">
+          <DailyDock items={dock} size={dockSize} />
           {abovePlay}
           <PlayButton
             title={gated ? "CAN YOK" : play.title}
@@ -287,7 +262,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: GH.sceneSky[0] },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
   topInner: { paddingBottom: space.md, gap: space.sm },
-  rail: { position: "absolute", gap: space.s, alignItems: "center" },
   bottom: { position: "absolute", left: 0, right: 0, bottom: 0 },
   bottomInner: { paddingTop: space.md, gap: space.sm, alignItems: "stretch", alignSelf: "center", width: "100%", maxWidth: 480 },
 });

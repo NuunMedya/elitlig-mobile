@@ -375,3 +375,27 @@ export const MAP_COMMON = {
   gate: ["#FFFFFF", "#DCE3F2"] as [string, string],
   gateRibbon: ["#FF7AA6", "#D6286E"] as [string, string],
 } as const;
+
+/**
+ * 2026-12 v6 "IŞIK YOLU": harita artık resimli bir mekân (toprak, kum,
+ * ev, ağaç) değil; oyunun renk dünyasının (WorldBackdrop) üstünde süzülen
+ * ışıklı bir yol. Yol yarı saydam cam şerit, geçilen kısım altın ışık;
+ * düğümler parlak küreler. Mekânlar yalnız düğüm rengini ve pankartı verir.
+ */
+export const MAP_LIGHT = {
+  glow: "rgba(255, 255, 255, 0.10)",
+  road: "rgba(255, 255, 255, 0.18)",
+  roadCore: "rgba(255, 255, 255, 0.12)",
+  dash: "rgba(255, 255, 255, 0.7)",
+  done: "#FFD045",
+  doneGlow: "rgba(255, 208, 69, 0.42)",
+  /** Kilitli düğüm: buzlu cam küre. */
+  locked: ["rgba(255, 255, 255, 0.55)", "rgba(255, 255, 255, 0.22)", "rgba(255, 255, 255, 0.34)"] as [string, string, string],
+  lockedInk: "rgba(255, 255, 255, 0.92)",
+  shadow: "#0A0630",
+  white: "#FFFFFF",
+  /** Zor düğümün turuncu, kupa düğümünün altın çerçevesi. */
+  hard: ["#FFD9A0", "#FF9A1F", "#EA6A0A"] as [string, string, string],
+  gold: ["#FFF8D1", "#FFD045", "#B8640E"] as [string, string, string],
+  bannerRim: "rgba(255, 255, 255, 0.55)",
+} as const;

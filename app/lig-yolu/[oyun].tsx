@@ -23,6 +23,7 @@ import { StyleSheet, View } from "react-native";
 
 import { DuelPromo } from "@/components/duel/DuelPromo";
 import { GameHome } from "@/components/gamehome/GameHome";
+import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
 import { difficultyOf } from "@/components/gamehome/GameHomeKit";
 import { LevelMap, tierOf } from "@/components/puzzle/LevelMap";
 import { LevelStartSheet } from "@/components/puzzle/LevelSheets";
@@ -31,7 +32,6 @@ import { EmptyState, ErrorState, SkeletonCard, useToast } from "@/components/ui"
 import { errorText } from "@/lib/admin/errors";
 import { isOfflineError } from "@/lib/offline/net";
 import { livesFor, startLevel } from "@/lib/puzzle/api";
-import { zoneOf } from "@/lib/puzzle/mapPalette";
 import { puzzleGame } from "@/lib/puzzle/registry";
 import type { PuzzleBoosterDef } from "@/lib/puzzle/types";
 import { nextLevelOf, usePuzzleCache, usePuzzleMe } from "@/lib/puzzle/usePuzzle";
@@ -121,7 +121,8 @@ export default function PuzzleHomeScreen() {
   if (!module) return <Redirect href="/lig-yolu" />;
 
   const next = nextLevelOf(progress);
-  const zone = zoneOf(next, module.key);
+  // Renk dünyası: bölümlü arcade (Penaltı · Kadro · Savunma) Arcade, bulmacalar Bulmaca.
+  const world = module.key === "penalti" || module.key === "kadro" || module.key === "savunma" ? "arcade" : "puzzle";
   const initials = (auth.user.fullName || auth.user.username || "")
     .split(/\s+/)
     .filter(Boolean)
@@ -131,12 +132,12 @@ export default function PuzzleHomeScreen() {
   const chest = me?.profile.gifts?.star_chest;
   const diff = difficultyOf(next);
 
-  const background = query.isLoading ? (
-    <View style={[styles.pad, { paddingTop: insets.top, backgroundColor: zone.ground[1] }]}>
+  const map = query.isLoading ? (
+    <View style={[styles.pad, { paddingTop: insets.top }]}>
       <SkeletonCard lines={6} />
     </View>
   ) : query.isError ? (
-    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: zone.ground[1] }]}>
+    <View style={[styles.fill, { paddingTop: insets.top }]}>
       <ErrorState error={query.error} onRetry={() => query.refetch()} />
     </View>
   ) : progress ? (
@@ -151,13 +152,20 @@ export default function PuzzleHomeScreen() {
       side={insets.side}
     />
   ) : (
-    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: zone.ground[1] }]}>
+    <View style={[styles.fill, { paddingTop: insets.top }]}>
       <EmptyState icon="game-controller-outline" title="Oyun yüklenemedi" />
     </View>
   );
 
+  const background = (
+    <View style={styles.fill}>
+      <WorldBackdrop world={world} />
+      {map}
+    </View>
+  );
+
   return (
-    <View style={[styles.fill, { backgroundColor: zone.ground[0] }]}>
+    <View style={styles.fill}>
       <GameHome
         title={module.title}
         livesGame={module.key}

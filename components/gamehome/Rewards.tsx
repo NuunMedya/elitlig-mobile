@@ -46,7 +46,9 @@ import { usePuzzleCache, usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
 import { fonts, radius, space, textScale, type } from "@/theme";
 
-import { BallShape, ChestArt, CoinArt, Grad, PrizeArt, starPoints, useGid } from "./GameArt";
+import { ChestObj, CoinObj, PrizeObj } from "@/components/gamehub/Objects";
+
+import { BallShape, Grad, starPoints, useGid } from "./GameArt";
 import { RailButton, HomeModal, type RailItem } from "./GameHomeKit";
 import { Bob } from "./GameMotion";
 
@@ -112,7 +114,7 @@ export function RewardReveal({ reward, title = "Kazandın!", note }: { reward: G
         <>
           <Burst size={150} />
           <View style={styles.revealIcon}>
-            <PrizeArt kind={firstKind(reward)} size={68} />
+            <PrizeObj kind={firstKind(reward)} size={68} />
           </View>
         </>
       )}
@@ -120,7 +122,7 @@ export function RewardReveal({ reward, title = "Kazandın!", note }: { reward: G
       <View style={styles.revealLines}>
         {lines.map((l, i) => (
           <View key={i} style={styles.revealChip}>
-            <PrizeArt kind={l.kind} size={22} />
+            <PrizeObj kind={l.kind} size={22} />
             <Text style={styles.revealChipText} numberOfLines={1} {...textScale.badge}>{l.text}</Text>
           </View>
         ))}
@@ -485,12 +487,12 @@ export function ChestPickSheet({ visible, onClose, game }: { visible: boolean; o
               <View style={[styles.chestPlinth, picked && styles.chestPlinthOn]} />
               <Bob active={available && !result && busy == null} delay={i * 260}>
                 <Animated.View style={{ transform: [{ rotate: shake }, { scale: picked ? 1.08 : 1 }] }}>
-                  <ChestArt size={cw - 4} open={Boolean(result)} glow={picked} tone={picked ? "gold" : "wood"} />
+                  <ChestObj size={cw - 4} open={Boolean(result)} />
                 </Animated.View>
               </Bob>
               {opt ? (
                 <View style={[styles.chestPrize, opt.big && styles.chestPrizeBig, picked && styles.chestPrizeOn]}>
-                  <PrizeArt kind={firstKind(opt)} size={18} />
+                  <PrizeObj kind={firstKind(opt)} size={18} />
                   <Text style={[styles.chestPrizeText, picked && styles.chestPrizeTextOn]} numberOfLines={1} {...textScale.badge}>
                     {shortPrize(opt)}
                   </Text>
@@ -876,7 +878,7 @@ export function StarChestSheet({ visible, onClose, opening }: { visible: boolean
       <View style={styles.starChestStage}>
         {open ? <Burst size={190} /> : null}
         <Animated.View style={{ transform: [{ rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ["-7deg", "7deg"] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
-          <ChestArt size={128} open={open} glow={open || opening} tone="gold" />
+          <ChestObj size={128} open={open || opening} />
         </Animated.View>
       </View>
       {opening ? (
@@ -895,11 +897,11 @@ export function StarChestSheet({ visible, onClose, opening }: { visible: boolean
           </View>
           <View style={styles.scRow}>
             <View style={styles.revealChip}>
-              <CoinArt size={22} />
+              <CoinObj size={22} />
               <Text style={styles.revealChipText} {...textScale.badge}>{contents.coins} jeton</Text>
             </View>
             <View style={styles.revealChip}>
-              <PrizeArt kind="booster" size={22} />
+              <PrizeObj kind="booster" size={22} />
               <Text style={styles.revealChipText} {...textScale.badge}>{contents.boosters} güçlendirici</Text>
             </View>
           </View>

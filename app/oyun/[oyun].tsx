@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 
-import { ArenaScene, GameTitle, HeroStats, type ArenaStat } from "@/components/gamehome/ArenaScene";
+import { ArenaScene, type ArenaStat } from "@/components/gamehome/ArenaScene";
 import { GameHome } from "@/components/gamehome/GameHome";
 import { fmtShort } from "@/components/gamehome/GameHomeKit";
 import { getMyArenaSummary } from "@/lib/api/arena";
@@ -67,12 +67,12 @@ export default function ScoreGameHome() {
   const daily = def.kind === "daily";
   const stats = ([
     daily
-      ? { icon: "checkmark-done", label: "Bugünkü test", value: today ? `${today.correct}/10` : "–/10" }
-      : { icon: "trophy", label: "Rekor", value: best != null ? fmtShort(best) : "–" },
+      ? { kind: "daily", label: "Bugünkü test", value: today ? `${today.correct}/10` : "–/10" }
+      : { kind: "best", label: "Rekor", value: best != null ? fmtShort(best) : "–" },
     !daily && signedIn && city
-      ? { icon: "star", label: "Bugünkü yıldız", value: `${fmtShort(Math.min(city.stars.arena_today ?? 0, ARENA_DAILY_CAP))}/${ARENA_DAILY_CAP}` }
+      ? { kind: "stars", label: "Bugünkü yıldız", value: `${fmtShort(Math.min(city.stars.arena_today ?? 0, ARENA_DAILY_CAP))}/${ARENA_DAILY_CAP}` }
       : gameStars != null
-        ? { icon: "star", label: "Toplam yıldız", value: fmtShort(gameStars) }
+        ? { kind: "stars", label: "Toplam yıldız", value: fmtShort(gameStars) }
         : null,
   ] as (ArenaStat | null)[]).filter((x): x is ArenaStat => x != null);
 
@@ -81,11 +81,9 @@ export default function ScoreGameHome() {
       title={def.title}
       livesGame={def.lives}
       onInsets={onInsets}
-      background={<ArenaScene gameKey={def.key} top={insets.top} bottom={insets.bottom} side={insets.side} />}
-      eventBar={<GameTitle gameKey={def.key} title={def.title} />}
-      abovePlay={<HeroStats stats={stats} />}
+      background={<ArenaScene gameKey={def.key} title={def.title} tagline={def.tagline} stats={stats} top={insets.top} bottom={insets.bottom} />}
       play={{
-        title: daily && today ? "SONUCUN" : "OYNA",
+        title: daily && today ? "Sonucun" : "Oyna",
         sub: daily ? (today ? "Yarın yeni test" : "Bugünün 10 sorusu hazır") : best != null ? "Rekorunu geç" : "İlk rekorunu kur",
         onPress: () => router.push(def.route),
         accessibilityLabel: `${def.title} oyna${best != null ? `, rekorun ${best}` : ""}`,

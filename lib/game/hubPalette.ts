@@ -85,6 +85,35 @@ export const HUB = {
    *     altta kendi renginde yumuşak ışıma (renkli gölge)
    *   · ikonlar: inci gibi parlak küre + oyunun koyu renginde glif
    */
+  /**
+   * 2026-12 v6 "VİTRİN" — kategori DÜNYALARI. Oyun Merkezi'nde sekme
+   * değişince bütün zemin o dünyanın rengine akar; oyun ana sayfası da
+   * kendi kategorisinin dünyasında açılır. Her dünya: 3 duraklı gökyüzü
+   * (üst → dip) + iki renkli ışık lekesi.
+   */
+  world: {
+    puzzle: { sky: ["#9A4BFF", "#5B21E0", "#250C82"], glow: ["#FF5CD6", "#3DD9FF"] },
+    arcade: { sky: ["#22B0FF", "#1457F0", "#0A1F86"], glow: ["#3DFFD0", "#FFD045"] },
+    quiz: { sky: ["#FF5CAA", "#C21D8F", "#470E7E"], glow: ["#FFB23D", "#7A5CFF"] },
+    league: { sky: ["#1EDCA0", "#0B9B83", "#063F5C"], glow: ["#C9FF5C", "#3DB8FF"] },
+    online: { sky: ["#FF9A3D", "#F0386B", "#64105E"], glow: ["#FFE03D", "#9B5CFF"] },
+  } as Record<"puzzle" | "arcade" | "quiz" | "league" | "online", { sky: readonly [string, string, string]; glow: readonly [string, string] }>,
+
+  /** v6 koleksiyon kartı ve açık paneller. */
+  album: {
+    /** Koleksiyon kartının inci çerçevesi (üst → alt). */
+    frame: ["#FFFFFF", "#F4F2FF", "#DCD8F2"] as [string, string, string],
+    ink: "#1C1846",
+    soft: "#6B6896",
+    /** Sahne penceresinin zemindeki temas gölgesi. */
+    floor: "rgba(10, 6, 48, 0.35)",
+    floorClear: "rgba(10, 6, 48, 0)",
+    spot: "rgba(255, 255, 255, 0.55)",
+    spotClear: "rgba(255, 255, 255, 0)",
+    /** Alt menü: koyu, neredeyse opak cam (içerik altından okunmasın). */
+    nav: ["rgba(24, 14, 78, 0.9)", "rgba(10, 6, 40, 0.97)"] as [string, string],
+  },
+
   park: {
     sky: ["#1238E8", "#1C7BFF", "#25C4F5"] as [string, string, string],
     /** Zemin ışık lekeleri (merkezden saydama). */
@@ -129,7 +158,7 @@ export const HUB = {
 
     /** Öne çıkan kartlar (kaydırmalı vitrin): 3 durak. */
     feature: {
-      gunun: ["#FFC14D", "#FF6F61", "#F0307E"] as [string, string, string],
+      gunun: ["#FFB020", "#FF5A4E", "#E0206E"] as [string, string, string],
       duel: ["#FF5FA2", "#B03CFF", "#5A2BE0"] as [string, string, string],
       eliteleague: ["#5CFFB0", "#14C27A", "#0B8A7A"] as [string, string, string],
     },

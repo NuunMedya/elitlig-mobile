@@ -1,17 +1,21 @@
 /**
  * OYUN MERKEZİ — uygulamadaki BÜTÜN oyunların ve oyun sıralamalarının tek
- * kapısı. 2026-12 v4 "GÜNDÜZ PARKI": içeri girince uygulamadan çıkılır, oyun
+ * kapısı. 2026-12 v6 "VİTRİN": içeri girince uygulamadan çıkılır, oyun
  * dünyasına girilir. Uygulamanın alt sekme çubuğu bu ekranda GİZLİDİR
  * (app/(tabs)/_layout.tsx); yerine oyun dünyasının kendi alt menüsü gelir.
  *
  *   ┌ ‹ [● jeton] [★ yıldız] ⚙ ┐   oyun ana sayfalarıyla AYNI üst şerit
- *   │ [▣ Kulüp Şehri ███░ +12] │   şehir şeridi (statü · ilerleme · topla)
- *   │ (Hediye)(Çark)(Sandık)(Penaltı)   günlük ödüller, rozet yalnız alınabilirde
- *   │ [ VİTRİN ◂ kaydır ▸ ]    │   Günün Testi · Penaltı Düellosu · ELITELEAGUE
- *   │ [Bulmaca|Arcade|Bilgi|Lig]│   kategori sekmeleri (son seçim hatırlanır)
- *   │ [▢][▢][▢]                 │   3 sütun oyun karoları: en çok 2 sıra
- *   │ [▢][▢][▢]                 │
+ *   │ [ SAHNE ◂ kaydır ▸ ]  ▣  │   Günün Testi · Penaltı Düellosu · ELITELEAGUE
+ *   │ (🎁)(🎡)(📦)(⚽)          │   günlük ödül rafı, rozet yalnız alınabilirde
+ *   │ [Bulmaca|Arcade|Bilgi|Lig|Online]   sekme = renk dünyası
+ *   │ [kart][kart]              │   2 sütun koleksiyon kartı
  *   └ Sıralama Görevler (OYUNLAR) Şehir Kariyer ┘
+ *
+ * v6: bütün ikonlar elde çizilmiş nesneler (components/gamehub/Objects),
+ * her oyunun kendi nesnesi var (çay bardağı, krampon, kristal küre …).
+ * Sekme değişince zemin o kategorinin renk dünyasına akar (WorldBackdrop).
+ * Kulüp Şehri şeridi kalktı: şehre üst şeritteki yıldız kapsülünden ve
+ * alt menüdeki Şehir'den gidilir (toplanacak yıldız varsa rozetli).
  *
  * Neden böyle: v3 tek uzun listeydi (5 kategori + kaynak şeridi + sıralama +
  * görev bölümü); kullanıcı "çok aşağı inmek ve dikkatle takip etmek
@@ -47,8 +51,9 @@ import { XpTransferBanner } from "@/components/city/XpTransferBanner";
 import { HomeModal, ModalRow } from "@/components/gamehome/GameHomeKit";
 import { SettingsSheet } from "@/components/gamehome/HomeSheets";
 import { ChestPickSheet, PenaltySheet, WheelSheet, useRewards } from "@/components/gamehome/Rewards";
-import { HubBackdrop } from "@/components/gamehub/HubBackdrop";
-import { CategoryTabs, CityStrip, FeatureDeck, GameText, GameTile, HubNav, HubTopBar, RewardBubble, Rise, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
+import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
+import { CategoryTabs, DailyDock, GameCard, GameText, HudBar, HubNav, Rise, Stage, type DockItem, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
+import { GAME_OBJECT, type ObjectName } from "@/components/gamehub/Objects";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
@@ -60,7 +65,7 @@ import { useGameSave } from "@/lib/puzzle/saves";
 import type { PuzzleGameKey } from "@/lib/puzzle/types";
 import { usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
-import { fonts, layout, radius, space, textScale, type } from "@/theme";
+import { layout, radius, space, textScale, type } from "@/theme";
 
 const fmt = (n: number) => n.toLocaleString("tr-TR");
 const short = (n: number) => (n < 10_000 ? fmt(n) : `${(Math.floor(n / 100) / 10).toLocaleString("tr-TR")}B`);
@@ -78,7 +83,6 @@ interface GameRow {
   category: Category;
   title: string;
   blurb: string;
-  icon: keyof typeof Ionicons.glyphMap;
   /** Skor oyunu (rekor + skora göre yıldız). */
   arena?: ArenaGame;
   /** Seviyeli bulmaca (seviye + yıldız + oyuna özel can). */
@@ -99,39 +103,39 @@ const levelRoute = (key: "penalti" | "kadro" | "savunma") => (puzzleGame(key) ? 
 
 const GAMES: GameRow[] = [
   // BULMACALAR — bölüm başına 1–3 yıldız
-  { key: "uclu", category: "puzzle", title: "Elit Üçlü", blurb: "Kaydır, üçle, patlat: sahayı temizle", icon: "football", puzzle: "uclu", route: "/lig-yolu/uclu", auth: true },
-  { key: "ucle", category: "puzzle", title: "Üçle Kazan", blurb: "Karoları rafa topla, üçlüyü patlat", icon: "layers", puzzle: "ucle", route: "/lig-yolu/ucle", auth: true },
-  { key: "soyunma", category: "puzzle", title: "Soyunma Odası", blurb: "Formaları takım takım dolaplara diz", icon: "shirt", puzzle: "soyunma", route: "/lig-yolu/soyunma", auth: true },
-  { key: "kantin", category: "puzzle", title: "Kantin", blurb: "Taraftarın siparişini doğru sırayla hazırla", icon: "fast-food", puzzle: "kantin", route: "/lig-yolu/kantin", auth: true },
-  { key: "kariyer", category: "puzzle", title: "Kariyer Yolu", blurb: "Mahalle sahasından yıldızlığa: şut, pas, çalım", icon: "trending-up", puzzle: "kariyer", route: "/lig-yolu/kariyer", auth: true },
+  { key: "uclu", category: "puzzle", title: "Elit Üçlü", blurb: "Kaydır, üçle, patlat: sahayı temizle", puzzle: "uclu", route: "/lig-yolu/uclu", auth: true },
+  { key: "ucle", category: "puzzle", title: "Üçle Kazan", blurb: "Karoları rafa topla, üçlüyü patlat", puzzle: "ucle", route: "/lig-yolu/ucle", auth: true },
+  { key: "soyunma", category: "puzzle", title: "Soyunma Odası", blurb: "Formaları takım takım dolaplara diz", puzzle: "soyunma", route: "/lig-yolu/soyunma", auth: true },
+  { key: "kantin", category: "puzzle", title: "Kantin", blurb: "Taraftarın siparişini doğru sırayla hazırla", puzzle: "kantin", route: "/lig-yolu/kantin", auth: true },
+  { key: "kariyer", category: "puzzle", title: "Kariyer Yolu", blurb: "Mahalle sahasından yıldızlığa: şut, pas, çalım", puzzle: "kariyer", route: "/lig-yolu/kariyer", auth: true },
   // ARCADE — bölümlü (1–3 yıldız) ve sonsuz (rekor yıldızı)
-  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", icon: "golf", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
-  { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
-  { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
-  { key: "slalom", category: "arcade", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", icon: "flag", arena: "slalom", route: "/oyun/slalom", lives: true },
-  { key: "sektir", category: "arcade", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", icon: "football-outline", arena: "sektir", route: "/oyun/sektir", lives: true },
-  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", icon: "trophy", route: "/eliteleague" },
+  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
+  { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
+  { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
+  { key: "slalom", category: "arcade", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", arena: "slalom", route: "/oyun/slalom", lives: true },
+  { key: "sektir", category: "arcade", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", arena: "sektir", route: "/oyun/sektir", lives: true },
+  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", route: "/eliteleague" },
   // BİLGİ YARIŞMALARI — rekor yıldızı (Günün Testi: doğru sayısına göre)
-  { key: "gunun", category: "quiz", title: "Günün Testi", blurb: "Herkese aynı 10 soru, günde bir kez", icon: "calendar", arena: "gunun", route: "/oyun/gunun" },
-  { key: "kimbu", category: "quiz", title: "Kim Bu?", blurb: "İpuçlarından gizemli oyuncuyu bul", icon: "search", arena: "kimbu", route: "/oyun/kimbu", lives: true },
-  { key: "seri", category: "quiz", title: "Gol Düellosu", blurb: "İki oyuncudan hangisi daha çok gol attı?", icon: "flame", arena: "seri", route: "/oyun/seri", lives: true },
-  { key: "tahmin", category: "quiz", title: "Kim Kazandı?", blurb: "Oynanmış maçların sonucunu bil: 1 · X · 2", icon: "stats-chart", arena: "tahmin", route: "/oyun/tahmin", lives: true },
+  { key: "gunun", category: "quiz", title: "Günün Testi", blurb: "Herkese aynı 10 soru, günde bir kez", arena: "gunun", route: "/oyun/gunun" },
+  { key: "kimbu", category: "quiz", title: "Kim Bu?", blurb: "İpuçlarından gizemli oyuncuyu bul", arena: "kimbu", route: "/oyun/kimbu", lives: true },
+  { key: "seri", category: "quiz", title: "Gol Düellosu", blurb: "İki oyuncudan hangisi daha çok gol attı?", arena: "seri", route: "/oyun/seri", lives: true },
+  { key: "tahmin", category: "quiz", title: "Kim Kazandı?", blurb: "Oynanmış maçların sonucunu bil: 1 · X · 2", arena: "tahmin", route: "/oyun/tahmin", lives: true },
   // LİG YARIŞMALARI — gerçek maçlarla, haftalık tavanlı yıldız
-  { key: "fantezi", category: "league", title: "Fantezi", blurb: "Liginin oyuncularıyla haftalık 5 kişilik kadro", icon: "people-circle", route: "/fantezi" },
-  { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", icon: "podium", route: "/tahmin-ligi" },
-  { key: "finalTahmin", category: "league", title: "Final Kuponu", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", icon: "ticket", route: "/final-tahmin" },
-  { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", icon: "shield-half", route: "/kulup-arenasi" },
+  { key: "fantezi", category: "league", title: "Fantezi", blurb: "Liginin oyuncularıyla haftalık 5 kişilik kadro", route: "/fantezi" },
+  { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", route: "/tahmin-ligi" },
+  { key: "finalTahmin", category: "league", title: "Final Kuponu", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", route: "/final-tahmin" },
+  { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", route: "/kulup-arenasi" },
   // ONLINE — arkadaşla gerçek zamanlı oynanan modlar (oyunlar kendi sekmelerinde de durur)
-  { key: "penaltiOnline", category: "online", title: "Penaltı", blurb: "Arkadaşını çağır: sırayla sen at, o kurtarsın", icon: "football", route: "/duello", auth: true, colorKey: "penalti" },
-  { key: "eliteleagueOnline", category: "online", title: "ELITELEAGUE", blurb: "Davet koduyla arkadaşınla 7'ye 7 maç", icon: "trophy", route: "/eliteleague", colorKey: "eliteleague" },
+  { key: "penaltiOnline", category: "online", title: "Penaltı", blurb: "Arkadaşını çağır: sırayla sen at, o kurtarsın", route: "/duello", auth: true, colorKey: "penalti" },
+  { key: "eliteleagueOnline", category: "online", title: "ELITELEAGUE", blurb: "Davet koduyla arkadaşınla 7'ye 7 maç", route: "/eliteleague", colorKey: "eliteleague" },
 ];
 
-const CATEGORIES: { key: Category; label: string; icon: keyof typeof Ionicons.glyphMap; hint: string }[] = [
-  { key: "puzzle", label: "Bulmaca", icon: "extension-puzzle", hint: "Her bölüm 1–3 yıldız · oyun başına 5 can" },
-  { key: "arcade", label: "Arcade", icon: "game-controller", hint: "Bölüm bölüm ilerle ya da rekorunu kır" },
-  { key: "quiz", label: "Bilgi", icon: "bulb", hint: "Rekorunu kır: yeni eşik = yeni yıldız" },
-  { key: "league", label: "Lig", icon: "trophy", hint: "Gerçek maçlarla puan · haftalık yıldız" },
-  { key: "online", label: "Online", icon: "globe", hint: "Arkadaşınla gerçek zamanlı oyna" },
+const CATEGORIES: { key: Category; label: string; obj: ObjectName }[] = [
+  { key: "puzzle", label: "Bulmaca", obj: "trio" },
+  { key: "arcade", label: "Arcade", obj: "pad" },
+  { key: "quiz", label: "Bilgi", obj: "mystery" },
+  { key: "league", label: "Lig", obj: "trophy" },
+  { key: "online", label: "Online", obj: "globe" },
 ];
 
 /** Lig yarışmalarının karo satırı. */
@@ -258,17 +262,17 @@ export default function OyunlarScreen() {
   );
 
   const metaOf = (g: GameRow): TileMeta => {
-    if (g.category === "online") return { line: LEAGUE_LINE[g.key] ?? "Arkadaşınla oyna", stars: null, flag: "ONLINE" };
+    if (g.category === "online") return { line: LEAGUE_LINE[g.key] ?? "Arkadaşınla oyna", stars: null, flag: "Online" };
     if (g.puzzle) {
       const p = me?.games[g.puzzle];
       const lives = me?.profile.lives_by_game?.[g.puzzle]?.lives ?? null;
-      if (!signedIn) return { line: "Giriş yap, başla", stars: null, flag: g.duel ? "DÜELLO" : null };
-      return { line: `${(p?.level ?? 0) + 1}. bölüm`, stars: p?.total_stars ?? 0, lives: lives != null && lives < 5 ? lives : null, flag: g.duel ? "DÜELLO" : null };
+      if (!signedIn) return { line: "Giriş yap, başla", stars: null, flag: g.duel ? "Düello" : null };
+      return { line: `${(p?.level ?? 0) + 1}. bölüm`, stars: p?.total_stars ?? 0, lives: lives != null && lives < 5 ? lives : null, flag: g.duel ? "Düello" : null };
     }
     if (g.arena) {
       const stars = signedIn ? city?.stars.arena_by_game?.[g.arena] ?? 0 : null;
       if (g.key === "gunun") {
-        return daily ? { line: `Bugün ${daily.correct}/${daily.total}`, stars } : { line: "10 soru hazır", stars, flag: "BUGÜN", hot: true };
+        return daily ? { line: `Bugün ${daily.correct}/${daily.total}`, stars } : { line: "10 soru hazır", stars, flag: "Bugün", hot: true };
       }
       const best = bestOf(g.arena);
       const lives = g.lives && signedIn ? me?.profile.lives_by_game?.[g.arena as LifeGameKey]?.lives ?? null : null;
@@ -280,74 +284,61 @@ export default function OyunlarScreen() {
     return { line: LEAGUE_LINE[g.key] ?? "Puanına göre yıldız", stars: null };
   };
 
-  /* Ölçüler: içerik en çok 520 geniş; karolar 3 sütun. */
+  /* Ölçüler: içerik en çok 520 geniş; kartlar 2 sütun. */
   const cw = Math.min(width, 520) - layout.screenPadding * 2;
   const gap = space.md;
-  const tileW = Math.floor((cw - gap * 2) / 3);
-  const navH = 74 + Math.max(insets.bottom, space.sm);
-
-  /* Kulüp Şehri şeridi */
-  const next = city?.next_tier ?? null;
-  const prog = city ? (next ? (city.dev - city.tier.min) / Math.max(1, next.min - city.tier.min) : 1) : 0;
-  const cityLine = !signedIn
-    ? "Giriş yap, şehrini kur"
-    : city
-      ? next
-        ? `${fmt(city.dev)} / ${fmt(next.min)} · ${next.title}`
-        : "Zirvedesin: Avrupa devi!"
-      : "Yükleniyor…";
+  const cardW = Math.floor((cw - gap) / 2);
+  const navH = 78 + Math.max(insets.bottom, space.sm);
 
   /* Vitrin: yalnız günlük ve çevrimiçi modlar */
   const features: Feature[] = [
     {
       key: "gunun",
-      tag: daily ? "BUGÜN ÇÖZÜLDÜ" : "GÜNÜN TESTİ",
+      tag: daily ? "Bugün çözüldü" : "Bugünün soruları hazır",
       title: "Günün Testi",
-      sub: daily ? `Bugün ${daily.correct}/${daily.total} doğru · yarın yeni 10 soru` : "Herkese aynı 10 soru · en çok 5 yıldız",
-      icon: "calendar",
+      sub: daily ? `${daily.correct}/${daily.total} doğru. Yarın yeni 10 soru.` : "Herkese aynı 10 soru, en çok 5 yıldız",
+      obj: "calendar",
       colors: P.feature.gunun,
-      cta: daily ? "SONUCUM" : "OYNA",
+      cta: daily ? "Sonucum" : "Oyna",
       onPress: () => go("/oyun/gunun"),
     },
     {
       key: "duel",
-      tag: "YENİ · ONLINE",
+      tag: "Online",
       title: "Penaltı Düellosu",
       sub: "Arkadaşını çağır: sırayla sen at, o kurtarsın",
-      icon: "people",
+      obj: "goal",
       colors: P.feature.duel,
-      cta: signedIn ? "DÜELLO" : "GİRİŞ YAP",
+      cta: signedIn ? "Düello" : "Giriş yap",
       onPress: () => go("/duello", true),
     },
     {
       key: "eliteleague",
-      tag: "TAKIMINLA OYNA",
+      tag: "Takımınla oyna",
       title: "ELITELEAGUE",
       sub: "Ligin gerçek takımlarıyla 7'ye 7 maç, sezon ve kupa",
-      icon: "trophy",
+      obj: "trophy",
       colors: P.feature.eliteleague,
-      cta: "OYNA",
+      cta: "Oyna",
       onPress: () => go("/eliteleague"),
     },
   ];
 
   /* Günlük ödüller (rozet YALNIZ alınabilir ödülde) */
   const dailyReady = Boolean(signedIn && me?.profile.daily?.available);
-  const rewardItems: { key: Sheet & string; icon: keyof typeof Ionicons.glyphMap; ink: string; label: string; ready: boolean }[] = [
-    { key: "gift", icon: "gift", ink: P.reward.gift, label: "Hediye", ready: dailyReady },
-    { key: "wheel", icon: "aperture", ink: P.reward.wheel, label: "Çark", ready: Boolean(rewards?.wheel.free) },
-    { key: "chest", icon: "cube", ink: P.reward.chest, label: "Sandık", ready: Boolean(rewards?.chest.available) },
-    { key: "penalty", icon: "football", ink: P.reward.penalty, label: "Penaltı", ready: Boolean(rewards?.penalty.available) },
+  const dock: DockItem[] = [
+    { key: "gift", obj: "gift", label: "Hediye", ready: dailyReady, onPress: () => setSheet("gift") },
+    { key: "wheel", obj: "wheel", label: "Çark", ready: Boolean(rewards?.wheel.free), onPress: () => setSheet("wheel") },
+    { key: "chest", obj: "chest", label: "Sandık", ready: Boolean(rewards?.chest.available), onPress: () => setSheet("chest") },
+    { key: "penalty", obj: "goal", label: "Penaltı", ready: Boolean(rewards?.penalty.available), onPress: () => setSheet("penalty") },
   ];
-  const rewardSize = width < 360 ? 48 : 54;
 
-  const tabs: TabDef<Category>[] = CATEGORIES.map((c) => ({ key: c.key, label: c.label, icon: c.icon, count: GAMES.filter((g) => g.category === c.key).length }));
-  const cat = CATEGORIES.find((c) => c.key === tab) ?? CATEGORIES[0];
+  const tabs: TabDef<Category>[] = CATEGORIES.map((c) => ({ key: c.key, label: c.label, obj: c.obj, count: GAMES.filter((g) => g.category === c.key).length }));
   const shown = GAMES.filter((g) => g.category === tab);
 
   return (
     <View style={styles.screen}>
-      <HubBackdrop />
+      <WorldBackdrop world={tab} />
 
       <ScrollView
         ref={scroll}
@@ -356,7 +347,7 @@ export default function OyunlarScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={HUB.white} />}
       >
-        <HubTopBar
+        <HudBar
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
           coins={signedIn && me ? me.profile.coins : null}
           onCoins={signedIn ? () => router.push("/kulup-sehri") : undefined}
@@ -365,42 +356,32 @@ export default function OyunlarScreen() {
           onSettings={() => setSheet("settings")}
         />
         <OfflinePill />
-
-        <Rise index={0}>
-          <CityStrip title={city ? city.tier.title : "Kendi şehrini kur"} progress={prog} progressText={cityLine} claim={city?.xp.claimable_stars ?? 0} signedIn={signedIn} onOpen={() => go("/kulup-sehri", true)} width={cw} />
-        </Rise>
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
+        <Rise index={0}>
+          <Stage items={features} width={cw} />
+        </Rise>
+
         {signedIn ? (
-          <Rise index={1} style={styles.rewards}>
-            {rewardItems.map((it, i) => (
-              <RewardBubble key={it.key} icon={it.icon} ink={it.ink} label={it.label} ready={it.ready} size={rewardSize} delay={i * 220} onPress={() => setSheet(it.key)} />
-            ))}
+          <Rise index={1}>
+            <DailyDock items={dock} size={width < 360 ? 44 : 50} />
           </Rise>
         ) : null}
 
-        <Rise index={2}>
-          <FeatureDeck items={features} width={cw} />
-        </Rise>
-
-        <Rise index={3} style={styles.games}>
+        <Rise index={2} style={styles.games}>
           <CategoryTabs tabs={tabs} value={tab} onChange={pickTab} />
-          <View style={styles.hint}>
-            <Text style={styles.hintText} numberOfLines={1} {...textScale.badge}>
-              {cat.hint}
-            </Text>
-          </View>
           <View style={[styles.grid, { gap }]}>
             {shown.map((g) => {
               const meta = metaOf(g);
+              const key = g.colorKey ?? g.key;
               return (
-                <GameTile
+                <GameCard
                   key={g.key}
                   title={g.title}
-                  icon={g.icon}
-                  colors={HUB.game[g.colorKey ?? g.key] ?? HUB.game.uclu}
+                  obj={GAME_OBJECT[key] ?? "ball"}
+                  colors={HUB.game[key] ?? HUB.game.uclu}
                   meta={meta}
-                  width={tileW}
+                  width={cardW}
                   onPress={() => go(g.route, g.auth)}
                   onFlag={g.duel && g.category !== "online" ? () => go("/duello", true) : undefined}
                   accessibilityLabel={`${g.title}. ${g.blurb}. ${meta.line}`}
@@ -414,13 +395,13 @@ export default function OyunlarScreen() {
       <HubNav
         bottomInset={insets.bottom}
         left={[
-          { key: "boards", label: "Sıralama", icon: "trophy", onPress: () => setSheet("boards") },
-          { key: "quests", label: "Görevler", icon: "flag", onPress: () => go("/gorevler", true) },
+          { key: "boards", label: "Sıralama", obj: "trophy", onPress: () => setSheet("boards") },
+          { key: "quests", label: "Görevler", obj: "flag", onPress: () => go("/gorevler", true) },
         ]}
-        center={{ key: "games", label: "Oyunlar", icon: "game-controller", onPress: () => scroll.current?.scrollTo({ y: 0, animated: true }) }}
+        center={{ key: "games", label: "Oyunlar", onPress: () => scroll.current?.scrollTo({ y: 0, animated: true }) }}
         right={[
-          { key: "city", label: "Şehir", icon: "business", onPress: () => go("/kulup-sehri", true), badge: (city?.xp.claimable_stars ?? 0) > 0 },
-          { key: "career", label: "Kariyer", icon: "ribbon", onPress: () => setSheet("career") },
+          { key: "city", label: "Şehir", obj: "stadium", onPress: () => go("/kulup-sehri", true), badge: (city?.xp.claimable_stars ?? 0) > 0 },
+          { key: "career", label: "Kariyer", obj: "medal", onPress: () => setSheet("career") },
         ]}
       />
 
@@ -494,12 +475,9 @@ function SheetLink({ icon, tint, title, sub, onPress }: { icon: keyof typeof Ion
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: P.sky[1] },
+  screen: { flex: 1, backgroundColor: HUB.world.puzzle.sky[2] },
   content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.md },
-  rewards: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-start" },
-  games: { gap: space.sm },
-  hint: { alignSelf: "center", paddingHorizontal: space.md, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: P.glassDeep },
-  hintText: { ...type.labelXs, fontFamily: fonts.bold, color: HUB.white },
+  games: { gap: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap" },
 
   weekRow: { flexDirection: "row", gap: space.sm },

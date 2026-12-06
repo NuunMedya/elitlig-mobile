@@ -15,6 +15,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { GAME_OBJECT, GameObject, PadObj, StarObj } from "@/components/gamehub/Objects";
 import { Touchable } from "@/components/ui";
 import { GH } from "@/lib/game/gameHomePalette";
 import { HUB } from "@/lib/game/hubPalette";
@@ -23,14 +24,8 @@ import { fonts, radius, space, textScale, type } from "@/theme";
 const DIAG_START = { x: 0, y: 0 } as const;
 const DIAG_END = { x: 1, y: 1 } as const;
 
-const STRIP: { key: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: "uclu", icon: "football" },
-  { key: "penalti", icon: "golf" },
-  { key: "kadro", icon: "people" },
-  { key: "slalom", icon: "flag" },
-  { key: "gunun", icon: "bulb" },
-  { key: "fantezi", icon: "people-circle" },
-];
+/** Kartın oyun şeridi: oyunların elde çizilmiş nesneleri (Oyun Merkezi ile aynı). */
+const STRIP = ["uclu", "penalti", "kantin", "slalom", "kimbu", "eliteleague"] as const;
 
 export const GameCenterEntry = React.memo(function GameCenterEntry({
   onPress,
@@ -55,25 +50,24 @@ export const GameCenterEntry = React.memo(function GameCenterEntry({
     >
       <LinearGradient colors={GH.entry} start={DIAG_START} end={DIAG_END} style={StyleSheet.absoluteFill} />
       <View style={styles.head}>
-        <View style={styles.badge}>
-          <Ionicons name="game-controller" size={28} color={GH.white} />
-        </View>
+        <PadObj size={52} />
         <View style={styles.texts}>
           <Text style={styles.over} {...textScale.badge}>OYNA · KAZAN · ŞEHRİNİ KUR</Text>
-          <Text style={styles.title} numberOfLines={1} {...textScale.badge}>OYUN MERKEZİ</Text>
+          <Text style={styles.title} numberOfLines={1} {...textScale.badge}>Oyun Merkezi</Text>
         </View>
         {stars != null ? (
           <View style={styles.stars}>
-            <Ionicons name="star" size={16} color={GH.star} />
+            <StarObj size={20} />
             <Text style={styles.starsText} {...textScale.badge}>{stars.toLocaleString("tr-TR")}</Text>
           </View>
         ) : null}
       </View>
 
       <View style={styles.strip}>
-        {STRIP.map((g) => (
-          <View key={g.key} style={[styles.mini, { backgroundColor: (HUB.game[g.key] ?? HUB.game.uclu)[1] }]}>
-            <Ionicons name={g.icon} size={20} color={GH.white} />
+        {STRIP.map((k) => (
+          <View key={k} style={styles.mini}>
+            <LinearGradient colors={HUB.game[k] ?? HUB.game.uclu} start={DIAG_START} end={DIAG_END} style={StyleSheet.absoluteFill} />
+            <GameObject name={GAME_OBJECT[k] ?? "ball"} size={40} />
           </View>
         ))}
       </View>
@@ -91,7 +85,7 @@ export const GameCenterEntry = React.memo(function GameCenterEntry({
         </View>
         <View style={styles.play}>
           <Ionicons name="play" size={16} color={GH.white} />
-          <Text style={styles.playText} {...textScale.badge}>OYNA</Text>
+          <Text style={styles.playText} {...textScale.badge}>Oyna</Text>
         </View>
       </View>
     </Touchable>
@@ -101,18 +95,17 @@ export const GameCenterEntry = React.memo(function GameCenterEntry({
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xxl, overflow: "hidden", padding: space.lg, gap: space.md, minHeight: 200 },
   head: { flexDirection: "row", alignItems: "center", gap: space.md },
-  badge: { width: 48, height: 48, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: GH.entryTile },
   texts: { flex: 1, minWidth: 0 },
   over: { ...type.overline, fontFamily: fonts.bold, color: GH.white, opacity: 0.9 },
-  title: { ...type.display, fontFamily: fonts.game, color: GH.white },
+  title: { ...type.display, fontFamily: fonts.gameBlack, color: GH.white, paddingRight: 2 },
   stars: { flexDirection: "row", alignItems: "center", gap: space.xxs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: GH.hud },
   starsText: { ...type.label, fontFamily: fonts.bold, color: GH.white },
   strip: { flexDirection: "row", gap: space.sm },
-  mini: { flex: 1, aspectRatio: 1, maxWidth: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  mini: { flex: 1, aspectRatio: 1, maxWidth: 52, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   sub: { ...type.bodySm, color: GH.white, opacity: 0.95 },
   foot: { flexDirection: "row", alignItems: "center", gap: space.sm },
   chip: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: GH.hud },
   chipText: { ...type.micro, fontFamily: fonts.bold, color: GH.white, flexShrink: 1 },
   play: { height: 44, paddingHorizontal: space.xl, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.xs, borderRadius: radius.pill, backgroundColor: GH.playFlat, borderBottomWidth: 3, borderBottomColor: GH.playFlatEdge },
-  playText: { ...type.h3, fontFamily: fonts.game, color: GH.white, letterSpacing: 1 },
+  playText: { ...type.h3, fontFamily: fonts.gameBlack, color: GH.white, paddingRight: 2 },
 });
