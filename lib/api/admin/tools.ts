@@ -179,6 +179,22 @@ export interface EventsResponse {
   todos: AgendaOccurrence[];
   /** Projelerdeki tarihler (başlangıç, bitiş, adım, soru, görüşme takibi). */
   projects: AgendaOccurrence[];
+  /** Proje dönemleri ve kilometre taşları (takvimde bant). */
+  project_periods?: AgendaPeriodBand[];
+}
+
+export interface AgendaPeriodBand {
+  id: number;
+  project_id: number;
+  kind: "period" | "milestone";
+  name: string;
+  preset?: string | null;
+  color: string;
+  start_date: string;
+  end_date: string;
+  title: string;
+  occurrence_key: string;
+  project: { id: number; name: string; color?: string | null };
 }
 
 /** Aralık en fazla 400 gün (sunucu sınırı). */
@@ -187,7 +203,7 @@ export const listEvents = (from: Date, to: Date, withTodos = true) =>
     from: from.toISOString(),
     to: to.toISOString(),
     todos: withTodos ? undefined : "0",
-  }).then((d) => ({ ...d, items: d.items ?? [], todos: d.todos ?? [], projects: d.projects ?? [] }));
+  }).then((d) => ({ ...d, items: d.items ?? [], todos: d.todos ?? [], projects: d.projects ?? [], project_periods: d.project_periods ?? [] }));
 
 export const createEvent = (input: EventInput) =>
   post<{ item: ToolEvent }>("/api/tools/events", input).then((d) => d.item);

@@ -16,7 +16,19 @@ const BASE = "/api/tools/projects";
 export type RiskLevel = "low" | "medium" | "high";
 export type RiskStatus = "open" | "watching" | "closed";
 
-export interface KeyDate { id: string; label: string; date: string | null; done?: boolean }
+export interface KeyDate {
+  id: string;
+  label: string;
+  date: string | null;
+  done?: boolean;
+  /** Dönemlerden türetilen satır ("periods"); kaydederken geri gönderilmez. */
+  source?: "periods" | "manual" | null;
+  end_date?: string | null;
+  kind?: string;
+  period_id?: number | null;
+  color?: string | null;
+  preset?: string | null;
+}
 export interface Kpi { id: string; name: string; target: number | string | null; actual: number | string | null; unit?: string }
 export interface Stakeholder { id: string; name: string; role?: string; contact?: string }
 export interface Risk { id: string; title: string; level: RiskLevel; mitigation?: string; owner?: string; status: RiskStatus }
@@ -47,7 +59,12 @@ export interface Brief {
   start_date: string | null;
   end_date: string | null;
   event_date: string | null;
+  /** "periods": değer künyede boş, dönemlerden türetilmiş (Tarihler'den). */
+  event_date_source?: "periods" | "manual" | null;
   key_dates: KeyDate[];
+  key_dates_source?: "periods" | "manual" | null;
+  /** Organizatör / marka (Projeler takviminde alt satır). */
+  organizer?: string | null;
   venue: string;
   city: string;
   audience: string;
@@ -81,6 +98,8 @@ export interface BriefCosts {
 
 export interface BriefView {
   brief: Brief;
+  /** Dönemlerden hesaplanan tarihler (opsiyonel; yoksa istemci dönemlerden hesaplar). */
+  period_dates?: import("@/lib/admin/projectTimeline").PeriodDates | null;
   lifecycle: { stage: string; progress: number; suggested_stage?: string | null; stages: LifecycleStage[] };
   completeness: { percent: number; missing: { key: string; label: string; question_id?: number | null }[] };
   questions: Record<string, { id?: number; status: string }>;
