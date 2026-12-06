@@ -9,7 +9,7 @@
  */
 
 export const HERO = {
-  outline: "#1B1030",
+  outline: "rgba(27, 16, 48, 0.22)",
   shade: "rgba(20, 8, 40, 0.28)",
   white: "#FFFFFF",
   shine: "rgba(255, 255, 255, 0.6)",
@@ -106,12 +106,12 @@ export const HERO = {
   },
 
   /** Başlık kurdelesi (oyun rengi oyundan gelir). */
-  ribbonEdge: "#1B1030",
+  ribbonEdge: "rgba(27, 16, 48, 0.22)",
   titleShadow: "rgba(10, 6, 30, 0.85)",
 
   /** Bilgi kartları (rekor · bugünkü yıldız). */
   card: ["#25336E", "#141C47"] as [string, string],
-  cardEdge: "#070B22",
+  cardEdge: "rgba(7, 11, 34, 0.22)",
   cardRim: "rgba(255, 255, 255, 0.2)",
   cardLabel: "rgba(255, 255, 255, 0.75)",
 } as const;

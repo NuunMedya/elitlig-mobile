@@ -214,21 +214,21 @@ export const GH = {
    * sarı-turuncu, sandık ahşap-altın, çark mor, hediye pembe.
    */
   art: {
-    outline: "#1B0F2E",
+    outline: "rgba(27, 15, 46, 0.3)",
     shine: "rgba(255, 255, 255, 0.75)",
     shineSoft: "rgba(255, 255, 255, 0.35)",
     shade: "rgba(20, 8, 40, 0.25)",
     coin: ["#FFF3A0", "#FFC928", "#D98A00"] as [string, string, string],
-    coinEdge: "#7A4500",
+    coinEdge: "rgba(122, 69, 0, 0.3)",
     heart: ["#FF9AAE", "#FF3D62", "#C0103A"] as [string, string, string],
-    heartEdge: "#6A0420",
+    heartEdge: "rgba(106, 4, 32, 0.3)",
     star: ["#FFF2A0", "#FFC52E", "#FF8A1F"] as [string, string, string],
-    starEdge: "#7A3A00",
+    starEdge: "rgba(122, 58, 0, 0.3)",
     starOff: ["#5A6390", "#3C4470", "#2A3058"] as [string, string, string],
     wood: ["#E89A4F", "#B8662A", "#7E3F14"] as [string, string, string],
-    woodEdge: "#3E1C06",
+    woodEdge: "rgba(62, 28, 6, 0.3)",
     gold: ["#FFF0A0", "#FFC93C", "#D8890A"] as [string, string, string],
-    goldEdge: "#6B3D00",
+    goldEdge: "rgba(107, 61, 0, 0.3)",
     gem: ["#B8F5FF", "#4FC8F5", "#1A7FC8"] as [string, string, string],
     /** Çark dilimleri: jeton/yıldız/şimşek sarı olduğu için hiçbir dilim sarı değil. */
     wheel: ["#FF6B8B", "#A07BFF", "#4FC8F5", "#7FE35A", "#FF7AD0", "#3FD6C4", "#FF9F4A", "#6F7BFF"] as string[],

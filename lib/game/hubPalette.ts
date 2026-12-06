@@ -143,6 +143,9 @@ export const HUB = {
     star: "#FFD23F",
 
     /** Ödül küreleri (glif rengi). */
-    reward: { gift: "#F0478A", wheel: "#8B3DFF", chest: "#E07A12", penalty: "#1E9BE0" },
+    reward: { gift: "#F0478A", wheel: "#8B3DFF", chest: "#E07A12", penalty: "#1E9BE0", board: "#E09A00", shop: "#0EA89A", more: "#4A5BD8" },
+    /** Zorluk etiketi: zor (kırmızı-turuncu), süper zor (mor). */
+    hard: ["#FF9A6B", "#FF3D6E"] as [string, string],
+    superHard: ["#C08BFF", "#7A2BFF"] as [string, string],
   },
 } as const;

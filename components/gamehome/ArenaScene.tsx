@@ -26,7 +26,9 @@ import { HERO as H } from "@/lib/game/heroPalette";
 import { HUB } from "@/lib/game/hubPalette";
 import { fonts, radius, space, textScale, type } from "@/theme";
 
-import { BallShape, StarArt, starPoints, useGid } from "./GameArt";
+import { GameText, Gloss, Glow, Pearl } from "@/components/gamehub/HubKit";
+
+import { BallShape, starPoints, useGid } from "./GameArt";
 
 const TOP = { x: 0.5, y: 0 } as const;
 const BOTTOM = { x: 0.5, y: 1 } as const;
@@ -89,28 +91,16 @@ export function GameTitle({ gameKey, title }: { gameKey: string; title: string }
 /* ═══════════════════════ BAŞLIK KURDELESİ ═══════════════════════ */
 
 function TitleRibbon({ width, tone, title }: { width: number; tone: readonly string[]; title: string }) {
-  const g = useGid("tr");
-  const tail = 16;
-  const bh = 38;
+  const bh = 42;
+  const fill = [tone[0], tone[tone.length - 1], tone[tone.length - 1]] as const;
   return (
-    <View style={{ width: width + tail * 2, height: TITLE_H }}>
-      <Svg width={width + tail * 2} height={TITLE_H} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <SvgGradient id={g} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={tone[0]} />
-            <Stop offset="1" stopColor={tone[tone.length - 1]} />
-          </SvgGradient>
-        </Defs>
-        <Path d={`M 0 12 L ${tail + 8} 12 L ${tail + 8} ${bh + 6} L 0 ${bh + 6} L 8 ${(bh + 18) / 2} Z`} fill={tone[tone.length - 1]} stroke={H.ribbonEdge} strokeWidth={2.4} strokeLinejoin="round" />
-        <Path d={`M ${width + tail * 2} 12 L ${width + tail - 8} 12 L ${width + tail - 8} ${bh + 6} L ${width + tail * 2} ${bh + 6} L ${width + tail * 2 - 8} ${(bh + 18) / 2} Z`} fill={tone[tone.length - 1]} stroke={H.ribbonEdge} strokeWidth={2.4} strokeLinejoin="round" />
-        <Rect x={tail} y={2} width={width} height={bh} rx={12} fill={`url(#${g})`} stroke={H.ribbonEdge} strokeWidth={2.8} />
-        <Rect x={tail + 5} y={5} width={width - 10} height={bh * 0.42} rx={9} fill={H.shineSoft} />
-      </Svg>
-      <View style={[styles.titleTextBox, { left: tail, width, height: bh + 4 }]}>
-        <Text style={styles.title} numberOfLines={1} {...textScale.badge}>
+    <View style={{ width, height: TITLE_H }}>
+      <Glow color={tone[tone.length - 1]} width={width} height={bh} spread={14} dy={6} strength={0.55} />
+      <Gloss colors={fill} rounded={bh / 2} style={[styles.titlePill, { height: bh }]} sheen={0.5}>
+        <GameText size={22} style={styles.titleText}>
           {title.toLocaleUpperCase("tr-TR")}
-        </Text>
-      </View>
+        </GameText>
+      </Gloss>
     </View>
   );
 }
@@ -123,25 +113,13 @@ export function HeroStats({ stats }: { stats: ArenaStat[] }) {
   return (
     <View style={styles.stats}>
       {stats.map((s) => (
-        <View key={s.label} style={styles.stat}>
-          <LinearGradient colors={H.card} start={TOP} end={BOTTOM} style={[StyleSheet.absoluteFill, styles.statFill]} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.statRim]} />
-          <View style={styles.statIcon}>
-            {s.icon === "star" ? (
-              <StarArt size={30} />
-            ) : s.icon === "trophy" ? (
-              <TrophyMini />
-            ) : (
-              <View style={styles.statBubble}>
-                <Ionicons name={s.icon} size={18} color={H.white} />
-              </View>
-            )}
-          </View>
+        <Gloss key={s.label} colors={HUB.park.panel} rounded={radius.xl} style={styles.stat} sheen={0.5}>
+          <Pearl icon={s.icon} size={34} ink={s.icon === "star" || s.icon === "trophy" ? HUB.park.gold[2] : HUB.park.reward.gift} tint={s.icon === "star" || s.icon === "trophy" ? HUB.park.gold[0] : undefined} />
           <View style={styles.statTexts}>
             <Text style={styles.statLabel} numberOfLines={1} {...textScale.badge}>{s.label}</Text>
-            <Text style={styles.statValue} numberOfLines={1} {...textScale.badge}>{s.value}</Text>
+            <GameText size={18}>{s.value}</GameText>
           </View>
-        </View>
+        </Gloss>
       ))}
     </View>
   );
@@ -785,11 +763,12 @@ function CalendarScene({ b }: { b: Box }) {
 
 const styles = StyleSheet.create({
   titleWrap: { alignItems: "center" },
-  titleTextBox: { position: "absolute", top: 2, alignItems: "center", justifyContent: "center", paddingHorizontal: space.sm },
+  titlePill: { alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg },
+  titleText: { letterSpacing: 1 },
   title: { ...type.h1, fontFamily: fonts.game, color: H.white, letterSpacing: 1, textShadowColor: H.titleShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
 
   stats: { flexDirection: "row", gap: space.sm },
-  stat: { flex: 1, minWidth: 0, height: 52, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: space.sm, borderRadius: radius.lg, borderWidth: 2, borderColor: H.cardEdge, overflow: "hidden" },
+  stat: { flex: 1, minWidth: 0, height: 54, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: space.sm },
   statFill: { borderRadius: radius.lg },
   statRim: { borderRadius: radius.lg, borderWidth: 1.5, borderColor: H.cardRim, margin: 0.5 },
   statIcon: { width: 32, alignItems: "center" },
