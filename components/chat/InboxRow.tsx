@@ -26,6 +26,7 @@
  * Satırlar `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur.
  */
 
+import { wantsRowSwipe } from "@/lib/swipeGesture";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { memo, useEffect, useMemo, useRef } from "react";
@@ -112,7 +113,7 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+        onMoveShouldSetPanResponder: (_e, g) => enabled && wantsRowSwipe(g),
         onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_e, g) => {
           const { leftAction: l, rightAction: r } = latest.current;
