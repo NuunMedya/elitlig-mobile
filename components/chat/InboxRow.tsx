@@ -1,33 +1,29 @@
 /**
- * SOHBET LİSTESİ SATIRLARI — Gece teması (ikinci tur).
+ * SOHBET LİSTESİ SATIRLARI — Gece teması (üçüncü tur: okunmamış ayrımı).
  *
  *   ┌──────────────────────────────────────────────────────────┐  ← tek kart
- *   │ (◯ halka)  Ad  ✓ [TAKIM]                          14:05 │     (satırlar arasında
- *   │  avatar    tik  Ali: fotoğraf          @  🔇  📌  (3)    │      girintili ayraç)
+ *   │▌(◯ halka)  Ad  ✓ [TAKIM]                          14:05 │  okunmamış: marka tonlu
+ *   │▌ avatar    tik  Ali: fotoğraf          @  🔇  📌  (3)    │  zemin + sol şerit
  *   ├──────────── ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┤
+ *   │  (◯)       Ad                                     Dün   │  okunmuş: sade yüzey,
+ *   │  avatar    soluk gri önizleme                           │  soluk önizleme
  *
- *   · KART: liste tek bir yüzey kartıdır (radius xl). İlk satır üst, son satır
- *     alt köşeleri yuvarlar (`position`); arada `dividers.inset` gibi avatarın
- *     sağından başlayan ince çizgi. Sanal liste bozulmasın diye kart, satırların
- *     kendi zeminiyle çizilir — FlatList'i saran bir kutu yoktur.
- *   · AVATAR: 50 px. Okunmamış sohbette avatarın çevresinde İMZA DEGRADESİ
- *     (mor→camgöbeği) halka; çevrimiçi kişide sağ altta nane nokta.
- *     Grup / takım avatarı degrade ikon karosu, resmî sohbet mor degrade daire.
- *   · SAYAÇ: okunmamış sayısı mor degrade (gradientBrand) hap + hafif parıltı;
- *     sessiz sohbette düz gri. Okunmamış satırda ad kalın, saat mor.
- *   · KAYDIRMA (Swipe actions): satır sağa çekilince altından "Okundu /
- *     Okunmadı" (camgöbeği), sola çekilince "Arşivle" (altın) eylem karosu
- *     belirir; eşik geçilip bırakılırsa eylem çalışır, satır yaylanarak yerine
- *     döner. `react-native-gesture-handler` kurulu olmadığı için RN'in
- *     `PanResponder`ı kullanılır; dikey kaydırmayı çalmasın diye yalnız belirgin
- *     yatay hareket yakalanır. Aynı eylemler uzun basma menüsünde de vardır.
+ *   OKUNMAMIŞ ↔ OKUNMUŞ (bir bakışta, iki temada): okunmamış satırın zemini
+ *   `wa.rowUnread` (marka tonlu; koyuda daha parlak), solda 4 px marka şeridi,
+ *   adı Bold, önizlemesi koyu ve yarı kalın, saati vurgulu, sayacı dolgun
+ *   rozettir. Okunmuş satır `surface` zeminde; ad orta, önizleme ve saat gri.
+ *   Yanıt bekleyen üye yazışması yalnız küçük turuncu saat işareti + süre
+ *   taşır; okunmamış ayrımının önüne geçmez.
+ *   · Üye yazışmaları (inbox) kişisel sohbetlerle AYNI listede, aynı satırdadır;
+ *     adın yanında ince bir tür etiketi (Takım / Oyuncu / Üye) durur.
+ *   · KART: ardışık satırlar tek yüzey kartıdır (radius xl); avatarın sağından
+ *     başlayan ince ayraç. Kart, satırların kendi zeminiyle çizilir.
+ *   · AVATAR: okunmamış sohbette İMZA DEGRADESİ halka; çevrimiçi kişide nane nokta.
+ *   · KAYDIRMA: sağa → okundu / okunmadı (uzağa: sabitle), sola → arşivle
+ *     (uzağa: sessiz). PanResponder; yalnız belirgin yatay hareket yakalanır.
  *
- * ÖLÇÜ SABİTTİR: her sohbet / arama / kişi satırı 72 px'tir; liste
- * `getItemLayout` ile ölçmeden sanallaştırılır.
- *
- * PERFORMANS: satırlar `memo`dur ve yalnız kendi sohbet nesnesi değişince
- * çizilir. Yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur
- * (`useSyncExternalStore`); bu olaylar listeyi yeniden çizmez.
+ * ÖLÇÜ SABİTTİR: her satır 76 px'tir; liste `getItemLayout` ile sanallaştırılır.
+ * Satırlar `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -50,10 +46,7 @@ import { awaitingLabel, isAwaiting, memberLine } from "@/lib/memberInbox";
 import { duration, easing, fonts, glowStyle, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
 
 /** Sohbet, mesaj sonucu ve kişi satırının yüksekliği. */
-export const INBOX_ROW_HEIGHT = 72;
-/** Üye mesajı satırı üç satırlıdır (ad · saat / rol · kişi · il / son mesaj). */
-export const INBOX_MEMBER_ROW_HEIGHT = 88;
-export const INBOX_ARCHIVE_HEIGHT = 64;
+export const INBOX_ROW_HEIGHT = 76;
 export const INBOX_SECTION_HEIGHT = 40;
 export const INBOX_NOTE_HEIGHT = 48;
 
@@ -210,12 +203,10 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
 /* ------------------------------ durum dili ------------------------------ */
 
 /**
- * Satırın DURUM rengi (sırayı değiştirmez, yalnız boyar):
- *   awaiting → turuncu (yanıt bekleyen üye mesajı) · unread → mor (okunmamış).
- * Sessize alınmış satır soluklaşır; grup / takım / yönetim ince etiket tonu alır.
+ * Satırın DURUM dili (sırayı değiştirmez, yalnız boyar): okunmamış → marka tonlu
+ * zemin + şerit; sessize alınmış satır soluklaşır; grup / takım / yönetim ince
+ * etiket tonu alır; yanıt bekleyen üye yazışması küçük turuncu işaret taşır.
  */
-type RowTone = "awaiting" | "unread" | null;
-
 /** Etiket tonu: sohbet türüne göre ince renk. */
 function kindTone(conversation: ChatConversation, inbox: boolean): { fg: string; bg: string } {
   const kind = inbox ? conversation.entity?.kind ?? "member" : conversation.type;
@@ -224,19 +215,19 @@ function kindTone(conversation: ChatConversation, inbox: boolean): { fg: string;
   return { fg: colors.brandAccent, bg: colors.brandDim };
 }
 
-/** Durum zemini: ton değişince yumuşakça belirir; yeni mesajda bir kez parlar. */
-const ToneWash = memo(function ToneWash({ tone, flashKey }: { tone: RowTone; flashKey: number }) {
+/** Okunmamış zemini: durum değişince yumuşakça belirir; yeni mesajda bir kez parlar. */
+const ToneWash = memo(function ToneWash({ unread, flashKey }: { unread: boolean; flashKey: number }) {
   const reduceMotion = useReduceMotion();
-  const level = useRef(new Animated.Value(tone ? 1 : 0)).current;
+  const level = useRef(new Animated.Value(unread ? 1 : 0)).current;
   const flash = useRef(new Animated.Value(0)).current;
   const seen = useRef(flashKey);
   useEffect(() => {
     if (reduceMotion) {
-      level.setValue(tone ? 1 : 0);
+      level.setValue(unread ? 1 : 0);
       return;
     }
-    Animated.timing(level, { toValue: tone ? 1 : 0, duration: duration.medium, easing: easing.decelerate, useNativeDriver: true }).start();
-  }, [level, reduceMotion, tone]);
+    Animated.timing(level, { toValue: unread ? 1 : 0, duration: duration.medium, easing: easing.decelerate, useNativeDriver: true }).start();
+  }, [level, reduceMotion, unread]);
   useEffect(() => {
     if (seen.current === flashKey) return;
     seen.current = flashKey;
@@ -244,12 +235,11 @@ const ToneWash = memo(function ToneWash({ tone, flashKey }: { tone: RowTone; fla
     flash.setValue(1);
     Animated.timing(flash, { toValue: 0, duration: duration.slow * 2, easing: easing.decelerate, useNativeDriver: true }).start();
   }, [flash, flashKey, reduceMotion]);
-  const wash = tone === "awaiting" ? colors.warnDim : colors.brandDim;
   return (
     <>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wash, opacity: Animated.multiply(level, 0.55) }]} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.brandDim, opacity: flash }]} />
-      <Animated.View pointerEvents="none" style={[styles.toneStrip, { backgroundColor: tone === "awaiting" ? colors.warn : colors.brand, opacity: level, transform: [{ scaleY: level }] }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wa.rowUnread, opacity: level }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.brandBorder, opacity: Animated.multiply(flash, 0.7) }]} />
+      <Animated.View pointerEvents="none" style={[styles.toneStrip, { backgroundColor: colors.brand, opacity: level, transform: [{ scaleY: level }] }]} />
     </>
   );
 });
@@ -316,21 +306,22 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
   const verified = !inbox && (conversation.type === "management" || conversation.type === "admin");
   const kind = inbox ? KIND_LABEL[conversation.entity?.kind ?? "member"] ?? "Üye" : conversation.type === "team" ? "Takım" : conversation.type === "group" ? "Grup" : null;
   const kindColors = kindTone(conversation, inbox);
-  // Üye mesajı: gönderen kartından kişi / takım · il (rol rozette yazar).
+  // Üye yazışması: kişi / takım · il (rol etikette yazar).
   const memberAside = inbox ? memberLine(conversation).split(" · ").slice(1).join(" · ") : "";
   const awaiting = inbox && isAwaiting(conversation);
-  const tone: RowTone = awaiting ? "awaiting" : unread && !conversation.muted ? "unread" : null;
+  const washed = unread && !conversation.muted;
   const activity = lastActivity(conversation);
   const aside = inbox
     ? memberAside || (conversation.subtitle ?? "").replace(/^(Takım|Oyuncu|Üye)\s*·\s*/, "")
     : conversation.other_user?.team_name && conversation.other_user.team_name !== conversation.title
       ? conversation.other_user.team_name
       : "";
+  const awaitShort = awaiting ? awaitingLabel(conversation, { short: true }).split(" · ")[1] ?? "" : "";
 
   const state = (conversation.unread > 0 ? `, ${conversation.unread} okunmamış mesaj` : conversation.marked_unread ? ", okunmadı olarak işaretli" : "") + (awaiting ? `, ${awaitingLabel(conversation)}` : "");
   const summary = typing ? "yazıyor" : draft ? `Taslak: ${draft}` : `${preview.prefix}${preview.text}`;
   const swipeable = Boolean(onSwipe) && !inbox;
-  /* Üye mesajı: yalnız "okundu" kaydırması (arşiv / sabit / sessiz kişisel sohbete özgü). */
+  /* Üye yazışması: yalnız "okundu" kaydırması (arşiv / sabit / sessiz kişisel sohbete özgü). */
   const inboxSwipe = Boolean(onSwipe) && inbox && unread;
 
   return (
@@ -359,9 +350,9 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityRole="button"
         accessibilityLabel={`${conversation.title}${kind ? `, ${kind}` : ""}${state}. ${summary}`}
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
-        style={[styles.row, inbox ? styles.rowMember : null, styles.rowSurface, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
+        style={[styles.row, styles.rowSurface, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
       >
-        <ToneWash tone={tone} flashKey={activity} />
+        <ToneWash unread={washed} flashKey={activity} />
         <InboxAvatar
           type={conversation.type}
           title={conversation.title}
@@ -376,28 +367,15 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
             <View style={styles.who}>
               <Text style={[styles.name, unread ? styles.nameUnread : null]} numberOfLines={1} {...textScale.dense}>{conversation.title}</Text>
               {verified ? <Ionicons name="checkmark-circle" size={15} color={colors.brandAccent} accessibilityLabel="Resmî sohbet" /> : null}
-              {!inbox && kind ? (
-                <View style={[styles.kind, { backgroundColor: kindColors.bg }]}>
-                  <Text style={[styles.kindText, { color: kindColors.fg }]} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
-                </View>
-              ) : null}
-              {!inbox && aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
-            </View>
-            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(new Date(activity).toISOString())}</Text>
-          </View>
-
-          {/* Üye mesajı: rol rozeti ve kişi / takım · il kendi satırında; ad ve
-              saat üst satırda sıkışmadan durur. */}
-          {inbox && (kind || aside) ? (
-            <View style={styles.line}>
               {kind ? (
                 <View style={[styles.kind, { backgroundColor: kindColors.bg }]}>
                   <Text style={[styles.kindText, { color: kindColors.fg }]} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
                 </View>
               ) : null}
-              {aside ? <Text style={[styles.aside, styles.asideWide]} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
+              {aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
             </View>
-          ) : null}
+            <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(new Date(activity).toISOString())}</Text>
+          </View>
 
           <View style={styles.line}>
             {typing ? (
@@ -416,16 +394,16 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
                   </View>
                 ) : null}
                 <Text style={[styles.preview, preview.deleted ? styles.previewDeleted : null, unread ? styles.previewUnread : null]} numberOfLines={1} {...textScale.dense}>
-                  {prefix ? <Text style={styles.previewWho}>{prefix}</Text> : null}
+                  {prefix ? <Text style={[styles.previewWho, unread ? styles.previewWhoUnread : null]}>{prefix}</Text> : null}
                   {preview.text}
                 </Text>
               </View>
             )}
             <View style={styles.marks}>
               {awaiting ? (
-                <View style={styles.await}>
-                  <Ionicons name="time-outline" size={11} color={colors.warn} />
-                  <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitingLabel(conversation, { short: true }).toLocaleUpperCase("tr-TR")}</Text>
+                <View style={styles.await} accessibilityLabel={awaitingLabel(conversation)}>
+                  <Ionicons name="time" size={11} color={wa.awaitInk} />
+                  {awaitShort ? <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitShort}</Text> : null}
                 </View>
               ) : null}
               {mentioned ? (
@@ -554,47 +532,6 @@ export const PersonRow = memo(function PersonRow({ user, query, onPress, positio
 
 /* ------------------------------ özel satırlar ------------------------------ */
 
-export const ArchiveRow = memo(function ArchiveRow({ count, unread, onPress }: { count: number; unread: number; onPress: () => void }) {
-  return (
-    <View style={styles.archiveWrap}>
-      <Touchable feedback="card" haptic="selection" onPress={onPress} accessibilityRole="button" accessibilityLabel={`Arşivlenmiş sohbetler, ${count} sohbet${unread ? `, ${unread} okunmamış` : ""}`} style={styles.archive}>
-        <View style={styles.archiveIcon}>
-          <Ionicons name="archive" size={17} color={colors.brandAccent} />
-        </View>
-        <View style={styles.archiveBody}>
-          <Text style={styles.archiveLabel} numberOfLines={1} {...textScale.dense}>Arşivlenmiş</Text>
-          <Text style={styles.archiveMeta} numberOfLines={1} {...textScale.dense}>{unread ? `${unread} okunmamış sohbet` : `${count} sohbet saklanıyor`}</Text>
-        </View>
-        <Text style={styles.archiveCount} {...textScale.badge}>{count}</Text>
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-      </Touchable>
-    </View>
-  );
-});
-
-/**
- * Sohbetlerim listesinin başında: üyelerden gelen okunmamış / yanıt bekleyen
- * yazışmalar için göze çarpan satır (arşiv satırıyla aynı yükseklik).
- */
-export const MemberInboxRow = memo(function MemberInboxRow({ unread, awaiting, onPress }: { unread: number; awaiting: number; onPress: () => void }) {
-  const meta = [unread ? `${unread} okunmamış` : null, awaiting ? `${awaiting} yanıt bekliyor` : null].filter(Boolean).join(" · ");
-  return (
-    <View style={styles.archiveWrap}>
-      <Touchable feedback="card" haptic="selection" onPress={onPress} accessibilityRole="button" accessibilityLabel={`Üye mesajları, ${meta}`} style={[styles.archive, styles.memberHot]}>
-        <View style={[styles.archiveIcon, styles.memberIcon]}>
-          <Ionicons name="file-tray-full" size={17} color={palette.textOnBrand} />
-        </View>
-        <View style={styles.archiveBody}>
-          <Text style={styles.archiveLabel} numberOfLines={1} {...textScale.dense}>Üye mesajları</Text>
-          <Text style={[styles.archiveMeta, styles.memberMeta]} numberOfLines={1} {...textScale.dense}>{meta}</Text>
-        </View>
-        {unread ? <Text style={styles.archiveCount} {...textScale.badge}>{unread > 99 ? "99+" : unread}</Text> : null}
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
-      </Touchable>
-    </View>
-  );
-});
-
 export const InboxSection = memo(function InboxSection({ title, count, icon }: { title: string; count?: number; icon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={styles.section} accessibilityRole="header">
@@ -721,19 +658,17 @@ const styles = StyleSheet.create({
   cardLast: { borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   shell: {},
   slide: { backgroundColor: colors.surface1 },
-  rowMember: { height: INBOX_MEMBER_ROW_HEIGHT },
   row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md },
   rowSurface: { backgroundColor: colors.surface1 },
   divider: { position: "absolute", top: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
-  toneStrip: { position: "absolute", left: 0, top: space.md, bottom: space.md, width: 4, borderTopRightRadius: radius.xs, borderBottomRightRadius: radius.xs },
+  toneStrip: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5 },
   rowMuted: { opacity: 0.62 },
   body: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center", gap: space.xxs + 1, paddingRight: space.md },
   line: { flexDirection: "row", alignItems: "center", gap: space.sm },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs },
-  name: { ...type.h3, color: colors.textPrimary, flexShrink: 1 },
-  nameUnread: { fontFamily: fonts.heading },
+  name: { ...type.h3, fontFamily: fonts.medium, color: colors.textPrimary, flexShrink: 1 },
+  nameUnread: { fontFamily: fonts.heading, color: colors.textPrimary },
   aside: { ...type.caption, color: colors.textTertiary, flexShrink: 4, maxWidth: "42%" },
-  asideWide: { flex: 1, maxWidth: "100%" },
   kind: { height: 16, paddingHorizontal: space.xs + 1, borderRadius: radius.xs, justifyContent: "center", backgroundColor: colors.brandDim },
   kindText: { ...type.micro, color: colors.brandAccent },
   time: { ...type.numSm, color: wa.listMeta },
@@ -743,19 +678,17 @@ const styles = StyleSheet.create({
   previewIcon: { width: 18, height: 18, borderRadius: radius.xs, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
   preview: { ...type.bodySm, color: wa.listMeta, flex: 1 },
   previewWho: { fontFamily: fonts.semibold, color: colors.textSecondary },
-  previewUnread: { color: colors.textSecondary },
+  previewWhoUnread: { color: colors.textPrimary },
+  previewUnread: { color: colors.textPrimary, fontFamily: fonts.semibold },
   previewDeleted: { fontStyle: "italic" },
   draft: { color: colors.danger, fontFamily: fonts.semibold },
   match: { color: colors.brandAccent, fontFamily: fonts.semibold },
 
   marks: { flexDirection: "row", alignItems: "center", gap: space.s, flexShrink: 0 },
   await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim },
-  awaitText: { ...type.micro, color: colors.warn },
-  memberHot: { borderColor: colors.warn },
-  memberIcon: { backgroundColor: colors.warn },
-  memberMeta: { color: colors.warn },
+  awaitText: { ...type.numSm, color: wa.awaitInk },
   mention: { width: 20, height: 20, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.live },
-  badge: { minWidth: 22, height: 22, paddingHorizontal: space.s, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  badge: { minWidth: 24, height: 24, paddingHorizontal: space.s, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   badgeFill: { borderRadius: radius.pill },
   badgeMuted: { backgroundColor: wa.badgeMuted },
   badgeText: { ...type.numSmStrong, color: palette.textOnBrand },
@@ -773,24 +706,6 @@ const styles = StyleSheet.create({
   swipeLabel: { ...type.micro, color: colors.onDark },
 
   startChip: { width: 32, height: 32, marginRight: space.md, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
-
-  archiveWrap: { height: INBOX_ARCHIVE_HEIGHT, paddingHorizontal: layout.screenPadding, paddingBottom: space.sm },
-  archive: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    paddingHorizontal: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.glass,
-    borderWidth: hairline,
-    borderColor: colors.glassLine,
-  },
-  archiveIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
-  archiveBody: { flex: 1, minWidth: 0 },
-  archiveLabel: { ...type.label, color: colors.textPrimary },
-  archiveMeta: { ...type.caption, color: colors.textTertiary },
-  archiveCount: { ...type.numSmStrong, color: colors.brandAccent },
 
   section: { height: INBOX_SECTION_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
   sectionMark: { width: 3, height: 12, borderRadius: radius.pill, backgroundColor: colors.brand },
