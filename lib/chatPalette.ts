@@ -53,6 +53,11 @@ const LIGHT = {
   badgeMuted: "#6E6B8C",
   onBadgeMuted: "#FFFFFF",
   unreadTime: "#5340E6",
+  /* okunmamış sohbet satırı: belirgin marka tonlu zemin (okunmuş satır `surface`, beyaz) */
+  rowUnread: "#E4DEFF",
+  rowUnreadEdge: "#CFC6FA",
+  /* "yanıt bekliyor" işareti: turuncu hap üzerinde metin */
+  awaitInk: "#8A4604",
   fab: "#5A46F0",
   onFab: "#FFFFFF",
   send: "#5A46F0",
@@ -149,6 +154,9 @@ const DARK: typeof LIGHT = {
   badgeMuted: "#55536E",
   onBadgeMuted: "#F4F4F8",
   unreadTime: "#ADA2FF",
+  rowUnread: "#2D2776",
+  rowUnreadEdge: "#4638AE",
+  awaitInk: "#FFD166",
   fab: "#8F7BFF",
   onFab: "#0E0C1F",
   send: "#8F7BFF",

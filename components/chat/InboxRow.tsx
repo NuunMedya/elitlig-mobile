@@ -1,30 +1,35 @@
 /**
- * SOHBET LİSTESİ SATIRLARI — sade tur.
+ * SOHBET LİSTESİ SATIRLARI — Gece teması (üçüncü tur: okunmamış ayrımı).
  *
- *   (avatar)  Ad  etiket                                     14:05
- *             Ali: önizleme metni                  ● 3 sa     (3)
- *   ────────────────────────────────────────────────────────────────
+ *   ┌──────────────────────────────────────────────────────────┐  ← tek kart
+ *   │▌(◯ halka)  Ad  ✓ [TAKIM]                          14:05 │  okunmamış: marka tonlu
+ *   │▌ avatar    tik  Ali: fotoğraf          @  🔇  📌  (3)    │  zemin + sol şerit
+ *   ├──────────── ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┤
+ *   │  (◯)       Ad                                     Dün   │  okunmuş: sade yüzey,
+ *   │  avatar    soluk gri önizleme                           │  soluk önizleme
  *
- *   · DÜZ SATIR: kart, çerçeve, şerit yok; satırlar arasında avatarın sağından
- *     başlayan ince çizgi. Tek yükseklik (76 px) — kişisel sohbet de üye mesajı
- *     da aynı satırdır, `getItemLayout` ölçmeden sanallaştırır.
- *   · DURUM DİLİ (renk yalnız bir şey söylediğinde):
- *       okunmamış → kalın ad ve önizleme, mor saat, mor sayaç
- *       yanıt bekleyen üye mesajı → altın nokta ve süre ("3 sa")
- *       sessiz → soluk satır, gri sayaç · sabit → küçük raptiye
- *     Üye mesajında ad yanında ince bir tür etiketi (Takım · Ankara) durur.
- *   · KAYDIRMA: sağa çek → okundu / okunmadı (daha uzağa sabitle), sola çek →
- *     arşivle (daha uzağa sessiz). Aynı eylemler uzun basma menüsündedir.
- *   · Yeni mesaj gelince satır bir kez hafifçe parlar; sayaç yaylanarak büyür.
+ *   OKUNMAMIŞ ↔ OKUNMUŞ (bir bakışta, iki temada): okunmamış satırın zemini
+ *   `wa.rowUnread` (marka tonlu; koyuda daha parlak), solda 4 px marka şeridi,
+ *   adı Bold, önizlemesi koyu ve yarı kalın, saati vurgulu, sayacı dolgun
+ *   rozettir. Okunmuş satır `surface` zeminde; ad orta, önizleme ve saat gri.
+ *   Yanıt bekleyen üye yazışması yalnız küçük turuncu saat işareti + süre
+ *   taşır; okunmamış ayrımının önüne geçmez.
+ *   · Üye yazışmaları (inbox) kişisel sohbetlerle AYNI listede, aynı satırdadır;
+ *     adın yanında ince bir tür etiketi (Takım / Oyuncu / Üye) durur.
+ *   · KART: ardışık satırlar tek yüzey kartıdır (radius xl); avatarın sağından
+ *     başlayan ince ayraç. Kart, satırların kendi zeminiyle çizilir.
+ *   · AVATAR: okunmamış sohbette İMZA DEGRADESİ halka; çevrimiçi kişide nane nokta.
+ *   · KAYDIRMA: sağa → okundu / okunmadı (uzağa: sabitle), sola → arşivle
+ *     (uzağa: sessiz). PanResponder; yalnız belirgin yatay hareket yakalanır.
  *
- * PERFORMANS: satırlar `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır
- * KENDİ okur (`useSyncExternalStore`), bu olaylar listeyi yeniden çizmez.
+ * ÖLÇÜ SABİTTİR: her satır 76 px'tir; liste `getItemLayout` ile sanallaştırılır.
+ * Satırlar `memo`dur; yazıyor…, taslak ve çevrimiçi durumunu satır KENDİ okur.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { memo, useEffect, useMemo, useRef } from "react";
-import { Animated, PanResponder, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, PanResponder, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { InboxAvatar } from "@/components/chat/AvatarArt";
 import { TypingLine } from "@/components/chat/ChatHeader";
@@ -37,21 +42,19 @@ import type { ChatConversation, ChatSearchHit, ChatUser } from "@/lib/api/chat";
 import { useDraft } from "@/lib/chatDrafts";
 import { colors, wa } from "@/lib/chatPalette";
 import { chatPreview, isGroupChat, isUnread, lastActivity, listTime, messageSummary, tickStatus } from "@/lib/chatUtils";
-import { awaitingLabel, isAwaiting } from "@/lib/memberInbox";
-import { duration, easing, fonts, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
+import { awaitingLabel, isAwaiting, memberLine } from "@/lib/memberInbox";
+import { duration, easing, fonts, glowStyle, hairline, layout, palette, radius, space, spring, textScale, type } from "@/theme";
 
-/** Her satır (sohbet, üye mesajı, arama sonucu, kişi) aynı yüksekliktedir. */
+/** Sohbet, mesaj sonucu ve kişi satırının yüksekliği. */
 export const INBOX_ROW_HEIGHT = 76;
-export const INBOX_MEMBER_ROW_HEIGHT = INBOX_ROW_HEIGHT;
-export const INBOX_ARCHIVE_HEIGHT = 60;
 export const INBOX_SECTION_HEIGHT = 40;
 export const INBOX_NOTE_HEIGHT = 48;
 
-/** Eski çağıranlar için korunur; satırlar artık düzdür. */
+/** Kart içindeki konum: köşe yuvarlaması ve ayraç buna göre çizilir. */
 export type RowPosition = "single" | "first" | "middle" | "last";
 
-const AVATAR = 52;
-const AVATAR_BOX = AVATAR + 6;
+const AVATAR = 50;
+const AVATAR_BOX = 56;
 const SWIPE_TRIGGER = 76;
 /** Bu çekişten sonra ikinci eylem (sabitle / sessiz) seçilir. */
 const SWIPE_FAR_AT = 168;
@@ -63,6 +66,9 @@ const lower = (value: string) => value.toLocaleLowerCase("tr-TR");
 /** Degrade yönü: sağdan sola. */
 const G_START = { x: 1, y: 0.5 } as const;
 const G_END = { x: 0, y: 0.5 } as const;
+
+const roundFor = (position: RowPosition) =>
+  position === "single" ? styles.cardSingle : position === "first" ? styles.cardFirst : position === "last" ? styles.cardLast : null;
 
 /* --------------------------------- avatar --------------------------------- */
 
@@ -166,7 +172,7 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
   );
 
   return (
-    <View style={style}>
+    <View style={[styles.shell, style]}>
       {leftAction ? (
         <Animated.View style={[styles.swipeLayer, styles.swipeLeft, { opacity: leftReveal }]} pointerEvents="none">
           <LinearGradient colors={colors.tileTones.cyan} start={G_END} end={G_START} style={StyleSheet.absoluteFill} />
@@ -196,30 +202,45 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
 
 /* ------------------------------ durum dili ------------------------------ */
 
-/** Etiket rengi: üye mesajında tür tonu, kişisel sohbette sessiz gri. */
-function kindTone(conversation: ChatConversation): string {
-  const kind = conversation.entity?.kind ?? "member";
-  if (kind === "team") return colors.info;
-  if (kind === "player") return colors.win;
-  return colors.brandAccent;
+/**
+ * Satırın DURUM dili (sırayı değiştirmez, yalnız boyar): okunmamış → marka tonlu
+ * zemin + şerit; sessize alınmış satır soluklaşır; grup / takım / yönetim ince
+ * etiket tonu alır; yanıt bekleyen üye yazışması küçük turuncu işaret taşır.
+ */
+/** Etiket tonu: sohbet türüne göre ince renk. */
+function kindTone(conversation: ChatConversation, inbox: boolean): { fg: string; bg: string } {
+  const kind = inbox ? conversation.entity?.kind ?? "member" : conversation.type;
+  if (kind === "team") return { fg: colors.info, bg: colors.infoDim };
+  if (kind === "group" || kind === "player") return { fg: colors.win, bg: colors.winDim };
+  return { fg: colors.brandAccent, bg: colors.brandDim };
 }
 
-/** Yeni mesajda satır bir kez hafifçe parlar (hareket azaltmada yok). */
-const NewFlash = memo(function NewFlash({ flashKey }: { flashKey: number }) {
+/** Okunmamış zemini: durum değişince yumuşakça belirir; yeni mesajda bir kez parlar. */
+const ToneWash = memo(function ToneWash({ unread, flashKey }: { unread: boolean; flashKey: number }) {
   const reduceMotion = useReduceMotion();
+  const level = useRef(new Animated.Value(unread ? 1 : 0)).current;
   const flash = useRef(new Animated.Value(0)).current;
   const seen = useRef(flashKey);
+  useEffect(() => {
+    if (reduceMotion) {
+      level.setValue(unread ? 1 : 0);
+      return;
+    }
+    Animated.timing(level, { toValue: unread ? 1 : 0, duration: duration.medium, easing: easing.decelerate, useNativeDriver: true }).start();
+  }, [level, reduceMotion, unread]);
   useEffect(() => {
     if (seen.current === flashKey) return;
     seen.current = flashKey;
     if (reduceMotion) return;
     flash.setValue(1);
-    Animated.timing(flash, { toValue: 0, duration: duration.slow * 3, easing: easing.decelerate, useNativeDriver: true }).start();
+    Animated.timing(flash, { toValue: 0, duration: duration.slow * 2, easing: easing.decelerate, useNativeDriver: true }).start();
   }, [flash, flashKey, reduceMotion]);
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: flash }]}>
-      <LinearGradient colors={[colors.bg, colors.brandDim]} start={G_START} end={G_END} style={StyleSheet.absoluteFill} />
-    </Animated.View>
+    <>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: wa.rowUnread, opacity: level }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.brandBorder, opacity: Animated.multiply(flash, 0.7) }]} />
+      <Animated.View pointerEvents="none" style={[styles.toneStrip, { backgroundColor: colors.brand, opacity: level, transform: [{ scaleY: level }] }]} />
+    </>
   );
 });
 
@@ -238,9 +259,16 @@ const PopBadge = memo(function PopBadge({ count, muted }: { count: number; muted
   const label = count > 99 ? "99+" : count;
   return (
     <Animated.View style={{ transform: [{ scale: pop }] }}>
-      <View style={[styles.badge, muted ? styles.badgeMuted : styles.badgeLive]}>
-        <Text style={[styles.badgeText, muted ? styles.badgeTextMuted : null]} {...textScale.badge}>{label}</Text>
-      </View>
+      {muted ? (
+        <View style={[styles.badge, styles.badgeMuted]}>
+          <Text style={[styles.badgeText, styles.badgeTextMuted]} {...textScale.badge}>{label}</Text>
+        </View>
+      ) : (
+        <View style={[styles.badge, glowStyle(colors.glow, 1)]}>
+          <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.badgeFill]} />
+          <Text style={styles.badgeText} {...textScale.badge}>{label}</Text>
+        </View>
+      )}
     </Animated.View>
   );
 });
@@ -255,13 +283,13 @@ export interface ConversationRowProps {
   meId: number | null;
   onPress: (conversation: ChatConversation, inbox: boolean) => void;
   onLongPress: (conversation: ChatConversation, inbox: boolean) => void;
-  /** Eski çağıranlar için; satırlar artık düzdür. */
+  /** Kart içindeki konum (varsayılan tek satır). */
   position?: RowPosition;
   /** Kaydırma eylemi (verilmezse satır kaydırılmaz). */
   onSwipe?: (conversation: ChatConversation, action: SwipeAction, inbox: boolean) => void;
 }
 
-export const ConversationRow = memo(function ConversationRow({ conversation, inbox, meId, onPress, onLongPress, onSwipe }: ConversationRowProps) {
+export const ConversationRow = memo(function ConversationRow({ conversation, inbox, meId, onPress, onLongPress, position = "single", onSwipe }: ConversationRowProps) {
   const draft = useDraft(inbox ? 0 : conversation.id);
   const typing = useTypingNames(inbox ? 0 : conversation.id).length > 0;
   const direct = conversation.type === "direct" && !inbox;
@@ -277,20 +305,23 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
   const mentioned = Boolean(!inbox && meId && conversation.unread > 0 && last?.meta?.mentions?.includes(meId));
   const verified = !inbox && (conversation.type === "management" || conversation.type === "admin");
   const kind = inbox ? KIND_LABEL[conversation.entity?.kind ?? "member"] ?? "Üye" : conversation.type === "team" ? "Takım" : conversation.type === "group" ? "Grup" : null;
+  const kindColors = kindTone(conversation, inbox);
+  // Üye yazışması: kişi / takım · il (rol etikette yazar).
+  const memberAside = inbox ? memberLine(conversation).split(" · ").slice(1).join(" · ") : "";
   const awaiting = inbox && isAwaiting(conversation);
+  const washed = unread && !conversation.muted;
   const activity = lastActivity(conversation);
-  /* Ad yanındaki ince etiket: üye mesajında "Takım · Yenimahalle", direkte takım adı. */
-  const tag = inbox
-    ? [kind, conversation.member?.city].filter(Boolean).join(" · ")
+  const aside = inbox
+    ? memberAside || (conversation.subtitle ?? "").replace(/^(Takım|Oyuncu|Üye)\s*·\s*/, "")
     : conversation.other_user?.team_name && conversation.other_user.team_name !== conversation.title
       ? conversation.other_user.team_name
       : "";
-  const tagColor = inbox ? kindTone(conversation) : colors.textTertiary;
+  const awaitShort = awaiting ? awaitingLabel(conversation, { short: true }).split(" · ")[1] ?? "" : "";
 
   const state = (conversation.unread > 0 ? `, ${conversation.unread} okunmamış mesaj` : conversation.marked_unread ? ", okunmadı olarak işaretli" : "") + (awaiting ? `, ${awaitingLabel(conversation)}` : "");
   const summary = typing ? "yazıyor" : draft ? `Taslak: ${draft}` : `${preview.prefix}${preview.text}`;
   const swipeable = Boolean(onSwipe) && !inbox;
-  /* Üye mesajı: yalnız "okundu" kaydırması (arşiv / sabit / sessiz kişisel sohbete özgü). */
+  /* Üye yazışması: yalnız "okundu" kaydırması (arşiv / sabit / sessiz kişisel sohbete özgü). */
   const inboxSwipe = Boolean(onSwipe) && inbox && unread;
 
   return (
@@ -308,6 +339,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
       }
       rightAction={swipeable ? { key: "archive", label: conversation.archived ? "Çıkar" : "Arşivle", icon: "archive", far: { key: "mute", label: conversation.muted ? "Sesi aç" : "Sessiz", icon: conversation.muted ? "notifications" : "notifications-off" } } : undefined}
       onAction={(key) => onSwipe?.(conversation, key, inbox)}
+      style={[styles.cardRow, roundFor(position)]}
     >
       <Touchable
         feedback="row"
@@ -318,9 +350,9 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityRole="button"
         accessibilityLabel={`${conversation.title}${kind ? `, ${kind}` : ""}${state}. ${summary}`}
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
-        style={[styles.row, conversation.muted ? styles.rowMuted : null]}
+        style={[styles.row, styles.rowSurface, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
       >
-        <NewFlash flashKey={activity} />
+        <ToneWash unread={washed} flashKey={activity} />
         <InboxAvatar
           type={conversation.type}
           title={conversation.title}
@@ -328,15 +360,19 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
           seed={conversation.other_user?.user_id ?? conversation.entity?.id ?? conversation.id}
           owner={conversation.type === "management" && Boolean(conversation.entity)}
           online={online}
-          dotRing={colors.bg}
-          size={AVATAR}
+          ring={unread && !conversation.muted}
         />
         <View style={styles.body}>
           <View style={styles.line}>
             <View style={styles.who}>
               <Text style={[styles.name, unread ? styles.nameUnread : null]} numberOfLines={1} {...textScale.dense}>{conversation.title}</Text>
               {verified ? <Ionicons name="checkmark-circle" size={15} color={colors.brandAccent} accessibilityLabel="Resmî sohbet" /> : null}
-              {tag ? <Text style={[styles.tag, { color: tagColor }]} numberOfLines={1} {...textScale.dense}>{tag}</Text> : null}
+              {kind ? (
+                <View style={[styles.kind, { backgroundColor: kindColors.bg }]}>
+                  <Text style={[styles.kindText, { color: kindColors.fg }]} numberOfLines={1} {...textScale.badge}>{kind.toLocaleUpperCase("tr-TR")}</Text>
+                </View>
+              ) : null}
+              {aside ? <Text style={styles.aside} numberOfLines={1} {...textScale.dense}>{aside}</Text> : null}
             </View>
             <Text style={[styles.time, unread ? styles.timeUnread : null]} numberOfLines={1} {...textScale.badge}>{listTime(new Date(activity).toISOString())}</Text>
           </View>
@@ -352,9 +388,13 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
             ) : (
               <View style={styles.previewRow}>
                 {mineLast ? <Ticks status={tickStatus(last)} size={15} color={wa.tickSent} /> : null}
-                {preview.icon ? <Ionicons name={preview.icon} size={13} color={unread ? colors.brandAccent : colors.textTertiary} /> : null}
+                {preview.icon ? (
+                  <View style={styles.previewIcon}>
+                    <Ionicons name={preview.icon} size={11} color={colors.brandAccent} />
+                  </View>
+                ) : null}
                 <Text style={[styles.preview, preview.deleted ? styles.previewDeleted : null, unread ? styles.previewUnread : null]} numberOfLines={1} {...textScale.dense}>
-                  {prefix ? <Text style={styles.previewWho}>{prefix}</Text> : null}
+                  {prefix ? <Text style={[styles.previewWho, unread ? styles.previewWhoUnread : null]}>{prefix}</Text> : null}
                   {preview.text}
                 </Text>
               </View>
@@ -362,8 +402,8 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
             <View style={styles.marks}>
               {awaiting ? (
                 <View style={styles.await} accessibilityLabel={awaitingLabel(conversation)}>
-                  <View style={styles.awaitDot} />
-                  <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitingLabel(conversation, { short: true }).replace("Bekliyor · ", "").replace("Bekliyor", "Bekliyor")}</Text>
+                  <Ionicons name="time" size={11} color={wa.awaitInk} />
+                  {awaitShort ? <Text style={styles.awaitText} numberOfLines={1} {...textScale.badge}>{awaitShort}</Text> : null}
                 </View>
               ) : null}
               {mentioned ? (
@@ -372,7 +412,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
                 </View>
               ) : null}
               {conversation.muted ? <Ionicons name="notifications-off" size={14} color={colors.textTertiary} /> : null}
-              {conversation.pinned ? <Ionicons name="pin" size={13} color={colors.textTertiary} accessibilityLabel="Sabitlenmiş" /> : null}
+              {conversation.pinned ? <Ionicons name="pin" size={14} color={colors.brandAccent} accessibilityLabel="Sabitlenmiş" /> : null}
               {conversation.unread > 0 ? (
                 <PopBadge count={conversation.unread} muted={Boolean(conversation.muted)} />
               ) : conversation.marked_unread ? (
@@ -381,7 +421,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
             </View>
           </View>
         </View>
-        <View style={styles.divider} />
+        {position === "middle" || position === "last" ? <View style={styles.divider} /> : null}
       </Touchable>
     </SwipeShell>
   );
@@ -416,6 +456,7 @@ export const HitRow = memo(function HitRow({
   conversation,
   query,
   onPress,
+  position = "single",
 }: {
   hit: ChatSearchHit;
   /** Sonucun sohbeti (avatar için); listede yoksa türüne göre simge çizilir. */
@@ -428,74 +469,79 @@ export const HitRow = memo(function HitRow({
   const title = conversation?.title ?? hit.conversation_title ?? "Sohbet";
   const who = hit.sender.is_me ? "Sen: " : hit.sender.name && isGroupChat(conversation ?? { type: hit.conversation_type ?? "direct" }) ? `${String(hit.sender.name).split(" ")[0]}: ` : "";
   return (
-    <Touchable feedback="row" haptic="selection" onPress={() => onPress(hit)} accessibilityRole="button" accessibilityLabel={`${title}: ${summary.text}`} accessibilityHint="Sohbeti bu mesajda açar" style={styles.row}>
-      <InboxAvatar
-        type={conversation?.type ?? hit.conversation_type ?? "direct"}
-        title={title}
-        image={conversation?.avatar ?? conversation?.entity?.avatar ?? null}
-        seed={conversation?.other_user?.user_id ?? hit.conversation_id}
-        dotRing={colors.bg}
-        size={AVATAR}
-      />
-      <View style={styles.body}>
-        <View style={styles.line}>
-          <View style={styles.who}>
-            <Text style={styles.name} numberOfLines={1} {...textScale.dense}>{title}</Text>
+    <View style={[styles.cardRow, roundFor(position)]}>
+      <Touchable feedback="row" haptic="selection" onPress={() => onPress(hit)} accessibilityRole="button" accessibilityLabel={`${title}: ${summary.text}`} accessibilityHint="Sohbeti bu mesajda açar" style={[styles.row, styles.rowSurface, roundFor(position)]}>
+        <InboxAvatar
+          type={conversation?.type ?? hit.conversation_type ?? "direct"}
+          title={title}
+          image={conversation?.avatar ?? conversation?.entity?.avatar ?? null}
+          seed={conversation?.other_user?.user_id ?? hit.conversation_id}
+        />
+        <View style={styles.body}>
+          <View style={styles.line}>
+            <View style={styles.who}>
+              <Text style={styles.name} numberOfLines={1} {...textScale.dense}>{title}</Text>
+            </View>
+            <Text style={styles.time} numberOfLines={1} {...textScale.badge}>{listTime(hit.created_at)}</Text>
           </View>
-          <Text style={styles.time} numberOfLines={1} {...textScale.badge}>{listTime(hit.created_at)}</Text>
+          <View style={styles.line}>
+            {summary.icon ? (
+              <View style={styles.previewIcon}>
+                <Ionicons name={summary.icon} size={11} color={colors.brandAccent} />
+              </View>
+            ) : null}
+            <Text style={styles.preview} numberOfLines={1} {...textScale.dense}>
+              {who}
+              <Highlight text={excerpt(summary.text, query)} needle={query} />
+            </Text>
+          </View>
         </View>
-        <View style={styles.line}>
-          {summary.icon ? <Ionicons name={summary.icon} size={13} color={colors.textTertiary} /> : null}
-          <Text style={styles.preview} numberOfLines={1} {...textScale.dense}>
-            {who}
-            <Highlight text={excerpt(summary.text, query)} needle={query} />
-          </Text>
-        </View>
-      </View>
-      <View style={styles.divider} />
-    </Touchable>
+        {position === "middle" || position === "last" ? <View style={styles.divider} /> : null}
+      </Touchable>
+    </View>
   );
 });
 
 /** Arama ▸ Kişiler: henüz sohbeti olmayan rehber kişisi; dokununca sohbet açılır. */
-export const PersonRow = memo(function PersonRow({ user, query, onPress }: { user: ChatUser; query: string; onPress: (user: ChatUser) => void; position?: RowPosition }) {
+export const PersonRow = memo(function PersonRow({ user, query, onPress, position = "single" }: { user: ChatUser; query: string; onPress: (user: ChatUser) => void; position?: RowPosition }) {
   const sub = user.team_name || user.subtitle || "";
   return (
-    <Touchable feedback="row" haptic="selection" onPress={() => onPress(user)} accessibilityRole="button" accessibilityLabel={`${user.name}${sub ? `, ${sub}` : ""}`} accessibilityHint="Sohbet başlatır" style={styles.row}>
-      <InboxAvatar type="person" title={user.name} image={user.avatar} seed={user.user_id} dotRing={colors.bg} size={AVATAR} />
-      <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-          <Highlight text={user.name} needle={query} />
-        </Text>
-        {sub ? <Text style={styles.preview} numberOfLines={1} {...textScale.dense}>{sub}</Text> : null}
-      </View>
-      <View style={styles.startChip}>
-        <Ionicons name="chatbubble-outline" size={14} color={colors.brandAccent} />
-      </View>
-      <View style={styles.divider} />
-    </Touchable>
+    <View style={[styles.cardRow, roundFor(position)]}>
+      <Touchable feedback="row" haptic="selection" onPress={() => onPress(user)} accessibilityRole="button" accessibilityLabel={`${user.name}${sub ? `, ${sub}` : ""}`} accessibilityHint="Sohbet başlatır" style={[styles.row, styles.rowSurface, roundFor(position)]}>
+        <InboxAvatar type="person" title={user.name} image={user.avatar} seed={user.user_id} />
+        <View style={styles.body}>
+          <View style={styles.line}>
+            <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
+              <Highlight text={user.name} needle={query} />
+            </Text>
+          </View>
+          {sub ? (
+            <View style={styles.line}>
+              <Text style={styles.preview} numberOfLines={1} {...textScale.dense}>{sub}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.startChip}>
+          <Ionicons name="chatbubble-outline" size={14} color={colors.brandAccent} />
+        </View>
+        {position === "middle" || position === "last" ? <View style={styles.divider} /> : null}
+      </Touchable>
+    </View>
   );
 });
 
 /* ------------------------------ özel satırlar ------------------------------ */
 
-/** Listenin en altında küçük, sessiz bir satır: arşivlenmiş sohbetler. */
-export const ArchiveRow = memo(function ArchiveRow({ count, unread, onPress }: { count: number; unread: number; onPress: () => void }) {
-  return (
-    <Touchable feedback="row" haptic="selection" onPress={onPress} accessibilityRole="button" accessibilityLabel={`Arşivlenmiş sohbetler, ${count} sohbet${unread ? `, ${unread} okunmamış` : ""}`} style={styles.archive}>
-      <Ionicons name="archive-outline" size={18} color={colors.textTertiary} />
-      <Text style={styles.archiveLabel} numberOfLines={1} {...textScale.dense}>Arşivlenmiş sohbetler</Text>
-      <Text style={styles.archiveCount} {...textScale.badge}>{count}</Text>
-      <Ionicons name="chevron-forward" size={15} color={colors.textTertiary} />
-    </Touchable>
-  );
-});
-
-export const InboxSection = memo(function InboxSection({ title, count }: { title: string; count?: number; icon?: keyof typeof Ionicons.glyphMap }) {
+export const InboxSection = memo(function InboxSection({ title, count, icon }: { title: string; count?: number; icon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={styles.section} accessibilityRole="header">
+      {icon ? <Ionicons name={icon} size={13} color={colors.brandAccent} /> : <View style={styles.sectionMark} />}
       <Text style={styles.sectionText} numberOfLines={1} {...textScale.badge}>{title}</Text>
-      {count ? <Text style={styles.sectionCount} {...textScale.badge}>{count}</Text> : null}
+      {count ? (
+        <View style={styles.sectionCountPill}>
+          <Text style={styles.sectionCount} {...textScale.badge}>{count}</Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -503,71 +549,154 @@ export const InboxSection = memo(function InboxSection({ title, count }: { title
 export const InboxNote = memo(function InboxNote({ text }: { text: string }) {
   return (
     <View style={styles.note}>
+      <Ionicons name="sparkles-outline" size={14} color={colors.brandAccent} />
       <Text style={styles.noteText} numberOfLines={1} {...textScale.dense}>{text}</Text>
+    </View>
+  );
+});
+
+/* ------------------------------ hızlı erişim ------------------------------ */
+
+export const QUICK_RAIL_HEIGHT = 112;
+
+const RailItem = memo(function RailItem({ conversation, onPress }: { conversation: ChatConversation; onPress: (conversation: ChatConversation, inbox: boolean) => void }) {
+  const online = useOnline(conversation.type === "direct" ? conversation.other_user?.user_id : null);
+  const unread = isUnread(conversation);
+  const first = conversation.type === "direct" ? conversation.title.split(" ")[0] : conversation.title;
+  return (
+    <Touchable
+      feedback="chip"
+      haptic="selection"
+      onPress={() => onPress(conversation, false)}
+      accessibilityRole="button"
+      accessibilityLabel={`${conversation.title}${conversation.unread ? `, ${conversation.unread} okunmamış` : ""}${online ? ", çevrimiçi" : ""}`}
+      style={styles.railItem}
+    >
+      <View>
+        <InboxAvatar type={conversation.type} title={conversation.title} image={conversation.avatar ?? null} online={online} ring={unread} size={52} />
+        {conversation.unread > 0 ? (
+          <View style={[styles.railBadge, conversation.muted ? styles.badgeMuted : null]}>
+            {conversation.muted ? null : <LinearGradient colors={colors.gradientBrand} start={G_START} end={G_END} style={[StyleSheet.absoluteFill, styles.badgeFill]} />}
+            <Text style={[styles.railBadgeText, conversation.muted ? styles.badgeTextMuted : null]} {...textScale.badge}>{conversation.unread > 99 ? "99+" : conversation.unread}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={[styles.railName, unread ? styles.railNameUnread : null]} numberOfLines={1} {...textScale.badge}>{first}</Text>
+    </Touchable>
+  );
+});
+
+/**
+ * Hızlı erişim şeridi: sabitlenenler ve son konuşulanlar büyük, halkalı
+ * avatarlar olarak yatay dizilir (okunmamışta imza halkası, çevrimiçide nokta).
+ * Başlık satırı toplam okunmamış sayısını söyler.
+ */
+export const QuickRail = memo(function QuickRail({ items, unread, onPress }: { items: ChatConversation[]; unread: number; onPress: (conversation: ChatConversation, inbox: boolean) => void }) {
+  return (
+    <View style={styles.rail}>
+      <View style={styles.railHead}>
+        <View style={styles.sectionMark} />
+        <Text style={styles.sectionText} numberOfLines={1} {...textScale.badge}>HIZLI ERİŞİM</Text>
+        <View style={styles.railSpacer} />
+        {unread > 0 ? (
+          <Text style={styles.railUnread} {...textScale.badge}>
+            <Text style={styles.railUnreadNum}>{unread}</Text> okunmamış mesaj
+          </Text>
+        ) : (
+          <Text style={styles.railUnread} {...textScale.badge}>Hepsi okundu</Text>
+        )}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railTrack}>
+        {items.map((conversation) => (
+          <RailItem key={conversation.id} conversation={conversation} onPress={onPress} />
+        ))}
+      </ScrollView>
     </View>
   );
 });
 
 /* --------------------------------- iskelet --------------------------------- */
 
-const SKELETON_WIDTHS: [`${number}%`, `${number}%`][] = [["46%", "78%"], ["58%", "62%"], ["38%", "84%"], ["52%", "56%"], ["44%", "72%"], ["62%", "66%"], ["40%", "80%"], ["50%", "60%"], ["48%", "70%"]];
+const SKELETON_WIDTHS: [`${number}%`, `${number}%`][] = [["46%", "78%"], ["58%", "62%"], ["38%", "84%"], ["52%", "56%"], ["44%", "72%"], ["62%", "66%"], ["40%", "80%"], ["50%", "60%"]];
 
-/** Gerçek satırın geometrisi: daire, iki satır, sağda saat. */
-export const InboxSkeleton = memo(function InboxSkeleton({ count = 9 }: { count?: number }) {
+/** Gerçek satırın geometrisi: tek kart, halkalı daire, iki satır, sağda saat. */
+export const InboxSkeleton = memo(function InboxSkeleton({ count = 8 }: { count?: number }) {
+  const widths = SKELETON_WIDTHS.slice(0, count);
   return (
     <View accessibilityLabel="Sohbetler yükleniyor" accessibilityRole="progressbar">
-      {SKELETON_WIDTHS.slice(0, count).map(([name, preview], index) => (
-        <View key={index} style={styles.row}>
-          <Skeleton width={AVATAR} height={AVATAR} radius="pill" />
-          <View style={styles.body}>
-            <View style={styles.line}>
-              <View style={styles.who}><Skeleton width={name} height={13} /></View>
-              <Skeleton width={32} height={9} />
+      {widths.map(([name, preview], index) => {
+        const position: RowPosition = widths.length === 1 ? "single" : index === 0 ? "first" : index === widths.length - 1 ? "last" : "middle";
+        return (
+          <View key={index} style={[styles.cardRow, roundFor(position)]}>
+            <View style={[styles.row, styles.rowSurface, roundFor(position)]}>
+              <View style={styles.skeletonAvatar}>
+                <Skeleton width={AVATAR} height={AVATAR} radius="pill" />
+              </View>
+              <View style={styles.body}>
+                <View style={styles.line}>
+                  <View style={styles.who}><Skeleton width={name} height={13} /></View>
+                  <Skeleton width={32} height={9} />
+                </View>
+                <Skeleton width={preview} height={11} style={styles.skeletonPreview} />
+              </View>
+              {index > 0 ? <View style={styles.divider} /> : null}
             </View>
-            <Skeleton width={preview} height={11} />
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 });
 
-const DIVIDER_LEFT = layout.screenPadding + AVATAR + space.md;
+const DIVIDER_LEFT = space.md + AVATAR_BOX + space.md;
 
 const styles = StyleSheet.create({
-  row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: layout.screenPadding, backgroundColor: colors.bg },
-  divider: { position: "absolute", bottom: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
-  rowMuted: { opacity: 0.6 },
-  body: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center", gap: space.xxs + 1 },
+  /* Kart satırı: ekran kenarından içeride, zemin yüzey rengi. */
+  cardRow: { marginHorizontal: layout.screenPadding, backgroundColor: colors.surface1, overflow: "hidden" },
+  cardSingle: { borderRadius: radius.xl },
+  cardFirst: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  cardLast: { borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  shell: {},
+  slide: { backgroundColor: colors.surface1 },
+  row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md },
+  rowSurface: { backgroundColor: colors.surface1 },
+  divider: { position: "absolute", top: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
+  toneStrip: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5 },
+  rowMuted: { opacity: 0.62 },
+  body: { flex: 1, minWidth: 0, alignSelf: "stretch", justifyContent: "center", gap: space.xxs + 1, paddingRight: space.md },
   line: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs + 1 },
-  name: { ...type.h3, fontFamily: fonts.semibold, color: colors.textPrimary, flexShrink: 1 },
-  nameUnread: { fontFamily: fonts.heading },
-  tag: { ...type.caption, flexShrink: 4 },
+  who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs },
+  name: { ...type.h3, fontFamily: fonts.medium, color: colors.textPrimary, flexShrink: 1 },
+  nameUnread: { fontFamily: fonts.heading, color: colors.textPrimary },
+  aside: { ...type.caption, color: colors.textTertiary, flexShrink: 4, maxWidth: "42%" },
+  kind: { height: 16, paddingHorizontal: space.xs + 1, borderRadius: radius.xs, justifyContent: "center", backgroundColor: colors.brandDim },
+  kindText: { ...type.micro, color: colors.brandAccent },
   time: { ...type.numSm, color: wa.listMeta },
   timeUnread: { color: wa.unreadTime, fontFamily: fonts.bold },
 
   previewRow: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs },
-  preview: { ...type.body, color: wa.listMeta, flex: 1 },
-  previewWho: { fontFamily: fonts.medium, color: colors.textSecondary },
-  previewUnread: { color: colors.textPrimary, fontFamily: fonts.medium },
+  previewIcon: { width: 18, height: 18, borderRadius: radius.xs, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
+  preview: { ...type.bodySm, color: wa.listMeta, flex: 1 },
+  previewWho: { fontFamily: fonts.semibold, color: colors.textSecondary },
+  previewWhoUnread: { color: colors.textPrimary },
+  previewUnread: { color: colors.textPrimary, fontFamily: fonts.semibold },
   previewDeleted: { fontStyle: "italic" },
   draft: { color: colors.danger, fontFamily: fonts.semibold },
   match: { color: colors.brandAccent, fontFamily: fonts.semibold },
 
-  marks: { flexDirection: "row", alignItems: "center", gap: space.s + 1, flexShrink: 0 },
-  await: { flexDirection: "row", alignItems: "center", gap: space.xs },
-  awaitDot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: colors.warn },
-  awaitText: { ...type.numSmStrong, color: colors.warn },
+  marks: { flexDirection: "row", alignItems: "center", gap: space.s, flexShrink: 0 },
+  await: { flexDirection: "row", alignItems: "center", gap: 2, height: 18, paddingHorizontal: space.xs + 1, borderRadius: radius.pill, backgroundColor: colors.warnDim },
+  awaitText: { ...type.numSm, color: wa.awaitInk },
   mention: { width: 20, height: 20, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.live },
-  badge: { minWidth: 22, height: 22, paddingHorizontal: space.s, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  badgeLive: { backgroundColor: colors.brand },
+  badge: { minWidth: 24, height: 24, paddingHorizontal: space.s, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  badgeFill: { borderRadius: radius.pill },
   badgeMuted: { backgroundColor: wa.badgeMuted },
   badgeText: { ...type.numSmStrong, color: palette.textOnBrand },
   badgeTextMuted: { color: wa.onBadgeMuted },
-  dot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.brand },
+  dot: { width: 12, height: 12, borderRadius: radius.pill, backgroundColor: colors.brand },
 
-  /* Kaydırma karoları: satırın altında. */
+
+  /* Kaydırma karoları: satırın altında, kart köşeleriyle kırpılır. */
   swipeLayer: { ...StyleSheet.absoluteFillObject, flexDirection: "row", alignItems: "center", paddingHorizontal: space.xl },
   swipeLeft: { justifyContent: "flex-start" },
   swipeRight: { justifyContent: "flex-end" },
@@ -575,17 +704,27 @@ const styles = StyleSheet.create({
   swipeSlot: { width: 76, height: 56 },
   swipeCenter: { justifyContent: "center" },
   swipeLabel: { ...type.micro, color: colors.onDark },
-  slide: { backgroundColor: colors.bg },
 
-  startChip: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
+  startChip: { width: 32, height: 32, marginRight: space.md, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
 
-  archive: { height: INBOX_ARCHIVE_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: layout.screenPadding },
-  archiveLabel: { ...type.label, color: colors.textSecondary, flex: 1 },
-  archiveCount: { ...type.numSmStrong, color: colors.textTertiary },
-
-  section: { height: INBOX_SECTION_HEIGHT, flexDirection: "row", alignItems: "flex-end", gap: space.s, paddingHorizontal: layout.screenPadding, paddingBottom: space.xs },
-  sectionText: { ...type.overline, color: colors.textTertiary },
-  sectionCount: { ...type.numSmStrong, color: colors.textTertiary },
-  note: { height: INBOX_NOTE_HEIGHT, justifyContent: "center", paddingHorizontal: layout.screenPadding },
+  section: { height: INBOX_SECTION_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
+  sectionMark: { width: 3, height: 12, borderRadius: radius.pill, backgroundColor: colors.brand },
+  sectionText: { ...type.overline, color: colors.textSecondary },
+  sectionCountPill: { minWidth: 18, height: 16, paddingHorizontal: space.xs, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandDim },
+  sectionCount: { ...type.nano, color: colors.brandAccent },
+  note: { height: INBOX_NOTE_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: layout.screenPadding },
   noteText: { ...type.bodySm, color: colors.textSecondary },
+  rail: { height: QUICK_RAIL_HEIGHT, paddingTop: space.xs },
+  railHead: { height: 22, flexDirection: "row", alignItems: "center", gap: space.s, paddingHorizontal: layout.screenPadding },
+  railSpacer: { flex: 1 },
+  railUnread: { ...type.caption, color: colors.textTertiary },
+  railUnreadNum: { ...type.numSmStrong, color: colors.brandAccent },
+  railTrack: { gap: space.xs, paddingHorizontal: layout.screenPadding - space.xs, paddingTop: space.sm },
+  railItem: { width: 66, alignItems: "center", gap: space.xs },
+  railName: { ...type.caption, color: colors.textSecondary, maxWidth: 64 },
+  railNameUnread: { color: colors.textPrimary, fontFamily: fonts.semibold },
+  railBadge: { position: "absolute", top: -2, right: -4, minWidth: 20, height: 20, paddingHorizontal: space.xs, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.bg, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  railBadgeText: { ...type.nano, color: palette.textOnBrand },
+  skeletonAvatar: { width: AVATAR_BOX, alignItems: "center" },
+  skeletonPreview: { marginTop: space.xs },
 });
