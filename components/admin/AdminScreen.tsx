@@ -38,9 +38,9 @@
  *     sürekli döngü yalnız Aurora/GlowRim/LiveBadge'de.
  */
 
-import { Redirect, useRouter } from "expo-router";
+import { Redirect, Stack, useRouter } from "expo-router";
 import React from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -51,6 +51,8 @@ import {
   useRefresh,
   type ScreenHeaderAction,
 } from "@/components/ui";
+import { useEdgeSwipeBack } from "@/components/chat/useEdgeSwipeBack";
+import { useReduceMotion } from "@/components/ui/useReduceMotion";
 import { hasAnyPermission, hasRole } from "@/lib/admin/access";
 import type { ToolAppKey } from "@/lib/admin/toolApps";
 import { AdminTabRootContext } from "@/providers/AdminModeProvider";
@@ -113,6 +115,13 @@ export function AdminScreen({
   const back = backProp && !tabRoot;
   const { scrollY, scrollProps } = useHeaderScroll();
   const refresh = useRefresh(onRefresh ?? noop, { refreshing });
+  /* Geri çekmesi: yığının yerel (iOS) jesti bu ekranlarda KAPALI; yerine yalnız
+     ekranın en sol kenar şeridinden (lib/swipeGesture EDGE_ZONE) başlayan, açıkça
+     yatay çekme geri götürür. Kenar dışındaki hiçbir yatay kıpırtı dikey
+     kaydırmayı, satır kaydırmalarını ya da basılı tutmayı bölmez. */
+  const reduceMotion = useReduceMotion();
+  const canSwipeBack = back && router.canGoBack();
+  const edgeSwipe = useEdgeSwipeBack(() => router.back(), { enabled: canSwipeBack, reduce: reduceMotion });
 
   /* Oturum açılışta yüklenirken (soğuk başlangıç, bildirimden derin bağlantı)
      kullanıcı henüz yok: giriş sayfasına ATMA, yüklenmesini bekle. */
@@ -148,6 +157,8 @@ export function AdminScreen({
   // Ana sekme çubuğunda kök sekme olarak açılan ekranda (alt çubuk zaten var) bölümler başlıkta kalır.
   const toolBar = Boolean(app && appTabs && !tabRoot);
   return (
+    <Animated.View style={[styles.screen, edgeSwipe.style]} {...edgeSwipe.panHandlers}>
+    <Stack.Screen options={{ gestureEnabled: false }} />
     <SafeAreaView style={styles.screen} edges={app ? [] : ["top"]}>
       {app ? (
         <ToolAppHeader app={app} title={title} subtitle={subtitle} back={back} actions={actions} tabs={toolBar ? undefined : appTabs} bottom={bottom} insetTop />
@@ -185,6 +196,7 @@ export function AdminScreen({
       </ToolBarInsetContext.Provider>
 
     </SafeAreaView>
+    </Animated.View>
   );
 }
 
