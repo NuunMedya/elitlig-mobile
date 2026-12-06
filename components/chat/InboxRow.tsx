@@ -112,7 +112,7 @@ function SwipeShell({ enabled, leftAction, rightAction, onAction, style, childre
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
+        onMoveShouldSetPanResponder: (_e, g) => enabled && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
         onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_e, g) => {
           const { leftAction: l, rightAction: r } = latest.current;

@@ -4,7 +4,7 @@
  * dikey "GERİ" yazar.
  *
  *   Dokun (bombe)       → `onBack`.
- *   Sağdan sola kaydır  → bombe parmağı izleyerek büyür (çizgi esner),
+ *   Bombeyi sola çek    → bombe parmağı izleyerek büyür (çizgi esner),
  *                         eşik geçilince yazı "ÇIK" olur + titreşim; bırakınca
  *                         `onBack`. Eşiğe varmadan bırakılırsa çizgi yaylanıp
  *                         yerine oturur.
@@ -12,8 +12,9 @@
  * Açılışta çizgi belirir, bombe yaylanarak çıkar ve iki kez hafifçe "nefes"
  * alır (kaydırılabilir ipucu). "Hareketi azalt" açıkken animasyon yoktur.
  *
- * Ebeveynin üstünde mutlak konumludur (ebeveyn `flex: 1`). Satır
- * kaydırmalarıyla çakışmasın diye kenardaki yakalama şeridi dardır.
+ * Ebeveynin üstünde mutlak konumludur (ebeveyn `flex: 1`). Çizginin kendisi
+ * dokunuş almaz; yalnız bombe alır. (Önceki sürümdeki tam boy kenar şeridi
+ * listenin kaydırmasını, satır kaydırmalarını ve uzun basışı bozuyordu.)
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -42,7 +43,8 @@ const CANVAS_W = 140;
 /** Dinlenmedeki bombe derinliği ve yarı yüksekliği. */
 const DEPTH = 26;
 const HALF = 66;
-const EDGE_W = 16;
+/** Bombe dokunma alanının en dar hâli (dinlenmede ≈ bombe derinliği). */
+const HIT_MIN_W = 28;
 const EXIT_AT = 78;
 const MAX_PULL = 140;
 const LINE_X = CANVAS_W - 1.5;
@@ -176,10 +178,12 @@ export const EdgeBack = memo(function EdgeBack({ onBack, text = "GERİ", label =
       { scale: 1 + Math.min(0.25, Math.max(0, depth.value - DEPTH) / 260) },
     ],
   }));
+  /* Dokunma alanı YALNIZ görünen bombe: listenin kaydırması, satır
+     kaydırmaları ve uzun basış bombe dışında hiç etkilenmez. */
   const hitStyle = useAnimatedStyle(() => ({
-    top: h.value * at - half.value * 0.7,
-    height: half.value * 1.4,
-    width: Math.max(EDGE_W + 8, depth.value + 12),
+    top: h.value * at - half.value * 0.55,
+    height: half.value * 1.1,
+    width: Math.max(HIT_MIN_W, depth.value + 2),
   }));
 
   if (hidden) return null;
@@ -217,9 +221,6 @@ export const EdgeBack = memo(function EdgeBack({ onBack, text = "GERİ", label =
         </View>
       </Animated.View>
 
-      {/* Kenar şeridi: her yükseklikte sola çekip çıkılır. */}
-      <View {...responder.panHandlers} style={styles.edge} />
-
       {/* Bombe: dokun ya da çek. */}
       <Animated.View {...responder.panHandlers} style={[styles.hit, hitStyle]}>
         <Pressable
@@ -242,7 +243,6 @@ const LABEL_LEN = 64;
 
 const styles = StyleSheet.create({
   canvas: { position: "absolute", top: 0, right: 0 },
-  edge: { position: "absolute", top: 0, bottom: 0, right: 0, width: EDGE_W },
   hit: { position: "absolute", right: 0 },
   /* Sıfır boyutlu çapa sağ kenarda; döndürülmüş yazının merkezi çapaya oturur. */
   labelWrap: { position: "absolute", top: 0, right: 0, width: 0, height: 0, overflow: "visible" },

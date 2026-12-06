@@ -38,6 +38,7 @@
  *     sürekli döngü yalnız Aurora/GlowRim/LiveBadge'de.
  */
 
+import { EdgeBack } from "@/components/ui/EdgeBack";
 import { Redirect, useRouter } from "expo-router";
 import React from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
@@ -113,6 +114,10 @@ export function AdminScreen({
   const back = backProp && !tabRoot;
   const { scrollY, scrollProps } = useHeaderScroll();
   const refresh = useRefresh(onRefresh ?? noop, { refreshing });
+  const goBack = React.useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/yonetim");
+  }, [router]);
 
   /* Oturum açılışta yüklenirken (soğuk başlangıç, bildirimden derin bağlantı)
      kullanıcı henüz yok: giriş sayfasına ATMA, yüklenmesini bekle. */
@@ -183,6 +188,8 @@ export function AdminScreen({
         {toolBar ? <ToolBarPlacementContext.Provider value="bottom">{appTabs}</ToolBarPlacementContext.Provider> : null}
         {overlay}
       </ToolBarInsetContext.Provider>
+      {/* Araçlarda sağ kenarda bombeli GERİ çizgisi: dokun ya da sola çek. */}
+      {app && back ? <EdgeBack onBack={goBack} label="Geri: araçtan çık" /> : null}
     </SafeAreaView>
   );
 }
