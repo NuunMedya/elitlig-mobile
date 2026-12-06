@@ -46,7 +46,7 @@ import { DeadlineBanner, remainingShort } from "@/components/club/DeadlineBanner
 import { getOfferInbox, type TransferOffer } from "@/lib/api/panel";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, layout, space, textScale, type } from "@/theme";
+import { colors, fonts, layout, space, textScale, type, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -391,7 +391,7 @@ const OfferRow = React.memo(function OfferRow({
   return (
     <ListRow
       leading={leading}
-      title={offer.team?.team_name ?? "Takım"}
+      title={displayName(offer.team?.team_name ?? "Takım")}
       subtitle={subtitle || undefined}
       trailing={trailing}
       highlighted={needsAction || !offer.viewed_at}

@@ -39,7 +39,7 @@ import {
   type City2YouthPlayer,
 } from "@/lib/puzzle/city2";
 import { CITY2_EL, CITY2_UI, CITY_UI } from "@/lib/puzzle/cityPalette";
-import { fonts, hairline, radius, space, textScale, type } from "@/theme";
+import { fonts, hairline, radius, space, textScale, type, displayName } from "@/theme";
 
 import { ElCoin } from "./ElCoin";
 import { useCountUp } from "./ElitLira";
@@ -254,7 +254,7 @@ export function OfferCard({
         </View>
         <View style={styles.flex}>
           <Text style={styles.offerClub} numberOfLines={1} {...textScale.dense}>
-            {offer.club.name}
+            {displayName(offer.club.name)}
           </Text>
           <Text style={styles.offerTier} numberOfLines={1} {...textScale.dense}>
             {offer.club.tier_title}
@@ -365,7 +365,7 @@ export function PlayerCard({ p, now, onPress }: { p: City2YouthPlayer; now: numb
       </View>
       <View style={styles.pBody}>
         <Text style={styles.pName} numberOfLines={1} {...textScale.dense}>
-          {p.name}
+          {displayName(p.name)}
         </Text>
         <Text style={styles.pSub} numberOfLines={1} {...textScale.dense}>
           {[`${p.age} yaş`, p.pos_title].filter(Boolean).join(" · ")}

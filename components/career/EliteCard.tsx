@@ -16,7 +16,7 @@ import { Avatar } from "@/components/ui";
 import type { EliteCard as EliteCardData } from "@/lib/api/career";
 import { TIER_ACCENT, TIER_GRADIENTS } from "@/lib/careerTiers";
 import { mediaUrl } from "@/lib/format";
-import { colors, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 const LINE_SHORT: Record<EliteCardData["line"], string> = { GK: "KL", DEF: "DEF", MID: "OS", FWD: "FOR", ANY: "OYN" };
 
@@ -65,7 +65,7 @@ export const EliteCard = React.memo(function EliteCard({ card, level }: { card: 
         </View>
       </View>
       <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-        {card.name}
+        {displayName(card.name)}
       </Text>
       <View style={[styles.divider, { backgroundColor: accent }]} />
       <View style={styles.stats}>

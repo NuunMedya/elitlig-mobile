@@ -148,6 +148,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -534,7 +535,7 @@ function clipMatchTitle(clip: GoalClip): string {
   const m = clip.match;
   if (!m) return "Gol";
   const score = m.home_team_score != null && m.away_team_score != null ? ` ${m.home_team_score}–${m.away_team_score} ` : " – ";
-  return `${m.home_team_name ?? "Ev sahibi"}${score}${m.away_team_name ?? "Deplasman"}`;
+  return `${displayName(m.home_team_name ?? "Ev sahibi")}${score}${displayName(m.away_team_name ?? "Deplasman")}`;
 }
 
 /** Maç kaydı → ortak maç satırının düz alanları. */
@@ -861,7 +862,7 @@ export default function PlayerDetailScreen() {
     <CollapsibleScreen
       collapse={collapse}
       style={styles.screen}
-      title={playerName}
+      title={displayName(playerName)}
       actions={actions}
       hero={hero}
       strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
@@ -1825,7 +1826,7 @@ function MatchesTab({ playerId, scrollProps }: { playerId: number; scrollProps: 
         clips={clipMatch != null ? clipsByMatch.get(clipMatch) ?? [] : []}
         subtitle={
           clipRow
-            ? `${clipRow.played_for_team?.name ?? ""} – ${clipRow.opponent_team?.name ?? ""}`.trim()
+            ? `${displayName(clipRow.played_for_team?.name ?? "")} – ${displayName(clipRow.opponent_team?.name ?? "")}`.trim()
             : null
         }
       />
@@ -2125,7 +2126,7 @@ const TimelineTeam = React.memo(function TimelineTeam({
           <View style={styles.timelineText}>
             <View style={styles.timelineNameRow}>
               <Text style={styles.timelineName} numberOfLines={1} {...textScale.dense}>
-                {team.name ?? "Takım"}
+                {displayName(team.name ?? "Takım")}
               </Text>
               {current ? <Badge label="GÜNCEL" tone="brand" size="xs" /> : null}
             </View>
@@ -2191,7 +2192,7 @@ const TransferRow = React.memo(function TransferRow({
       </View>
       <View style={styles.transferBody}>
         <Text style={styles.transferTo} numberOfLines={1} {...textScale.dense}>
-          {to.name ?? "Takım"}
+          {displayName(to.name ?? "Takım")}
         </Text>
         <Text style={styles.transferFrom} numberOfLines={1} {...textScale.dense}>
           {from ? `${from.name ?? "Takım"} kulübünden` : "Kayıtlardaki ilk kulübü"}

@@ -18,7 +18,7 @@ import type { BroadcastSponsor } from "@/lib/live/studioApi";
 import type { SponsorMode, StudioSettings } from "@/lib/live/studioSettings";
 import { RIG, TEAM_SWATCHES } from "@/lib/live/rig";
 import { BUG_VARIANTS, teamShortCode } from "@/lib/live/scorebug";
-import { radius, space, type } from "@/theme";
+import { radius, space, type, displayName } from "@/theme";
 
 import { GroupTitle, Hint, OptionRow, SegRow, ToggleRow } from "./rigUi";
 
@@ -80,7 +80,7 @@ export function ScoreboardPanel(props: ScoreboardPanelProps) {
       <View style={styles.team}>
         <View style={styles.teamTop}>
           <Text style={styles.teamName} numberOfLines={1} allowFontScaling={false}>
-            {name}
+            {displayName(name)}
           </Text>
           <TextInput
             value={settings.teamCodes[key] ?? ""}

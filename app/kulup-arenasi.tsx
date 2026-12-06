@@ -39,7 +39,7 @@ import { getClubBoard, getMyDuel } from "@/lib/api/community";
 import { mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type BoardScope = "tr" | "city";
 
@@ -165,7 +165,7 @@ export default function ClubArenaScreen() {
                     <TeamLogo name={entry.name ?? "?"} logo={mediaUrl(entry.logo ?? null)} size={38} />
                     <View style={styles.rowBody}>
                       <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
-                        {entry.name ?? "Takım"}
+                        {displayName(entry.name ?? "Takım")}
                       </Text>
                       <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
                         {`${entry.members} oyuncu · ${entry.games ?? 0} oyun`}

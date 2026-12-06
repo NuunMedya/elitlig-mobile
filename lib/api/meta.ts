@@ -1,5 +1,5 @@
 import { get } from "../http";
-import type { DefaultScope, MetaLeague, MetaOption, MetaSeason } from "../types";
+import type { DefaultScope, MetaGroup, MetaLeague, MetaOption, MetaSeason } from "../types";
 
 /**
  * Kapsam uçları — routes/meta.js
@@ -22,3 +22,7 @@ export const getSeasons = (cityId: number, leagueId: number) =>
 /** Şehir seçildiğinde ilk lig + sezonu sunucu belirler. */
 export const getDefaultScope = (cityId: number) =>
   get<DefaultScope>("/api/meta/default-scope", { cityId });
+
+/** Sezonun grupları. Grup açılmamış sezonda boş dizi döner. */
+export const getSeasonGroups = (seasonId: number) =>
+  get<{ groups: MetaGroup[] }>("/api/meta/groups", { seasonId }).then((data) => data.groups ?? []);

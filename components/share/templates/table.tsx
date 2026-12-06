@@ -109,6 +109,7 @@ function TableLine({
           f={f}
           k="row"
           text={row.team_name}
+          caps
           room={compact ? 18 : 15}
           lines={1}
           align="left"
@@ -229,7 +230,7 @@ function StandingsFocus({ f, d }: { f: ShareFrame; d: TableShareData }) {
           <Crest f={f} logo={hero.logo} name={hero.team_name} size={story ? 64 : 40} />
           <View style={{ flex: 1 }}>
             <Overline f={f}>{caption}</Overline>
-            <FitName f={f} k="hero" text={hero.team_name} width={story ? 205 : 230} lines={2} align="left" scale={story ? 0.95 : 0.72} min={0.55} style={{ marginTop: u(2) }} />
+            <FitName caps f={f} k="hero" text={hero.team_name} width={story ? 205 : 230} lines={2} align="left" scale={story ? 0.95 : 0.72} min={0.55} style={{ marginTop: u(2) }} />
           </View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: u(story ? 14 : 8), paddingTop: u(story ? 12 : 8), borderTopWidth: Math.max(1, u(0.7)), borderTopColor: t.line }}>
@@ -270,7 +271,7 @@ function StandingsFocus({ f, d }: { f: ShareFrame; d: TableShareData }) {
               <View style={{ width: u(story ? 26 : 22) }}>
                 <Crest f={f} logo={row.logo} name={row.team_name} size={story ? 18 : 15} />
               </View>
-              <FitName f={f} k="row" text={row.team_name} room={22} lines={1} align="left" scale={story ? 1 : 0.88} color={isHero ? t.ink : t.inkSoft} style={{ flex: 1 }} />
+              <FitName caps f={f} k="row" text={row.team_name} room={22} lines={1} align="left" scale={story ? 1 : 0.88} color={isHero ? t.ink : t.inkSoft} style={{ flex: 1 }} />
               <CText f={f} k="num" scale={story ? 0.9 : 0.8} color={t.inkMuted} align="right" style={{ width: u(34) }}>
                 {signed(num(row.goal_diff))}
               </CText>

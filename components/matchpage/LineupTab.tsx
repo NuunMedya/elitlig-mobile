@@ -68,7 +68,7 @@ import {
   space,
   textScale,
   type,
-  upperTR,
+  upperTR,  displayName,
 } from "@/theme";
 import type { ContribRow } from "@/lib/matchStats";
 import type { ApiMatch, KadroPlayer, KadroResponse } from "@/lib/types";
@@ -141,8 +141,8 @@ export function LineupTab({
 
   const sideItems = useMemo<SegmentedItem<LineupSide>[]>(
     () => [
-      { key: "home", label: match.first_team_name },
-      { key: "away", label: match.second_team_name },
+      { key: "home", label: displayName(match.first_team_name) },
+      { key: "away", label: displayName(match.second_team_name) },
     ],
     [match.first_team_name, match.second_team_name],
   );
@@ -356,7 +356,7 @@ const TeamStrip = memo(function TeamStrip({
       <TeamLogo name={name} logo={logo} size={layout.crestLg} />
       <View style={styles.stripTexts}>
         <Text style={styles.stripName} numberOfLines={1} {...textScale.dense}>
-          {name}
+          {displayName(name)}
         </Text>
         <Text style={styles.stripRole} numberOfLines={1} {...textScale.badge}>
           {upperTR(label)}
@@ -428,7 +428,7 @@ const LineupPlayerRow = memo(function LineupPlayerRow({
 
       <View style={styles.playerTexts}>
         <Text style={styles.playerName} numberOfLines={1} {...textScale.dense}>
-          {name}
+          {displayName(name)}
         </Text>
         {meta ? (
           <Text style={styles.playerMeta} numberOfLines={1} {...textScale.dense}>
@@ -532,7 +532,7 @@ const PlayerSheet = memo(function PlayerSheet({
     sub?.in != null ? `${sub.in}. dakikada oyuna girdi` : sub?.out != null ? `${sub.out}. dakikada oyundan çıktı` : null;
 
   return (
-    <BottomSheet visible={player != null} onClose={onClose} title={name}>
+    <BottomSheet visible={player != null} onClose={onClose} title={displayName(name)}>
       {player ? (
         <View style={styles.sheetBody}>
           <View style={styles.sheetHead}>

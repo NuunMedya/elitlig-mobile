@@ -27,7 +27,7 @@ import {
   type InterviewGuest,
 } from "@/lib/live/interview";
 import { RIG } from "@/lib/live/rig";
-import { radius, space, type } from "@/theme";
+import { radius, space, type, displayName } from "@/theme";
 
 import { Btn, GroupTitle, Hint } from "./rigUi";
 
@@ -136,7 +136,7 @@ export function InterviewPanel(props: InterviewPanelProps) {
                 Oyuncu seç
               </Text>
               <Text style={styles.sub} numberOfLines={1} allowFontScaling={false}>
-                {side === "home" ? props.homeName : props.awayName}
+                {displayName(side === "home" ? props.homeName : props.awayName)}
               </Text>
             </View>
           </Touchable>

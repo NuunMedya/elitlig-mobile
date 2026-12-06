@@ -475,7 +475,7 @@ function ResultDetail({ f, d }: { f: ShareFrame; d: MatchShareData }) {
           <Portrait f={f} image={d.mvp.image} name={d.mvp.name} size={story ? 58 : 46} ring="gold" />
           <View style={{ flex: 1 }}>
             <Overline f={f} color={t.goldText}>Maçın yıldızı</Overline>
-            <FitName f={f} k="hero" text={d.mvp.name} room={16} lines={1} align="left" scale={story ? 0.76 : 0.66} min={0.6} style={{ marginTop: u(2) }} />
+            <FitName caps f={f} k="hero" text={d.mvp.name} room={16} lines={1} align="left" scale={story ? 0.76 : 0.66} min={0.6} style={{ marginTop: u(2) }} />
             <CText f={f} k="body" color={t.inkSoft} style={{ marginTop: u(3) }}>
               {[
                 d.mvp.goals ? `${d.mvp.goals} gol` : null,
@@ -579,12 +579,12 @@ function ResultWinner({ f, d }: { f: ShareFrame; d: MatchShareData }) {
           </CText>
         </FillBox>
         {draw ? (
-          <FitName f={f} k="body" text={`${d.home.name} – ${d.away.name}`} room={40} lines={2} color={t.inkSoft} style={{ marginTop: u(10) }} />
+          <FitName f={f} k="body" caps text={`${d.home.name} – ${d.away.name}`} room={40} lines={2} color={t.inkSoft} style={{ marginTop: u(10) }} />
         ) : (
           <View style={{ flexDirection: "row", alignItems: "center", gap: u(8), marginTop: u(story ? 12 : 8), maxWidth: "100%" }}>
             <CText f={f} k="body" color={t.inkMuted}>rakip</CText>
             <Crest f={f} logo={loser.logo} name={loser.name} size={story ? 24 : 20} />
-            <FitName f={f} k="row" text={loser.name} room={24} lines={1} align="left" color={t.inkSoft} style={{ flexShrink: 1 }} />
+            <FitName caps f={f} k="row" text={loser.name} room={24} lines={1} align="left" color={t.inkSoft} style={{ flexShrink: 1 }} />
           </View>
         )}
       </View>
@@ -636,7 +636,7 @@ function PlayerHero({
           {p.team ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), marginTop: u(6) }}>
               <Crest f={f} logo={p.team.logo} name={p.team.name} size={18} />
-              <FitName f={f} k="row" text={p.team.name} room={24} lines={1} color={t.inkSoft} align="left" />
+              <FitName caps f={f} k="row" text={p.team.name} room={24} lines={1} color={t.inkSoft} align="left" />
             </View>
           ) : null}
         </View>
@@ -755,7 +755,7 @@ function ResultScorerCard({ f, d }: { f: ShareFrame; d: MatchShareData }) {
         {p.team ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), marginTop: u(6) }}>
             <Crest f={f} logo={p.team.logo} name={p.team.name} size={18} />
-            <FitName f={f} k="row" text={p.team.name} room={24} lines={1} color={t.inkSoft} align="left" />
+            <FitName caps f={f} k="row" text={p.team.name} room={24} lines={1} color={t.inkSoft} align="left" />
           </View>
         ) : null}
       </View>

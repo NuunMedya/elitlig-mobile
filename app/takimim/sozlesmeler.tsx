@@ -41,7 +41,7 @@ import { CONTRACT_STATUS_LABELS, getTeamContracts, type TeamContract } from "@/l
 import { formatMoney } from "@/lib/api/transfers";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const TONE: Record<string, Tone> = {
   ACTIVE: "win",
@@ -177,7 +177,7 @@ const ContractCard = React.memo(function ContractCard({ contract, onPress }: { c
         <Avatar name={contract.player?.player_name ?? "?"} image={mediaUrl(contract.player?.player_img ?? null)} size={42} />
         <View style={styles.texts}>
           <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-            {contract.player?.player_name ?? "Oyuncu"}
+            {displayName(contract.player?.player_name ?? "Oyuncu")}
           </Text>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
             {fee ? `Bonservis ${fee}` : "Bedelsiz"}

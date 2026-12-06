@@ -56,7 +56,7 @@ import { cancelChangeRequest } from "@/lib/api/profile";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Web FIELD_LABELS — değişiklik talebinde hangi alanın değiştiği. */
 const FIELD_LABELS: Record<string, string> = {
@@ -292,10 +292,10 @@ export default function MyPlayerProfileScreen() {
             <Avatar name={player.player_name} image={mediaUrl(player.player_img)} size={56} ring="brand" />
             <View style={styles.flex}>
               <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-                {player.player_name}
+                {displayName(player.player_name)}
               </Text>
               <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
-                {[player.player_position, team?.team_name ?? "Serbest oyuncu"].filter(Boolean).join(" · ")}
+                {[player.player_position, displayName(team?.team_name ?? "Serbest oyuncu")].filter(Boolean).join(" · ")}
               </Text>
               <View style={styles.badges}>
                 <Badge label="DOĞRULANMIŞ" tone="win" size="xs" icon="checkmark-circle" />

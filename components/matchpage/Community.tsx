@@ -25,7 +25,7 @@ import {
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, fonts, hairline, radius, space, textScale, type, displayName } from "@/theme";
 import { PaperCard } from "./parts";
 
 /* ═══════════════════════════ DERBİ DÜELLOSU ═══════════════════════════ */
@@ -67,7 +67,7 @@ function SideScore({ name, score, lead, alignEnd }: { name: string; score: numbe
   return (
     <View style={[styles.side, alignEnd && styles.sideEnd]}>
       <Text style={styles.sideName} numberOfLines={1} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       <Odometer value={score.toLocaleString("tr-TR")} style={[styles.sideScore, lead && styles.lead]} />
     </View>
@@ -119,7 +119,7 @@ export const FanVoteCard = memo(function FanVoteCard({ matchId }: { matchId: num
                 TARAFTARIN SEÇİMİ
               </Text>
               <Text style={styles.winnerText} numberOfLines={1} {...textScale.dense}>
-                {`${data.winner.name} · ${data.winner.votes} oy`}
+                {`${displayName(data.winner.name)} · ${data.winner.votes} oy`}
               </Text>
             </View>
           </View>
@@ -142,7 +142,7 @@ export const FanVoteCard = memo(function FanVoteCard({ matchId }: { matchId: num
               <Avatar name={item.name} image={mediaUrl(item.image)} size={32} />
               <View style={styles.flex}>
                 <Text style={styles.candidateName} numberOfLines={1} {...textScale.dense}>
-                  {item.name}
+                  {displayName(item.name)}
                 </Text>
                 <GradientBar
                   value={item.share / 100}

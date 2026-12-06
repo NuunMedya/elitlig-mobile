@@ -68,7 +68,7 @@ import {
 } from "@/lib/api/weeklyAwards";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Ödülün ikon karosu rengi — eski ödüller sabit renkte; yeni kategoriler türüne göre. */
 const LEGACY_TONE: Record<string, IconTileTone> = {
@@ -129,7 +129,7 @@ function AwardTile({ item, onPress }: { item: WeeklyAwardItem; onPress: (() => v
         )}
         <View style={styles.flex}>
           <Text style={styles.tileName} numberOfLines={3} {...textScale.dense}>
-            {v.name}
+            {displayName(v.name)}
           </Text>
         </View>
       </View>
@@ -287,7 +287,7 @@ export default function WeeklyAwardsScreen() {
                         </View>
                       </View>
                       <Text style={styles.heroName} numberOfLines={2} {...textScale.dense}>
-                        {star.player_name ?? star.team_name ?? "—"}
+                        {displayName(star.player_name ?? star.team_name ?? "—")}
                       </Text>
                       {star.player_team_name ? (
                         <View style={styles.heroTeam}>
@@ -297,7 +297,7 @@ export default function WeeklyAwardsScreen() {
                             size={18}
                           />
                           <Text style={styles.heroTeamText} numberOfLines={1} {...textScale.dense}>
-                            {star.player_team_name}
+                            {displayName(star.player_team_name)}
                           </Text>
                         </View>
                       ) : null}
@@ -374,11 +374,11 @@ export default function WeeklyAwardsScreen() {
                       <Avatar name={item.player_name ?? "?"} image={mediaUrl(item.player_img)} size={32} />
                       <View style={styles.flex}>
                         <Text style={styles.squadName} numberOfLines={1} {...textScale.dense}>
-                          {item.player_name ?? "—"}
+                          {displayName(item.player_name ?? "—")}
                         </Text>
                         {item.player_team_name ? (
                           <Text style={styles.squadMeta} numberOfLines={1} {...textScale.dense}>
-                            {item.player_team_name}
+                            {displayName(item.player_team_name)}
                           </Text>
                         ) : null}
                       </View>

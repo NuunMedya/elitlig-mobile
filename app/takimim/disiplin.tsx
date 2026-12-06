@@ -48,7 +48,7 @@ import {
 import { getMyPenalties, type Penalty } from "@/lib/api/panel";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Filter = "aksiyon" | "tumu";
 function deadlineOf(penalty: Penalty): { text: string; urgent: boolean } | null {
@@ -196,7 +196,7 @@ const PenaltyCard = React.memo(function PenaltyCard({ penalty, onPress }: { pena
         />
         <View style={styles.texts}>
           <Text style={styles.title} numberOfLines={1} {...textScale.dense}>
-            {penalty.player_name ?? `${penalty.team_name ?? "Takım"} (takım dosyası)`}
+            {displayName(penalty.player_name ?? `${penalty.team_name ?? "Takım"} (takım dosyası)`)}
           </Text>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
             {[penalty.match_label, penalty.match_date ? formatDateShort(penalty.match_date) : null].filter(Boolean).join(" · ")}

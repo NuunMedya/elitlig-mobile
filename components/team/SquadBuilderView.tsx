@@ -77,7 +77,7 @@ import {
 } from "@/lib/api/team";
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Takım paneli önbelleğiyle paylaşılan anahtar — kadro değişince diğer ekranlar da tazelenir. */
 export const SQUAD_BUILDER_KEY = ["takim", "squad-builder"] as const;
@@ -771,7 +771,7 @@ const CandidateRow = React.memo(function CandidateRow({
       <Avatar name={item.name} image={mediaUrl(item.image)} size={36} />
       <View style={styles.rowTexts}>
         <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
-          {item.name}
+          {displayName(item.name)}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
           {meta}
@@ -808,7 +808,7 @@ const PendingRow = React.memo(function PendingRow({
       <Avatar name={item.player?.name} image={mediaUrl(item.player?.image)} size={36} />
       <View style={styles.rowTexts}>
         <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
-          {item.player?.name ?? "Oyuncu"}
+          {displayName(item.player?.name ?? "Oyuncu")}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
           {subtitle}
@@ -860,7 +860,7 @@ const RosterRow = React.memo(function RosterRow({
       <Avatar name={row.name} image={mediaUrl(row.image)} size={36} jersey={row.jerseyNumber} />
       <View style={styles.rowTexts}>
         <Text style={styles.rowTitle} numberOfLines={1} {...textScale.dense}>
-          {row.name}
+          {displayName(row.name)}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
           {meta || "Mevki yok"}

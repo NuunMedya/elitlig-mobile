@@ -12,7 +12,7 @@ import { Avatar, Touchable } from "@/components/ui";
 import type { FantasyPlayer } from "@/lib/api/community";
 import { asLine, formatNumber } from "@/lib/fantasy";
 import { mediaUrl } from "@/lib/format";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, displayName } from "@/theme";
 
 import { FormBars, LineChip, PriceTag } from "./primitives";
 
@@ -35,7 +35,7 @@ export const PlayerMarketRow = memo(function PlayerMarketRow({
           <View style={styles.titleRow}>
             <LineChip line={line} />
             <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-              {player.name}
+              {displayName(player.name)}
             </Text>
           </View>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>

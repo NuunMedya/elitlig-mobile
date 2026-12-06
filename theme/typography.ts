@@ -182,3 +182,12 @@ export const textScale = {
 export function upperTR(value: string | null | undefined): string {
   return String(value ?? "").toLocaleUpperCase("tr-TR");
 }
+
+/**
+ * Oyuncu / takım adı gösterimi: kırpılmış + Türkçe büyük harf. Yalnız ekranda
+ * gösterilen metin içindir; sunucuya giden veri, form girdisi ve ad
+ * karşılaştırması ham değerle yapılır.
+ */
+export function displayName(value: string | null | undefined): string {
+  return upperTR(String(value ?? "").trim());
+}

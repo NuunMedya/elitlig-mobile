@@ -41,6 +41,7 @@ import {
   type,
   upperTR,
   type PositionLine,
+  displayName,
 } from "@/theme";
 import { positionLine } from "@/lib/api/team";
 import { Avatar } from "./Avatar";
@@ -154,7 +155,7 @@ function PlayerRowBase({
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-            {name}
+            {displayName(name)}
           </Text>
           {line ? (
             <Text

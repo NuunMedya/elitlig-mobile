@@ -45,7 +45,7 @@ import {
 } from "@/components/ui";
 import { formatPercent, formatTime } from "@/lib/format";
 import type { ApiMatch } from "@/lib/types";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { splitDate } from "@/components/playerpage/MatchLogRow";
 import {
   buildRecords,
@@ -405,7 +405,7 @@ const TeamMatchRow = React.memo(function TeamMatchRow({
       <TeamLogo name={view.opponentName} logo={logoFor(view.opponentId, view.opponentName)} size={32} />
       <View style={styles.rowBody}>
         <Text style={styles.opponent} numberOfLines={1} {...textScale.dense}>
-          {view.opponentName}
+          {displayName(view.opponentName)}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
           {meta}

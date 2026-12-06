@@ -65,7 +65,7 @@ import {
   radius,
   space,
   textScale,
-  type,
+  type,  displayName,
 } from "@/theme";
 import type { StatRow, TopPlayer } from "@/lib/matchStats";
 import type { ApiMatch, ApiMatchEvent, LiveSnapshot, MatchState, StandingRow } from "@/lib/types";
@@ -274,7 +274,7 @@ export function SummaryTab({
         <BroadcastCard
           source={broadcast}
           live
-          title={`${match.first_team_name} ${snapshot?.homeScore ?? match.first_team_score ?? 0}–${snapshot?.awayScore ?? match.second_team_score ?? 0} ${match.second_team_name}`}
+          title={`${displayName(match.first_team_name)} ${snapshot?.homeScore ?? match.first_team_score ?? 0}–${snapshot?.awayScore ?? match.second_team_score ?? 0} ${displayName(match.second_team_name)}`}
         />
       ) : null}
       {live ? <LivePanel match={match} snapshot={snapshot} realtime={realtime} hasBroadcast={Boolean(broadcast)} /> : null}
@@ -549,7 +549,7 @@ const PostMatchHeader = memo(function PostMatchHeader({
                 MAÇIN YILDIZI
               </Text>
               <Text style={styles.mvpName} numberOfLines={1} {...textScale.dense}>
-                {mvpName}
+                {displayName(mvpName)}
               </Text>
             </View>
             <View style={styles.mvpGo}>
@@ -662,9 +662,9 @@ const PreMatch = memo(function PreMatch({
           />
           <PaperCard>
             <View style={styles.tally}>
-              <TallyCell value={tally.homeWins} label={`${firstWord(match.first_team_name)}`} tone="home" />
+              <TallyCell value={tally.homeWins} label={`${displayName(firstWord(match.first_team_name))}`} tone="home" />
               <TallyCell value={tally.draws} label="Berabere" tone="draw" />
-              <TallyCell value={tally.awayWins} label={`${firstWord(match.second_team_name)}`} tone="away" />
+              <TallyCell value={tally.awayWins} label={`${displayName(firstWord(match.second_team_name))}`} tone="away" />
             </View>
             <TallyStrip home={tally.homeWins} draws={tally.draws} away={tally.awayWins} />
             {last ? (
@@ -680,9 +680,9 @@ const PreMatch = memo(function PreMatch({
                   SON MAÇ
                 </Text>
                 <Text style={styles.lastTeams} numberOfLines={1} {...textScale.dense}>
-                  {last.first_team_name}
+                  {displayName(last.first_team_name)}
                   <Text style={styles.lastScore}>{`  ${last.first_team_score ?? "-"}–${last.second_team_score ?? "-"}  `}</Text>
-                  {last.second_team_name}
+                  {displayName(last.second_team_name)}
                 </Text>
                 <Text style={styles.lastDate} {...textScale.dense}>
                   {formatDateShort(last.date)}
@@ -747,7 +747,7 @@ const FormRow = memo(function FormRow({
     <View style={[styles.formRow, first ? null : styles.ruled]}>
       <TeamLogo name={name} logo={logo} size={layout.crestMd} />
       <Text style={styles.formName} numberOfLines={1} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
       {form ? (
         <FormChips form={form} size="sm" />
@@ -816,7 +816,7 @@ const MiniStandingRow = memo(function MiniStandingRow({ rank, row }: { rank: num
       </View>
       <TeamLogo name={row.team_name} logo={row.logo} size={layout.crestSm} />
       <Text style={[styles.miniName, styles.flex]} numberOfLines={1} {...textScale.dense}>
-        {row.team_name}
+        {displayName(row.team_name)}
       </Text>
       <Text style={[styles.miniCell, styles.miniNum]} {...textScale.dense}>
         {row.played}
@@ -875,7 +875,7 @@ const StatsPreview = memo(function StatsPreview({
               En iyi oyuncu
             </Text>
             <Text style={styles.bestName} numberOfLines={1} {...textScale.dense}>
-              {bestPlayers[0].name}
+              {displayName(bestPlayers[0].name)}
             </Text>
           </View>
         ) : null}

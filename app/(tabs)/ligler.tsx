@@ -44,7 +44,6 @@ import { LeagueShare } from "@/components/share/LeagueShare";
 import { ShareButton } from "@/components/share/ShareButton";
 import { FixturesPane } from "@/components/league/FixturesPane";
 import { NewsPane } from "@/components/league/NewsPane";
-import { PortalStrip } from "@/components/league/PortalStrip";
 import { PlayersPane } from "@/components/league/PlayersPane";
 import { StandingsPane } from "@/components/league/StandingsPane";
 import { StatsPane } from "@/components/league/StatsPane";
@@ -290,7 +289,8 @@ export default function LeaguesScreen() {
             ) : (
               <LeaguePicker />
             )}
-            <PortalStrip />
+            {/* Özel lig sayfası şeridi (ör. Elit Junior Cup) kaldırıldı: bu ligler
+                lig seçicide diğer ligler gibi seçilir. */}
           </>
         }
       />

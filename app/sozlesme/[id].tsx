@@ -68,6 +68,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ============================ SUNUCU BİÇİMLERİ ============================= */
@@ -393,7 +394,7 @@ export default function ContractDetailScreen() {
                     {upperTR("Oyuncu sözleşmesi")}
                   </Text>
                   <Text style={styles.heroTitle} numberOfLines={2} {...textScale.dense}>
-                    {contract.team?.team_name ?? "Takım"}
+                    {displayName(contract.team?.team_name ?? "Takım")}
                   </Text>
                   <View style={styles.heroBadges}>
                     <Badge label={meta?.label ?? contract.status} tone={meta?.tone ?? "neutral"} size="sm" />
@@ -455,7 +456,7 @@ export default function ContractDetailScreen() {
                 size={layout.crestMd}
               />
             }
-            title={contract.team?.team_name ?? "Takım"}
+            title={displayName(contract.team?.team_name ?? "Takım")}
             subtitle="Kulüp"
             position="first"
             onPress={contract.team?.id ? openTeam : undefined}
@@ -468,7 +469,7 @@ export default function ContractDetailScreen() {
                 size={layout.crestMd}
               />
             }
-            title={contract.player?.player_name ?? "Oyuncu"}
+            title={displayName(contract.player?.player_name ?? "Oyuncu")}
             subtitle="Oyuncu"
             position="last"
             onPress={contract.player?.id ? openPlayer : undefined}

@@ -145,6 +145,7 @@ import {
   textScale,
   type,
   upperTR,
+  displayName,
 } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -543,7 +544,7 @@ export default function SquadManagementScreen() {
   const header = (
     <ScreenHeader
       title="Kadro Yönetimi"
-      subtitle={query.data?.team?.team_name}
+      subtitle={displayName(query.data?.team?.team_name)}
       back
       scrollY={scrollY}
       tabs={
@@ -1191,7 +1192,7 @@ const PlayerRow = React.memo(function PlayerRow({
 
       <View style={styles.rowTexts}>
         <Text style={styles.rowName} numberOfLines={1} {...textScale.dense}>
-          {player.player_name}
+          {displayName(player.player_name)}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
           {meta}
@@ -1440,7 +1441,7 @@ function PlayerEditorSheet({
     <BottomSheet
       visible
       onClose={onClose}
-      title={player.player_name}
+      title={displayName(player.player_name)}
       snap="content"
       footer={
         <View style={styles.sheetFooter}>
@@ -1471,7 +1472,7 @@ function PlayerEditorSheet({
           <Avatar name={player.player_name} image={mediaUrl(player.player_img)} size={44} />
           <View style={styles.rowTexts}>
             <Text style={styles.sheetName} numberOfLines={1} {...textScale.dense}>
-              {player.player_name}
+              {displayName(player.player_name)}
             </Text>
             <Text style={styles.rowMeta} numberOfLines={1} {...textScale.dense}>
               Profil mevkisi: {player.profile_position || "—"}

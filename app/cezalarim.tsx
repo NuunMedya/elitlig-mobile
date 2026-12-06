@@ -45,7 +45,7 @@ import { DeadlineBanner, isUrgentDeadline, remainingShort } from "@/components/c
 import { getMyPenalties, type Penalty } from "@/lib/api/panel";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -234,7 +234,7 @@ export default function PenaltiesScreen() {
         {urgent ? (
           <DeadlineBanner
             title={urgent.kind === "savunma" ? "Savunma süresi işliyor" : "İtiraz süresi işliyor"}
-            detail={[urgent.penalty.match_label, urgent.penalty.player_name].filter(Boolean).join(" · ")}
+            detail={displayName([urgent.penalty.match_label, urgent.penalty.player_name].filter(Boolean).join(" · "))}
             deadline={urgent.deadline}
             actionLabel="Dosyayı aç"
             onPress={() => openPenalty(urgent.penalty.public_id)}
@@ -379,7 +379,7 @@ const PenaltyRow = React.memo(function PenaltyRow({
   return (
     <ListRow
       leading={leading}
-      title={penalty.match_label ?? penalty.team_name ?? "Disiplin dosyası"}
+      title={displayName(penalty.match_label ?? penalty.team_name ?? "Disiplin dosyası")}
       subtitle={subtitle || undefined}
       trailing={
         <View style={styles.trail}>

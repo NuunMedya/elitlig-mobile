@@ -63,7 +63,7 @@ import {
 import { formatDateShort } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const STATUS_TONE: Record<AppealStatus, Tone> = {
   pending: "warn",
@@ -318,7 +318,7 @@ export default function TeamAppealScreen() {
                 {(players.data ?? []).map((player) => (
                   <Chip
                     key={player.player_id}
-                    label={[player.player_name, player.team_name].filter(Boolean).join(" · ")}
+                    label={displayName([player.player_name, player.team_name].filter(Boolean).join(" · "))}
                     size="sm"
                     selected={playerId === player.player_id}
                     onPress={() => setPlayerId(player.player_id)}
@@ -391,7 +391,7 @@ const AppealCard = React.memo(function AppealCard({ appeal }: { appeal: Appeal }
   const tone = STATUS_TONE[appeal.status] ?? "neutral";
   const meta = [appeal.category_label, appeal.match_label, appeal.player_name, formatDateShort(appeal.createdAt)].filter(Boolean).join(" · ");
   const own = appeal.is_own !== false;
-  const title = own ? appeal.subject ?? appeal.category_label : `${appeal.team_name ?? "Rakip takım"} takımının itirazı`;
+  const title = own ? appeal.subject ?? appeal.category_label : `${displayName(appeal.team_name ?? "Rakip takım")} takımının itirazı`;
   return (
     <View
       style={styles.card}

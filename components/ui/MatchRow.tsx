@@ -61,6 +61,7 @@ import {
   textScale,
   touchSlop,
   type,
+  displayName,
 } from "@/theme";
 import { haptics } from "@/lib/haptics";
 import { formatScore, formatTime } from "@/lib/format";
@@ -228,7 +229,7 @@ function TeamLine({
         numberOfLines={1}
         {...textScale.dense}
       >
-        {name}
+        {displayName(name)}
       </Text>
     </View>
   );

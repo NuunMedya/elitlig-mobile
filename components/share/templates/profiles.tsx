@@ -228,7 +228,7 @@ function PlayerCard({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
             {d.teamName ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), marginTop: u(6) }}>
                 <Crest f={f} logo={d.teamLogo} name={d.teamName} size={story ? 20 : 16} />
-                <FitName f={f} k="row" text={d.teamName} room={22} lines={1} align="left" color={t.inkSoft} />
+                <FitName caps f={f} k="row" text={d.teamName} room={22} lines={1} align="left" color={t.inkSoft} />
               </View>
             ) : null}
           </View>
@@ -294,7 +294,7 @@ function PlayerPoster({ f, d }: { f: ShareFrame; d: PlayerShareData }) {
           {d.teamName ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: u(6), flexShrink: 1 }}>
               <Crest f={f} logo={d.teamLogo} name={d.teamName} size={16} />
-              <FitName f={f} k="row" text={d.teamName} width={120} lines={1} align="left" color={t.ink} style={{ flexShrink: 1 }} />
+              <FitName caps f={f} k="row" text={d.teamName} width={120} lines={1} align="left" color={t.ink} style={{ flexShrink: 1 }} />
             </View>
           ) : null}
         </View>

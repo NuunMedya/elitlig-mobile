@@ -30,7 +30,7 @@ import {
   withAlpha,
   type SegmentedItem,
 } from "@/components/ui";
-import { colors, elevate, fonts, glowStyle, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, fonts, glowStyle, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { describeTie, isHalvingBracket, type Cup, type CupStage, type CupTone, type Tie, type TieSide } from "./cups";
 import { StageCard } from "./kit";
 
@@ -75,7 +75,7 @@ const SideRow = React.memo(function SideRow({ side, dense }: { side: TieSide; de
         numberOfLines={1}
         {...textScale.dense}
       >
-        {side.name}
+        {displayName(side.name)}
       </Text>
       {side.manual ? (
         <View style={styles.manualTag} accessibilityLabel="Penaltılarla ya da kurayla">
@@ -333,7 +333,7 @@ const Bracket = React.memo(function Bracket({
             <>
               <TeamLogo name={cup.champion.team_name} logo={cup.champion.logo ?? null} size={26} />
               <Text style={styles.champName} numberOfLines={2} {...textScale.dense}>
-                {cup.champion.team_name}
+                {displayName(cup.champion.team_name)}
               </Text>
             </>
           ) : (
@@ -480,7 +480,7 @@ export const CupView = React.memo(function CupView({ cup, stage, onOpenMatch }: 
               <View style={styles.heroChamp}>
                 <TeamLogo name={cup.champion.team_name} logo={cup.champion.logo ?? null} size={24} />
                 <Text style={styles.heroChampName} numberOfLines={1} {...textScale.dense}>
-                  {cup.champion.team_name}
+                  {displayName(cup.champion.team_name)}
                 </Text>
                 <Ionicons name="trophy" size={14} color={TONE_GRADIENT[cup.tone][0]} />
               </View>

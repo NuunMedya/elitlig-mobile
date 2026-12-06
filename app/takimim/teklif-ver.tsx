@@ -35,7 +35,7 @@ import {
   type TransferType,
 } from "@/lib/api/transfers";
 import { ApiError } from "@/lib/http";
-import { colors, space, textScale, type } from "@/theme";
+import { colors, space, textScale, type, displayName } from "@/theme";
 
 interface Form {
   transferType: TransferType;
@@ -249,7 +249,7 @@ export default function OfferFormScreen() {
       title={isRevision ? "Teklifi revize et" : "Transfer teklifi"}
       variant="form"
       overline={isRevision ? "Teklif revizyonu" : "Transfer teklifi"}
-      heading={playerName}
+      heading={displayName(playerName)}
       lede={
         isRevision
           ? "Oyuncunun revizyon isteğine göre şartları güncelle; yeni sürüm oyuncuya iletilir."

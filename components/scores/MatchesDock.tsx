@@ -29,7 +29,7 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { LeaguePicker } from "@/components/LeaguePicker";
 import { LiveBadge, Touchable } from "@/components/ui";
@@ -68,6 +68,8 @@ export interface MatchesDockProps {
   todayIso?: string;
   markers?: Record<string, DayMarker>;
   onSelectDate?: (iso: string) => void;
+  /** Sağdaki seçici — verilmezse genel kapsam hapı (`LeaguePicker`). */
+  picker?: ReactNode;
 }
 
 const SLOP = touchSlop(36);
@@ -93,6 +95,7 @@ export const MatchesDock = memo(function MatchesDock({
   todayIso,
   markers,
   onSelectDate,
+  picker,
 }: MatchesDockProps) {
   const { width } = useWindowDimensions();
   const span = width >= WIDE_BREAKPOINT ? WIDE_DAYS : NARROW_DAYS;
@@ -206,7 +209,7 @@ export const MatchesDock = memo(function MatchesDock({
 
       {/* — SAĞ: kapsam — */}
       <View style={[styles.picker, width >= WIDE_BREAKPOINT ? styles.pickerWide : null]}>
-        <LeaguePicker allowAll compact />
+        {picker ?? <LeaguePicker allowAll compact />}
       </View>
     </View>
   );

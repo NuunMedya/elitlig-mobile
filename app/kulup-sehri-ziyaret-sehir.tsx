@@ -38,7 +38,7 @@ import { CG, CP } from "@/lib/puzzle/cityGamePalette";
 import { CITY_SKY, CLUB_KITS } from "@/lib/puzzle/cityPalette";
 import { useCity2Applause, useCity2Visit } from "@/lib/puzzle/useCity2";
 import { useAuth } from "@/providers/AuthProvider";
-import { fonts, layout, radius, space, textScale, type } from "@/theme";
+import { fonts, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const BLOCKED_TEXT: Record<string, string> = {
   ALREADY_APPLAUDED: "BUGÜN ALKIŞLADIN",
@@ -186,7 +186,7 @@ export default function VisitCityScreen() {
               onHome={() => (open ? closeBuilding() : send({ type: "focus", key: null }))}
               onInfo={() => setInfo(true)}
               name={city.name}
-              sub={([city.city, city.team_name].filter(Boolean).join(" · ") || "Kulüp Şehri") + place}
+              sub={([city.city, displayName(city.team_name)].filter(Boolean).join(" · ") || "Kulüp Şehri") + place}
               crest={<CrestBadge crest={city.crest} size={36} onDark />}
               prestige={city.prestige.level > 0 ? <PrestigeStars count={city.prestige.level} size={11} /> : null}
               league={{ label: city.ladder.label, title: city.ladder.title, no: city.ladder.no }}
