@@ -22,6 +22,7 @@
 import { router, usePathname, useSegments } from "expo-router";
 import React, { useMemo, useRef } from "react";
 import { PanResponder, Platform, View, type GestureResponderEvent, type PanResponderGestureState } from "react-native";
+import { EDGE_ZONE } from "@/lib/swipeGesture";
 
 /** Oyunun oynandığı ekranlar (oyun ANA SAYFALARI değil). */
 export const GAME_SCREENS = ["lig-yolu/oyna", "slalom", "sektir", "arena", "kimbu", "tahmin", "gunun", "penalti", "savunma", "kadro", "eliteleague", "duello/[id]"] as const;
@@ -31,7 +32,7 @@ const GAME_PATHS = new Set(["/lig-yolu/oyna", "/slalom", "/sektir", "/arena", "/
 export const isGameScreen = (pathname: string) => GAME_PATHS.has(pathname) || (pathname.startsWith("/duello/") && pathname !== "/duello/");
 
 /** Kaydırmanın başlayabileceği sol kenar genişliği. */
-const EDGE = 44;
+const EDGE = EDGE_ZONE;
 
 /** Oyun Merkezi'nin ‹ düğmesiyle aynı geri. */
 const backFromGameCenter = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"));

@@ -163,11 +163,8 @@ export default function RootLayout() {
                     // Uygulama dikeydir; yalnız mobil reji (canlı yayın) yatay açılır.
                     // app.json "orientation": "default" — kilit ekran başına buradan.
                     orientation: "portrait",
-                    // Soldan sağa kaydırma her yerde bir geri (iOS: ekranın her
-                    // yerinden). Oyun ekranlarında kapalı: aşağıdaki GAME_SCREENS.
-                    // Android ve Oyun Merkezi (sekme): components/navigation/EdgeSwipeBack.
+                    // Oyun ekranlarında geri jesti kapalı: aşağıdaki GAME_SCREENS.
                     gestureEnabled: true,
-                    fullScreenGestureEnabled: true,
                   }}
                 >
                   {/* Kök: sekme çubuğu. Yığının dibi olduğu için kaydırma değil, sönüm. */}
