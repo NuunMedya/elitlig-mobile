@@ -445,12 +445,15 @@ export function BriefSheet({
                         <Input size="sm" value={r.name} onChangeText={(t) => patch({ name: t })} placeholder="ör. Katılımcı sayısı" editable={!ro} />
                         <View style={styles.row3}>
                           <View style={styles.flex}>
+                            <Text style={styles.kpiLabel} {...textScale.badge}>Hedef</Text>
                             <Input size="sm" value={r.target} onChangeText={(t) => patch({ target: t })} placeholder="Hedef" keyboardType="decimal-pad" editable={!ro} />
                           </View>
                           <View style={styles.flex}>
+                            <Text style={styles.kpiLabel} {...textScale.badge}>Gerçekleşen</Text>
                             <Input size="sm" value={r.actual} onChangeText={(t) => patch({ actual: t })} placeholder="Gerçekleşen" keyboardType="decimal-pad" editable={!ro} />
                           </View>
                           <View style={styles.flex}>
+                            <Text style={styles.kpiLabel} {...textScale.badge}>Birim</Text>
                             <Input size="sm" value={r.unit} onChangeText={(t) => patch({ unit: t })} placeholder="Birim" editable={!ro} />
                           </View>
                         </View>
@@ -715,6 +718,7 @@ const styles = StyleSheet.create({
   block: { gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   blockTitle: { ...type.h3, color: colors.textPrimary },
   blockHint: { ...type.caption, color: colors.textSecondary },
+  kpiLabel: { ...type.caption, color: colors.textSecondary, marginBottom: space.xs },
   sum: { gap: space.sm },
   sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   sumLabel: { ...type.bodySm, color: colors.textSecondary, flexShrink: 1 },
