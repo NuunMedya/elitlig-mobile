@@ -25,7 +25,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Aurora, Avatar, Button, GradientBar, Odometer, TeamLogo, Touchable } from "@/components/ui";
-import { colors, elevate, fonts, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, fonts, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 export interface ProfileHeroStat {
   key: string;
@@ -156,7 +156,7 @@ const Identity = React.memo(function Identity({
               <View style={styles.teamPill}>
                 <TeamLogo name={user.teamName} logo={user.teamLogo} size={16} onDark />
                 <Text style={styles.teamText} numberOfLines={1} {...textScale.dense}>
-                  {user.teamName}
+                  {displayName(user.teamName)}
                 </Text>
               </View>
             ) : null}

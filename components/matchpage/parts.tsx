@@ -16,7 +16,7 @@ import React, { memo } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { IconTile, TeamLogo, Touchable, type IconTileTone } from "@/components/ui";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Kâğıt kart — beyaz dolgu, saç teli kenar, çok hafif gölge. */
 export const PaperCard = memo(function PaperCard({
@@ -130,7 +130,7 @@ export const TeamLegend = memo(function TeamLegend({
         <TeamLogo name={homeName} logo={homeLogo} size={layout.crestMd} />
         <View style={styles.legendTexts}>
           <Text style={styles.legendName} numberOfLines={1} {...textScale.dense}>
-            {homeName}
+            {displayName(homeName)}
           </Text>
           <View style={[styles.legendKey, styles.legendKeyHome]} />
         </View>
@@ -139,7 +139,7 @@ export const TeamLegend = memo(function TeamLegend({
       <View style={[styles.legendSide, styles.legendSideAway]}>
         <View style={[styles.legendTexts, styles.legendTextsAway]}>
           <Text style={[styles.legendName, styles.alignRight]} numberOfLines={1} {...textScale.dense}>
-            {awayName}
+            {displayName(awayName)}
           </Text>
           <View style={[styles.legendKey, styles.legendKeyAway]} />
         </View>

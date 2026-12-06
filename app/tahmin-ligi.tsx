@@ -49,7 +49,7 @@ import {
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, haptics, layout, space, textScale, type, upperTR } from "@/theme";
+import { colors, haptics, layout, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Segment = "tahmin" | "siralama";
 const SEGMENTS: SegmentedItem<Segment>[] = [
@@ -263,7 +263,7 @@ function ScorerSheet({
             <ListRow
               key={player.id}
               leading={<Avatar name={player.name} image={player.image} size={36} />}
-              title={player.name}
+              title={displayName(player.name)}
               subtitle={[player.position, `${player.goals} gol`].filter(Boolean).join(" · ")}
               badge={player.id === selectedId ? <Badge label="Seçili" tone="win" size="xs" /> : undefined}
               highlighted={player.id === selectedId}

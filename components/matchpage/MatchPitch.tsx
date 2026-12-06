@@ -41,7 +41,7 @@ import {
   space,
   textScale,
   type,
-  type PositionLine,
+  type PositionLine,  displayName,
 } from "@/theme";
 
 export interface MatchPitchPlayer {
@@ -270,7 +270,7 @@ const Token = memo(function Token({
 
       <View style={styles.label}>
         <Text style={styles.labelText} numberOfLines={1} {...textScale.badge}>
-          {labelOf(player.name)}
+          {displayName(labelOf(player.name))}
         </Text>
       </View>
     </Touchable>

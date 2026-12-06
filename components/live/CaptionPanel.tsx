@@ -17,7 +17,7 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { Touchable } from "@/components/ui";
 import { CAPTION_SECONDS, SUBTITLE_MAX, TAG_MAX, TITLE_MAX, captionSecondsLabel, makeCaption, type Caption, type CaptionSeconds } from "@/lib/live/lowerThird";
 import { RIG } from "@/lib/live/rig";
-import { radius, space, type } from "@/theme";
+import { radius, space, type, displayName } from "@/theme";
 
 import { Btn, GroupTitle, Hint, SegRow, type IconName } from "./rigUi";
 
@@ -163,7 +163,7 @@ export function CaptionPanel(props: CaptionPanelProps) {
                 Oyuncu
               </Text>
               <Text style={styles.sub} numberOfLines={1} allowFontScaling={false}>
-                {side === "home" ? props.homeName : props.awayName}
+                {displayName(side === "home" ? props.homeName : props.awayName)}
               </Text>
             </View>
           </Touchable>

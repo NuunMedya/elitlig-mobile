@@ -71,8 +71,9 @@ export function useMinimumVisible(active: boolean, ms: number = MIN_VISIBLE_MS):
 
 export interface UseRefreshOptions {
   /**
-   * Dışarıdan yönetilen yenileme durumu (`query.isRefetching`). Verilirse
-   * gösterge bunu izler; verilmezse kanca `onRefresh` sözünü kendisi bekler.
+   * Dışarıdan yönetilen yenileme durumu (`query.isRefetching`). Gösterge
+   * yalnız kullanıcı aşağı çektiğinde açılır ve bu bayrak (ya da `onRefresh`
+   * sözü) bitene dek açık kalır; arka plan yenilemeleri göstergeyi açmaz.
    */
   refreshing?: boolean;
   /** En kısa görünürlük — varsayılan 450ms. */
@@ -98,21 +99,45 @@ export function useRefresh(
 } {
   const { refreshing: controlled, minVisible = MIN_VISIBLE_MS, haptic = true, progressViewOffset = 0 } = options;
 
-  const [internal, setInternal] = useState(false);
-  const busy = useMinimumVisible(controlled ?? internal, minVisible);
+  /* SESSİZ ARKA PLAN YENİLEMESİ: gösterge YALNIZ kullanıcı aşağı çektiğinde
+     döner. Önceden `refreshing` doğrudan `query.isRefetching`e bağlıydı;
+     otomatik yoklama (refetchInterval, odağa dönüş) her çalıştığında spinner
+     belirip iOS'ta listeyi aşağı itiyordu — sayfa kendi kendine "zıplıyordu".
+     Artık arka plan yenilemesi veriyi sessizce günceller. */
+  const [pulled, setPulled] = useState(false);
+  const [pending, setPending] = useState(false);
+  const sawActive = useRef(false);
+
+  useEffect(() => {
+    if (!pulled) return undefined;
+    if (controlled) {
+      sawActive.current = true;
+      return undefined;
+    }
+    if (pending) return undefined;
+    if (controlled === undefined || sawActive.current) {
+      setPulled(false);
+      return undefined;
+    }
+    // Dış durum hiç "yenileniyor"a geçmediyse (önbellek tazeydi, sorgu kapalı)
+    // gösterge kısa bir süre sonra kendini kapatır.
+    const timer = setTimeout(() => setPulled(false), 800);
+    return () => clearTimeout(timer);
+  }, [pulled, controlled, pending]);
+
+  const busy = useMinimumVisible(pulled, minVisible);
 
   const handleRefresh = useCallback(() => {
     if (haptic) haptics.select();
-    const result = onRefresh();
-    // Dışarıdan durum yönetiliyorsa (react-query) kendi bayrağımızı açmayız.
-    if (controlled !== undefined) return;
-    setInternal(true);
-    void Promise.resolve(result)
+    sawActive.current = false;
+    setPulled(true);
+    setPending(true);
+    void Promise.resolve(onRefresh())
       .catch(() => {
         // Hata gösterimi ekranın işi (ErrorState banner); burada yutulur.
       })
-      .finally(() => setInternal(false));
-  }, [controlled, haptic, onRefresh]);
+      .finally(() => setPending(false));
+  }, [haptic, onRefresh]);
 
   /**
    * DİKKAT — burada SARMALAYICI bileşen (`<Refresh />`) DEĞİL, doğrudan

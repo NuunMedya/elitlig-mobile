@@ -42,8 +42,19 @@ import {
   Touchable,
   type IconTileTone,
 } from "@/components/ui";
-import { colors, fonts, hairline, layout, space, textScale, type } from "@/theme";
+import { colors, fonts, hairline, layout, space, textScale, type, displayName } from "@/theme";
 import type { StatRow, TopPlayer } from "@/lib/matchStats";
+import type { MatchAnalysis } from "@/lib/matchAnalytics";
+import {
+  EfficiencySection,
+  FlowChart,
+  GoalTypesSection,
+  HalvesSection,
+  InsightGrid,
+  LeadersSection,
+  PressureChart,
+  ScoreFlowChart,
+} from "./AnalysisCharts";
 import type { ApiMatch, MatchState } from "@/lib/types";
 import { PaperCard, TeamLegend } from "./parts";
 import { statLabel, type ScrollChrome } from "./shared";
@@ -66,6 +77,9 @@ export interface StatsTabProps {
   state: MatchState;
   statRows: StatRow[];
   bestPlayers: TopPlayer[];
+  /** Reji panelinin olaylarından türetilen analiz (yoksa yalnız eski bölümler). */
+  analysis?: MatchAnalysis | null;
+  nameOf?: (playerId?: number | null) => string | null;
   homeLogo: string | null;
   awayLogo: string | null;
   scrollProps: ScrollChrome;
@@ -77,6 +91,8 @@ export function StatsTab({
   state,
   statRows,
   bestPlayers,
+  analysis,
+  nameOf,
   homeLogo,
   awayLogo,
   scrollProps,
@@ -165,6 +181,74 @@ export function StatsTab({
           ) : null}
         </PaperCard>
       </Reveal>
+
+      {analysis?.hasAny ? (
+        <View style={styles.analysis}>
+          {analysis.insights.length ? (
+            <Reveal index={1}>
+              <SectionHeader title="Maçın öne çıkanları" inset="flush" />
+              <InsightGrid items={analysis.insights} />
+            </Reveal>
+          ) : null}
+
+          {analysis.events.some((event) => event.minute != null) ? (
+            <Reveal index={2}>
+              <SectionHeader title="Maç akışı" meta="dakikaya göre" inset="flush" />
+              <PaperCard padded>
+                <FlowChart analysis={analysis} />
+              </PaperCard>
+            </Reveal>
+          ) : null}
+
+          {analysis.scoreSteps.length >= 2 ? (
+            <Reveal index={3}>
+              <SectionHeader title="Skor farkı" meta="ev sahibi önde ↑" inset="flush" />
+              <PaperCard padded>
+                <ScoreFlowChart analysis={analysis} />
+              </PaperCard>
+            </Reveal>
+          ) : null}
+
+          {analysis.hasPressure ? (
+            <Reveal index={4}>
+              <SectionHeader title="Hücum baskısı" meta="10 dakikalık dilimler" inset="flush" />
+              <PaperCard padded>
+                <PressureChart analysis={analysis} />
+              </PaperCard>
+            </Reveal>
+          ) : null}
+
+          {analysis.hasDetail ? (
+            <Reveal index={5}>
+              <SectionHeader title="Verimlilik ve kaleci" inset="flush" />
+              <EfficiencySection analysis={analysis} homeName={match.first_team_name} awayName={match.second_team_name} />
+            </Reveal>
+          ) : null}
+
+          {analysis.halves ? (
+            <Reveal index={6}>
+              <SectionHeader title="Devrelere göre" inset="flush" />
+              <HalvesSection halves={analysis.halves} />
+            </Reveal>
+          ) : null}
+
+          {analysis.goalTypes.length ? (
+            <Reveal index={7}>
+              <SectionHeader title="Gol türleri" inset="flush" />
+              <GoalTypesSection rows={analysis.goalTypes} />
+            </Reveal>
+          ) : null}
+
+          {nameOf && analysis.leaders.length ? (
+            <Reveal index={8}>
+              <SectionHeader title="Maçın liderleri" meta="bu maçta" inset="flush" />
+              <LeadersSection rows={analysis.leaders} nameOf={nameOf} onOpenPlayer={openPlayer} />
+            </Reveal>
+          ) : null}
+
+          {sections.length ? <SectionHeader title="Tüm kalemler" inset="flush" /> : null}
+        </View>
+      ) : null}
 
       {sections.map((section, index) => (
         <Reveal key={section.title} index={index + 1}>
@@ -314,7 +398,7 @@ const TopPlayerRow = memo(function TopPlayerRow({
       <Avatar name={player.name} image={player.image} size={36} />
       <View style={styles.topTexts}>
         <Text style={styles.topName} numberOfLines={1} {...textScale.dense}>
-          {player.name}
+          {displayName(player.name)}
         </Text>
         <Text style={styles.topMeta} numberOfLines={1} {...textScale.dense}>
           {meta || "Katkı kaydı yok"}
@@ -333,6 +417,11 @@ const styles = StyleSheet.create({
   ruled: {
     borderTopWidth: hairline,
     borderTopColor: colors.separator,
+  },
+  analysis: {
+    gap: space.lg,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: space.xl,
   },
   groupHead: {
     flexDirection: "row",

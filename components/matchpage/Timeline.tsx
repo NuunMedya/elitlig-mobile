@@ -46,7 +46,7 @@ import {
   space,
   textScale,
   type,
-  upperTR,
+  upperTR,  displayName,
 } from "@/theme";
 import type { Reaction } from "@/lib/api/community";
 import type { ApiMatchEvent } from "@/lib/types";
@@ -171,7 +171,7 @@ export const TimelineRow = memo(function TimelineRow({
               numberOfLines={1}
               {...textScale.dense}
             >
-              {name}
+              {displayName(name)}
             </Text>
             {/* Alt satır: koşan skor hapı + olayın nasıl olduğu. */}
             {score || detail || clip ? (
@@ -392,7 +392,7 @@ const SubLine = memo(function SubLine({
         numberOfLines={1}
         {...textScale.dense}
       >
-        {name ? compactName(name) : entering ? "Giren oyuncu" : "Çıkan oyuncu"}
+        {name ? displayName(compactName(name)) : entering ? "Giren oyuncu" : "Çıkan oyuncu"}
       </Text>
     </View>
   );

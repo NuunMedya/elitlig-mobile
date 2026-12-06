@@ -84,7 +84,7 @@ import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Segment = "kadro" | "siralama";
 const SEGMENTS: SegmentedItem<Segment>[] = [
@@ -373,7 +373,7 @@ function WeekResult({ title, lineup, byId }: { title: string; lineup: FantasyLin
         <View key={item.id} style={styles.resultRow}>
           <LineChip line={asLine(player.line)} />
           <Text style={styles.resultName} numberOfLines={1} {...textScale.dense}>
-            {player.name}
+            {displayName(player.name)}
           </Text>
           {item.captain ? <RoleBadge role="captain" size={16} /> : item.vice ? <RoleBadge role="vice" size={16} /> : null}
           {(item.multiplier ?? 1) > 1 ? <StatChip value="×2" tone="ok" /> : null}
@@ -445,7 +445,7 @@ function PlayerSheet({
   onRemove: (id: number) => void;
 }) {
   return (
-    <BottomSheet visible={player != null} onClose={onClose} title={player?.name ?? ""} snap="content">
+    <BottomSheet visible={player != null} onClose={onClose} title={displayName(player?.name ?? "")} snap="content">
       {player ? (
         <View style={styles.sheetBody}>
           <PlayerSummary player={player} />
@@ -489,7 +489,7 @@ function PlayerSummary({ player }: { player: FantasyPlayer }) {
             {player.inactive ? <StatChip icon="moon" value="aktif değil" tone="warn" /> : null}
           </View>
           <Text style={styles.summaryTeam} {...textScale.dense}>
-            {player.teamName ?? ""}
+            {displayName(player.teamName ?? "")}
           </Text>
         </View>
         <View style={styles.summaryPrice}>

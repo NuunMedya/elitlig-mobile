@@ -46,7 +46,7 @@ import { getMyContracts, type Contract } from "@/lib/api/panel";
 import { mediaUrl } from "@/lib/format";
 import { formatDateWithYear } from "@/components/club/dates";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -316,7 +316,7 @@ const ContractRow = React.memo(function ContractRow({
   return (
     <ListRow
       leading={leading}
-      title={contract.team?.team_name ?? "Takım"}
+      title={displayName(contract.team?.team_name ?? "Takım")}
       subtitle={subtitle}
       trailing={
         <View style={styles.trail}>
@@ -357,7 +357,7 @@ function LiveContractCard({ contract, onPress }: { contract: Contract; onPress: 
               {upperTR("Yürürlükteki sözleşmen")}
             </Text>
             <Text style={styles.liveTeam} numberOfLines={1} {...textScale.dense}>
-              {contract.team?.team_name ?? "Takım"}
+              {displayName(contract.team?.team_name ?? "Takım")}
             </Text>
           </View>
           <Badge label={meta.label} tone={meta.tone} size="sm" />

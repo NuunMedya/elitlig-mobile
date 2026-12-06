@@ -34,7 +34,7 @@ import {
   Touchable,
   type IconTileTone,
 } from "@/components/ui";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Satırdaki arma ölçüsü (oyuncu avatarı 2px büyük — yuvarlak, gözde küçük kalır). */
 const CREST = 28;
@@ -101,7 +101,7 @@ const LeaderRow = React.memo(function LeaderRow({
       <View style={styles.body}>
         <View style={styles.titleLine}>
           <Text style={styles.name} numberOfLines={1} {...textScale.dense}>
-            {entry.name}
+            {displayName(entry.name)}
           </Text>
           {entry.meta ? (
             <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>

@@ -44,7 +44,7 @@ import {
   type MarketValueSort,
 } from "@/lib/api/marketValue";
 import { formatNumber } from "@/lib/format";
-import { colors, layout, space, type } from "@/theme";
+import { colors, layout, space, type, displayName } from "@/theme";
 
 const PAGE = 50;
 
@@ -180,7 +180,7 @@ export default function MarketValueRankingScreen() {
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
         title="Piyasa değeri"
-        overline={teamName ? teamName : "OYUNCU SIRALAMASI"}
+        overline={teamName ? displayName(teamName) : "OYUNCU SIRALAMASI"}
         subtitle={teamName ? "Takım oyuncuları" : "Tüm oyuncular"}
         back
         scrollY={scrollY}

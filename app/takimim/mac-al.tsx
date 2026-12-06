@@ -78,7 +78,7 @@ import {
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTeamAccess } from "@/components/club/team/useTeamAccess";
-import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Tab = "pano" | "taleplerim";
 
@@ -157,7 +157,7 @@ function cellView(cell: TeamBoardCell, selected: boolean, teamId: number | null)
     return mineSide
       ? {
           selectable: false,
-          hint: `Maçınız${rivalSide ? ` · ${rivalSide.team_name}` : ""}`,
+          hint: `Maçınız${rivalSide ? ` · ${displayName(rivalSide.team_name)}` : ""}`,
           tone: colors.brandAccent,
           mine: true,
         }
@@ -182,7 +182,7 @@ function cellView(cell: TeamBoardCell, selected: boolean, teamId: number | null)
     }
     return {
       selectable: true,
-      hint: `${sides[0]?.team_name ?? "Bir takım"} · rakip bekleniyor`,
+      hint: `${displayName(sides[0]?.team_name ?? "Bir takım")} · rakip bekleniyor`,
       tone: colors.warn,
       mine: false,
     };

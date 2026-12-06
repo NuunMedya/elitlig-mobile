@@ -26,7 +26,7 @@ import { Badge, Button, GradientBar, Odometer, Skeleton, TeamLogo } from "@/comp
 import { useTeamLogos } from "@/hooks/useTeamLogos";
 import { MAX_STARTERS, getTeamMatchPlan } from "@/lib/api/team";
 import { formatDateLong, formatTime, mediaUrl } from "@/lib/format";
-import { colors, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 const STEP_LOOK = {
   done: { icon: "checkmark-circle", tone: "mint", color: colors.win },
@@ -207,7 +207,7 @@ function Side({ name, logo, own }: { name: string; logo: string | null; own: boo
         <TeamLogo name={name} logo={logo} size={44} />
       </View>
       <Text style={[styles.sideName, own && styles.sideOwn]} numberOfLines={2} {...textScale.dense}>
-        {name}
+        {displayName(name)}
       </Text>
     </View>
   );

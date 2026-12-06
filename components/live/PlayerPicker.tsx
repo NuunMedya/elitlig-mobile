@@ -14,7 +14,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { SquadPlayer } from "@/components/admin/matches/model";
 import { Touchable } from "@/components/ui";
 import { RIG } from "@/lib/live/rig";
-import { radius, space, type } from "@/theme";
+import { radius, space, type, displayName } from "@/theme";
 
 export interface PlayerPickerProps {
   title: string;
@@ -98,7 +98,7 @@ export function PlayerPicker({
                 </Text>
               </View>
               <Text style={styles.name} numberOfLines={1} allowFontScaling={false}>
-                {p.name}
+                {displayName(displayName(p.name))}
               </Text>
             </Touchable>
           ))}

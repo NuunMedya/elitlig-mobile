@@ -18,7 +18,7 @@ import { Animated, StyleSheet, Text, View, type RefreshControlProps } from "reac
 
 import { LinearGradient } from "expo-linear-gradient";
 import { Aurora, CollapsibleBody, CollapsibleTop, EmptyState, ErrorState, Odometer, RankBadge, Reveal, SkeletonStandings, TeamLogo, Touchable } from "@/components/ui";
-import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import type { StandingRow } from "@/lib/types";
 import type { ScrollChrome } from "./shared";
 
@@ -289,7 +289,7 @@ const DuelSide = memo(function DuelSide({
         </View>
       </View>
       <Text style={[styles.duelName, right ? styles.alignRight : null]} numberOfLines={1} {...textScale.dense}>
-        {row.team_name}
+        {displayName(row.team_name)}
       </Text>
       <View style={[styles.duelPoints, right ? styles.duelTopRight : null]}>
         <Odometer value={row.display_points} style={styles.duelPointsValue} />
@@ -353,7 +353,7 @@ const StandingItem = memo(function StandingItem({
       </View>
       <TeamLogo name={row.team_name} logo={row.logo} size={layout.crestSm} />
       <Text style={[styles.name, highlighted ? styles.nameActive : null]} numberOfLines={1} {...textScale.dense}>
-        {row.team_name}
+        {displayName(row.team_name)}
       </Text>
       <Text style={[styles.cell, styles.num]} {...textScale.dense}>
         {row.played}

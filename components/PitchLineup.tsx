@@ -31,7 +31,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { colors, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, radius, space, textScale, type, displayName } from "@/theme";
 import { Touchable } from "./ui";
 
 /** Saha gradyanının yönü: üstten alta. `PitchView` ile aynı dil. */
@@ -154,7 +154,7 @@ const Slot = React.memo(function Slot({
             {player.jerseyNumber ?? "•"}
           </Text>
           <Text style={styles.slotName} numberOfLines={1} {...textScale.badge}>
-            {shortName(player.name)}
+            {displayName(shortName(player.name))}
           </Text>
         </>
       ) : (
@@ -462,7 +462,7 @@ const BenchItem = React.memo(function BenchItem({
       </View>
       <View style={benchStyles.itemTexts}>
         <Text style={benchStyles.itemName} numberOfLines={1} {...textScale.dense}>
-          {player.name}
+          {displayName(player.name)}
         </Text>
         {subtitle ? (
           <Text style={benchStyles.itemSub} numberOfLines={1} {...textScale.dense}>

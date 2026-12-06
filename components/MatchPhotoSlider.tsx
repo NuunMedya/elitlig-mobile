@@ -21,7 +21,7 @@ import { useRouter } from "expo-router";
 import { useMemo, useRef } from "react";
 import { Animated, Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { PagerDots, Touchable, withAlpha } from "@/components/ui";
-import { colors, dark as darkPalette, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, dark as darkPalette, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { matchState } from "@/lib/match";
 import type { ApiMatch } from "@/lib/types";
@@ -89,13 +89,13 @@ export function MatchPhotoSlider({ matches }: { matches: ApiMatch[] }) {
               <LinearGradient colors={SCRIM} style={styles.gradient}>
                 <View style={styles.scoreLine}>
                   <Text style={styles.team} numberOfLines={1} {...textScale.dense}>
-                    {match.first_team_name}
+                    {displayName(match.first_team_name)}
                   </Text>
                   <Text style={styles.score} {...textScale.badge}>
                     {hs} – {as}
                   </Text>
                   <Text style={[styles.team, styles.teamAway]} numberOfLines={1} {...textScale.dense}>
-                    {match.second_team_name}
+                    {displayName(match.second_team_name)}
                   </Text>
                 </View>
               </LinearGradient>

@@ -19,7 +19,7 @@ import { DEFAULT_PALETTE, type BugPalette } from "@/lib/live/branding";
 import { guestLine, type Interview } from "@/lib/live/interview";
 import type { Caption, CaptionTone } from "@/lib/live/lowerThird";
 import { GFX } from "@/lib/live/scorebug";
-import { fonts } from "@/theme";
+import { fonts, displayName } from "@/theme";
 
 const TOP = { x: 0.5, y: 0 } as const;
 const BOTTOM = { x: 0.5, y: 1 } as const;
@@ -138,7 +138,7 @@ export const GoalFlash = memo(function GoalFlash({ data, scale, palette, onAsset
             {(data.scorer || data.teamName).toLocaleUpperCase("tr-TR")}
           </Text>
           <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: s * 19, lineHeight: s * 26, color: C.white, opacity: 0.8 }}>
-            {data.scorer ? `${data.teamName} · ${data.minute}'` : `${data.minute}'`}
+            {data.scorer ? `${displayName(data.teamName)} · ${data.minute}'` : `${data.minute}'`}
           </Text>
         </View>
       </View>

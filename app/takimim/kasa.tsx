@@ -71,7 +71,7 @@ import {
 import { formatDateShort, formatMoney, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
    Sabitler ve saf yardımcılar
@@ -298,7 +298,7 @@ export default function ClubFinanceScreen() {
   const header = (
     <ScreenHeader
       title="Kulüp Kasası"
-      subtitle={data?.team.teamName}
+      subtitle={displayName(data?.team.teamName)}
       back
       scrollY={scrollY}
       tabs={data ? <Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky /> : undefined}
@@ -544,7 +544,7 @@ const LedgerRow = React.memo(function LedgerRow({
 }) {
   const income = isIncome(entry);
   const who = entry.playerName ?? entry.description ?? entry.counterpartyTeamName ?? FINANCE_ENTRY_LABELS[entry.entryType];
-  const counterpart = entry.playerName && entry.counterpartyTeamName ? `${income ? "→" : "←"} ${entry.counterpartyTeamName}` : null;
+  const counterpart = entry.playerName && entry.counterpartyTeamName ? `${income ? "→" : "←"} ${displayName(entry.counterpartyTeamName)}` : null;
 
   return (
     <View style={[styles.row, positionStyle(position)]}>
@@ -591,7 +591,7 @@ const SquadValueRow = React.memo(function SquadValueRow({
         <View style={styles.rowTexts}>
           <View style={styles.nameRow}>
             <Text style={[styles.rowTitle, styles.flexShrink]} numberOfLines={1} {...textScale.dense}>
-              {player.playerName}
+              {displayName(player.playerName)}
             </Text>
             <Text style={styles.amount} numberOfLines={1} {...textScale.dense}>
               {formatMoney(player.marketValue)}

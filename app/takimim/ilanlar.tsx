@@ -67,7 +67,7 @@ import {
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Section = "basvuru" | "davet";
 const SECTIONS: SegmentedItem<Section>[] = [
@@ -364,7 +364,7 @@ function RequestCard({
         <Avatar name={request.player.name ?? "?"} image={mediaUrl(request.player.image ?? null)} size={44} />
         <View style={styles.flex}>
           <Text style={styles.reqName} numberOfLines={1} {...textScale.dense}>
-            {request.player.name ?? "Oyuncu"}
+            {displayName(request.player.name ?? "Oyuncu")}
           </Text>
           <Text style={styles.meta} numberOfLines={1} {...textScale.dense}>
             {[positionLabel(request.player.position), ago(request.created_at)].filter(Boolean).join(" · ")}

@@ -12,6 +12,7 @@ import type { StatRow, TopPlayer } from "@/lib/matchStats";
 import type { ApiMatch } from "@/lib/types";
 import { ShareStudio } from "./ShareStudio";
 import { matchTemplates, type MatchShareData } from "./templates/match";
+import { displayName } from "@/theme";
 
 type Line = { name: string; minute: number | null; ownGoal?: boolean };
 
@@ -92,7 +93,7 @@ export function MatchShare({
       visible={visible}
       onClose={onClose}
       title={finished ? "Maç sonucu" : "Maç günü"}
-      subtitle={`${match.first_team_name} – ${match.second_team_name}`}
+      subtitle={displayName(`${match.first_team_name} – ${match.second_team_name}`)}
       templates={templates}
       fileParts={[finished ? "mac-sonucu" : "mac-gunu", match.id]}
       initialTheme="gece"

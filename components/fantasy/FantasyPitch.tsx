@@ -17,7 +17,7 @@ import { Avatar, Touchable } from "@/components/ui";
 import type { FantasyLine, FantasyPlayer } from "@/lib/api/community";
 import { asLine, formatCredit, lineColor } from "@/lib/fantasy";
 import { mediaUrl } from "@/lib/format";
-import { colors, radius, space, textScale, type } from "@/theme";
+import { colors, radius, space, textScale, type, displayName } from "@/theme";
 
 import { PopIn, RoleBadge } from "./primitives";
 
@@ -116,7 +116,7 @@ function Token({ slot, onPress }: { slot: PitchSlot; onPress?: () => void }) {
           ) : null}
         </View>
         <Text style={styles.name} numberOfLines={1} {...textScale.badge}>
-          {surname(player.name)}
+          {displayName(surname(player.name))}
         </Text>
         <View style={[styles.pill, showPoints && slot.doubled && styles.pillHot]}>
           <Text style={[styles.pillText, showPoints && slot.doubled && styles.pillTextHot]} {...textScale.badge}>

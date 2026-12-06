@@ -21,7 +21,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Avatar, Odometer, RankBadge, Reveal, Touchable } from "@/components/ui";
 import type { PlayerRankRow } from "@/lib/types";
-import { colors, glowStyle, hairline, radius, space, textScale, type, upperTR } from "@/theme";
+import { colors, glowStyle, hairline, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { StageCard } from "./kit";
 
 const defaultMeta = (row: PlayerRankRow) => row.teamName || "Takımsız";
@@ -101,7 +101,7 @@ export const Podium = React.memo(function Podium({
                   numberOfLines={first ? 2 : 1}
                   {...textScale.dense}
                 >
-                  {player.name}
+                  {displayName(player.name)}
                 </Text>
                 <Text style={styles.team} numberOfLines={1} {...textScale.dense}>
                   {metaOf(player)}

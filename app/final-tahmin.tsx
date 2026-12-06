@@ -64,7 +64,7 @@ import {
 } from "@/lib/api/finalTahmin";
 import { ApiError } from "@/lib/http";
 import { shareFileName } from "@/lib/share/shareFileName";
-import { colors, fonts, hairline, layout, radius, space, type, upperTR } from "@/theme";
+import { colors, fonts, hairline, layout, radius, space, type, upperTR, displayName } from "@/theme";
 
 const ORDER: FinalCategory[] = ["SCORE", "TOTAL_GOALS", "BTTS", "FIRST_HALF", "MATCH_RESULT", "GOAL_SCORER", "CARD"];
 const TAB_ITEMS: TabItem<FinalCategory>[] = ORDER.map((key) => ({ key, label: FINAL_CATEGORY_TITLES[key] }));
@@ -218,13 +218,13 @@ export default function FinalTahminScreen() {
       <View style={styles.sections}>
         {teams.map((players) => (
           <View key={players[0].team_key} style={styles.card}>
-            <Text style={styles.teamTitle}>{players[0].team_name}</Text>
+            <Text style={styles.teamTitle}>{displayName(players[0].team_name)}</Text>
             {players.map((player) => {
               const odds = (player.odds ?? []).filter((odd) => odd.category_key === category);
               if (odds.length === 0) return null;
               return (
                 <View key={player.id} style={styles.playerBlock}>
-                  <Text style={styles.playerName}>{player.player_name}</Text>
+                  <Text style={styles.playerName}>{displayName(player.player_name)}</Text>
                   <View style={styles.oddGrid}>
                     {odds.map((odd) =>
                       oddButton(odd, odd.selection_label, {
@@ -361,7 +361,7 @@ export default function FinalTahminScreen() {
                     <View style={styles.flex}>
                       <Text style={styles.ticketCat}>{FINAL_CATEGORY_TITLES[row.categoryKey as FinalCategory] ?? row.categoryKey}</Text>
                       <Text style={styles.ticketPick} numberOfLines={2}>
-                        {[row.teamName, row.playerName].filter(Boolean).join(" · ") || "Maç tahmini"}
+                        {displayName([row.teamName, row.playerName].filter(Boolean).join(" · ")) || "Maç tahmini"}
                       </Text>
                       <Text style={styles.ticketSel}>{formatSelectionLabel(row.categoryKey, row.selectionLabel)}</Text>
                     </View>

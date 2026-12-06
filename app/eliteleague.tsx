@@ -67,7 +67,7 @@ import {
 import { myFixture, newSeason, playRound, seasonValid, skipRound, standings, type Season } from "@/lib/game/eliteLeagueSeason";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { fonts, radius, space, textScale, type, upperTR } from "@/theme";
+import { fonts, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ───────────────────────────── kayıtlar ───────────────────────────── */
 
@@ -1190,7 +1190,7 @@ function TeamSheet(props: {
                 <Crest team={t} size={38} />
                 <View style={{ flex: 1, marginLeft: space.md }}>
                   <Text style={styles.rowName} numberOfLines={1} {...textScale.dense}>
-                    {t.name}
+                    {displayName(t.name)}
                     {t.mine ? "  · senin takımın" : ""}
                   </Text>
                   <View style={styles.row}>
@@ -1212,7 +1212,7 @@ function TeamSheet(props: {
                         {p.shirt ?? "–"}
                       </Text>
                       <Text style={styles.squadName} numberOfLines={1} {...textScale.dense}>
-                        {p.name}
+                        {displayName(p.name)}
                         {p.role === "GK" ? " (K)" : ""}
                       </Text>
                       <Text style={styles.squadAttr} {...textScale.badge}>
@@ -1392,7 +1392,7 @@ function PrematchSheet(props: {
       <SheetFrame top={props.top} bottom={props.bottom} title="Maç kaça kaç?" onClose={props.onClose}>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
           <Text style={styles.sheetText} {...textScale.dense}>
-            {team.name}
+            {displayName(team.name)}
             {props.opp ? ` – ${props.opp.name}` : ""}: her takımda kaç oyuncu olsun? Kadro kısa kalırsa misafir oyuncular tamamlar.
           </Text>
           <View style={styles.sizeGrid}>
@@ -1503,7 +1503,7 @@ function PrematchSheet(props: {
               {p.shirt ?? "–"}
             </Text>
             <Text style={styles.squadName} numberOfLines={1} {...textScale.dense}>
-              {p.name}
+              {displayName(p.name)}
             </Text>
             <Text style={styles.squadAttr} {...textScale.badge}>
               {ROLE_LABEL[best]} {slotRating(p, best)}

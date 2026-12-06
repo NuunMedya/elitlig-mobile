@@ -76,6 +76,7 @@ import {
   space,
   textScale,
   type,
+  displayName,
 } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
@@ -284,8 +285,8 @@ export default function PenaltyDetailScreen() {
   const facts = useMemo(() => {
     if (!penalty) return [];
     const rows: { key: string; label: string; value: string; tone?: Tone }[] = [];
-    if (penalty.player_name) rows.push({ key: "oyuncu", label: "Oyuncu", value: penalty.player_name });
-    if (penalty.team_name) rows.push({ key: "takim", label: "Takım", value: penalty.team_name });
+    if (penalty.player_name) rows.push({ key: "oyuncu", label: "Oyuncu", value: displayName(penalty.player_name) });
+    if (penalty.team_name) rows.push({ key: "takim", label: "Takım", value: displayName(penalty.team_name) });
     if (penalty.match_label) rows.push({ key: "mac", label: "Maç", value: penalty.match_label });
     if (penalty.match_date) {
       rows.push({ key: "tarih", label: "Maç tarihi", value: formatDateShort(penalty.match_date) });
@@ -330,7 +331,7 @@ export default function PenaltyDetailScreen() {
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
         title="Disiplin Dosyası"
-        subtitle={penalty?.player_name ?? penalty?.team_name ?? undefined}
+        subtitle={penalty?.player_name || penalty?.team_name ? displayName(penalty?.player_name ?? penalty?.team_name) : undefined}
         back
         scrollY={scrollY}
       />
@@ -367,7 +368,7 @@ export default function PenaltyDetailScreen() {
               <LinearGradient colors={colors.gradientInk} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
               <Aurora variant="stage" style={StyleSheet.absoluteFill} />
             <Text style={styles.heroTitle} numberOfLines={3} {...textScale.dense}>
-              {penalty.match_label ?? penalty.team_name ?? "Disiplin dosyası"}
+              {displayName(penalty.match_label ?? penalty.team_name ?? "Disiplin dosyası")}
             </Text>
             <View style={styles.heroBadges}>
               <Badge

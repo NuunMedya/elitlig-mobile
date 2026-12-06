@@ -50,7 +50,7 @@ import { putDuel, useDuel } from "@/lib/duel/useDuel";
 import { mediaUrl } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Arena oyunlarıyla ortak ses tercihi. */
 const SOUND_KEY = "elitlig.arena.sound.v1";
@@ -322,7 +322,7 @@ function PersonBadge({ person, won }: { person: DuelPerson | null; won: boolean 
     <View style={styles.person}>
       <Avatar name={person?.name ?? "?"} image={mediaUrl(person?.avatar ?? null)} size={56} />
       <Text style={styles.personName} numberOfLines={1} {...textScale.dense}>{person?.name ?? "Rakip bekleniyor"}</Text>
-      {person?.team_name ? <Text style={styles.personTeam} numberOfLines={1} {...textScale.dense}>{person.team_name}</Text> : null}
+      {person?.team_name ? <Text style={styles.personTeam} numberOfLines={1} {...textScale.dense}>{displayName(person.team_name)}</Text> : null}
       {won ? <Ionicons name="trophy" size={16} color={colors.win} /> : null}
     </View>
   );
