@@ -118,6 +118,7 @@ const GAMES: GameRow[] = [
   { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", icon: "golf", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
   { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
   { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
+  { key: "golf", category: "arcade", title: "Futbol Golfü", blurb: "Mahalleden çatılara: topu en az vuruşla kaleye sok", icon: "flag", puzzle: "golf", route: "/lig-yolu/golf", auth: true },
   // SONSUZ ARCADE — rekor yıldızı
   { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", icon: "football", route: "/eliteleague" },
   { key: "slalom", category: "endless", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", icon: "flag", arena: "slalom", route: "/oyun/slalom", lives: true },

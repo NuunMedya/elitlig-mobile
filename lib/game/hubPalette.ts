@@ -68,6 +68,7 @@ export const HUB = {
     sektir: ["#8FB4FF", "#3D5AFE"],
     savunma: ["#FF8A8A", "#E02D3C"],
     kadro: ["#9BE15D", "#4C9A1A"],
+    golf: ["#7BEA9A", "#1FA457"],
     fantezi: ["#C9A2FF", "#5A2FC8"],
     tahminLigi: ["#7FD6FF", "#0B8BC4"],
     kulupArenasi: ["#FFA77A", "#D9541E"],

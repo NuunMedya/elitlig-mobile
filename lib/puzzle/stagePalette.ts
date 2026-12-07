@@ -29,6 +29,7 @@ export const STAGE_THEMES: Record<PuzzleGameKey, StageTheme> = {
   penalti: { sky: ["#123A2A", "#0B2A1E", "#071A12"], glow: "#4ADE80", tint: "#16A34A" },
   kadro: { sky: ["#2A1B4C", "#1C1236", "#100A22"], glow: "#A78BFA", tint: "#5B3DF5" },
   savunma: { sky: ["#3A1A12", "#2A120C", "#1A0A06"], glow: "#FB923C", tint: "#EA580C" },
+  golf: { sky: ["#123E5C", "#0C2A44", "#081A2E"], glow: "#5EE68A", tint: "#22B35E" },
 };
 
 /** Ortak sahne renkleri. */

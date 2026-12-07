@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const GAMES = ["penalti", "slalom", "sektir", "savunma", "kadro", "sehir", "kariyer", "eliteleague"];
+const GAMES = ["penalti", "slalom", "sektir", "savunma", "kadro", "sehir", "kariyer", "eliteleague", "golf"];
 const SHARED = ["core.js", "scenery.js"];
 /**
  * 3B oyunlar: WebGL (three.js) sahnesi alttaki #gl tuvaline çizilir, HUD

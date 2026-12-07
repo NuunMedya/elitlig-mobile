@@ -298,6 +298,7 @@ const GAME_OFFSET: Record<string, number> = {
   soyunma: 5,
   ucle: 2,
   savunma: 3,
+  golf: 4,
 };
 
 /** Eski düz liste (9 basamak, Elit Üçlü sırası). */
