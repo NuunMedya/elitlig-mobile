@@ -169,13 +169,20 @@ export function ContactActions({ phone, email, name }: { phone?: string | null; 
   );
 }
 
-/** Kişi kartının üstündeki büyük üç düğme. */
-export function ContactBar({ phone, email }: { phone?: string | null; email?: string | null }) {
-  const items: { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; sub: string; url: string | null; tone: "brand" | "win" | "neutral" }[] = [
+/**
+ * Kişi kartının üstündeki büyük düğmeler: Ara · WhatsApp · E-posta ve
+ * (onSaveToPhone verilirse) Rehbere kaydet — numarayı telefon rehberine
+ * yazar, kişi WhatsApp'ta adıyla görünür.
+ */
+export function ContactBar({ phone, email, onSaveToPhone }: { phone?: string | null; email?: string | null; onSaveToPhone?: () => void }) {
+  const items: { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; sub: string; url: string | null; tone: "brand" | "win" | "neutral"; onPress?: () => void }[] = [
     { key: "tel", icon: "call", label: "Ara", sub: phone ? prettyPhone(phone) : "telefon yok", url: telHref(phone), tone: "brand" },
     { key: "wa", icon: "logo-whatsapp", label: "WhatsApp", sub: phone ? "mesaj yaz" : "telefon yok", url: waHref(phone), tone: "win" },
     { key: "mail", icon: "mail-outline", label: "E-posta", sub: email || "adres yok", url: mailHref(email), tone: "neutral" },
   ];
+  if (onSaveToPhone) {
+    items.push({ key: "save", icon: "person-add-outline", label: "Rehbere", sub: phone ? "kaydet" : "telefon yok", url: telHref(phone), tone: "neutral", onPress: onSaveToPhone });
+  }
   return (
     <View style={styles.bigRow}>
       {items.map((it) => {
@@ -187,7 +194,7 @@ export function ContactBar({ phone, email }: { phone?: string | null; email?: st
             feedback="card"
             haptic="light"
             disabled={!it.url}
-            onPress={() => void openUrl(it.url)}
+            onPress={() => (it.onPress ? it.onPress() : void openUrl(it.url))}
             style={[styles.bigAct, { backgroundColor: bg }]}
             accessibilityRole="button"
             accessibilityLabel={`${it.label}: ${it.sub}`}

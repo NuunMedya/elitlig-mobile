@@ -48,6 +48,7 @@ import { Timeline } from "./Activity";
 import { CloseSupplierSheet, LostSheet, PriceCompare, PriceSheet, WinSheet } from "./LeadDialogs";
 import { useProject } from "./ProjectContext";
 import { QuestionForm, QuestionItem } from "./Questions";
+import { saveLeadToPhone } from "./saveToPhone";
 import { ContactBar, Pill, SaveOnBlurInput, SubHead } from "./ui";
 
 export function LeadSheet({ lead, stepId, onClose }: { lead: Lead | null; stepId?: number | null; onClose: () => void }) {
@@ -83,6 +84,14 @@ function LeadBody({ lead, stepId, onClose }: { lead: Lead; stepId: number | null
   const st = stageOf(settings, lead.stage, kind);
   const isClosed = closed.has(lead.stage);
   const save = (body: Partial<Lead>) => ops.saveLead(lead.id, body);
+
+  /** Rehbere kaydet: telefonun dolu "Yeni kişi" ekranı (yoksa vCard) açılır. */
+  const saveToPhone = async () => {
+    const res = await saveLeadToPhone(lead, `ElitLig · ${data.item.name}`);
+    if (res === "denied") notify("Rehbere kaydetmek için kişiler iznini verin (Ayarlar → ElitLig → Kişiler).", "danger");
+    else if (res === "error") notify("Rehber ekranı açılamadı.", "danger");
+    else if (res === "vcard") notify("Kişi kartı açıldı: \"Kişilere ekle\" ile kaydedin.");
+  };
 
   useEffect(() => {
     setNextAt(isoToLocal(lead.next_action_at));
@@ -192,7 +201,7 @@ function LeadBody({ lead, stepId, onClose }: { lead: Lead; stepId: number | null
         onChange={chooseStage}
       />
 
-      <ContactBar phone={lead.phone} email={lead.email} />
+      <ContactBar phone={lead.phone} email={lead.email} onSaveToPhone={() => void saveToPhone()} />
 
       {canEdit && !isClosed ? (
         <View style={styles.card}>
