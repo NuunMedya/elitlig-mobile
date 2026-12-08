@@ -1,10 +1,12 @@
 /**
- * FUTBOL GOLFÜ — Lig Yolu oyun modülü (yandan görünüm parkur golfü, WebView).
+ * FUTBOL GOLFÜ — Lig Yolu oyun modülü (3B parkur golfü, WebView + three.js).
  *
  * Her bölüm bir delik: topu atış başından parkurun sonundaki mini kaleye en
- * az vuruşla sokarsın (par). Mahalle, park, çatılar, liman, sahil ve stadyum
- * parkurları; tepe, duvar, su, kum, çatı boşluğu, tente, rüzgâr, hareketli
- * bariyer ve köprü engelleri.
+ * az vuruşla sokarsın (par). Kamera topun arkasında: üstte kaydırarak nişan,
+ * altta geri çekip bırakarak vuruş; vuruş noktası (aşırtma, düz, yerden,
+ * falso) sol alttaki toptan seçilir. Park, mahalle, sahil, liman, kır ve
+ * stadyum parkurları; tepe, duvar, gölet, kum, ağaç, viraj, rüzgâr,
+ * hareketli bariyer ve ada kalesi.
  * Oyun: games/golf.js (bölüm modu, docs/oyun-yenileme-2026-11.md §2).
  * Bölüm tablosu: lib/puzzle/levels/golf.ts (JS ile aynı; check:golf denetler).
  * Güçlendirici anahtarları sunucuyla birebir: durbun (bölüm öncesi),
@@ -26,7 +28,7 @@ export const golfModule: PuzzleGameModule = {
     {
       key: "durbun",
       title: "Dürbün",
-      description: "Bu delikte nişan yolu, topun ilk iki sekmesine kadar tam görünür.",
+      description: "Bu delikte nişan yolu topun duracağı yere kadar tam görünür.",
       icon: "eye",
       kind: "pre",
     },
