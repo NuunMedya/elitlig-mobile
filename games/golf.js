@@ -1,8 +1,8 @@
 /*
  * FUTBOL GOLFÜ 3B — Lig Yolu bölüm oyunu (WebView, three.js + saydam HUD).
  *
- * Her bölüm bir DELİK: topu atış başından (tee) parkurun sonundaki mini
- * kaleye en az vuruşla sokarsın. Topun ARKASINDAN bakan kamerayla oynanır:
+ * Her bölüm bir DELİK: topu atış başından (tee) parkurun sonundaki bayraklı
+ * deliğe (footgolf, 53 cm) en az vuruşla sokarsın. Topun ARKASINDAN bakan kamerayla oynanır:
  *
  *   Nişan    ekranın üst yarısında parmağını sağa-sola kaydır: kamera ve
  *            nişan topun çevresinde döner. Haritaya dokun: kuşbakışı.
@@ -14,11 +14,16 @@
  *            yanına vur → falso (top havada döner).
  *
  *   Par      deliğin hedef vuruş sayısı. Par ve altı 3★, par+1 2★, par+2 1★.
- *            par+2 vuruşta gol olmazsa bölüm kaybedilir (reklamla +2 şut).
+ *            Şut hakkı: 40. bölüme kadar par+2, sonra par+1 (nefes bölümleri
+ *            par+2); hak bitince top delikte değilse bölüm kaybedilir (reklamla +2 şut).
  *   Ceza     göle ya da beyaz kazıkların dışına (aut) giden top 1 ceza
  *            şutuyla eski yerine döner.
- *   Engeller tepe, duvar, gölet, kum, ağaç, viraj, rüzgâr, hareketli bariyer,
- *            ada kalesi (UNLOCKS: tanıtıldığı bölümde ipucu kartı).
+ *   Engeller 2. bölümden 45.'ye kadar her 2–3 bölümde bir yenilik: tepe, duvar,
+ *            gölet, kum, ağaç, viraj, rampa, rüzgâr, hareketli bariyer, zıplatan
+ *            yay, savunma barajı, ada yeşili, hız şeridi, dönen kol, eğimli
+ *            yeşil, sis, yağmur (UNLOCKS: tanıtıldığı bölümde ipucu kartı).
+ *   Çizim    Penaltı oyununun dili: düz renkler, lacivert kontur, aynı atıcı
+ *            (RN config.roster.shooter), gece şehri / gündüz panoraması.
  *   Mekânlar Park, Mahalle, Sahil, Liman, Kır, Stadyum (20 bölümde bir);
  *            120'den sonra ve Stadyum'da gece.
  *
@@ -52,15 +57,23 @@
 
   var LEVEL_COUNT = 150;
   var UNLOCKS = [
-    { level: 3, key: "tepe", piece: true, name: "TEPE", text: "Tepe: top yokuşta yavaşlar, inişte hızlanır, eğimde yana kayar." },
-    { level: 6, key: "duvar", piece: true, name: "DUVAR", text: "Duvar: topun altına vur, aşırtarak üstünden geçir." },
-    { level: 9, key: "su", piece: true, name: "GÖLET", text: "Gölet: suya düşen top 1 ceza şutuyla eski yerine döner." },
-    { level: 12, key: "kum", piece: true, name: "KUM", text: "Kum havuzu: top sekmez, düştüğü yerde kalır." },
-    { level: 15, key: "agac", piece: true, name: "AĞAÇLAR", text: "Ağaçlar: gövde topu geri sektirir, yapraklar yavaşlatır." },
-    { level: 19, key: "viraj", piece: false, name: "VİRAJ", text: "Viraj: parkur kıvrılır. Topun yanına vur, falsoyla döndür." },
-    { level: 24, key: "ruzgar", piece: false, name: "RÜZGÂR", text: "Rüzgâr: havadaki topu sürükler. Oka bak, nişanı kaydır." },
-    { level: 30, key: "kayan", piece: true, name: "BARİYER", text: "Hareketli bariyer: sağa sola kayar, zamanlamanı ayarla." },
-    { level: 38, key: "ada", piece: false, name: "ADA KALESİ", text: "Ada kalesi: kale suyla çevrili. Kısa ve havadan vur." },
+    { level: 2, key: "tepe", piece: true, name: "TEPE", text: "Tepe: top yokuşta yavaşlar, inişte hızlanır, eğimde yana kayar." },
+    { level: 4, key: "duvar", piece: true, name: "DUVAR", text: "Duvar: topun altına vur, aşırtarak üstünden geçir." },
+    { level: 6, key: "su", piece: true, name: "GÖLET", text: "Gölet: suya düşen top 1 ceza şutuyla eski yerine döner." },
+    { level: 8, key: "kum", piece: true, name: "KUM", text: "Kum havuzu: top sekmez, düştüğü yerde kalır." },
+    { level: 10, key: "agac", piece: true, name: "AĞAÇLAR", text: "Ağaçlar: gövde topu geri sektirir, yapraklar yavaşlatır." },
+    { level: 12, key: "viraj", piece: false, name: "VİRAJ", text: "Viraj: parkur kıvrılır. Topun yanına vur, falsoyla döndür." },
+    { level: 14, key: "rampa", piece: true, name: "RAMPA", text: "Rampa: yerden giden top rampadan uçar. Sert vur, engelin üstünden atla." },
+    { level: 16, key: "ruzgar", piece: false, name: "RÜZGÂR", text: "Rüzgâr: havadaki topu sürükler. Oka bak, nişanı kaydır." },
+    { level: 18, key: "kayan", piece: true, name: "BARİYER", text: "Hareketli bariyer: sağa sola kayar, zamanlamanı ayarla." },
+    { level: 21, key: "yay", piece: true, name: "ZIPLATAN YAY", text: "Zıplatan yay: üstünden geçen top havaya sıçrar. Düşeceği yeri hesapla." },
+    { level: 24, key: "baraj", piece: true, name: "BARAJ", text: "Baraj: savunma oyuncuları yolu keser. Yanından dolaş ya da aşırt." },
+    { level: 27, key: "ada", piece: false, name: "ADA YEŞİLİ", text: "Ada yeşili: delik suyla çevrili. Topu havadan yeşile bırak." },
+    { level: 30, key: "hiz", piece: true, name: "HIZ ŞERİDİ", text: "Hız şeridi: yerden geçen topu oklar yönünde hızlandırır." },
+    { level: 33, key: "doner", piece: true, name: "DÖNEN KOL", text: "Dönen kol: bariyer döner. Arayı kolla ya da üstünden aşırt." },
+    { level: 36, key: "egim", piece: false, name: "EĞİMLİ YEŞİL", text: "Eğimli yeşil: top yokuş aşağı kayar. Nişanı yokuşun üstüne al." },
+    { level: 40, key: "sis", piece: false, name: "SİS", text: "Sis: uzak parkur görünmez. Haritaya dokun, kuşbakışı bak." },
+    { level: 45, key: "yagmur", piece: false, name: "YAĞMUR", text: "Yağmur: ıslak zeminde top çabuk durur, az seker. Daha sert vur." },
   ];
   var ZONES = [
     { key: "park", name: "Park" },
@@ -70,16 +83,18 @@
     { key: "kir", name: "Kır" },
     { key: "stadyum", name: "Stadyum" },
   ];
-  var PIECES = ["tepe", "duvar", "su", "kum", "agac", "kayan"];
+  var PIECES = ["tepe", "duvar", "su", "kum", "agac", "kayan", "rampa", "yay", "baraj", "hiz", "doner"];
   var ZONE_W = {
-    park: [3, 1, 3, 2, 4, 1],
-    mahalle: [2, 4, 1, 1, 2, 2],
-    sahil: [3, 1, 3, 5, 1, 1],
-    liman: [1, 3, 4, 1, 1, 4],
-    kir: [5, 2, 2, 1, 3, 1],
-    stadyum: [2, 3, 1, 2, 1, 4],
+    park: [3, 1, 3, 2, 4, 1, 2, 2, 1, 1, 1],
+    mahalle: [2, 4, 1, 1, 2, 2, 2, 1, 3, 2, 2],
+    sahil: [3, 1, 3, 5, 1, 1, 1, 3, 1, 2, 1],
+    liman: [1, 3, 4, 1, 1, 4, 2, 1, 2, 3, 3],
+    kir: [5, 2, 2, 1, 3, 1, 3, 2, 1, 1, 1],
+    stadyum: [2, 3, 1, 2, 1, 4, 2, 2, 4, 2, 3],
   };
   var GREEN_R = 7;
+  var HOLE_R = 0.27; // footgolf deliği: 53 cm
+  var CUP_V = 2.6; // ağızdan geçen topun yakalandığı en yüksek hız (m/sn)
   var ROUGH = 6;
 
   function r2(v) {
@@ -117,14 +132,14 @@
     var zi = Math.floor((n - 1) / 20) % ZONES.length;
     var zone = ZONES[zi];
     var night = zone.key === "stadyum" || n > 120;
-    var d = Math.min(1, (n - 1) / 120);
+    var d = Math.min(1, (n - 1) / 60);
     var boss = n % 10 === 0;
     var breather = !boss && n % 5 === 0;
 
     var par;
     if (n <= 2) par = 2;
     else {
-      par = 2 + (n >= 8 ? 1 : 0) + (n >= 50 ? 1 : 0);
+      par = 2 + (n >= 8 ? 1 : 0) + (n >= 36 ? 1 : 0);
       var u0 = rnd();
       if (u0 < 0.22) par -= 1;
       else if (u0 > 0.78) par += 1;
@@ -150,8 +165,8 @@
     }
 
     var legs = par - 1;
-    var len = r2(legs * (44 + rnd() * 12 + d * 10) + (boss ? 8 : 0));
-    var hw = r2(clamp(9.5 - d * 3 + (rnd() - 0.5) * 2, 5.5, 10.5));
+    var len = r2(legs * (46 + rnd() * 11 + d * 12) + (boss ? 8 : 0));
+    var hw = r2(clamp(9 - d * 4.6 + (rnd() - 0.5) * 2, 4, 10));
 
     // parkurun orta çizgisi: kısa düz parçalar, hafif kıvrım; virajda sert dönüş
     var nseg = Math.max(2, Math.round(len / 26));
@@ -182,6 +197,11 @@
     var sands = [];
     var trees = [];
     var movers = [];
+    var ramps = [];
+    var pads = [];
+    var defs = [];
+    var boosts = [];
+    var arms = [];
 
     function pick() {
       var total = 0;
@@ -224,12 +244,27 @@
           var al = (rnd() - 0.5) * 10;
           trees.push({ x: r2(P.x + rx * off + fx * al), z: r2(P.z + rz * off + fz * al), r: r2(0.22 + rnd() * 0.12), h: r2(5 + rnd() * 3), c: r2(1.8 + rnd() * 1.2) });
         }
-      } else {
+      } else if (key === "kayan") {
         movers.push({ x: r2(P.x), z: r2(P.z), yaw: r2(P.h), w: 3.4, h: 1.5, amp: r2(hw * 0.7), period: r2(2.4 + rnd() * 1.6), phase: r2(rnd()) });
+      } else if (key === "rampa") {
+        off = (rnd() - 0.5) * hw * 0.8;
+        ramps.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), w: r2(2.6 + rnd() * 1.4), len: r2(4 + rnd() * 2), h: r2(0.7 + rnd() * (0.4 + d * 0.5)) });
+      } else if (key === "yay") {
+        off = (rnd() - 0.5) * hw;
+        pads.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), r: r2(1.4 + rnd() * 0.6) });
+      } else if (key === "baraj") {
+        off = (rnd() - 0.5) * hw * 0.8;
+        defs.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), n: 3 + Math.floor(rnd() * (2 + d * 2)) });
+      } else if (key === "hiz") {
+        off = (rnd() - 0.5) * hw * 0.6;
+        boosts.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), w: 2.4, len: r2(7 + rnd() * 5), acc: r2(9 + rnd() * 4) });
+      } else {
+        off = (rnd() - 0.5) * hw * 0.5;
+        arms.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), len: r2(Math.min(hw * 0.9, 3.2 + rnd() * 1.6)), period: r2(2.6 + rnd() * 1.6), phase: r2(rnd()), dir: rnd() < 0.5 ? -1 : 1 });
       }
     }
 
-    var nObs = Math.max(1, Math.round(legs * (0.7 + d * 0.9)));
+    var nObs = Math.max(1, Math.round(legs * (0.8 + d * 1.9)));
     if (n === 1 || !pool.length) nObs = 0;
     for (var k = 0; k < nObs; k++) {
       var key = k === 0 && forced ? forced : pick();
@@ -258,11 +293,11 @@
     }
 
     var E = path[path.length - 1];
-    var goal = { x: E[0], z: E[1], yaw: r2(hdg), w: 3, h: 1.6, d: 1.3 };
+    var hole = { x: E[0], z: E[1] };
 
     var adaAt = unlockLevel("ada");
     if (n >= adaAt && !breather && (n === adaAt || rnd() < 0.1 + d * 0.12)) {
-      ponds.push({ x: goal.x, z: goal.z, rx: GREEN_R + 6, rz: GREEN_R + 6, yaw: 0, isl: GREEN_R - 1.5 });
+      ponds.push({ x: hole.x, z: hole.z, rx: GREEN_R + 6, rz: GREEN_R + 6, yaw: 0, isl: GREEN_R - 1.5 });
       feat("ada");
     }
 
@@ -272,11 +307,33 @@
     if (n === windAt) {
       wind = 2.5;
       windDir = r2(Math.PI / 2);
-    } else if (n > windAt && rnd() < 0.3 + d * 0.3 + (zone.key === "sahil" ? 0.25 : 0)) {
-      wind = r2(1.2 + rnd() * (1.2 + d * 2.6));
+    } else if (n > windAt && rnd() < 0.35 + d * 0.4 + (zone.key === "sahil" ? 0.25 : 0)) {
+      wind = r2(1.4 + rnd() * (1.4 + d * 3.6));
       windDir = r2(rnd() * Math.PI * 2);
     }
     if (wind) feat("ruzgar");
+
+    // yeşilin eğimi (yön açısı tiltDir yokuş aşağı), sis, yağmur
+    var tilt = 0;
+    var tiltDir = 0;
+    var egAt = unlockLevel("egim");
+    if (n >= egAt && !breather && features.indexOf("ada") < 0 && (n === egAt || rnd() < 0.25 + d * 0.2)) {
+      tilt = r2(0.03 + rnd() * (0.015 + d * 0.02));
+      tiltDir = r2(rnd() * Math.PI * 2);
+      feat("egim");
+    }
+    var fog = false;
+    var sisAt = unlockLevel("sis");
+    if (n >= sisAt && (n === sisAt || rnd() < 0.12 + d * 0.1 + (zone.key === "liman" ? 0.15 : 0))) {
+      fog = true;
+      feat("sis");
+    }
+    var rain = false;
+    var yagAt = unlockLevel("yagmur");
+    if (n >= yagAt && (n === yagAt || rnd() < 0.15 + d * 0.1)) {
+      rain = true;
+      feat("yagmur");
+    }
 
     return {
       level: n,
@@ -284,7 +341,7 @@
       zoneName: zone.name,
       night: night,
       par: par,
-      maxShots: par + 2,
+      maxShots: par + (n > 40 && !breather && features.indexOf("ada") < 0 ? 1 : 2),
       boss: boss,
       breather: breather,
       wind: wind,
@@ -299,7 +356,16 @@
       sands: sands,
       trees: trees,
       movers: movers,
-      goal: goal,
+      ramps: ramps,
+      pads: pads,
+      defs: defs,
+      boosts: boosts,
+      arms: arms,
+      tilt: tilt,
+      tiltDir: tiltDir,
+      fog: fog,
+      rain: rain,
+      hole: hole,
     };
   }
   function goalText(s) {
@@ -328,8 +394,14 @@
     { e: 0.36, f: 0.28, mu: 0.12 },
     { e: 0.04, f: 0.9, mu: 2.2 },
     { e: 0.1, f: 0.9, mu: 3 },
+    { e: 0.85, f: 0.05, mu: 0.16 },
+    { e: 0.4, f: 0.3, mu: 0.16 },
   ];
-  var SURF_NAMES = ["aut", "uzun çim", "çim", "yeşil", "kum", "su"];
+  var SURF_NAMES = ["aut", "uzun çim", "çim", "yeşil", "kum", "su", "yay", "hız şeridi"];
+  var PAD_V = 4.8; // yayın topu fırlattığı dikey hız
+  var BOOST_MAX = 14; // hız şeridinin çıkardığı en yüksek hız
+  var ARM_R = 0.17; // dönen kolun kalınlığı (yarıçap)
+  var ARM_Y = 0.3; // dönen kolun yerden yüksekliği (eksen)
 
   function smooth(a, b, x) {
     var t = clamp((x - a) / (b - a), 0, 1);
@@ -366,7 +438,7 @@
   function heightRaw(Wd, x, z, dry) {
     var LV = Wd.LV, wv = Wd.wav;
     var h = wv[0] * Math.sin(x * 0.061 + wv[1]) * Math.sin(z * 0.047 + wv[2]) + wv[3] * Math.sin(x * 0.13 + z * 0.09 + wv[1] * 2);
-    var dt = Math.hypot(x, z), dg = Math.hypot(x - LV.goal.x, z - LV.goal.z);
+    var dt = Math.hypot(x, z), dg = Math.hypot(x - LV.hole.x, z - LV.hole.z);
     h *= smooth(3, 10, dt) * smooth(GREEN_R - 2, GREEN_R + 4, dg);
     for (var i = 0; i < LV.hills.length; i++) {
       var hl = LV.hills[i];
@@ -387,6 +459,19 @@
       var q2 = ellQ(sd, x, z);
       if (q2 < 1.2) h -= 0.32 * smooth(1.15, 0.65, q2);
     }
+    // rampa: arkadan öne doğru yükselen kama, önü dik iner
+    for (i = 0; i < LV.ramps.length; i++) {
+      var rp = LV.ramps[i];
+      var rdx = x - rp.x, rdz = z - rp.z;
+      var ra = rdx * Math.sin(rp.yaw) - rdz * Math.cos(rp.yaw);
+      var rl = Math.abs(rdx * Math.cos(rp.yaw) + rdz * Math.sin(rp.yaw));
+      if (ra > -rp.len / 2 && ra < rp.len / 2 && rl < rp.w / 2 + 0.3) h += rp.h * ((ra + rp.len / 2) / rp.len) * smooth(rp.w / 2 + 0.3, rp.w / 2 - 0.2, rl);
+    }
+    // eğimli yeşil
+    if (LV.tilt) {
+      var tdx = x - LV.hole.x, tdz = z - LV.hole.z;
+      h -= LV.tilt * (tdx * Math.sin(LV.tiltDir) - tdz * Math.cos(LV.tiltDir)) * smooth(GREEN_R + 5, GREEN_R - 1, dg);
+    }
     return h;
   }
 
@@ -397,16 +482,31 @@
       if (h < p.wl && ellQ(p, x, z) < 1.4) return 5;
     }
     for (i = 0; i < LV.sands.length; i++) if (ellQ(LV.sands[i], x, z) < 1) return 4;
-    if (Math.hypot(x - LV.goal.x, z - LV.goal.z) < GREEN_R) return 3;
+    for (i = 0; i < LV.pads.length; i++) if (Math.hypot(x - LV.pads[i].x, z - LV.pads[i].z) < LV.pads[i].r) return 6;
+    if (boostAt(Wd, x, z)) return 7;
+    if (Math.hypot(x - LV.hole.x, z - LV.hole.z) < GREEN_R) return 3;
     var a = along(Wd, x, z, Wd.bound);
     if (a.lat < LV.hw) return 2;
     if (a.lat < LV.hw + ROUGH) return 1;
     return 0;
   }
 
+  /** Noktanın üstünde olduğu hız şeridi (yoksa null). */
+  function boostAt(Wd, x, z) {
+    for (var i = 0; i < Wd.boosts.length; i++) {
+      var bo = Wd.boosts[i];
+      var dx = x - bo.x, dz = z - bo.z;
+      if (Math.abs(dx * bo.fx + dz * bo.fz) < bo.len / 2 && Math.abs(dx * bo.fz - dz * bo.fx) < bo.w / 2) return bo;
+    }
+    return null;
+  }
+  function armAng(am, t) {
+    return am.dir * ((Math.PI * 2 * t) / am.period) + am.phase * Math.PI * 2;
+  }
+
   function buildWorld(LV) {
     var wr = A.seeded(LV.level * 131 + 7);
-    var Wd = { LV: LV, segs: [], ponds: [], cols: [], soft: [], movers: [], wav: [0.25 + wr() * 0.3, wr() * 6.28, wr() * 6.28, 0.08 + wr() * 0.1] };
+    var Wd = { LV: LV, segs: [], ponds: [], cols: [], soft: [], movers: [], arms: [], wet: !!LV.rain, wav: [0.25 + wr() * 0.3, wr() * 6.28, wr() * 6.28, 0.08 + wr() * 0.1] };
     var s0 = 0;
     for (var i = 1; i < LV.path.length; i++) {
       var a = LV.path[i - 1], b = LV.path[i];
@@ -415,12 +515,15 @@
       s0 += L;
     }
     Wd.total = s0;
-    // sınır: kalenin arkasında 12 m, tee'nin arkasında 4 m pay
+    // sınır: deliğin arkasında 12 m, tee'nin arkasında 4 m pay
     var f0 = Wd.segs[0], fN = Wd.segs[Wd.segs.length - 1];
     Wd.bound = Wd.segs.concat([
       { ax: f0.ax, az: f0.az, dx: (-f0.dx / f0.L) * 4, dz: (-f0.dz / f0.L) * 4, L: 4, s0: 0 },
       { ax: fN.ax + fN.dx, az: fN.az + fN.dz, dx: (fN.dx / fN.L) * 12, dz: (fN.dz / fN.L) * 12, L: 12, s0: s0 },
     ]);
+    Wd.boosts = LV.boosts.map(function (bo) {
+      return { x: bo.x, z: bo.z, w: bo.w, len: bo.len, acc: bo.acc, fx: Math.sin(bo.yaw), fz: -Math.cos(bo.yaw) };
+    });
     Wd.wx = Math.sin(LV.windDir) * LV.wind;
     Wd.wz = -Math.cos(LV.windDir) * LV.wind;
 
@@ -473,20 +576,27 @@
       var base = heightRaw(Wd, m.x, m.z);
       Wd.movers.push({ m: m, col: { cx: m.x, cy: base + m.h / 2 - 0.1, cz: m.z, hx: m.w / 2, hy: m.h / 2 + 0.1, hz: 0.2, c: Math.cos(m.yaw), s: Math.sin(m.yaw), e: 0.55, f: 0.15, kind: "mover", br: m.w / 2 + m.h + 1 } });
     });
-    // kale: direkler, üst direk, file (yumuşak kutular)
-    var g = LV.goal;
-    var gb = heightRaw(Wd, g.x, g.z);
-    var ux = Math.cos(g.yaw), uz = Math.sin(g.yaw), fx = Math.sin(g.yaw), fz = -Math.cos(g.yaw);
-    var hw2 = g.w / 2;
-    Wd.goal = { x: g.x, z: g.z, y: gb, ux: ux, uz: uz, fx: fx, fz: fz, w: g.w, h: g.h, d: g.d };
-    var PR = 0.06;
-    addCap(Wd, g.x - ux * hw2, gb - 0.2, g.z - uz * hw2, g.x - ux * hw2, gb + g.h, g.z - uz * hw2, PR, 0.62, 0.1, "post");
-    addCap(Wd, g.x + ux * hw2, gb - 0.2, g.z + uz * hw2, g.x + ux * hw2, gb + g.h, g.z + uz * hw2, PR, 0.62, 0.1, "post");
-    addCap(Wd, g.x - ux * hw2, gb + g.h, g.z - uz * hw2, g.x + ux * hw2, gb + g.h, g.z + uz * hw2, PR, 0.62, 0.1, "post");
-    addBox(Wd, g.x + fx * (g.d + 0.05), gb + g.h / 2, g.z + fz * (g.d + 0.05), hw2 + 0.1, g.h / 2 + 0.1, 0.05, g.yaw, 0.08, 0.7, "net");
-    addBox(Wd, g.x + fx * (g.d / 2) - ux * (hw2 + 0.06), gb + g.h / 2, g.z + fz * (g.d / 2) - uz * (hw2 + 0.06), 0.04, g.h / 2 + 0.1, g.d / 2, g.yaw, 0.08, 0.7, "net");
-    addBox(Wd, g.x + fx * (g.d / 2) + ux * (hw2 + 0.06), gb + g.h / 2, g.z + fz * (g.d / 2) + uz * (hw2 + 0.06), 0.04, g.h / 2 + 0.1, g.d / 2, g.yaw, 0.08, 0.7, "net");
-    addBox(Wd, g.x + fx * (g.d / 2), gb + g.h + 0.1, g.z + fz * (g.d / 2), hw2 + 0.1, 0.04, g.d / 2 + 0.05, g.yaw, 0.08, 0.7, "net");
+    // baraj: yan yana savunma oyuncuları (kapsül)
+    LV.defs.forEach(function (df) {
+      var cx = Math.cos(df.yaw), cz = Math.sin(df.yaw);
+      for (var k = 0; k < df.n; k++) {
+        var o = (k - (df.n - 1) / 2) * 0.62;
+        var px = df.x + cx * o, pz = df.z + cz * o;
+        var base = heightRaw(Wd, px, pz);
+        addCap(Wd, px, base - 0.3, pz, px, base + 1.3, pz, 0.27, 0.35, 0.25, "player");
+      }
+    });
+    // dönen kol: ortada direk, alçak kol yatay düzlemde döner
+    LV.arms.forEach(function (am) {
+      var base = heightRaw(Wd, am.x, am.z);
+      addCap(Wd, am.x, base - 0.3, am.z, am.x, base + 0.9, am.z, 0.2, 0.4, 0.2, "post");
+      Wd.arms.push({ x: am.x, y: base + ARM_Y, z: am.z, len: am.len, period: am.period, phase: am.phase, dir: am.dir, w: (am.dir * Math.PI * 2) / am.period });
+    });
+    // delik: yeşilin ortasında, ağzı zemin hizasında (bayrak direği çarpışmaz)
+    var hl = LV.hole;
+    var gb = heightRaw(Wd, hl.x, hl.z);
+    var fl = Wd.segs[Wd.segs.length - 1];
+    Wd.hole = { x: hl.x, z: hl.z, y: gb, r: HOLE_R, fx: fl.dx / fl.L, fz: fl.dz / fl.L };
     return Wd;
   }
   function addBox(Wd, cx, cy, cz, hx, hy, hz, yaw, e, f, kind) {
@@ -603,7 +713,20 @@
 
   var NRM = [0, 1, 0];
   /**
-   * Bir sabit adım. Dönüş: null (sürüyor) ya da "goal" | "water" | "out" | "rest".
+   * Duran top göl kıyısında, zemini su seviyesinin altındaysa suya düşmüş
+   * sayılır (yoksa en küçük dokunuşta suya kayan, oynanamaz bir yerde kalır).
+   */
+  function settle(Wd, b) {
+    var gh = groundAt(Wd, b.x, b.z);
+    for (var i = 0; i < Wd.ponds.length; i++) {
+      var p = Wd.ponds[i];
+      if (gh < p.wl - BR && ellQ(p, b.x, b.z) < 1.8) return "water";
+    }
+    return "rest";
+  }
+
+  /**
+   * Bir sabit adım. Dönüş: null (sürüyor) ya da "hole" | "water" | "out" | "rest".
    * b.imp / b.impK: bu adımdaki en sert çarpma (ses ve toz için).
    */
   function stepBall(b, Wd, t) {
@@ -670,15 +793,45 @@
         b.impK = "mover";
       }
     }
-
-    // kale içi mi?
-    var gl = Wd.goal;
-    var gdx = b.x - gl.x, gdz = b.z - gl.z;
-    var lf = gdx * gl.fx + gdz * gl.fz;
-    if (lf > 0.12 && lf < gl.d + 0.2) {
-      var lu = gdx * gl.ux + gdz * gl.uz;
-      if (Math.abs(lu) < gl.w / 2 && b.y - gl.y < gl.h) return "goal";
+    for (i = 0; i < Wd.arms.length; i++) {
+      var am = Wd.arms[i];
+      var adx = b.x - am.x, adz = b.z - am.z;
+      if (b.y > am.y + 0.6 || adx * adx + adz * adz > (am.len + 0.5) * (am.len + 0.5)) continue;
+      var aa = armAng(am, t), aex = Math.cos(aa), aez = Math.sin(aa);
+      var au = clamp(adx * aex + adz * aez, 0, am.len);
+      var ccx = am.x + aex * au, ccz = am.z + aez * au;
+      var aqx = b.x - ccx, aqy = b.y - am.y, aqz = b.z - ccz;
+      var ad2 = aqx * aqx + aqy * aqy + aqz * aqz, arr = ARM_R + BR;
+      if (ad2 >= arr * arr || ad2 < 1e-12) continue;
+      var add = Math.sqrt(ad2);
+      var h3 = respond(b, aqx / add, aqy / add, aqz / add, arr - add, 0.6, 0.15, -am.w * (ccz - am.z), am.w * (ccx - am.x));
+      if (h3 > b.imp) {
+        b.imp = h3;
+        b.impK = "mover";
+      }
     }
+
+    // delik: ağzın üstünden geçen top yeterince yavaşsa düşer, hızlıysa
+    // ağızdan seker (yön değiştirir, yavaşlar). Ortadan geçen top daha hızlı
+    // da girer; havadan düşen top daha hızlı yatay hızla bile yakalanır.
+    var hl = Wd.hole;
+    var hdx = b.x - hl.x, hdz = b.z - hl.z, hd2 = hdx * hdx + hdz * hdz;
+    if (hd2 < hl.r * hl.r && b.y < hl.y + BR + 0.06) {
+      var hd = Math.sqrt(hd2), hs = Math.sqrt(b.vx * b.vx + b.vz * b.vz);
+      var cap = CUP_V * (1 - 0.6 * (hd / hl.r)) * (b.gr ? 1 : 1.7);
+      if (hs < cap) return "hole";
+      if (!b.lip) {
+        b.lip = true;
+        var side = hdx * b.vz - hdz * b.vx < 0 ? -1 : 1;
+        var ang = side * 0.45 * (0.25 + hd / hl.r);
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        var nvx = (b.vx * ca - b.vz * sa) * 0.72, nvz = (b.vx * sa + b.vz * ca) * 0.72;
+        b.vx = nvx;
+        b.vz = nvz;
+        b.imp = 2.5;
+        b.impK = "lip";
+      }
+    } else if (hd2 > (hl.r + 0.1) * (hl.r + 0.1)) b.lip = false;
 
     // zemin
     var n = NRM;
@@ -696,6 +849,12 @@
       surf = surfAt(Wd, b.x, b.z);
       if (surf === 0) return "out";
       var mat = MATS[surf];
+      var me = mat.e, mmu = mat.mu;
+      if (Wd.wet) {
+        // yağmur: ıslak zemin az sektirir, topu çabuk durdurur
+        me *= 0.7;
+        mmu *= 1.35;
+      }
       if (pen > 0) b.y += pen;
       var vn = b.vx * n[0] + b.vy * n[1] + b.vz * n[2];
       if (vn < -1.1) {
@@ -703,7 +862,7 @@
         var tx = b.vx - vn * n[0], ty = b.vy - vn * n[1], tz = b.vz - vn * n[2];
         var keep = (1 - mat.f) * (1 - 0.45 * b.back);
         b.back = 0;
-        var e = mat.e * (vn < -4 ? 1 : 0.6 + 0.1 * -vn);
+        var e = me * (vn < -4 ? 1 : 0.6 + 0.1 * -vn);
         b.vx = tx * keep - e * vn * n[0];
         b.vy = ty * keep - e * vn * n[1];
         b.vz = tz * keep - e * vn * n[2];
@@ -713,6 +872,17 @@
           b.imp = -vn;
           b.impK = surf === 4 ? "sand" : "ground";
         }
+        if (surf === 6 && b.vx * b.vx + b.vz * b.vz > 1) {
+          b.vy = Math.max(b.vy, PAD_V);
+          b.impK = "pad";
+        }
+      } else if (surf === 6 && b.vx * b.vx + b.vz * b.vz > 1) {
+        // yay: yuvarlanan topu havaya fırlatır
+        b.vy = PAD_V;
+        b.gr = false;
+        b.spin = 0;
+        b.imp = Math.max(b.imp, 3);
+        b.impK = "pad";
       } else {
         if (vn < 0) {
           b.vx -= vn * n[0];
@@ -722,8 +892,16 @@
         b.gr = true;
         b.back = 0;
         b.spin = 0;
+        if (surf === 7) {
+          // hız şeridi: şerit yönünde iter
+          var bo = boostAt(Wd, b.x, b.z);
+          if (bo && b.vx * bo.fx + b.vz * bo.fz < BOOST_MAX) {
+            b.vx += bo.fx * bo.acc * DT;
+            b.vz += bo.fz * bo.acc * DT;
+          }
+        }
         var s = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
-        var dec = mat.mu * G * n[1] * DT;
+        var dec = mmu * G * n[1] * DT;
         if (s <= dec) {
           b.vx = b.vy = b.vz = 0;
         } else {
@@ -734,19 +912,19 @@
         }
         s = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
         var slope = Math.sqrt(Math.max(0, 1 - n[1] * n[1]));
-        if (s < 0.06 && slope < mat.mu * n[1] * 1.15) {
+        if (s < 0.06 && surf !== 7 && slope < mmu * n[1] * 1.15) {
           b.vx = b.vy = b.vz = 0;
-          return "rest";
+          return settle(Wd, b);
         }
         if (s < 0.35) b.slow += DT;
         else b.slow = 0;
-        if (b.slow > 2.5) return "rest";
+        if (b.slow > 2.5) return settle(Wd, b);
       }
     } else b.gr = false;
     // parkurdan çok uzaklaşan (havadan aşan) top
     var g = Wd.grid;
     if (b.x < g.x0 - 6 || b.z < g.z0 - 6 || b.x > g.x0 + g.nx * CELL + 6 || b.z > g.z0 + g.nz * CELL + 6 || b.y < -20) return "out";
-    if (b.t > 30) return "rest";
+    if (b.t > 30) return settle(Wd, b);
     return null;
   }
 
@@ -782,12 +960,22 @@
     for (var i = 0; i < Wd.cols.length; i++) {
       var o = Wd.cols[i];
       if (o.t === 0) consider(o, 0, 0);
-      else if (o.kind === "tree") {
+      else if (o.kind === "tree" || o.kind === "player" || o.kind === "post") {
         var dx = x - o.ax, dz = z - o.az, dd = Math.hypot(dx, dz) - o.r;
         if (dd < 0.9 && (!best || dd < best.dd)) {
           var k = (2.2 + o.r) / Math.max(1e-6, dd + o.r);
           best = { dd: dd, x: o.ax + dx * k, z: o.az + dz * k };
         }
+      }
+    }
+    for (i = 0; i < Wd.arms.length; i++) {
+      // dönen kolun süpürdüğü daire engel sayılır
+      var am = Wd.arms[i];
+      var adx = x - am.x, adz = z - am.z, ad = Math.hypot(adx, adz);
+      var dd2 = ad - am.len - 0.6;
+      if (dd2 < 0.4 && (!best || dd2 < best.dd)) {
+        var kk = (am.len + 1.6) / Math.max(1e-6, ad);
+        best = { dd: dd2, x: ad > 1e-6 ? am.x + adx * kk : am.x, z: ad > 1e-6 ? am.z + adz * kk : am.z + am.len + 1.6 };
       }
     }
     for (i = 0; i < Wd.movers.length; i++) {
@@ -799,11 +987,16 @@
     if (!best) return null;
     var s = surfAt(Wd, best.x, best.z);
     if (s === 0 || s === 5) {
-      // dışarı ya da suya düşüyorsa yol çizgisine doğru kaydır
+      // dışarı ya da suya düşüyorsa yol çizgisine, oradan da gerekirse
+      // tee'ye doğru kuru yere kaydır (ada yeşilinin çevresi su)
       var a = along(Wd, best.x, best.z);
-      var P = pointAtS(Wd, a.s);
-      best.x = P.x;
-      best.z = P.z;
+      for (var ss = a.s; ss > -2; ss -= 1.5) {
+        var P = pointAtS(Wd, Math.max(0, ss));
+        best.x = P.x;
+        best.z = P.z;
+        var s2 = surfAt(Wd, P.x, P.z);
+        if (s2 !== 0 && s2 !== 5) break;
+      }
     }
     return { x: best.x, z: best.z };
   }
@@ -872,18 +1065,13 @@
     return { kind: kind, x: rel ? rel.x : b.x, y: b.y, z: rel ? rel.z : b.z, relief: !!rel, t: t0 + (i + 1) * DT, path: pts, land: land, bx: b.x, bz: b.z };
   }
 
-  /** Delikte kalan yol (bot ve HUD): kaleye ulaşmak için yol boyunca metre. */
+  /** Delikte kalan yol (bot ve HUD): deliğe ulaşmak için yol boyunca metre. */
   function remaining(Wd, x, z) {
-    var g = Wd.goal;
-    var dg = Math.hypot(x - g.x, z - g.z);
-    if (dg < 16) {
-      // kalenin önündeki noktaya uzaklık; kale çizgisinin gerisi cezalı
-      var fx = g.x - g.fx * 2.5, fz = g.z - g.fz * 2.5;
-      var behind = (x - g.x) * g.fx + (z - g.z) * g.fz > -0.3;
-      return Math.hypot(x - fx, z - fz) + (behind ? 6 : 0);
-    }
+    var h = Wd.hole;
+    var dg = Math.hypot(x - h.x, z - h.z);
+    if (dg < 16) return dg;
     var a = along(Wd, x, z);
-    return Math.max(0, Wd.total - a.s) + a.lat * 0.6;
+    return Math.max(dg, Math.max(0, Wd.total - a.s) + a.lat * 0.6);
   }
 
   /* ═══════════════════════════ OYUN DURUMU ═══════════════════════════ */
@@ -910,7 +1098,7 @@
   var levelCfg = { on: false, level: 1, boosters: [] };
   var lastUndo = null;
   var hint = { pulled: false, turned: false, contact: false };
-  var KICK_DELAY = 0.5;
+  var KICK_DELAY = 0.7;
   var MIN_POWER = 0.025;
 
   function setState(s) {
@@ -971,18 +1159,14 @@
     }
   }
 
-  /** Varsayılan nişan: yakınsa kalenin ağzı, uzaksa yolun 45 m ilerisi. */
+  /** Varsayılan nişan: yakınsa delik, uzaksa yolun 45 m ilerisi. */
   function defaultAim() {
-    var g = World.goal;
-    var dg = Math.hypot(ball.x - g.x, ball.z - g.z);
+    var h = World.hole;
+    var dg = Math.hypot(ball.x - h.x, ball.z - h.z);
     var tx, tz;
-    var front = (ball.x - g.x) * g.fx + (ball.z - g.z) * g.fz < -0.3;
-    if (dg < 55 && front) {
-      tx = g.x - g.fx * 0.4;
-      tz = g.z - g.fz * 0.4;
-    } else if (dg < 20) {
-      tx = g.x - g.fx * 5;
-      tz = g.z - g.fz * 5;
+    if (dg < 55) {
+      tx = h.x;
+      tz = h.z;
     } else {
       var a = along(World, ball.x, ball.z);
       var P = pointAtS(World, Math.min(World.total - 2, a.s + 45));
@@ -1049,21 +1233,23 @@
   }
 
   function onShotResult(kind) {
-    if (kind === "goal") {
+    if (kind === "hole") {
       lvl.won = true;
       lvl.stars = Math.max(1, starsFor(lvl.shots, LV.par));
       var diff = lvl.shots - LV.par;
-      var label = lvl.shots === 1 ? "TEK ŞUTTA GOL!" : diff <= -2 ? "EAGLE!" : diff === -1 ? "BIRDIE!" : diff === 0 ? "PAR!" : diff === 1 ? "BOGEY" : "GOL!";
+      var label = lvl.shots === 1 ? "TEK VURUŞTA DELİK!" : diff <= -2 ? "EAGLE!" : diff === -1 ? "BIRDIE!" : diff === 0 ? "PAR!" : diff === 1 ? "BOGEY" : "DELİKTE!";
       var sub = lvl.shots === 1 ? "Efsane vuruş" : diff < 0 ? "Par'ın " + -diff + " altında" : diff === 0 ? "Tam par'da" : "Par'ın " + diff + " üstünde";
-      banner = { text: label, sub: sub, color: diff <= 0 ? "#FFD24A" : "#FFFFFF", t: 0 };
-      A.sound("net");
+      banner = { text: label, sub: sub, color: diff <= 0 ? GOLD : "#FFFFFF", t: 0 };
+      A.sound("post");
       setTimeout(function () {
         A.sound("cheer");
       }, 120);
       A.confetti(W / 2, H * 0.35, 60, ["#FFD24A", "#FFFFFF", "#5B3DF5", "#34D399", "#FF6B8B"]);
       A.haptic("success");
-      goalFx();
-      setState("goal");
+      holeFx();
+      ball.vx *= 0.3;
+      ball.vz *= 0.3;
+      setState("hole");
       sendUndo();
       return;
     }
@@ -1159,10 +1345,7 @@
     if (!LV) return;
     stateT += dt;
     if (banner) banner.t += dt;
-    if (state === "intro") {
-      if (stateT >= INTRO_LEN) enterAim();
-      return;
-    }
+    if (state === "intro") return; // Penaltı gibi: kart dokununca kapanır
     if (state === "aim" || state === "fail" || state === "kick") lvTime += dt;
     if (state === "aim") {
       if (pull) refreshPreview(false);
@@ -1189,24 +1372,15 @@
         if (lvl.shots >= lvl.maxShots) failLevel();
         else enterAim();
       }
-    } else if (state === "goal") {
-      // top filede yavaşlar
-      var k = Math.exp(-5 * dt);
-      ball.vx *= k;
-      ball.vz *= k;
-      ball.vy = ball.vy * k - G * dt;
-      ball.x += ball.vx * dt;
-      ball.z += ball.vz * dt;
-      ball.y = Math.max(World.goal.y + BR, ball.y + ball.vy * dt);
-      var gl = World.goal;
-      var lf = (ball.x - gl.x) * gl.fx + (ball.z - gl.z) * gl.fz;
-      if (lf > gl.d - BR) {
-        ball.x -= gl.fx * (lf - gl.d + BR);
-        ball.z -= gl.fz * (lf - gl.d + BR);
-        ball.vx *= -0.2;
-        ball.vz *= -0.2;
-      }
-      if (stateT > 2.2) {
+    } else if (state === "hole") {
+      // top deliğin ortasına kayıp ağzın altına düşer
+      var hl = World.hole;
+      var k = 1 - Math.exp(-9 * dt);
+      ball.x += (hl.x - ball.x) * k;
+      ball.z += (hl.z - ball.z) * k;
+      ball.vy -= G * dt;
+      ball.y = Math.max(hl.y - 0.3 + BR, ball.y + ball.vy * dt);
+      if (stateT > 1.8) {
         setState("end");
         A.sound("level");
       }
@@ -1223,7 +1397,7 @@
   }
   function mapRect() {
     var w = Math.round(Math.min(86, W * 0.22)), h = Math.round(w * 1.5);
-    return { x: W - w - 10, y: (A.hudInset.top || 0) + 10, w: w, h: h };
+    return { x: W - w - 10, y: Math.max((A.hudInset.top || 0) + 10, 80), w: w, h: h };
   }
   function pullMax() {
     return Math.max(140, H * 0.3);
@@ -1343,13 +1517,685 @@
   var tmpV = null;
   var tmpQ = null;
 
+  /* ─────────── penaltı çizim dili (games/penalti.js ile aynı) ─────────── */
+
+  var NAVY = "#1B1648", INK = "#141043", GOLD = "#FFD43B", GOOD = "#22C55E", BAD = "#FF4D6A";
+  function rgbOf(h) {
+    var n = parseInt(String(h).slice(1), 16) || 0;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixc(a, b, t) {
+    if (t <= 0) return a;
+    if (t >= 1) return b;
+    var p = rgbOf(a), q = rgbOf(b);
+    var r = Math.round(p[0] + (q[0] - p[0]) * t), g = Math.round(p[1] + (q[1] - p[1]) * t), bl = Math.round(p[2] + (q[2] - p[2]) * t);
+    return "#" + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+  }
+  function hex(c, fb) {
+    if (typeof c !== "string") return fb;
+    if (/^#[0-9a-f]{6}$/i.test(c)) return c.toUpperCase();
+    if (/^#[0-9a-f]{3}$/i.test(c)) return ("#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toUpperCase();
+    return fb;
+  }
+  function rgba(h, a) {
+    var p = rgbOf(h);
+    return "rgba(" + p[0] + "," + p[1] + "," + p[2] + "," + a + ")";
+  }
+  function lum(h) {
+    var p = rgbOf(h);
+    return (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255;
+  }
+  function colDist(a, b) {
+    var p = rgbOf(a), q = rgbOf(b);
+    return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  }
+  function hashStr(s) {
+    var h = 2166136261;
+    s = String(s);
+    for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  function upperTR(s) {
+    try {
+      return String(s || "").toLocaleUpperCase("tr-TR");
+    } catch (e) {
+      return String(s || "").toUpperCase();
+    }
+  }
+
+  /** Atıcı: Penaltı oyunuyla aynı kadro (RN config.roster.shooter); yoksa Elit Golcü. */
+  var DEFAULT_SHOOTER = { id: 0, name: "Elit Golcü", short: "E. Golcü", back: "GOLCÜ", shirt: 10, team: { id: 900, name: "ElitLig", kit: { primary: "#5B3DF5", secondary: "#FFFFFF" } } };
+  var shooter = DEFAULT_SHOOTER;
+  var rosterSig = "";
+  function setRoster(r) {
+    var s = r && r.shooter && typeof r.shooter === "object" && r.shooter.team && (r.shooter.short || r.shooter.name) ? r.shooter : null;
+    var sig = s ? s.id + ":" + s.name + ":" + (s.team.kit && s.team.kit.primary) : "d";
+    if (sig === rosterSig) return;
+    rosterSig = sig;
+    if (s && !s.back) {
+      var parts = String(s.name || s.short || "").split(" ");
+      s = Object.assign({}, s, { back: upperTR(parts.length > 1 ? parts.slice(1).join(" ") : parts[0]) });
+    }
+    shooter = s || DEFAULT_SHOOTER;
+    defTexSig = "";
+  }
+  function kit2(person) {
+    var k = person && person.team && person.team.kit ? person.team.kit : {};
+    return { p: hex(k.primary, "#5B3DF5"), s: hex(k.secondary, "#FFFFFF") };
+  }
+  /** Savunma barajının forması: atıcının formasından en uzak canlı renk. */
+  var RIVALS = [["#FF4D6A", "#FFFFFF"], ["#F97316", "#1B1648"], ["#06B6D4", "#FFFFFF"], ["#FACC15", "#1B1648"], ["#22C55E", "#FFFFFF"]];
+  function rivalKit() {
+    var me = kit2(shooter).p, best = RIVALS[0], bd = -1;
+    RIVALS.forEach(function (k) {
+      var d = colDist(k[0], me);
+      if (d > bd) {
+        bd = d;
+        best = k;
+      }
+    });
+    return { p: best[0], s: best[1] };
+  }
+
+  var SKINS = ["#F6C9A4", "#E9B08A", "#C98D63", "#8E5B3C", "#F3D3B8"];
+  var HAIRS = ["#2B1B12", "#5A3418", "#141414", "#8A5426", "#E2B04A"];
+  function lookOf(person) {
+    var h = hashStr((person && person.id) + ":" + (person && person.name));
+    return { skin: SKINS[h % SKINS.length], hair: HAIRS[(h >>> 4) % HAIRS.length] };
+  }
+  /** Kalın lacivert konturlu uzuv (birim: metre, ölçek dışarıda). */
+  function limb(c, x1, y1, x2, y2, w, col, lw) {
+    c.strokeStyle = NAVY;
+    c.lineWidth = w + lw * 2;
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y2);
+    c.stroke();
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y2);
+    c.stroke();
+  }
+  function limb3(c, x1, y1, x2, y2, x3, y3, w, col, lw) {
+    c.strokeStyle = NAVY;
+    c.lineWidth = w + lw * 2;
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y2);
+    c.lineTo(x3, y3);
+    c.stroke();
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+  }
+  function textM(c, txt, x, y, sizeM, s, fill, stroke) {
+    c.save();
+    c.scale(1 / s, 1 / s);
+    c.font = A.font(Math.max(5, sizeM * s), 900);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    if (stroke) {
+      c.lineJoin = "round";
+      c.lineWidth = Math.max(2, sizeM * s * 0.14);
+      c.strokeStyle = stroke;
+      c.strokeText(txt, x * s, y * s);
+    }
+    c.fillStyle = fill;
+    c.fillText(txt, x * s, y * s);
+    c.restore();
+  }
+  function disc(c, x, y, r, fill, lw) {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = fill;
+    c.fill();
+    if (lw) {
+      c.lineWidth = lw;
+      c.strokeStyle = NAVY;
+      c.stroke();
+    }
+  }
+
+  /**
+   * Atıcı (arkadan) — Penaltı'daki drawShooter ile aynı çizim. c: metre
+   * ölçeğinde, y yukarı, ayaklar (0, 0); s: metre başına piksel.
+   * o: { run, runK, kick (−1..0 geri savrulma, 0+ takip), arms, jump, lean, sq }
+   */
+  function paintShooter(c, o, s) {
+    var kit = kit2(shooter), look = lookOf(shooter);
+    var shortsCol = lum(kit.s) > 0.85 && lum(kit.p) > 0.7 ? NAVY : kit.s === kit.p ? NAVY : kit.s;
+    c.save();
+    c.translate(0, o.jump || 0);
+    c.rotate(-(o.lean || 0));
+    var sq = o.sq || 1;
+    c.scale(2 - sq, sq);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    var LW = 2.6 / s;
+    var ph = o.run || 0, rk = o.runK || 0;
+    var bob = Math.abs(Math.cos(ph)) * 0.05 * rk;
+    var hip = 0.9 + bob, sh = 1.44 + bob, head = 1.74 + bob, HR = 0.27;
+    function legPts(side, lift, back) {
+      var hx = side * 0.12;
+      var fx = side * 0.16, fy = 0.03 + lift * 0.42;
+      var kx = side * 0.15, ky = 0.48 + lift * 0.12;
+      if (back) {
+        fx = side * 0.1 + back * 0.05;
+        fy = 0.03 + back * 0.62;
+        ky = 0.42 + back * 0.12;
+      }
+      return [hx, hip, kx, ky, fx, fy];
+    }
+    var lL = Math.max(0, Math.sin(ph)) * rk, lR = Math.max(0, -Math.sin(ph)) * rk;
+    var kick = o.kick, sock = kit.p;
+    var bu = kick != null && kick < 0 ? 1 + kick : -1;
+    var backAmt = bu < 0 ? 0 : bu < 0.75 ? A.smooth(bu / 0.75) : 1 - A.smooth((bu - 0.75) / 0.25);
+    var thru = kick != null && kick >= 0 ? kick : -1;
+    function drawLeg(side, lift, back, scaleK) {
+      var q = legPts(side, lift, back);
+      limb3(c, q[0], q[1], q[2], q[3], q[4], q[5] + 0.06, 0.16, side > 0 ? look.skin : mixc(look.skin, NAVY, 0.12), LW);
+      var kx = q[2] + (q[4] - q[2]) * 0.18, ky = q[3] + (q[5] - q[3]) * 0.18;
+      limb(c, kx, ky, q[4], q[5] + 0.06, 0.17, side > 0 ? sock : mixc(sock, NAVY, 0.12), LW);
+      c.strokeStyle = kit.s;
+      c.lineWidth = 0.05;
+      c.beginPath();
+      c.moveTo(kx + (q[4] - kx) * 0.12 - 0.07, ky + (q[5] - ky) * 0.12);
+      c.lineTo(kx + (q[4] - kx) * 0.12 + 0.07, ky + (q[5] - ky) * 0.12);
+      c.stroke();
+      c.save();
+      c.translate(q[4], q[5] + 0.03);
+      var bs = scaleK || 1;
+      c.beginPath();
+      c.ellipse(0, 0, 0.1 * bs, 0.07 * bs, 0, 0, Math.PI * 2);
+      c.fillStyle = NAVY;
+      c.fill();
+      c.fillStyle = "#FFFFFF";
+      c.beginPath();
+      c.ellipse(0, 0.02 * bs, 0.05 * bs, 0.025 * bs, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    if (thru >= 0) {
+      var u = Math.min(1, thru / 0.18), dn = A.clamp((thru - 0.25) / 0.4, 0, 1);
+      var fy2 = A.lerp(0.15, 0.95, A.easeOut(u)) * (1 - dn) + 0.04 * dn;
+      var kny = A.lerp(0.5, 0.95, u * (1 - dn));
+      limb(c, 0.12, hip, 0.2, kny, 0.15, look.skin, LW);
+      limb(c, 0.2, kny, 0.18, fy2, 0.16, sock, LW);
+      c.beginPath();
+      c.ellipse(0.18, fy2 + 0.04, 0.08, 0.05, 0, 0, Math.PI * 2);
+      c.fillStyle = NAVY;
+      c.fill();
+    }
+    drawLeg(-1, kick != null ? 0 : lL, 0);
+    if (thru < 0) drawLeg(1, kick != null ? 0 : lR, backAmt, 1 + backAmt * 0.35);
+    A.roundRect(c, -0.28, hip - 0.28, 0.56, 0.36, 0.1);
+    c.fillStyle = shortsCol;
+    c.fill();
+    c.lineWidth = LW;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    var arms = o.arms || "run", hands;
+    var swing = Math.sin(ph) * 0.22 * rk;
+    if (arms === "up") {
+      var w = Math.sin(A.time * 10) * 0.08;
+      hands = [[-0.5, 2.25 + w], [0.5, 2.25 - w]];
+    } else if (arms === "head") hands = [[-0.18, 1.98], [0.18, 1.98]];
+    else if (arms === "kick") {
+      var kk = A.clamp(1 - Math.abs(kick || 0) * 1.2, 0, 1);
+      hands = [[-0.62 - 0.1 * kk, 1.25 + 0.3 * kk], [0.4, 1.0 + 0.15 * kk]];
+    } else hands = [[-0.36, 1.0 + swing], [0.36, 1.0 - swing]];
+    for (var j = 0; j < 2; j++) {
+      var sx = j ? 0.27 : -0.27, hx = hands[j][0], hy = hands[j][1];
+      var mx = sx + (hx - sx) * 0.5 + (j ? 0.06 : -0.06), my = sh - 0.06 + (hy - sh) * 0.5;
+      limb3(c, sx, sh - 0.06, mx, my, hx, hy, 0.12, look.skin, LW);
+      limb(c, sx, sh - 0.06, sx + (mx - sx) * 0.75, sh - 0.06 + (my - sh + 0.06) * 0.75, 0.16, kit.p, LW);
+      disc(c, hx, hy, 0.075, look.skin, LW * 0.9);
+    }
+    A.roundRect(c, -0.3, hip - 0.04, 0.6, sh - hip + 0.1, 0.14);
+    c.fillStyle = kit.p;
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = rgba(NAVY, 0.15);
+    c.fillRect(0.18, hip - 0.04, 0.12, sh - hip + 0.1);
+    c.fillStyle = "rgba(255,255,255,0.22)";
+    A.roundRect(c, -0.24, sh - 0.3, 0.08, 0.24, 0.04);
+    c.fill();
+    c.fillStyle = kit.s;
+    c.fillRect(-0.3, sh, 0.6, 0.06);
+    c.restore();
+    A.roundRect(c, -0.3, hip - 0.04, 0.6, sh - hip + 0.1, 0.14);
+    c.lineWidth = LW;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    c.save();
+    c.scale(1, -1);
+    var numCol = colDist(kit.s, kit.p) > 90 ? kit.s : lum(kit.p) > 0.6 ? NAVY : "#FFFFFF";
+    var nm = upperTR(shooter.back || shooter.short || "");
+    if (nm.length > 10) nm = nm.slice(0, 9) + ".";
+    textM(c, nm, 0, -(sh - 0.1), 0.085, s, numCol);
+    textM(c, String(shooter.shirt || 10), 0, -(hip + 0.25), 0.3, s, numCol, NAVY);
+    c.restore();
+    limb(c, 0, sh, 0, head - 0.1, 0.12, look.skin, LW);
+    disc(c, -HR * 0.96, head - 0.02, 0.065, look.skin, LW * 0.8);
+    disc(c, HR * 0.96, head - 0.02, 0.065, look.skin, LW * 0.8);
+    disc(c, 0, head, HR, look.skin, 0);
+    c.save();
+    c.beginPath();
+    c.arc(0, head, HR, 0, Math.PI * 2);
+    c.clip();
+    c.fillStyle = look.hair;
+    c.beginPath();
+    c.ellipse(0, head + 0.08, HR * 1.1, HR * 0.95, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    c.beginPath();
+    c.ellipse(-0.08, head + 0.14, 0.08, 0.05, -0.4, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    c.beginPath();
+    c.arc(0, head, HR, 0, Math.PI * 2);
+    c.lineWidth = LW;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    c.restore();
+  }
+
+  /** Baraj oyuncusu (önden) — Penaltı'daki drawBlocker ile aynı. c: metre, y AŞAĞI, ayaklar (0, 0). */
+  function paintBlocker(c, kit, seed, s, armsFront) {
+    var look = { skin: SKINS[seed % SKINS.length], hair: HAIRS[(seed >>> 2) % HAIRS.length] };
+    var lw = Math.max(0.035, 2.2 / s);
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    limb(c, -0.11, -0.05, -0.12, -0.5, 0.13, kit.s, lw);
+    limb(c, 0.11, -0.05, 0.12, -0.5, 0.13, kit.s, lw);
+    limb(c, -0.12, -0.5, -0.13, -0.85, 0.16, kit.s, lw);
+    limb(c, 0.12, -0.5, 0.13, -0.85, 0.16, kit.s, lw);
+    A.roundRect(c, -0.23, -1.48, 0.46, 0.66, 0.12);
+    c.fillStyle = kit.p;
+    c.fill();
+    c.lineWidth = lw;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    if (armsFront) {
+      limb3(c, -0.21, -1.38, -0.12, -1.05, 0.04, -0.92, 0.1, look.skin, lw);
+      limb3(c, 0.21, -1.38, 0.12, -1.05, -0.04, -0.92, 0.1, look.skin, lw);
+    } else {
+      limb3(c, -0.22, -1.4, -0.36, -1.12, -0.38, -0.86, 0.1, look.skin, lw);
+      limb3(c, 0.22, -1.4, 0.36, -1.12, 0.38, -0.86, 0.1, look.skin, lw);
+    }
+    disc(c, 0, -1.63, 0.14, look.skin, lw);
+    c.beginPath();
+    c.arc(0, -1.66, 0.14, Math.PI * 1.05, Math.PI * 1.95);
+    c.fillStyle = look.hair;
+    c.fill();
+    // göğüs numarası
+    c.save();
+    c.font = A.font(0.2, 900);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = kit.s;
+    c.fillText(String(2 + (seed % 7)), 0, -1.17);
+    c.restore();
+  }
+
+  /* ─────────── düz (toon) malzeme + lacivert kontur ─────────── */
+
+  var toonGrad = null;
+  function toonGradient() {
+    if (toonGrad) return toonGrad;
+    toonGrad = new T.DataTexture(new Uint8Array([150, 215, 255]), 3, 1, T.RedFormat);
+    toonGrad.minFilter = toonGrad.magFilter = T.NearestFilter;
+    toonGrad.generateMipmaps = false;
+    toonGrad.needsUpdate = true;
+    toonGrad.userData.shared = true;
+    return toonGrad;
+  }
+  function toon(color, extra) {
+    var m = new T.MeshToonMaterial({ color: color, gradientMap: toonGradient() });
+    if (extra) for (var k in extra) m[k] = extra[k];
+    return m;
+  }
+  /** Sahnedeki gerçekçi malzemeleri düz renkli (iki tonlu) malzemeye çevirir. */
+  function toonify(root) {
+    var cache = new Map();
+    function conv(m) {
+      if (!m || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m;
+      if (cache.has(m)) return cache.get(m);
+      var t = new T.MeshToonMaterial({
+        color: m.color, map: m.map, gradientMap: toonGradient(), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest,
+        side: m.side, vertexColors: m.vertexColors, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, fog: m.fog,
+      });
+      if (m.userData.keepShader) t.onBeforeCompile = m.onBeforeCompile;
+      cache.set(m, t);
+      m.dispose();
+      return t;
+    }
+    root.traverse(function (o) {
+      if (!o.isMesh || o.userData.outline) return;
+      o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    });
+  }
+
+  var OUT_VS = [
+    "uniform vec2 uRes;",
+    "uniform float uW;",
+    "varying float vD;",
+    "void main() {",
+    "  vec4 p = vec4(position, 1.0);",
+    "  vec3 n = normal;",
+    "  #ifdef USE_INSTANCING",
+    "  p = instanceMatrix * p;",
+    "  n = mat3(instanceMatrix) * n;",
+    "  #endif",
+    "  vec4 mv = modelViewMatrix * p;",
+    "  vD = -mv.z;",
+    "  gl_Position = projectionMatrix * mv;",
+    "  vec3 vn = normalize(normalMatrix * n);",
+    "  vec4 cn = projectionMatrix * vec4(vn, 0.0);",
+    "  vec2 d = cn.xy * uRes;",
+    "  float l = length(d);",
+    "  if (l > 1e-6) gl_Position.xy += (d / l) * (2.0 * uW / uRes) * gl_Position.w;",
+    "}",
+  ].join("\n");
+  var OUT_FS = [
+    "uniform vec3 uCol;",
+    "uniform vec3 uFog;",
+    "uniform vec2 uFogR;",
+    "varying float vD;",
+    "void main() {",
+    "  gl_FragColor = vec4(mix(uCol, uFog, smoothstep(uFogR.x, uFogR.y, vD)), 1.0);",
+    "  #include <colorspace_fragment>",
+    "}",
+  ].join("\n");
+  var outU = null;
+  function outlineMat() {
+    if (!outU) outU = { uRes: { value: new T.Vector2(390, 800) }, uW: { value: 1.6 }, uCol: { value: new T.Color(NAVY) }, uFog: { value: new T.Color() }, uFogR: { value: new T.Vector2(100, 600) } };
+    var m = new T.ShaderMaterial({ uniforms: outU, vertexShader: OUT_VS, fragmentShader: OUT_FS, side: T.BackSide });
+    return m;
+  }
+  function outlineSync() {
+    if (!outU || !R) return;
+    var pr = R.renderer.getPixelRatio();
+    outU.uRes.value.set(R.W * pr, R.H * pr);
+    outU.uW.value = 1.5 * pr;
+    var f = R.scene.fog;
+    outU.uFog.value.copy(f.color);
+    outU.uFogR.value.set(f.near, f.far);
+  }
+  var FLAT_GEO = { PlaneGeometry: 1, CircleGeometry: 1, RingGeometry: 1, ShapeGeometry: 1 };
+  /** Nesnelere lacivert kontur (ters yüz, ekran ölçüsünde kalınlık). */
+  function outlineAll(root) {
+    var mat = outlineMat();
+    var list = [];
+    root.traverse(function (o) {
+      if (!o.isMesh || o.userData.outline || o.userData.noOutline || !o.geometry || FLAT_GEO[o.geometry.type] || !o.geometry.attributes.normal) return;
+      var m0 = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (m0 && m0.transparent) return;
+      list.push(o);
+    });
+    list.forEach(function (o) {
+      var m;
+      if (o.isInstancedMesh) {
+        m = new T.InstancedMesh(o.geometry, mat, o.count);
+        m.instanceMatrix = o.instanceMatrix;
+        m.frustumCulled = false;
+      } else m = new T.Mesh(o.geometry, mat);
+      m.userData.outline = true;
+      m.geometry.userData.shared = true; // asıl nesneyle ortak: bir kez atılır
+      m.raycast = function () {};
+      o.add(m);
+    });
+  }
+
+  /* ─────────── ufuk panoraması (Penaltı'nın gece şehri, gündüz ve gün batımı) ─────────── */
+
+  var PANO = {
+    night: { sky: ["#15114A", "#2A1C6E", "#5E2B8C"], ground: "#211A5A", b: [["#3A2A80", "#2C2068"], ["#4B3399", "#33267A"], ["#2E3A8F", "#232C70"]], win: "#FFD98A", lit: [0.25, 0.45, 0.5], hill: ["#2B2470", "#352C82", "#3E3290"], cloud: null },
+    sunset: { sky: ["#3B2A8C", "#A8489C", "#FF9A6B"], ground: "#4A2F86", b: [["#5E3A9A", "#4A2C80"], ["#7044A8", "#5A3690"], ["#4F3E9E", "#3F3088"]], win: "#FFE1A0", lit: [0.12, 0.22, 0.3], hill: ["#4B3591", "#5A3E9E", "#6A49A8"], cloud: "#FFC9B0" },
+    day: { sky: ["#3E8EF7", "#6FB6FF", "#BFE6FF"], ground: "#4FA85E", b: [["#7D8BEA", "#6774D6"], ["#97A3F2", "#7F8BE4"], ["#6A7BE2", "#5768CC"]], win: "#E8EEFF", lit: [0.0, 0.0, 0.0], hill: ["#3E9E57", "#4CB063", "#5CC06E"], cloud: "#FFFFFF" },
+  };
+  var PANO_R = 900, PANO_W = 4096, PANO_H = 640, PANO_LOW = 0.14, PANO_TALL = 0.86;
+  function panoTheme() {
+    return LV.night ? "night" : LV.zone === "sahil" || (LV.zone === "kir" && LV.level % 2) ? "sunset" : "day";
+  }
+  function paintPano(th, zone, seed) {
+    return K.canvasTex(PANO_W, PANO_H, function (c, w, h) {
+      var P = PANO[th];
+      var rnd = A.seeded(seed);
+      var base = Math.round(h * (1 - PANO_LOW / (PANO_LOW + PANO_TALL))) + 2; // ufuk çizgisi
+      var g = c.createLinearGradient(0, 0, 0, base);
+      g.addColorStop(0, P.sky[0]);
+      g.addColorStop(0.62, P.sky[1]);
+      g.addColorStop(1, P.sky[2]);
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, base);
+      c.fillStyle = P.ground;
+      c.fillRect(0, base, w, h - base);
+      // yatayda dolanan çizim: kenardan taşanı öbür uca da çiz
+      function wrapDraw(x, ww, fn) {
+        fn(x);
+        if (x + ww > w) fn(x - w);
+        if (x < 0) fn(x + w);
+      }
+      if (th === "night") {
+        c.fillStyle = "#FFFFFF";
+        for (var i = 0; i < 160; i++) {
+          c.globalAlpha = 0.35 + rnd() * 0.5;
+          c.beginPath();
+          c.arc(rnd() * w, rnd() * base * 0.75, rnd() < 0.2 ? 2.4 : 1.4, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      }
+      // ay / güneş
+      var mr = th === "night" ? 46 : th === "sunset" ? 64 : 40;
+      var mx = w * 0.06, my = th === "sunset" ? base - mr * 0.7 : base * 0.42;
+      var mg = c.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 2.6);
+      mg.addColorStop(0, th === "day" ? "rgba(255,250,210,0.55)" : "rgba(255,225,150,0.32)");
+      mg.addColorStop(1, "rgba(255,225,150,0)");
+      c.fillStyle = mg;
+      c.fillRect(mx - mr * 2.7, my - mr * 2.7, mr * 5.4, mr * 5.4);
+      c.fillStyle = th === "night" ? "#F7DA94" : th === "sunset" ? "#FFD27A" : "#FFF3B0";
+      c.beginPath();
+      c.arc(mx, my, mr, 0, Math.PI * 2);
+      c.fill();
+      if (th === "night") {
+        c.fillStyle = "rgba(214,170,90,0.35)";
+        [[-0.3, -0.25, 0.18], [0.25, 0.1, 0.13], [-0.05, 0.38, 0.1]].forEach(function (q) {
+          c.beginPath();
+          c.arc(mx + q[0] * mr, my + q[1] * mr, q[2] * mr, 0, Math.PI * 2);
+          c.fill();
+        });
+      }
+      // düz bulutlar
+      if (P.cloud) {
+        for (i = 0; i < 16; i++) {
+          var cx = rnd() * w, cy = base * (0.15 + rnd() * 0.5), cs = 26 + rnd() * 40;
+          wrapDraw(cx - cs * 3, cs * 6, function (ox) {
+            var x0 = ox + cs * 3;
+            c.fillStyle = rgba(NAVY, 0.08);
+            A.roundRect(c, x0 - cs * 2.4, cy + cs * 0.2, cs * 4.8, cs * 0.9, cs * 0.45);
+            c.fill();
+            c.fillStyle = P.cloud;
+            c.beginPath();
+            c.arc(x0 - cs * 1.2, cy + cs * 0.2, cs * 0.75, 0, Math.PI * 2);
+            c.arc(x0, cy - cs * 0.15, cs, 0, Math.PI * 2);
+            c.arc(x0 + cs * 1.2, cy + cs * 0.25, cs * 0.7, 0, Math.PI * 2);
+            c.fill();
+            A.roundRect(c, x0 - cs * 2.2, cy + cs * 0.1, cs * 4.4, cs * 0.8, cs * 0.4);
+            c.fill();
+          });
+        }
+      }
+      function hills(col, hMin, hMax, step) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(0, base + 2);
+        var x = 0, y0 = base - (hMin + rnd() * (hMax - hMin));
+        var first = y0;
+        while (x < w) {
+          var nx = Math.min(w, x + step * (0.6 + rnd() * 0.8));
+          var y1 = nx >= w ? first : base - (hMin + rnd() * (hMax - hMin));
+          c.quadraticCurveTo((x + nx) / 2, Math.min(y0, y1) - 18 - rnd() * 20, nx, y1);
+          x = nx;
+          y0 = y1;
+        }
+        c.lineTo(w, base + 2);
+        c.closePath();
+        c.fill();
+      }
+      function lollies(col, n, hMin, hMax) {
+        for (var k = 0; k < n; k++) {
+          var tx = rnd() * w, th2 = hMin + rnd() * (hMax - hMin), tr = th2 * 0.42;
+          wrapDraw(tx - tr, tr * 2, function (ox) {
+            var x0 = ox + tr;
+            c.fillStyle = mixc(col, NAVY, 0.35);
+            c.fillRect(x0 - 2.5, base - th2 * 0.5, 5, th2 * 0.5 + 2);
+            c.fillStyle = col;
+            c.beginPath();
+            c.arc(x0, base - th2 * 0.62, tr, 0, Math.PI * 2);
+            c.fill();
+          });
+        }
+      }
+      function buildings(color, cap, hMin, hMax, wMin, wMax, lit, seed2) {
+        var r2_ = A.seeded(seed2);
+        var x = 0;
+        while (x < w - wMin) {
+          var bw = Math.min(w - x, wMin + r2_() * (wMax - wMin));
+          var bh = hMin + r2_() * (hMax - hMin);
+          var by = base - bh;
+          c.fillStyle = color;
+          c.fillRect(x, by, bw, bh + 2);
+          c.fillStyle = cap;
+          c.fillRect(x - 3, by - 5, bw + 6, 7);
+          c.fillStyle = rgba(NAVY, 0.25);
+          c.fillRect(x + bw * 0.88, by, bw * 0.12, bh);
+          var ww = Math.max(5, bw * 0.15), wh = ww * 1.25, gx = ww * 0.9, gy = wh * 0.75;
+          for (var wy = by + 10; wy < base - wh - 2; wy += wh + gy)
+            for (var wx = x + ww * 0.8; wx < x + bw - ww * 1.6; wx += ww + gx) {
+              c.fillStyle = r2_() < lit ? P.win : rgba(NAVY, th === "day" ? 0.22 : 0.45);
+              A.roundRect(c, wx, wy, ww, wh, 1.5);
+              c.fill();
+            }
+          x += bw + 4 + r2_() * 14;
+        }
+      }
+      function towers(n) {
+        for (var k = 0; k < n; k++) {
+          var px = ((k + 0.5) / n) * w, py = base - 150;
+          c.fillStyle = th === "day" ? "#5A64C8" : "#231B5E";
+          c.fillRect(px - 3, py, 6, base - py);
+          if (th !== "day") {
+            var lg = c.createRadialGradient(px, py, 2, px, py, 80);
+            lg.addColorStop(0, "rgba(255,250,220,0.6)");
+            lg.addColorStop(1, "rgba(255,250,220,0)");
+            c.fillStyle = lg;
+            c.fillRect(px - 80, py - 80, 160, 160);
+          }
+          c.fillStyle = th === "day" ? "#4A54B8" : "#2B2268";
+          A.roundRect(c, px - 18, py - 11, 36, 20, 5);
+          c.fill();
+          c.fillStyle = th === "day" ? "#E6ECFF" : "#FFF6D0";
+          for (var r = 0; r < 2; r++)
+            for (var li = 0; li < 4; li++) {
+              c.beginPath();
+              c.arc(px - 12 + li * 8, py - 5 + r * 8, 2.8, 0, Math.PI * 2);
+              c.fill();
+            }
+        }
+      }
+      function cranes(n) {
+        for (var k = 0; k < n; k++) {
+          var px = ((k + 0.3 + rnd() * 0.4) / n) * w, ht = 120 + rnd() * 40;
+          c.strokeStyle = th === "day" ? "#E0A13A" : "#C0862F";
+          c.lineWidth = 6;
+          c.beginPath();
+          c.moveTo(px, base);
+          c.lineTo(px, base - ht);
+          c.lineTo(px + 110, base - ht);
+          c.moveTo(px - 30, base - ht);
+          c.lineTo(px, base - ht);
+          c.moveTo(px, base - ht + 30);
+          c.lineTo(px + 80, base - ht);
+          c.stroke();
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(px + 90, base - ht);
+          c.lineTo(px + 90, base - ht + 60);
+          c.stroke();
+        }
+      }
+      var B = P.b;
+      if (zone === "park") {
+        hills(P.hill[0], 50, 90, 260);
+        buildings(B[0][0], B[0][1], 60, 110, 46, 80, P.lit[0], 7);
+        hills(P.hill[1], 20, 50, 200);
+        lollies(P.hill[2], 70, 30, 60);
+      } else if (zone === "kir") {
+        hills(P.hill[0], 80, 140, 320);
+        hills(P.hill[1], 40, 80, 240);
+        lollies(P.hill[2], 40, 26, 50);
+        hills(P.hill[2], 10, 26, 180);
+      } else if (zone === "sahil") {
+        hills(P.hill[0], 40, 90, 300);
+        c.fillStyle = th === "night" ? "#2C3D9A" : th === "sunset" ? "#6A5BC0" : "#2F9BE0";
+        c.fillRect(0, base - 18, w, 20);
+        c.fillStyle = "rgba(255,255,255,0.35)";
+        for (i = 0; i < 90; i++) c.fillRect(rnd() * w, base - 16 + rnd() * 14, 14 + rnd() * 26, 2);
+        lollies(P.hill[2], 20, 40, 70);
+      } else if (zone === "liman") {
+        buildings(B[0][0], B[0][1], 70, 130, 46, 86, P.lit[0], 7);
+        cranes(6);
+        buildings(B[2][0], B[2][1], 24, 50, 70, 120, P.lit[2], 31);
+      } else {
+        buildings(B[0][0], B[0][1], 90, 160, 46, 86, P.lit[0], 7);
+        buildings(B[1][0], B[1][1], 50, 110, 40, 70, P.lit[1], 19);
+        buildings(B[2][0], B[2][1], 24, 60, 50, 90, P.lit[2], 31);
+        if (zone === "stadyum") towers(6);
+      }
+      if (th === "night" && zone !== "stadyum") towers(3);
+    });
+  }
+  function buildPano() {
+    var th = panoTheme();
+    var P = PANO[th];
+    var t = paintPano(th, LV.zone, LV.level * 31 + 7);
+    t.wrapS = T.RepeatWrapping;
+    var tot = PANO_LOW + PANO_TALL;
+    var geo = new T.CylinderGeometry(PANO_R, PANO_R, PANO_R * tot, 64, 1, true);
+    geo.translate(0, PANO_R * (tot / 2 - PANO_LOW), 0);
+    var mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map: t, side: T.BackSide, depthWrite: false, depthTest: false, fog: !!LV.fog }));
+    mesh.renderOrder = -10;
+    mesh.frustumCulled = false;
+    mesh.userData.noOutline = true;
+    SC.root.add(mesh);
+    SC.pano = mesh;
+    R.scene.background = new T.Color(P.sky[0]);
+    R.scene.fog.color.set(LV.fog ? "#DCE3F0" : P.ground);
+    R.scene.fog.near = LV.fog ? 14 : LV.night ? 160 : 220;
+    R.scene.fog.far = LV.fog ? 85 : LV.night ? 700 : 850;
+    // düz aydınlatma: ortam ışığı ağırlıklı, gölgeler yumuşak
+    R.hemi.color.set(th === "night" ? "#C9C2FF" : th === "sunset" ? "#FFE3D2" : "#FFFFFF");
+    R.hemi.groundColor.copy(R.hemi.color);
+    R.hemi.intensity = th === "night" ? 0.86 : 0.92;
+    R.sun.color.set(th === "sunset" ? "#FFE2C4" : "#FFFFFF");
+    R.sun.intensity = th === "night" ? 0.32 : 0.42;
+    R.fill.intensity = 0;
+    R.th.dir.set(th === "sunset" ? -0.7 : -0.35, th === "sunset" ? 0.45 : 0.85, 0.4).normalize();
+  }
+
+  // Penaltı'nın çim şeritleri: #3BB54A / #4CC552 / #5FD35F
   var ZONE_LOOK = {
-    park: { out: "#3f7d33", rough: "#4c8a37", fair: ["#6cbb45", "#57a03a"], green: ["#7cc94f", "#72bf47"], trees: ["#2f7a2c", "#3d8b33", "#4f9a3a", "#27692a"], fog: null },
-    mahalle: { out: "#8b9096", rough: "#4f8b38", fair: ["#6dbb47", "#589e3b"], green: ["#7dca50", "#73bf48"], trees: ["#357d2e", "#4a9136"], fog: null },
-    sahil: { out: "#e9d3a1", rough: "#6c9a43", fair: ["#76c04c", "#61a63f"], green: ["#84cf57", "#79c44f"], trees: ["#3f8f3a", "#58a542"], fog: null },
-    liman: { out: "#9aa3aa", rough: "#56883a", fair: ["#6cb446", "#579a3b"], green: ["#7cc650", "#72bb48"], trees: ["#3a7f30", "#4b8e36"], fog: null },
-    kir: { out: "#7f9a3c", rough: "#5a8f36", fair: ["#73bd4b", "#5ea23e"], green: ["#80cb53", "#76c04b"], trees: ["#3b7a2b", "#58912f", "#7a9a2f"], fog: null },
-    stadyum: { out: "#2b2f3a", rough: "#3f8a3a", fair: ["#52b34c", "#3f963d"], green: ["#5cbd55", "#53b04d"], trees: ["#2e6f2c"], fog: null },
+    park: { out: "#2C9442", rough: "#34A447", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#2FA84F", "#3CBF5C", "#249145"] },
+    mahalle: { out: "#8E88C8", rough: "#34A447", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#2FA84F", "#3CBF5C"] },
+    sahil: { out: "#F4D88E", rough: "#3FAE4C", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#2FA84F", "#46C062"] },
+    liman: { out: "#8A8DBA", rough: "#34A447", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#2FA84F", "#3CBF5C"] },
+    kir: { out: "#8CC04E", rough: "#3FAE4C", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#2FA84F", "#5DBF4A", "#8DB83A"] },
+    stadyum: { out: "#2B2470", rough: "#34A447", fair: ["#4CC552", "#3BB54A"], green: ["#6BDB66", "#5FD35F"], trees: ["#249145"] },
   };
 
   function init3d() {
@@ -1363,17 +2209,18 @@
     }
     R = G3.stage({ theme: "day", fog: [110, 520], far: 1400, shadow: { size: 2048, box: [-30, 30, 30, -30], far: 170, dist: 80 }, fxMax: 700, dustMax: 600 }) || false;
     if (!R) return;
+    // Penaltı gibi düz renkler: ton eşleme yok, gökyüzü panoramadan
+    R.renderer.toneMapping = T.NoToneMapping;
+    R.scene.environment = null;
+    R.sky.visible = false;
+    R.sun.shadow.radius = 1;
     tmpV = new T.Vector3();
     tmpQ = new T.Quaternion();
     camS = { p: new T.Vector3(0, 3, 6), l: new T.Vector3(0, 0, -10) };
-    ballMesh = A.S3 && A.S3.ball ? A.S3.ball(BR) : G3.ball(R, BR);
-    ballMesh.castShadow = true;
+    ballMesh = makeBall();
+    R.scene.add(ballMesh);
     buildFx();
-    if (window.ATHLETE_DATA) {
-      var person = { id: "golf-kicker", name: "ELİT GOLF", shirt: 10, team: { kit: { primary: "#15803D", secondary: "#F8FAFC" } } };
-      kicker = { a: K.makeAthlete(person, { detail: "hi" }), x: 0, z: 0, yaw: 0, anim: null, run: 0 };
-      R.scene.add(kicker.a.root);
-    }
+    kicker = makeKicker();
     resize3d();
   }
 
@@ -1383,6 +2230,7 @@
     G3.resize(R, W, full, function (asp) {
       return asp < 0.7 ? 62 : asp < 1 ? 56 : 48;
     });
+    outlineSync();
   }
 
   /* ─────────── dokular ─────────── */
@@ -1430,62 +2278,6 @@
       c.fillRect(0, 4, w, 5);
     }, true);
   }
-  function netTex() {
-    return tex("net", 128, 128, function (c, w) {
-      c.clearRect(0, 0, w, w);
-      c.strokeStyle = "rgba(255,255,255,0.92)";
-      c.lineWidth = 4;
-      c.beginPath();
-      for (var i = 0; i <= 4; i++) {
-        c.moveTo(i * 32, 0);
-        c.lineTo(i * 32, w);
-        c.moveTo(0, i * 32);
-        c.lineTo(w, i * 32);
-      }
-      c.stroke();
-    }, true);
-  }
-  function waterNormal() {
-    return tex("waterN", 256, 256, function (c, w, h) {
-      var img = c.createImageData(w, h);
-      for (var y = 0; y < h; y++)
-        for (var x = 0; x < w; x++) {
-          var a = (x / w) * Math.PI * 2, b = (y / h) * Math.PI * 2;
-          var dx = Math.cos(a * 3 + b * 2) * 0.5 + Math.cos(a * 7 - b * 5) * 0.25 + Math.cos(a * 11 + b * 13) * 0.12;
-          var dy = Math.cos(b * 4 - a) * 0.5 + Math.cos(b * 9 + a * 6) * 0.22 + Math.cos(b * 15 - a * 10) * 0.1;
-          var i = (y * w + x) * 4;
-          img.data[i] = 128 + dx * 70;
-          img.data[i + 1] = 128 + dy * 70;
-          img.data[i + 2] = 255;
-          img.data[i + 3] = 255;
-        }
-      c.putImageData(img, 0, 0);
-    }, true);
-  }
-  function detailTex() {
-    return tex("detail", 256, 256, function (c, w, h) {
-      var img = c.createImageData(w, h);
-      var rnd = A.seeded(11);
-      var hf = new Float32Array(w * h);
-      for (var n = 0; n < 5200; n++) {
-        var x = rnd() * w, y = rnd() * h, len = 3 + rnd() * 7, amp = 0.4 + rnd() * 0.6;
-        for (var t = 0; t < len; t++) {
-          var px = Math.floor(x + t * 0.25 + w) % w, py = Math.floor(y - t + h) % h;
-          hf[py * w + px] += amp * (1 - t / len);
-        }
-      }
-      for (var i = 0; i < w * h; i++) {
-        var v = Math.min(1, hf[i] * 0.55);
-        var bx = i % w, by = (i / w) | 0;
-        var low = 0.5 + 0.25 * Math.sin((bx / w) * Math.PI * 2 * 2) * Math.sin((by / h) * Math.PI * 2 * 3) + 0.25 * Math.sin((bx / w + by / h) * Math.PI * 2 * 5);
-        img.data[i * 4] = Math.round(v * 255);
-        img.data[i * 4 + 1] = Math.round(low * 255);
-        img.data[i * 4 + 2] = Math.round(rnd() * 255);
-        img.data[i * 4 + 3] = 255;
-      }
-      c.putImageData(img, 0, 0);
-    }, true);
-  }
   function facadeTex(key, wall, win) {
     return tex("fac_" + key, 256, 256, function (c, w, h) {
       c.fillStyle = wall;
@@ -1525,22 +2317,6 @@
       c.fillRect(0, h - 6, w, 6);
     }, true);
   }
-  function flagTex(n) {
-    var t = K.canvasTex(256, 160, function (c, w, h) {
-      var g = c.createLinearGradient(0, 0, w, 0);
-      g.addColorStop(0, "#FACC15");
-      g.addColorStop(1, "#F59E0B");
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = "#111827";
-      c.font = "900 104px " + A.FONT;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(String(n), w / 2, h / 2 + 6);
-    });
-    return t;
-  }
-
   /* ─────────── nişan çizimleri (kalıcı) ─────────── */
 
   var DOTS = 64;
@@ -1619,18 +2395,21 @@
     var look = ZONE_LOOK[LV.zone];
     SC = { root: new T.Group(), water: [], movers: [], flag: null, lamps: [] };
     R.scene.add(SC.root);
-    var theme = LV.night ? "night" : LV.zone === "sahil" || (LV.zone === "kir" && LV.level % 2) ? "sunset" : "day";
-    G3.setTheme(R, theme, true);
-    R.scene.fog.near = LV.night ? 90 : 170;
-    R.scene.fog.far = LV.night ? 460 : 760;
+    G3.setTheme(R, panoTheme(), true);
+    R.thTo = null; // ışıkları buildPano ayarlar, tema geçişi yok
+    buildPano();
 
     var rnd = A.seeded(LV.level * 977 + 31);
     buildTerrain(look);
     buildWater();
-    buildGoal();
+    buildHole();
     buildObstacles(look, rnd);
+    buildFeatures();
     buildStakes();
     buildDecor(look, rnd);
+    toonify(SC.root);
+    outlineAll(SC.root);
+    outlineSync();
     camSnapIntro();
   }
 
@@ -1712,29 +2491,13 @@
     geo.setIndex(nx * nz > 65000 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1));
     geo.computeVertexNormals();
     var map = bakeCourse(look, B);
-    var normal = A.S3 && A.S3.grassNormal ? A.S3.grassNormal() : null;
-    if (normal) {
-      normal.channel = 1;
-      normal.wrapS = normal.wrapT = T.RepeatWrapping;
-    }
-    var mat = new T.MeshStandardMaterial({ map: map, roughness: 0.92, metalness: 0, normalMap: normal, normalScale: new T.Vector2(0.55, 0.55) });
-    var det = detailTex();
-    mat.onBeforeCompile = function (sh) {
-      sh.uniforms.uDetail = { value: det };
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vWXZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWXZ = (modelMatrix * vec4(position, 1.0)).xz;");
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec2 vWXZ;\nuniform sampler2D uDetail;")
-        .replace(
-          "#include <map_fragment>",
-          "#include <map_fragment>\n{ vec4 d1 = texture2D(uDetail, vWXZ * 0.42); vec4 d2 = texture2D(uDetail, vWXZ * 0.035);\n  diffuseColor.rgb *= (0.8 + 0.4 * d1.r) * (0.88 + 0.24 * d2.g); }",
-        );
-    };
+    var mat = toon("#FFFFFF", { map: map });
     var m = new T.Mesh(geo, mat);
     m.receiveShadow = true;
     SC.root.add(m);
     SC.terrain = m;
     // ufka kadar uzanan dış zemin
-    var outer = new T.Mesh(new T.PlaneGeometry(3000, 3000), new T.MeshStandardMaterial({ color: new T.Color(look.out).multiplyScalar(0.92), roughness: 1 }));
+    var outer = new T.Mesh(new T.PlaneGeometry(3000, 3000), toon(mixc(look.out, NAVY, 0.08)));
     outer.rotation.x = -Math.PI / 2;
     outer.position.set((B.x0 + B.x1) / 2, seaSide() ? SEA_Y - 0.6 : -0.6, (B.z0 + B.z1) / 2);
     outer.receiveShadow = false;
@@ -1771,22 +2534,13 @@
       c.fillStyle = look.out;
       c.fillRect(0, 0, cw, ch);
       outerPaint(c, X, Z, ppm, B, rnd, strokePath);
-      // gürültü
-      for (var n = 0; n < (cw * ch) / 40; n++) {
-        c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.045)";
-        c.fillRect(rnd() * cw, rnd() * ch, 2 + rnd() * 3, 2 + rnd() * 3);
-      }
       // uzun çim
       c.strokeStyle = look.rough;
       strokePath(c, bound, (LV.hw + ROUGH) * 2);
-      c.strokeStyle = "rgba(0,0,0,0.12)";
+      c.strokeStyle = rgba(NAVY, 0.18);
       strokePath(c, bound, (LV.hw + ROUGH) * 2 + 0.6);
       c.strokeStyle = look.rough;
       strokePath(c, bound, (LV.hw + ROUGH) * 2 - 0.2);
-      for (n = 0; n < (cw * ch) / 30; n++) {
-        c.fillStyle = rnd() < 0.5 ? "rgba(30,70,20,0.10)" : "rgba(140,190,90,0.06)";
-        c.fillRect(rnd() * cw, rnd() * ch, 2, 3 + rnd() * 4);
-      }
       // çim: biçme çizgileri (çizgiler ayrı tuvalde, çim şeridiyle maskelenir)
       var cv2 = document.createElement("canvas");
       cv2.width = cw;
@@ -1813,8 +2567,8 @@
       c2.globalCompositeOperation = "destination-in";
       c2.strokeStyle = "#000";
       strokePath(c2, World.segs, LV.hw * 2);
-      c.strokeStyle = "rgba(0,0,0,0.10)";
-      strokePath(c, World.segs, LV.hw * 2 + 0.7);
+      c.strokeStyle = "rgba(255,255,255,0.55)";
+      strokePath(c, World.segs, LV.hw * 2 + 0.5);
       c.drawImage(cv2, 0, 0);
       // atış başı (tee) dikdörtgeni
       var g0 = World.segs[0], f0x = g0.dx / g0.L, f0z = g0.dz / g0.L;
@@ -1825,8 +2579,8 @@
       c.fillRect(-2.6 * ppm, -2.2 * ppm, 5.2 * ppm, 4.4 * ppm);
       c.restore();
       // yeşil
-      var gl = LV.goal;
-      c.fillStyle = "rgba(0,0,0,0.10)";
+      var gl = { x: LV.hole.x, z: LV.hole.z, yaw: Math.atan2(World.hole.fz, World.hole.fx) };
+      c.fillStyle = "rgba(255,255,255,0.6)";
       c.beginPath();
       c.arc(X(gl.x), Z(gl.z), (GREEN_R + 0.9) * ppm, 0, Math.PI * 2);
       c.fill();
@@ -1857,10 +2611,7 @@
         c.fill();
         c.beginPath();
         c.arc(0, 0, 1, 0, Math.PI * 2);
-        var sg = c.createRadialGradient(-0.2, -0.3, 0.1, 0, 0, 1);
-        sg.addColorStop(0, "#f3e2b4");
-        sg.addColorStop(1, "#e2cb92");
-        c.fillStyle = sg;
+        c.fillStyle = "#F6DFA0";
         c.fill();
         c.restore();
         for (var q = 0; q < sd.rx * sd.rz * 60; q++) {
@@ -1889,6 +2640,27 @@
         c.fill();
         c.restore();
       });
+      // eğimli yeşil: yokuş aşağı oklar
+      if (LV.tilt) {
+        var tdx = Math.sin(LV.tiltDir), tdz = -Math.cos(LV.tiltDir);
+        c.fillStyle = "rgba(255,255,255,0.5)";
+        for (var ai = -1; ai <= 1; ai++)
+          for (var aj = -1; aj <= 1; aj++) {
+            if (!ai && !aj) continue;
+            var ax = LV.hole.x + ai * 3.4, az = LV.hole.z + aj * 3.4;
+            c.save();
+            c.translate(X(ax), Z(az));
+            c.rotate(Math.atan2(tdz, tdx));
+            c.beginPath();
+            c.moveTo(0.9 * ppm, 0);
+            c.lineTo(-0.3 * ppm, 0.6 * ppm);
+            c.lineTo(-0.05 * ppm, 0);
+            c.lineTo(-0.3 * ppm, -0.6 * ppm);
+            c.closePath();
+            c.fill();
+            c.restore();
+          }
+      }
     });
     return t;
   }
@@ -1952,28 +2724,54 @@
     }
   }
 
+  /** Su: Penaltı'nın düz mavisi, beyaz dalga çizgileri (doku kayar). */
+  function waterTex() {
+    return tex("water", 256, 256, function (c, w, h) {
+      c.fillStyle = "#38A8F0";
+      c.fillRect(0, 0, w, h);
+      var r = A.seeded(5);
+      c.strokeStyle = "rgba(255,255,255,0.55)";
+      c.lineWidth = 5;
+      c.lineCap = "round";
+      for (var i = 0; i < 14; i++) {
+        var x = r() * w, y = r() * h, l = 20 + r() * 30;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + l / 2, y - 6, x + l, y);
+        c.stroke();
+      }
+    }, true);
+  }
   function buildWater() {
-    var nrm = waterNormal();
+    var wt = waterTex();
     World.ponds.forEach(function (p) {
-      var g = new T.CircleGeometry(1, 64);
-      var m = new T.MeshPhysicalMaterial({ color: 0x1d6f93, roughness: 0.06, metalness: 0.05, transparent: true, opacity: 0.9, normalMap: nrm, normalScale: new T.Vector2(0.3, 0.3), envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.05 });
-      var w = new T.Mesh(g, m);
+      var t = wt.clone();
+      t.needsUpdate = true;
+      t.repeat.set(p.rx / 4, p.rz / 4);
+      var m = new T.MeshBasicMaterial({ map: t, color: LV.night ? "#9FB0FF" : "#FFFFFF" });
+      var w = new T.Mesh(new T.CircleGeometry(1, 64), m);
       w.rotation.x = -Math.PI / 2;
       w.rotation.z = -p.yaw;
       w.scale.set(p.rx * 1.42, p.rz * 1.42, 1);
       w.position.set(p.x, p.wl, p.z);
-      w.receiveShadow = true;
       SC.root.add(w);
-      SC.water.push(m);
+      // kıyı: lacivert halka
+      var rim = new T.Mesh(new T.RingGeometry(0.985, 1.0, 64), new T.MeshBasicMaterial({ color: NAVY, transparent: true, opacity: 0.5 }));
+      rim.rotation.copy(w.rotation);
+      rim.scale.copy(w.scale);
+      rim.position.set(p.x, p.wl + 0.01, p.z);
+      SC.root.add(rim);
+      SC.water.push(t);
     });
     if (seaSide()) {
-      var sm = new T.MeshPhysicalMaterial({ color: 0x1a6c95, roughness: 0.08, metalness: 0.05, normalMap: nrm, normalScale: new T.Vector2(0.4, 0.4), envMapIntensity: 1.3, clearcoat: 1, clearcoatRoughness: 0.08 });
-      nrm.repeat.set(1, 1);
-      var sea = new T.Mesh(new T.PlaneGeometry(2600, 2600), sm);
+      var st = wt.clone();
+      st.needsUpdate = true;
+      st.repeat.set(300, 300);
+      var sea = new T.Mesh(new T.PlaneGeometry(2600, 2600), new T.MeshBasicMaterial({ map: st, color: LV.night ? "#8A9CF0" : "#E8F4FF" }));
       sea.rotation.x = -Math.PI / 2;
-      sea.position.set(0, SEA_Y, (World.grid.z0 + World.grid.nz * CELL * 0.5));
+      sea.position.set(0, SEA_Y, World.grid.z0 + World.grid.nz * CELL * 0.5);
       SC.root.add(sea);
-      SC.water.push(sm);
+      SC.water.push(st);
     }
   }
 
@@ -1982,79 +2780,6 @@
     m.castShadow = true;
     m.receiveShadow = true;
     return m;
-  }
-
-  function buildGoal() {
-    var g = World.goal;
-    var grp = new T.Group();
-    grp.position.set(g.x, g.y, g.z);
-    // yerel: +x sağ (u), −z ileri (içeri, f) → rotation.y = −yaw
-    grp.rotation.y = -LV.goal.yaw;
-    var white = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 });
-    var hw2 = g.w / 2, PR = 0.06;
-    var postL = cyl(PR, PR, g.h, white);
-    postL.position.set(-hw2, g.h / 2, 0);
-    var postR = postL.clone();
-    postR.position.x = hw2;
-    var bar = cyl(PR, PR, g.w + PR * 2, white);
-    bar.rotation.z = Math.PI / 2;
-    bar.position.set(0, g.h, 0);
-    grp.add(postL, postR, bar);
-    var thin = new T.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.5 });
-    [-hw2, hw2].forEach(function (x) {
-      var top = cyl(0.025, 0.025, g.d, thin, 6);
-      top.rotation.x = Math.PI / 2;
-      top.position.set(x, g.h, -g.d / 2);
-      var back = cyl(0.025, 0.025, g.h, thin, 6);
-      back.position.set(x, g.h / 2, -g.d);
-      grp.add(top, back);
-    });
-    var bb = cyl(0.025, 0.025, g.w, thin, 6);
-    bb.rotation.z = Math.PI / 2;
-    bb.position.set(0, 0.03, -g.d);
-    grp.add(bb);
-    var nt = netTex().clone();
-    nt.needsUpdate = true;
-    var netMat = function (rx, ry) {
-      var t = nt.clone();
-      t.needsUpdate = true;
-      t.repeat.set(rx, ry);
-      return new T.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.25, side: T.DoubleSide, roughness: 0.8 });
-    };
-    var back = new T.Mesh(new T.PlaneGeometry(g.w, g.h), netMat(g.w * 4, g.h * 4));
-    back.position.set(0, g.h / 2, -g.d);
-    var top2 = new T.Mesh(new T.PlaneGeometry(g.w, g.d), netMat(g.w * 4, g.d * 4));
-    top2.rotation.x = -Math.PI / 2;
-    top2.position.set(0, g.h, -g.d / 2);
-    var sideG = new T.PlaneGeometry(g.d, g.h);
-    var sL = new T.Mesh(sideG, netMat(g.d * 4, g.h * 4));
-    sL.rotation.y = Math.PI / 2;
-    sL.position.set(-hw2, g.h / 2, -g.d / 2);
-    var sR = sL.clone();
-    sR.position.x = hw2;
-    [back, top2, sL, sR].forEach(function (m) {
-      m.castShadow = true;
-      grp.add(m);
-    });
-    // bayrak direği (uzaktan görünür işaret)
-    var pole = cyl(0.035, 0.035, 3.6, new T.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }), 8);
-    pole.position.set(hw2 + 1.3, 1.8, 0.4);
-    var fm = new T.MeshStandardMaterial({ map: flagTex(LV.level), side: T.DoubleSide, roughness: 0.7 });
-    // arkadan bakınca numara ters okunmasın
-    fm.onBeforeCompile = function (sh) {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        "#include <map_fragment>",
-        "vec2 fuv = vMapUv; if (!gl_FrontFacing) fuv.x = 1.0 - fuv.x;\nvec4 sampledDiffuseColor = texture2D(map, fuv);\ndiffuseColor *= sampledDiffuseColor;",
-      );
-    };
-    var flag = new T.Mesh(new T.PlaneGeometry(1.1, 0.7, 8, 2), fm);
-    flag.position.set(hw2 + 1.3 + 0.56, 3.2, 0.4);
-    flag.castShadow = true;
-    grp.add(pole, flag);
-    SC.flag = flag;
-    SC.flagBase = flag.geometry.attributes.position.array.slice();
-    SC.root.add(grp);
-    SC.goal = grp;
   }
 
   function buildObstacles(look, rnd) {
@@ -2530,11 +3255,102 @@
   function aimDir() {
     return { fx: Math.sin(aimYaw), fz: -Math.cos(aimYaw), rx: Math.cos(aimYaw), rz: Math.sin(aimYaw) };
   }
-  /** Oyuncu topun arkasında, biraz solunda (sağ ayakla vurur). */
+  /* ─────────── top, atıcı (2B), delik, yeni engeller ─────────── */
+
+  /** Penaltı'nın düz topu: beyaz, lacivert beşgenler, kontur. */
+  function makeBall() {
+    var t = K.canvasTex(512, 256, function (c, w, h) {
+      c.fillStyle = "#FFFFFF";
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = NAVY;
+      // ikosahedron köşeleri (12 beşgen), eşdikdörtgen izdüşümde
+      var phi = (1 + Math.sqrt(5)) / 2, V = [];
+      [[0, 1, phi], [0, -1, phi], [0, 1, -phi], [0, -1, -phi], [1, phi, 0], [-1, phi, 0], [1, -phi, 0], [-1, -phi, 0], [phi, 0, 1], [-phi, 0, 1], [phi, 0, -1], [-phi, 0, -1]].forEach(function (v) {
+        var l = Math.hypot(v[0], v[1], v[2]);
+        V.push([v[0] / l, v[1] / l, v[2] / l]);
+      });
+      for (var y = 0; y < h; y += 2)
+        for (var x = 0; x < w; x += 2) {
+          var lon = (x / w) * Math.PI * 2, lat = Math.PI / 2 - (y / h) * Math.PI;
+          var px = Math.cos(lat) * Math.cos(lon), py = Math.sin(lat), pz = Math.cos(lat) * Math.sin(lon);
+          for (var k = 0; k < 12; k++) if (px * V[k][0] + py * V[k][1] + pz * V[k][2] > 0.93) c.fillRect(x, y, 2, 2);
+        }
+    });
+    var m = new T.Mesh(new T.SphereGeometry(BR, 24, 16), toon("#FFFFFF", { map: t }));
+    m.castShadow = true;
+    m.userData.keepToon = true;
+    outlineAll(m);
+    return m;
+  }
+
+  var KS_W = 256, KS_H = 320, KS_PPM = 120; // atıcı tuvali: metre başına piksel
+  function makeKicker() {
+    var cv = document.createElement("canvas");
+    cv.width = KS_W;
+    cv.height = KS_H;
+    var tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace;
+    var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.35, depthWrite: true }));
+    sp.center.set(0.5, 22 / KS_H);
+    sp.scale.set(KS_W / KS_PPM, KS_H / KS_PPM, 1);
+    sp.frustumCulled = false;
+    R.scene.add(sp);
+    // yere düşen gölge (Penaltı gibi lacivert elips)
+    var sh = new T.Mesh(new T.CircleGeometry(0.42, 24), new T.MeshBasicMaterial({ color: NAVY, transparent: true, opacity: 0.26, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.scale.set(1, 0.7, 1);
+    sh.renderOrder = 2;
+    R.scene.add(sh);
+    return { sp: sp, sh: sh, cv: cv, ctx: cv.getContext("2d"), tex: tex, anim: null, sig: "" };
+  }
+  function paintKickerTex(o) {
+    var c = kicker.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, KS_W, KS_H);
+    c.translate(KS_W / 2, KS_H - 22);
+    c.scale(KS_PPM, -KS_PPM); // y yukarı, metre
+    paintShooter(c, o, KS_PPM);
+    kicker.tex.needsUpdate = true;
+  }
+  /** Bekleme duruşu, koşu ve vuruş (Penaltı'nın shooterPose'u gibi). */
+  function kickerPoseNow() {
+    var o = { run: A.time * 1.4, runK: 0.12, kick: null, arms: "run", sq: 1 + Math.sin(A.time * 2.6) * 0.012 };
+    var an = kicker.anim;
+    if (an && (state === "kick" || state === "fly")) {
+      var t = an.t;
+      var runT = KICK_DELAY - 0.3;
+      if (t < runT) {
+        var u = t / runT;
+        o.run = u * 7;
+        o.runK = Math.min(1, t / 0.15);
+        o.lean = 0.04;
+        o.sq = 1;
+      } else if (t < KICK_DELAY) {
+        o.kick = -clamp((KICK_DELAY - t) / 0.3, 0, 1) - 0.0001;
+        o.arms = "kick";
+        o.runK = 0;
+        o.lean = -0.05;
+        o.sq = 1;
+      } else {
+        var k = t - KICK_DELAY;
+        o.kick = k;
+        o.arms = "kick";
+        o.runK = 0;
+        o.lean = 0.06 * Math.min(1, k * 4);
+        o.jump = Math.max(0, Math.sin(Math.min(1, k / 0.3) * Math.PI)) * 0.08;
+        o.sq = 1;
+      }
+    } else if (state === "hole" || state === "end" || state === "over") {
+      o.arms = lvl && lvl.won ? "up" : "head";
+      o.run = 0;
+      o.runK = 0;
+      o.jump = lvl && lvl.won ? Math.abs(Math.sin(stateT * 6)) * 0.28 : 0;
+    }
+    return o;
+  }
+
   function placeKicker() {
-    if (!kicker) return;
-    kicker.anim = null;
-    K.rest(kicker.a);
+    if (kicker) kicker.anim = null;
   }
   function kickerStand(d, back, left) {
     return { x: ball.x - d.fx * back - d.rx * left, z: ball.z - d.fz * back - d.rz * left };
@@ -2545,60 +3361,278 @@
   }
   function poseKicker(dt) {
     if (!kicker) return;
-    var a = kicker.a, J = a.J, root = a.root;
-    var vis = state === "aim" || state === "kick" || (state === "fly" && kicker.anim && stateT < 0.9) || state === "intro";
-    root.visible = vis && !overview;
+    var vis = state === "aim" || state === "kick" || state === "intro" || (state === "fly" && kicker.anim && kicker.anim.t < KICK_DELAY + 0.9);
+    vis = vis && !overview;
+    kicker.sp.visible = kicker.sh.visible = vis;
     if (!vis) return;
-    var d, P, yaw;
+    var d, P;
     if (kicker.anim && (state === "kick" || state === "fly")) {
       var an = kicker.anim;
       an.t += dt;
-      yaw = an.yaw;
-      d = { fx: Math.sin(yaw), fz: -Math.cos(yaw), rx: Math.cos(yaw), rz: Math.sin(yaw) };
+      d = { fx: Math.sin(an.yaw), fz: -Math.cos(an.yaw), rx: Math.cos(an.yaw), rz: Math.sin(an.yaw) };
       var bx = lvl.shotFrom.x, bz = lvl.shotFrom.z;
-      // koşu: 2,4 m geriden, hafif soldan; temas KICK_DELAY'de
-      var runT = KICK_DELAY - 0.16;
-      var u = Math.min(1, an.t / runT);
-      var back = A.lerp(2.6 + an.power * 0.5, 0.32, u);
-      var left = A.lerp(1.1, 0.3, u);
+      // koşu: geriden ve hafif soldan topa; temas KICK_DELAY'de, sonra ileri adım
+      var u = A.smooth(Math.min(1, an.t / (KICK_DELAY - 0.08)));
+      var back = A.lerp(2.4 + an.power * 0.6, 0.34, u) - Math.max(0, an.t - KICK_DELAY) * 0.5;
+      var left = A.lerp(0.95, 0.3, u);
       P = { x: bx - d.fx * back - d.rx * left, z: bz - d.fz * back - d.rz * left };
-      K.rest(a);
-      if (an.t < runT) {
-        K.runCycle(a, an.t * 13, 0.7);
-      } else {
-        // vuruş: sağ bacak geri savrulur, topa iner, takip eder
-        var k = (an.t - runT) / 0.16; // 0..1 temas
-        var hip, knee;
-        if (k < 1) {
-          hip = A.lerp(0.95, -0.55, A.smooth(k));
-          knee = A.lerp(1.5, 0.25, A.smooth(k));
-        } else {
-          var f = Math.min(1, (k - 1) / 2.2);
-          hip = A.lerp(-0.55, -1.25 - an.loft * 0.35, Math.sin(Math.min(1, f * 1.6) * Math.PI * 0.5)) * (1 - Math.max(0, f - 0.7) / 0.3 * 0.7);
-          knee = A.lerp(0.25, 0.15, f);
-        }
-        J.hpb.rotation.x = hip;
-        J.knb.rotation.x = knee;
-        J.hpa.rotation.x = 0.15;
-        J.kna.rotation.x = 0.3;
-        J.spine.rotation.x = 0.18;
-        J.spine.rotation.y = 0.15;
-        J.sha.rotation.z = -1.05;
-        J.shb.rotation.z = 0.6;
-        J.sha.rotation.x = -0.4;
-        J.hips.position.y = 0.9;
-      }
     } else {
       d = aimDir();
-      yaw = aimYaw;
-      P = kickerStand(d, 1.25, 0.95);
-      if (!kicker.anim) {
-        K.rest(a);
-        K.play(a, "idle", A.time, 1);
-      }
+      P = kickerStand(d, 1.15, 0.85);
     }
-    root.position.set(P.x, groundAt(World, P.x, P.z), P.z);
-    root.rotation.y = Math.PI - yaw;
+    var gy = groundAt(World, P.x, P.z);
+    kicker.sp.position.set(P.x, gy, P.z);
+    kicker.sh.position.set(P.x, gy + 0.03, P.z);
+    kicker.sh.rotation.z = -Math.atan2(d.fx, -d.fz);
+    paintKickerTex(kickerPoseNow());
+  }
+
+  /** Bayraklı delik: lacivert ağız, beyaz kenar, sarı bayrak (bölüm no). */
+  function buildHole() {
+    var h = World.hole;
+    var grp = new T.Group();
+    grp.position.set(h.x, h.y, h.z);
+    var cup = new T.Mesh(new T.CircleGeometry(HOLE_R, 32), new T.MeshBasicMaterial({ color: INK, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    cup.rotation.x = -Math.PI / 2;
+    cup.position.y = 0.012;
+    var rim = new T.Mesh(new T.RingGeometry(HOLE_R, HOLE_R + 0.05, 32), new T.MeshBasicMaterial({ color: "#FFFFFF", polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.013;
+    grp.add(cup, rim);
+    var pole = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 2.6, 10), toon("#FFFFFF"));
+    pole.position.y = 1.3 - 0.15;
+    var stripe = new T.Mesh(new T.CylinderGeometry(0.037, 0.037, 0.3, 10), toon(BAD));
+    stripe.position.y = 2.1;
+    var knob = new T.Mesh(new T.SphereGeometry(0.07, 12, 8), toon(GOLD));
+    knob.position.y = 2.5;
+    var ft = K.canvasTex(256, 160, function (c, w, ht) {
+      c.fillStyle = GOLD;
+      c.fillRect(0, 0, w, ht);
+      c.fillStyle = "rgba(255,255,255,0.35)";
+      c.fillRect(0, 0, w, 18);
+      c.strokeStyle = NAVY;
+      c.lineWidth = 12;
+      c.strokeRect(6, 6, w - 12, ht - 12);
+      c.fillStyle = NAVY;
+      c.font = A.font(96, 900);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(String(LV.level), w / 2, ht / 2 + 6);
+    });
+    var fm = new T.MeshBasicMaterial({ map: ft, side: T.DoubleSide });
+    // arkadan bakınca numara ters okunmasın
+    fm.onBeforeCompile = function (sh) {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "#include <map_fragment>",
+        "vec2 fuv = vMapUv; if (!gl_FrontFacing) fuv.x = 1.0 - fuv.x;\nvec4 sampledDiffuseColor = texture2D(map, fuv);\ndiffuseColor *= sampledDiffuseColor;",
+      );
+    };
+    var flag = new T.Mesh(new T.PlaneGeometry(0.95, 0.6, 8, 2), fm);
+    flag.geometry.translate(0.475, 0, 0);
+    flag.position.set(0.035, 2.18, 0);
+    flag.userData.noOutline = true;
+    var fg = new T.Group();
+    fg.add(pole, stripe, knob, flag);
+    // bayrak kameraya dönük dalgalansın: yola dik
+    fg.rotation.y = Math.atan2(-h.fx, -h.fz);
+    grp.add(fg);
+    SC.flag = flag;
+    SC.flagGrp = fg;
+    SC.flagBase = flag.geometry.attributes.position.array.slice();
+    SC.root.add(grp);
+    SC.hole = grp;
+  }
+  function holeFx() {
+    if (!R) return;
+    var h = World.hole;
+    for (var k = 0; k < 3; k++) R.fx.burst(30, { x: h.x, y: h.y + 0.6, z: h.z, speed: 6, up: 2.4, life: 1.6, size: 0.18, color: [GOLD, "#FFFFFF", "#5B3DF5", GOOD, BAD], gravity: 6, drag: 1.2, jitter: 1.2 });
+  }
+
+  /** Yerin biçimine uyan ince şerit (hız şeridi, rampa yüzü). */
+  function groundStrip(cx, cz, yaw, w, len, lift, mat, segL) {
+    var nl = Math.max(2, Math.ceil(len / (segL || 0.5))), nw = 4;
+    var geo = new T.PlaneGeometry(w, len, nw, nl);
+    var pa = geo.attributes.position;
+    var fx = Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = Math.sin(yaw);
+    for (var i = 0; i < pa.count; i++) {
+      var lx = pa.getX(i), ly = pa.getY(i); // ly: ileri
+      var x = cx + rx * lx + fx * ly, z = cz + rz * lx + fz * ly;
+      pa.setXYZ(i, x, heightRaw(World, x, z) + lift, z);
+    }
+    geo.computeVertexNormals();
+    var m = new T.Mesh(geo, mat);
+    m.userData.noOutline = true;
+    m.receiveShadow = true;
+    return m;
+  }
+  var defTexSig = "";
+  function blockerTex(kit, seed) {
+    return K.canvasTex(128, 256, function (c, w, h) {
+      var s = 120;
+      c.translate(w / 2, h - 10);
+      c.scale(s, s);
+      paintBlocker(c, kit, seed, s, true);
+    });
+  }
+  function buildFeatures() {
+    SC.arms = [];
+    SC.pads = [];
+    SC.boostTex = [];
+    // rampa: yan yüzler + sarı-lacivert ok şeritli yüzey
+    LV.ramps.forEach(function (rp) {
+      var at = K.canvasTex(128, 256, function (c, w, h) {
+        c.fillStyle = "#FF8A3D";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = GOLD;
+        for (var y = 0; y < h; y += 64) {
+          c.beginPath();
+          c.moveTo(14, y + 54);
+          c.lineTo(w / 2, y + 14);
+          c.lineTo(w - 14, y + 54);
+          c.lineTo(w - 14, y + 34);
+          c.lineTo(w / 2, y - 6);
+          c.lineTo(14, y + 34);
+          c.closePath();
+          c.fill();
+        }
+        c.fillStyle = NAVY;
+        c.fillRect(0, 0, 8, h);
+        c.fillRect(w - 8, 0, 8, h);
+      }, true);
+      at.repeat.set(1, rp.len / 2);
+      at.wrapT = T.RepeatWrapping;
+      SC.root.add(groundStrip(rp.x, rp.z, rp.yaw, rp.w, rp.len - 0.05, 0.03, toon("#FFFFFF", { map: at, polygonOffset: true, polygonOffsetFactor: -2 }), 0.25));
+      // ön yüz (dik iniş) ve yan duvarlar
+      var fx = Math.sin(rp.yaw), fz = -Math.cos(rp.yaw);
+      var gx = rp.x + fx * rp.len / 2, gz = rp.z + fz * rp.len / 2, gy = heightRaw(World, gx - fx * 0.3, gz - fz * 0.3);
+      var front = new T.Mesh(new T.BoxGeometry(rp.w, rp.h + 0.4, 0.12), toon(NAVY));
+      front.position.set(gx, gy - (rp.h + 0.4) / 2 + 0.02, gz);
+      front.rotation.y = -rp.yaw;
+      SC.root.add(front);
+    });
+    // zıplatan yay: sarı ped, lacivert halkalar
+    LV.pads.forEach(function (pd) {
+      var y = heightRaw(World, pd.x, pd.z);
+      var g = new T.Group();
+      g.position.set(pd.x, y, pd.z);
+      var base = new T.Mesh(new T.CylinderGeometry(pd.r, pd.r + 0.06, 0.1, 32), toon(NAVY));
+      base.position.y = 0.02;
+      var top = new T.Mesh(new T.CylinderGeometry(pd.r - 0.08, pd.r - 0.08, 0.08, 32), toon(GOLD));
+      top.position.y = 0.1;
+      var ring = new T.Mesh(new T.TorusGeometry(pd.r * 0.55, 0.05, 8, 32), toon(BAD));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.15;
+      var dot = new T.Mesh(new T.CylinderGeometry(pd.r * 0.22, pd.r * 0.22, 0.04, 20), toon("#FFFFFF"));
+      dot.position.y = 0.15;
+      g.add(base, top, ring, dot);
+      SC.root.add(g);
+      SC.pads.push({ g: g, top: top, pd: pd, t: 9 });
+    });
+    // baraj: Penaltı'nın baraj oyuncuları (2B, her zaman kameraya bakar)
+    var kit = rivalKit();
+    LV.defs.forEach(function (df, di) {
+      var cx = Math.cos(df.yaw), cz = Math.sin(df.yaw);
+      for (var k = 0; k < df.n; k++) {
+        var o = (k - (df.n - 1) / 2) * 0.62;
+        var px = df.x + cx * o, pz = df.z + cz * o;
+        var sp = new T.Sprite(new T.SpriteMaterial({ map: blockerTex(kit, 3 + di * 5 + k * 7), transparent: true, alphaTest: 0.35 }));
+        sp.center.set(0.5, 10 / 256);
+        sp.scale.set(128 / 120, 256 / 120, 1);
+        sp.position.set(px, heightRaw(World, px, pz), pz);
+        SC.root.add(sp);
+        var sh = new T.Mesh(new T.CircleGeometry(0.3, 16), new T.MeshBasicMaterial({ color: NAVY, transparent: true, opacity: 0.26, depthWrite: false }));
+        sh.rotation.x = -Math.PI / 2;
+        sh.position.set(px, heightRaw(World, px, pz) + 0.03, pz);
+        SC.root.add(sh);
+      }
+    });
+    // hız şeridi: koyu şerit üstünde akan sarı oklar
+    LV.boosts.forEach(function (bo) {
+      var bt = K.canvasTex(128, 128, function (c, w, h) {
+        c.fillStyle = "#2B2470";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = "#67E8F9";
+        c.beginPath();
+        c.moveTo(18, 96);
+        c.lineTo(w / 2, 40);
+        c.lineTo(w - 18, 96);
+        c.lineTo(w - 18, 72);
+        c.lineTo(w / 2, 16);
+        c.lineTo(18, 72);
+        c.closePath();
+        c.fill();
+        c.fillStyle = GOLD;
+        c.fillRect(0, 0, 8, h);
+        c.fillRect(w - 8, 0, 8, h);
+      }, true);
+      bt.repeat.set(1, bo.len / bo.w);
+      SC.root.add(groundStrip(bo.x, bo.z, bo.yaw, bo.w, bo.len, 0.035, new T.MeshBasicMaterial({ map: bt, polygonOffset: true, polygonOffsetFactor: -2 })));
+      SC.boostTex.push(bt);
+    });
+    // dönen kol: lacivert direk, kırmızı-beyaz kol
+    World.arms.forEach(function (am) {
+      var base = am.y - ARM_Y;
+      var post = new T.Mesh(new T.CylinderGeometry(0.2, 0.26, 1.2, 16), toon(NAVY));
+      post.position.set(am.x, base + 0.5, am.z);
+      var cap = new T.Mesh(new T.SphereGeometry(0.24, 16, 10), toon(GOLD));
+      cap.position.set(am.x, base + 1.1, am.z);
+      SC.root.add(post, cap);
+      var g = new T.Group();
+      g.position.set(am.x, am.y, am.z);
+      var st = K.canvasTex(256, 32, function (c, w, h) {
+        for (var x = 0; x < w; x += 32) {
+          c.fillStyle = (x / 32) % 2 ? "#FFFFFF" : BAD;
+          c.fillRect(x, 0, 32, h);
+        }
+      }, true);
+      st.repeat.set(am.len / 1.2, 1);
+      var arm = new T.Mesh(new T.CylinderGeometry(ARM_R, ARM_R, am.len, 12), toon("#FFFFFF", { map: st }));
+      arm.rotation.z = Math.PI / 2;
+      arm.position.x = am.len / 2;
+      var tip = new T.Mesh(new T.SphereGeometry(ARM_R * 1.25, 12, 8), toon(GOLD));
+      tip.position.x = am.len;
+      g.add(arm, tip);
+      SC.root.add(g);
+      SC.arms.push({ g: g, am: am });
+    });
+  }
+
+  /** Yağmur ve sis perdesi (HUD tuvali). */
+  var rainDrops = null;
+  function drawWeather(c, dt) {
+    if (!LV || overview) return;
+    if (LV.rain) {
+      if (!rainDrops) {
+        rainDrops = [];
+        var r = A.seeded(77);
+        for (var i = 0; i < 90; i++) rainDrops.push({ x: r(), y: r(), v: 0.8 + r() * 0.6, l: 10 + r() * 14 });
+      }
+      c.save();
+      c.strokeStyle = "rgba(220,230,255,0.45)";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      rainDrops.forEach(function (d) {
+        d.y += d.v * dt * 1.6;
+        if (d.y > 1.05) {
+          d.y -= 1.1;
+          d.x = (d.x + 0.37) % 1;
+        }
+        var x = d.x * W, y = d.y * H;
+        c.moveTo(x, y);
+        c.lineTo(x - d.l * 0.25, y + d.l);
+      });
+      c.stroke();
+      c.fillStyle = "rgba(30,40,90,0.12)";
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+    if (LV.fog) {
+      var g = c.createLinearGradient(0, 0, 0, H * 0.6);
+      g.addColorStop(0, "rgba(226,232,240,0.55)");
+      g.addColorStop(1, "rgba(226,232,240,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H * 0.6);
+    }
   }
 
   /* ─────────── efektler ─────────── */
@@ -2632,13 +3666,6 @@
     R.fx.burst(26, { x: ball.x, y: ball.y, z: ball.z, speed: 3.5, up: 2.2, life: 0.9, size: 0.14, color: ["#ffffff", "#bde9ff", "#7cc8ff"], gravity: 9 });
     R.dust.burst(16, { x: ball.x, y: ball.y, z: ball.z, speed: 1.6, up: 0.4, life: 1.2, size: 0.25, color: ["#d9f2ff", "#ffffff"], gravity: 0.5, drag: 3 });
   }
-  function goalFx() {
-    if (!R) return;
-    var g = World.goal;
-    for (var k = 0; k < 3; k++)
-      R.fx.burst(30, { x: g.x + g.fx * 0.4, y: g.y + 1.2, z: g.z + g.fz * 0.4, speed: 7, up: 1.8, life: 1.6, size: 0.18, color: ["#FFD24A", "#FFFFFF", "#5B3DF5", "#34D399", "#FF6B8B"], gravity: 5, drag: 1.2, jitter: 1.5 });
-  }
-
   /* ═══════════════════════════ KAMERA ═══════════════════════════ */
 
   var flyDir = { x: 0, z: -1 };
@@ -2654,7 +3681,7 @@
     L.set(ball.x + d.fx * 16, gy + 0.2, ball.z + d.fz * 16);
   }
   function overviewTarget(P, L) {
-    var g = World.goal;
+    var g = World.hole;
     var dx = g.x - ball.x, dz = g.z - ball.z;
     var dist = Math.max(10, Math.hypot(dx, dz));
     var nx = dx / dist, nz = dz / dist;
@@ -2664,7 +3691,7 @@
     L.set(mx + nx * dist * 0.06, 0, mz + nz * dist * 0.06);
   }
   function introTarget(k, P, L) {
-    var g = World.goal;
+    var g = World.hole;
     var mx = g.x * 0.5, mz = g.z * 0.5;
     var p0x = g.x + g.fx * 14, p0z = g.z + g.fz * 14;
     var P1 = tmpV.clone(), L1 = tmpV.clone();
@@ -2715,10 +3742,11 @@
       CL.set(ball.x + flyDir.x * 3, ball.y + 0.2, ball.z + flyDir.z * 3);
       rp = state === "penalty" ? 1 : 3.2;
       rl = 12;
-    } else if (state === "goal" || state === "end" || state === "over") {
-      var g = World.goal;
-      CP.set(g.x - g.fx * 5.8 - g.ux * 2, g.y + 2.1, g.z - g.fz * 5.8 - g.uz * 2);
-      CL.set(g.x + g.fx * 0.3, g.y + 0.8, g.z + g.fz * 0.3);
+    } else if (state === "hole" || state === "end" || state === "over") {
+      var g = World.hole;
+      var ux = -g.fz, uz = g.fx;
+      CP.set(g.x - g.fx * 4.2 - ux * 1.6, g.y + 1.9, g.z - g.fz * 4.2 - uz * 1.6);
+      CL.set(g.x, g.y + 0.5, g.z);
       rp = 2.2;
       rl = 4;
     }
@@ -2745,7 +3773,7 @@
     // top
     ballMesh.position.set(ball.x, ball.y, ball.z);
     var sp = Math.hypot(ball.vx, ball.vz);
-    if (sp > 0.01 && (state === "fly" || state === "goal")) {
+    if (sp > 0.01 && (state === "fly" || state === "hole")) {
       v3.set(ball.vz, 0, -ball.vx).normalize();
       q4.setFromAxisAngle(v3, (sp * dt) / BR);
       ballMesh.quaternion.premultiply(q4);
@@ -2758,20 +3786,29 @@
       M.panel.position.x = off;
       M.lamp.material.emissiveIntensity = 1 + Math.sin(A.time * 8) * 0.8;
     }
-    // su
-    if (SC.water.length) {
-      var nm = SC.water[0].normalMap;
-      if (nm) {
-        nm.offset.x = (A.time * 0.012) % 1;
-        nm.offset.y = (A.time * 0.007) % 1;
-      }
+    // su: dalgalar kayar
+    for (i = 0; i < SC.water.length; i++) {
+      SC.water[i].offset.x = (A.time * 0.03) % 1;
+      SC.water[i].offset.y = (A.time * 0.012) % 1;
     }
+    // dönen kollar (fizikle aynı saat), hız şeridi okları, yaylar
+    for (i = 0; i < SC.arms.length; i++) SC.arms[i].g.rotation.y = -armAng(SC.arms[i].am, lvTime);
+    for (i = 0; i < SC.boostTex.length; i++) SC.boostTex[i].offset.y = (-A.time * 1.6) % 1;
+    for (i = 0; i < SC.pads.length; i++) {
+      var pdv = SC.pads[i];
+      pdv.t += dt;
+      if (state === "fly" && Math.hypot(ball.x - pdv.pd.x, ball.z - pdv.pd.z) < pdv.pd.r && ball.vy > 3) pdv.t = 0;
+      var sq = pdv.t < 0.4 ? Math.sin((pdv.t / 0.4) * Math.PI) * 0.6 : 0;
+      pdv.top.position.y = 0.1 + sq * 0.25;
+    }
+    // panorama kamerayla gelir (ufuk göz hizasında)
+    if (SC.pano) SC.pano.position.copy(R.camera.position);
     // bayrak dalgası
     if (SC.flag) {
       var pa = SC.flag.geometry.attributes.position, base = SC.flagBase;
       for (i = 0; i < pa.count; i++) {
         var x = base[i * 3];
-        pa.array[i * 3 + 2] = base[i * 3 + 2] + Math.sin(A.time * 6 + x * 5) * 0.07 * (x + 0.55);
+        pa.array[i * 3 + 2] = base[i * 3 + 2] + Math.sin(A.time * 6 - x * 5) * 0.08 * x;
       }
       pa.needsUpdate = true;
     }
@@ -2783,7 +3820,7 @@
       tp[i * 3 + 1] = trailPts[i][1];
       tp[i * 3 + 2] = trailPts[i][2];
     }
-    fx.trail.geometry.setDrawRange(0, state === "fly" || state === "goal" ? n : 0);
+    fx.trail.geometry.setDrawRange(0, state === "fly" || state === "hole" ? n : 0);
     fx.trail.geometry.attributes.position.needsUpdate = true;
 
     G3.focus(R, ball.x, ball.y, ball.z);
@@ -2840,6 +3877,7 @@
     if (!LV) return;
     init3d();
     if (R && SC) render3d(dt);
+    drawWeather(c, dt);
     drawHud(c, dt);
     A.drawParticles(c);
     A.drawFloaters(c, dt);
@@ -2852,54 +3890,160 @@
     return p;
   }
 
-  function pill(c, x, y, text, bg, fg, size, align) {
-    c.font = A.font(size, 800);
-    var w = c.measureText(text).width + size * 1.3, h = size * 2;
-    var x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
-    A.roundRect(c, x0, y, w, h, h / 2);
-    c.fillStyle = bg;
+  /* ─────────── HUD (Penaltı arayüzü: lacivert hap, beyaz kart, sarı rozet) ─────────── */
+
+  var FEATURE_LABELS = {
+    tepe: "Tepeler", duvar: "Duvar", su: "Gölet", kum: "Kum havuzu", agac: "Ağaçlar", viraj: "Viraj", ruzgar: "Rüzgâr",
+    kayan: "Hareketli bariyer", ada: "Ada yeşili", rampa: "Rampa", yay: "Zıplatan yay", baraj: "Savunma barajı",
+    hiz: "Hız şeridi", doner: "Dönen kol", egim: "Eğimli yeşil", sis: "Sis", yagmur: "Yağmur",
+  };
+
+  function label(c, text, x, y, size, color, align, stroke) {
+    c.font = A.font(size, 900);
+    c.textAlign = align || "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    if (stroke !== false) {
+      c.lineWidth = Math.max(3, size * 0.24);
+      c.strokeStyle = stroke || NAVY;
+      c.strokeText(text, x, y);
+    }
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  }
+  function navyPill(c, x, y, w, h, fill, r) {
+    r = r == null ? h / 2 : r;
+    A.roundRect(c, x, y + 3, w, h, r);
+    c.fillStyle = "rgba(8,6,30,0.55)";
     c.fill();
+    A.roundRect(c, x, y, w, h, r);
+    var g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, fill ? mixc(fill, "#FFFFFF", 0.12) : "#2C2580");
+    g.addColorStop(1, fill || "#1C1760");
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = "rgba(255,255,255,0.14)";
+    c.stroke();
+  }
+  function whiteCard(c, x, y, w, h, r) {
+    A.roundRect(c, x, y + 6, w, h, r);
+    c.fillStyle = "rgba(8,6,30,0.5)";
+    c.fill();
+    A.roundRect(c, x, y, w, h, r);
+    c.fillStyle = "#FFFFFF";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = NAVY;
+    c.stroke();
+  }
+  function yellowBadge(c, text, cx, cy, size) {
+    c.font = A.font(size, 900);
+    var w = c.measureText(text).width + size * 1.6, h = size * 1.9;
+    A.roundRect(c, cx - w / 2, cy - h / 2 + 2.5, w, h, h / 2);
+    c.fillStyle = "rgba(8,6,30,0.45)";
+    c.fill();
+    A.roundRect(c, cx - w / 2, cy - h / 2, w, h, h / 2);
+    var g = c.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    g.addColorStop(0, "#FFE066");
+    g.addColorStop(1, "#F5B700");
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 2.2;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    c.fillStyle = NAVY;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(text, cx, cy + 0.5);
+    return w;
+  }
+  function fit(c, text, max) {
+    var t = String(text || "");
+    if (c.measureText(t).width <= max) return t;
+    while (c.measureText(t + "…").width > max && t.length > 2) t = t.slice(0, -1);
+    return t + "…";
+  }
+  function popIn(c, cx, cy, k) {
+    c.translate(cx, cy);
+    c.scale(k, k);
+    c.translate(-cx, -cy);
+  }
+  /** Lacivert hap içinde yazı (align: left | center | right). Dönüş: genişlik. */
+  function pill(c, x, y, text, bg, fg, size, align) {
+    c.font = A.font(size, 900);
+    var w = c.measureText(text).width + size * 1.6, h = size * 2.1;
+    var x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+    navyPill(c, x0, y, w, h, bg && bg.charAt(0) === "#" ? bg : null);
     c.fillStyle = fg;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(text, x0 + w / 2, y + h / 2 + 1);
+    c.fillText(text, x0 + w / 2, y + h / 2 + 0.5);
     return w;
+  }
+  function drawHint(c, text, y) {
+    c.save();
+    c.font = A.font(12.5, 900);
+    var w = c.measureText(text).width + 32;
+    navyPill(c, W / 2 - w / 2, y - 14, w, 28);
+    c.fillStyle = "#FFFFFF";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(text, W / 2, y + 0.5);
+    c.restore();
+  }
+
+  /** Üst tahta (Penaltı'nın skor tahtası gibi): mesafe · PAR · şut. */
+  function boardRect() {
+    var slot = A.hudSlot(10);
+    var w = Math.min(slot.w, 320), h = 58;
+    var cx = A.clamp(W / 2, slot.x0 + w / 2, slot.x1 - w / 2);
+    return { x: cx - w / 2, y: 10, w: w, h: h, cx: cx };
+  }
+  function drawBoard(c) {
+    var b = boardRect();
+    c.save();
+    navyPill(c, b.x, b.y, b.w, b.h, LV.boss ? "#5B2C8A" : null, 20);
+    label(c, "PAR " + LV.par, b.cx, b.y + 20, 22, "#FFFFFF");
+    c.font = A.font(9.5, 900);
+    c.fillStyle = GOLD;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(fit(c, (LV.boss ? "KUPA · " : "DELİK · ") + LV.level + ". BÖLÜM", b.w - 150), b.cx, b.y + 37);
+    // şut noktaları: par içinde yeşil, par üstü sarı, kalan boş
+    var n = lvl.maxShots, gap = Math.min(14, (b.w - 150) / Math.max(1, n)), x0 = b.cx - ((n - 1) * gap) / 2;
+    for (var i = 0; i < n; i++) {
+      c.beginPath();
+      c.arc(x0 + i * gap, b.y + 49, 4.4, 0, Math.PI * 2);
+      c.fillStyle = i < lvl.shots ? (i < LV.par ? GOOD : i < LV.maxShots ? GOLD : BAD) : INK;
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = i === lvl.shots && state === "aim" ? GOLD : "rgba(255,255,255,0.4)";
+      c.stroke();
+    }
+    // sol: deliğe kalan
+    var rem = Math.round(Math.hypot(World.hole.x - ball.x, World.hole.z - ball.z));
+    label(c, rem + " m", b.x + 38, b.y + 24, 15, "#FFFFFF", "center", false);
+    c.font = A.font(8.5, 900);
+    c.fillStyle = "rgba(255,255,255,0.6)";
+    c.fillText("DELİĞE", b.x + 38, b.y + 41);
+    // sağ: şut
+    label(c, lvl.shots + "/" + lvl.maxShots, b.x + b.w - 38, b.y + 24, 15, lvl.shots >= lvl.maxShots - 1 && lvl.shots ? "#FFB4C0" : "#FFFFFF", "center", false);
+    c.font = A.font(8.5, 900);
+    c.fillStyle = "rgba(255,255,255,0.6)";
+    c.fillText("ŞUT", b.x + b.w - 38, b.y + 41);
+    c.restore();
   }
 
   function drawHud(c, dt) {
-    var top = 10;
-    var dark = "rgba(8,12,34,0.66)";
     if (state !== "intro") {
-      var x = 12;
-      x += pill(c, x, top, "DELİK " + LV.level, LV.boss ? "rgba(180,120,10,0.85)" : dark, "#FFFFFF", 13) + 6;
-      x += pill(c, x, top, "PAR " + LV.par, "rgba(22,163,74,0.85)", "#FFFFFF", 13);
-      // şut noktaları
-      var y2 = top + 34;
-      var used = lvl.shots, max = lvl.maxShots;
-      A.roundRect(c, 12, y2, 22 + max * 15, 22, 11);
-      c.fillStyle = dark;
-      c.fill();
-      c.font = A.font(11, 800);
-      c.fillStyle = "rgba(255,255,255,0.75)";
-      c.textAlign = "left";
-      c.textBaseline = "middle";
-      c.fillText("ŞUT", 19, y2 + 11.5);
-      for (var i = 0; i < max; i++) {
-        var cx = 48 + i * 13, over = i >= LV.maxShots;
-        c.beginPath();
-        c.arc(cx, y2 + 11, 4.6, 0, Math.PI * 2);
-        c.fillStyle = i < used ? (i < LV.par ? "#34D399" : over ? "#FF6B8B" : "#FACC15") : "rgba(255,255,255,0.22)";
-        c.fill();
+      drawBoard(c);
+      var y2 = 78;
+      if (LV.wind) {
+        drawWind(c, 12, y2);
+        y2 += 44;
       }
-      if (LV.wind) drawWind(c, 12, y2 + 30);
       drawMinimap(c);
-      if (state === "aim" || state === "kick") {
-        var rem = Math.round(Math.hypot(World.goal.x - ball.x, World.goal.z - ball.z));
-        var dtx = "Kaleye " + rem + " m";
-        c.font = A.font(13, 800);
-        var dw = c.measureText(dtx).width + 13 * 1.3;
-        pill(c, Math.max(W / 2, x + 6 + dw / 2), top, dtx, dark, "#FFFFFF", 13, "center");
-      }
       if (state === "aim") {
         drawGoalPin(c);
         drawContact(c);
@@ -2912,42 +4056,43 @@
   }
 
   function drawWind(c, x, y) {
-    var r = 17;
-    A.roundRect(c, x, y, 96, r * 2 + 4, r + 2);
-    c.fillStyle = "rgba(8,12,34,0.66)";
-    c.fill();
-    var cx = x + r + 2, cy = y + r + 2;
+    var r = 16;
+    navyPill(c, x, y, 100, r * 2 + 4);
+    var cx = x + r + 4, cy = y + r + 2;
     c.save();
     c.translate(cx, cy);
     c.rotate(LV.windDir - camYaw);
-    c.fillStyle = "#8BE9FF";
+    c.fillStyle = "#67E8F9";
+    c.strokeStyle = NAVY;
+    c.lineWidth = 2;
     c.beginPath();
-    c.moveTo(0, -r + 3);
-    c.lineTo(7, -2);
-    c.lineTo(2.5, -2);
-    c.lineTo(2.5, r - 5);
-    c.lineTo(-2.5, r - 5);
-    c.lineTo(-2.5, -2);
-    c.lineTo(-7, -2);
+    c.moveTo(0, -r + 2);
+    c.lineTo(8, -1);
+    c.lineTo(3, -1);
+    c.lineTo(3, r - 4);
+    c.lineTo(-3, r - 4);
+    c.lineTo(-3, -1);
+    c.lineTo(-8, -1);
     c.closePath();
+    c.stroke();
     c.fill();
     c.restore();
-    c.font = A.font(12, 800);
+    c.font = A.font(12, 900);
     c.fillStyle = "#FFFFFF";
     c.textAlign = "left";
     c.textBaseline = "middle";
-    c.fillText(LV.wind.toFixed(1) + " m/s", x + r * 2 + 8, cy + 1);
+    c.fillText(LV.wind.toFixed(1) + " m/s", x + r * 2 + 10, cy + 1);
   }
 
-  /** Kalenin yeri: bayrak simgesi ve uzaklık (ekran dışındaysa kenarda ok). */
+  /** Deliğin yeri: sarı iğne (ekran dışındaysa kenarda ok). */
   function drawGoalPin(c) {
     if (!R) return;
-    var g = World.goal;
-    var p = proj(g.x, g.y + g.h + 2.2, g.z);
+    var g = World.hole;
+    var p = proj(g.x, g.y + 3.1, g.z);
     if (!p) return;
     var m = 26;
-    var off = p.behind || p.x < m || p.x > W - m || p.y < 70 || p.y > H - 120;
-    var x = clamp(p.x, m, W - m), y = clamp(p.y, 90, H - 140);
+    var off = p.behind || p.x < m || p.x > W - m || p.y < 80 || p.y > H - 120;
+    var x = clamp(p.x, m, W - m), y = clamp(p.y, 100, H - 140);
     if (p.behind) {
       x = p.x < W / 2 ? W - m : m;
       y = H * 0.4;
@@ -2955,40 +4100,35 @@
     c.save();
     c.translate(x, y);
     var bob = Math.sin(A.time * 3) * 2;
-    c.fillStyle = "#FACC15";
-    c.strokeStyle = "rgba(10,14,40,0.8)";
-    c.lineWidth = 2;
+    c.fillStyle = GOLD;
+    c.strokeStyle = NAVY;
+    c.lineWidth = 2.5;
     c.beginPath();
-    c.arc(0, -10 + bob, 9, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-5, -3 + bob);
-    c.lineTo(5, -3 + bob);
-    c.lineTo(0, 5 + bob);
+    c.moveTo(-6, -4 + bob);
+    c.lineTo(6, -4 + bob);
+    c.lineTo(0, 6 + bob);
     c.closePath();
+    c.stroke();
     c.fill();
-    c.fillStyle = "#111827";
-    c.font = A.font(10, 900);
+    c.beginPath();
+    c.arc(0, -12 + bob, 11, 0, Math.PI * 2);
+    c.stroke();
+    c.fill();
+    c.fillStyle = NAVY;
+    c.font = A.font(11, 900);
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(String(LV.level), 0, -9.5 + bob);
-    if (off) {
-      c.fillStyle = "#FFFFFF";
-      c.font = A.font(11, 800);
-      c.fillText(x < W / 2 ? "◀ KALE" : "KALE ▶", 0, 16);
-    }
+    c.fillText(String(LV.level), 0, -11.5 + bob);
+    if (off) label(c, x < W / 2 ? "◀ DELİK" : "DELİK ▶", 0, 20, 11, "#FFFFFF");
     c.restore();
   }
 
   var mapCache = null;
   function drawMinimap(c) {
     var r = mapRect();
-    A.roundRect(c, r.x, r.y, r.w, r.h, 12);
-    c.fillStyle = "rgba(8,12,34,0.62)";
-    c.fill();
+    navyPill(c, r.x, r.y, r.w, r.h, null, 14);
     // yön: tee → kale yukarı
-    var g = LV.goal;
+    var g = LV.hole;
     var ang = Math.atan2(g.x, -g.z);
     var cs = Math.cos(-ang), sn = Math.sin(-ang);
     if (!mapCache || mapCache.lv !== LV.level) {
@@ -3015,7 +4155,7 @@
       return [ox + ((x * cs - z * sn) - M.cx) * M.s, oy + ((x * sn + z * cs) - M.cy) * M.s];
     };
     c.save();
-    A.roundRect(c, r.x, r.y, r.w, r.h, 12);
+    A.roundRect(c, r.x + 3, r.y + 3, r.w - 6, r.h - 6, 11);
     c.clip();
     c.lineCap = "round";
     c.lineJoin = "round";
@@ -3030,16 +4170,16 @@
       });
       c.stroke();
     };
-    line((LV.hw + ROUGH) * 2, "#2f6b2b");
-    line(LV.hw * 2, "#5fb043");
+    line((LV.hw + ROUGH) * 2, "#2E9E45");
+    line(LV.hw * 2, "#4CC552");
     World.ponds.forEach(function (p) {
       var q = TX(p.x, p.z);
-      c.fillStyle = "#3aa0d8";
+      c.fillStyle = "#38A8F0";
       c.beginPath();
       c.ellipse(q[0], q[1], p.rx * M.s * 1.1, p.rz * M.s * 1.1, p.yaw - ang, 0, Math.PI * 2);
       c.fill();
       if (p.isl) {
-        c.fillStyle = "#7cc94f";
+        c.fillStyle = "#5FD35F";
         c.beginPath();
         c.arc(q[0], q[1], p.isl * M.s, 0, Math.PI * 2);
         c.fill();
@@ -3047,19 +4187,19 @@
     });
     LV.sands.forEach(function (sd) {
       var q = TX(sd.x, sd.z);
-      c.fillStyle = "#ead39a";
+      c.fillStyle = "#F6DFA0";
       c.beginPath();
       c.ellipse(q[0], q[1], sd.rx * M.s, sd.rz * M.s, sd.yaw - ang, 0, Math.PI * 2);
       c.fill();
     });
-    c.fillStyle = "#1f4d1d";
+    c.fillStyle = "#1E7A3A";
     LV.trees.forEach(function (t) {
       var q = TX(t.x, t.z);
       c.beginPath();
       c.arc(q[0], q[1], Math.max(1.5, t.c * M.s * 0.7), 0, Math.PI * 2);
       c.fill();
     });
-    c.strokeStyle = "#e0785a";
+    c.strokeStyle = BAD;
     c.lineWidth = 2;
     LV.walls.forEach(function (w) {
       var ux = Math.cos(w.yaw) * w.len * 0.5, uz = Math.sin(w.yaw) * w.len * 0.5;
@@ -3078,13 +4218,53 @@
       c.lineTo(b[0], b[1]);
       c.stroke();
     });
+    // yeni engeller
+    LV.ramps.forEach(function (rp) {
+      var q = TX(rp.x, rp.z);
+      c.fillStyle = "#FF8A3D";
+      c.fillRect(q[0] - 2.5, q[1] - 2.5, 5, 5);
+    });
+    LV.pads.forEach(function (pd) {
+      var q = TX(pd.x, pd.z);
+      disc(c, q[0], q[1], Math.max(2.2, pd.r * M.s), GOLD, 0);
+    });
+    LV.defs.forEach(function (df) {
+      var ux = Math.cos(df.yaw) * df.n * 0.31, uz = Math.sin(df.yaw) * df.n * 0.31;
+      var a = TX(df.x - ux, df.z - uz), b = TX(df.x + ux, df.z + uz);
+      c.strokeStyle = rivalKit().p;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(a[0], a[1]);
+      c.lineTo(b[0], b[1]);
+      c.stroke();
+    });
+    LV.boosts.forEach(function (bo) {
+      var fx2 = Math.sin(bo.yaw) * bo.len * 0.5, fz2 = -Math.cos(bo.yaw) * bo.len * 0.5;
+      var a = TX(bo.x - fx2, bo.z - fz2), b = TX(bo.x + fx2, bo.z + fz2);
+      c.strokeStyle = "#67E8F9";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(a[0], a[1]);
+      c.lineTo(b[0], b[1]);
+      c.stroke();
+    });
+    LV.arms.forEach(function (am) {
+      var q = TX(am.x, am.z);
+      c.strokeStyle = BAD;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(q[0], q[1], Math.max(2.5, am.len * M.s), 0, Math.PI * 2);
+      c.stroke();
+    });
     var gq = TX(g.x, g.z);
-    c.fillStyle = "#7cc94f";
+    c.fillStyle = "#5FD35F";
     c.beginPath();
     c.arc(gq[0], gq[1], GREEN_R * M.s, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = "#FFFFFF";
-    c.fillRect(gq[0] - 3, gq[1] - 2, 6, 4);
+    disc(c, gq[0], gq[1], 2.2, INK, 0);
+    c.fillStyle = GOLD;
+    c.fillRect(gq[0], gq[1] - 9, 1.5, 9);
+    c.fillRect(gq[0] + 1.5, gq[1] - 9, 5, 3.5);
     // nişan çizgisi ve top
     var bq = TX(ball.x, ball.z);
     if (state === "aim") {
@@ -3107,7 +4287,7 @@
     c.stroke();
     c.restore();
     c.font = A.font(9, 800);
-    c.fillStyle = overview ? "#FACC15" : "rgba(255,255,255,0.7)";
+    c.fillStyle = overview ? GOLD : "rgba(255,255,255,0.75)";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText(overview ? "TOPA DÖN" : "KUŞBAKIŞI", r.x + r.w / 2, r.y + r.h - 8);
@@ -3120,33 +4300,23 @@
     else if (contact.curl < -0.12) n += " · FALSO ↶";
     return n;
   }
+  /** Temas seçici: Penaltı'nın düz topu üstünde vuruş noktası. */
   function drawContact(c) {
     var cc = contactCenter(), r = CONTACT_R;
     c.save();
     c.beginPath();
-    c.arc(cc.x, cc.y, r + 5, 0, Math.PI * 2);
-    c.fillStyle = "rgba(8,12,34,0.55)";
+    c.arc(cc.x, cc.y + 3, r + 6, 0, Math.PI * 2);
+    c.fillStyle = "rgba(8,6,30,0.5)";
     c.fill();
-    var g = c.createRadialGradient(cc.x - r * 0.35, cc.y - r * 0.4, r * 0.1, cc.x, cc.y, r);
-    g.addColorStop(0, "#FFFFFF");
-    g.addColorStop(0.7, "#E5E9F0");
-    g.addColorStop(1, "#A8B0BE");
     c.beginPath();
-    c.arc(cc.x, cc.y, r, 0, Math.PI * 2);
-    c.fillStyle = g;
+    c.arc(cc.x, cc.y, r + 6, 0, Math.PI * 2);
+    c.fillStyle = "#2C2580";
     c.fill();
-    // panel izleri
-    c.fillStyle = "rgba(20,24,40,0.85)";
-    c.beginPath();
-    for (var k = 0; k < 5; k++) {
-      var a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
-      var px = cc.x + Math.cos(a) * r * 0.24, py = cc.y + Math.sin(a) * r * 0.24;
-      if (k) c.lineTo(px, py);
-      else c.moveTo(px, py);
-    }
-    c.closePath();
-    c.fill();
-    c.strokeStyle = "rgba(20,24,40,0.25)";
+    c.lineWidth = 1.5;
+    c.strokeStyle = "rgba(255,255,255,0.18)";
+    c.stroke();
+    flatBall(c, cc.x, cc.y, r, 0);
+    c.strokeStyle = rgba(NAVY, 0.3);
     c.lineWidth = 1;
     c.beginPath();
     c.moveTo(cc.x - r, cc.y);
@@ -3154,26 +4324,62 @@
     c.moveTo(cc.x, cc.y - r);
     c.lineTo(cc.x, cc.y + r);
     c.stroke();
-    // temas noktası
     var rr = r * 0.78;
     var dx = -contact.curl * rr, dy = ((contact.loft - 0.45) / 0.55) * rr;
     c.beginPath();
-    c.arc(cc.x + dx, cc.y + dy, 7, 0, Math.PI * 2);
-    c.fillStyle = "#EF4444";
+    c.arc(cc.x + dx, cc.y + dy, 7.5, 0, Math.PI * 2);
+    c.fillStyle = BAD;
     c.fill();
     c.lineWidth = 2.5;
     c.strokeStyle = "#FFFFFF";
     c.stroke();
     c.restore();
-    pill(c, cc.x - r - 5, cc.y - r - 32, shotName(), "rgba(8,12,34,0.72)", "#FFFFFF", 11);
+    yellowBadge(c, shotName(), Math.max(cc.x, 70), cc.y - r - 24, 10.5);
+  }
+  function flatBall(c, x, y, r, rot) {
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fillStyle = "#FFFFFF";
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = NAVY;
+    c.rotate(rot || 0);
+    function pent(px, py, pr) {
+      c.beginPath();
+      for (var i = 0; i < 5; i++) {
+        var a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        c.lineTo(px + Math.cos(a) * pr, py + Math.sin(a) * pr);
+      }
+      c.closePath();
+      c.fill();
+    }
+    pent(0, 0, r * 0.36);
+    for (var k = 0; k < 5; k++) {
+      var a = (k / 5) * Math.PI * 2 + Math.PI / 2;
+      pent(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, r * 0.3);
+    }
+    c.restore();
+    c.fillStyle = "rgba(20,16,67,0.16)";
+    c.beginPath();
+    c.arc(0, 0, r, 0.2, Math.PI - 0.2);
+    c.fill();
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.lineWidth = Math.max(1.4, r * 0.08);
+    c.strokeStyle = NAVY;
+    c.stroke();
+    c.restore();
   }
 
+  /** Çekiş: sapan çizgisi + Penaltı'nın güç haznesi (sağda dikey). */
   function drawPull(c) {
     if (!gesture || gesture.mode !== "pull" || !pull) return;
     var g = gesture;
-    // sapan çizgisi
     c.save();
-    c.strokeStyle = "rgba(255,255,255,0.55)";
+    c.strokeStyle = "rgba(255,255,255,0.7)";
     c.lineWidth = 3;
     c.setLineDash([6, 6]);
     c.beginPath();
@@ -3181,33 +4387,44 @@
     c.lineTo(g.x, Math.max(g.y0, g.y));
     c.stroke();
     c.setLineDash([]);
-    c.beginPath();
-    c.arc(g.x0, g.y0, 10, 0, Math.PI * 2);
-    c.strokeStyle = "#FFFFFF";
-    c.stroke();
+    disc(c, g.x0, g.y0, 9, "rgba(255,255,255,0.9)", 2.5);
     c.restore();
-    // güç çubuğu
-    var bx = W - 30, y0 = H * 0.36, y1 = H * 0.78, bw = 14;
-    A.roundRect(c, bx - bw / 2 - 3, y0 - 3, bw + 6, y1 - y0 + 6, 10);
-    c.fillStyle = "rgba(8,12,34,0.7)";
+    var bw = 18, bx = W - 32, y0 = H * 0.36, y1 = H * 0.76;
+    A.roundRect(c, bx - bw / 2 - 5, y0 - 5 + 3, bw + 10, y1 - y0 + 10, (bw + 10) / 2);
+    c.fillStyle = "rgba(8,6,30,0.55)";
     c.fill();
+    A.roundRect(c, bx - bw / 2 - 5, y0 - 5, bw + 10, y1 - y0 + 10, (bw + 10) / 2);
+    c.fillStyle = INK;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = "rgba(255,255,255,0.2)";
+    c.stroke();
     var p = pull.power;
     var fy = y1 - (y1 - y0) * p;
     var gr = c.createLinearGradient(0, y1, 0, y0);
-    gr.addColorStop(0, "#34D399");
-    gr.addColorStop(0.6, "#FACC15");
-    gr.addColorStop(1, "#EF4444");
-    A.roundRect(c, bx - bw / 2, fy, bw, y1 - fy, 7);
+    gr.addColorStop(0, "#38BDF8");
+    gr.addColorStop(0.35, "#4ADE6E");
+    gr.addColorStop(0.7, "#FACC15");
+    gr.addColorStop(1, "#FF4D6A");
+    c.save();
+    A.roundRect(c, bx - bw / 2, y0, bw, y1 - y0, bw / 2);
+    c.clip();
+    c.fillStyle = "#2A2470";
+    c.fillRect(bx - bw / 2, y0, bw, y1 - y0);
     c.fillStyle = gr;
-    c.fill();
-    c.font = A.font(13, 900);
+    c.fillRect(bx - bw / 2, fy, bw, y1 - fy);
+    c.restore();
+    A.roundRect(c, bx - bw / 2 - 8, fy - 4.5, bw + 16, 9, 4.5);
     c.fillStyle = "#FFFFFF";
-    c.textAlign = "right";
-    c.textBaseline = "middle";
-    c.fillText("%" + Math.round(p * 100), bx - 14, fy);
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = NAVY;
+    c.stroke();
+    label(c, "%" + Math.round(p * 100), bx - 22, fy, 14, "#FFFFFF", "right");
     if (preview) {
-      var txt = preview.full ? (preview.kind === "goal" ? "GOL ÇİZGİSİ" : preview.kind === "water" ? "SU!" : preview.kind === "out" ? "AUT!" : "≈ " + Math.round(Math.hypot(preview.end[0] - ball.x, preview.end[2] - ball.z)) + " m") : "uçuş ≈ " + Math.round(preview.carry) + " m";
-      pill(c, W / 2, H * 0.16, txt, "rgba(8,12,34,0.72)", preview.full && (preview.kind === "water" || preview.kind === "out") ? "#FF8FA3" : "#FFE066", 14, "center");
+      var bad = preview.full && (preview.kind === "water" || preview.kind === "out");
+      var txt = preview.full ? (preview.kind === "hole" ? "DELİK!" : preview.kind === "water" ? "SU!" : preview.kind === "out" ? "AUT!" : "≈ " + Math.round(Math.hypot(preview.end[0] - ball.x, preview.end[2] - ball.z)) + " m") : "uçuş ≈ " + Math.round(preview.carry) + " m";
+      pill(c, W / 2, H * 0.17, txt, bad ? "#B4234A" : preview.kind === "hole" ? "#15803D" : null, bad ? "#FFFFFF" : GOLD, 14, "center");
     }
   }
 
@@ -3215,15 +4432,12 @@
     if (pull) return;
     var t = A.time;
     c.save();
-    c.textAlign = "center";
-    c.textBaseline = "middle";
     if (LV.level <= 2 && lvl.shots === 0 && !hint.pulled) {
-      // el: topun altından aşağı çekme
       var bp = proj(ball.x, ball.y, ball.z) || { x: W / 2, y: H * 0.66 };
       var k = (t % 1.6) / 1.6;
       var hy = bp.y + 20 + A.smooth(Math.min(1, k * 1.4)) * 90;
       c.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
-      c.strokeStyle = "rgba(255,255,255,0.7)";
+      c.strokeStyle = "rgba(255,255,255,0.8)";
       c.lineWidth = 3;
       c.setLineDash([5, 6]);
       c.beginPath();
@@ -3231,66 +4445,135 @@
       c.lineTo(bp.x, hy);
       c.stroke();
       c.setLineDash([]);
-      c.beginPath();
-      c.arc(bp.x, hy, 15, 0, Math.PI * 2);
-      c.fillStyle = "rgba(255,255,255,0.85)";
-      c.fill();
+      disc(c, bp.x, hy, 15, "rgba(255,255,255,0.92)", 2.5);
       c.beginPath();
       c.arc(bp.x, hy, 22 + Math.sin(t * 8) * 2, 0, Math.PI * 2);
-      c.strokeStyle = "rgba(255,255,255,0.5)";
+      c.strokeStyle = "rgba(255,255,255,0.55)";
       c.stroke();
       c.globalAlpha = 1;
-      pill(c, W / 2, H * 0.52, "Parmağını aşağı çek, bırak: ŞUT", "rgba(8,12,34,0.78)", "#FFFFFF", 14, "center");
+      drawHint(c, "Parmağını aşağı çek · Bırak: şut", H * 0.52);
     } else if (LV.level <= 3 && lvl.shots >= 1 && !hint.turned) {
-      pill(c, W / 2, H * 0.3, "◀  Üstte sağa-sola kaydır: nişan  ▶", "rgba(8,12,34,0.78)", "#FFFFFF", 14, "center");
-    } else if ((LV.level === 2 || LV.level === 6) && !hint.contact && lvl.shots >= (LV.level === 2 ? 1 : 0)) {
+      drawHint(c, "◀  Üstte sağa-sola kaydır: nişan  ▶", H * 0.3);
+    } else if ((LV.level === 2 || LV.level === 4) && !hint.contact && lvl.shots >= (LV.level === 2 ? 1 : 0)) {
       var cc = contactCenter();
-      pill(c, cc.x - CONTACT_R, cc.y - CONTACT_R - 62 + Math.sin(t * 4) * 3, "Topun altına dokun: AŞIRTMA ↓", "rgba(250,204,21,0.92)", "#111827", 13);
+      c.save();
+      c.translate(0, Math.sin(t * 4) * 3);
+      yellowBadge(c, "Topun altına dokun: AŞIRTMA ↓", Math.max(cc.x + 60, 130), cc.y - CONTACT_R - 52, 12);
+      c.restore();
     }
     c.restore();
   }
 
+  /** Bölüm kartı (Penaltı'daki gibi): beyaz kart, sarı rozet, yenilik kutusu. */
+  function introTags() {
+    var t = LV.features.map(function (k) {
+      return FEATURE_LABELS[k] || k;
+    });
+    if (LV.wind) t[t.indexOf("Rüzgâr")] = "Rüzgâr " + LV.wind.toFixed(1) + " m/s";
+    if (LV.night) t.push("Gece");
+    if (LV.breather) t.push("Nefes bölümü");
+    return t;
+  }
+  function wrapLines(c, text, maxW, maxLines) {
+    var words = String(text).split(" "), lines = [], cur = "";
+    for (var i = 0; i < words.length; i++) {
+      var t = cur ? cur + " " + words[i] : words[i];
+      if (c.measureText(t).width > maxW && cur) {
+        lines.push(cur);
+        cur = words[i];
+      } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = fit(c, lines[maxLines - 1] + "…", maxW);
+    }
+    return lines;
+  }
   function drawIntro(c) {
-    var k = Math.min(1, stateT / 0.4);
-    var out = stateT > INTRO_LEN - 0.5 ? (INTRO_LEN - stateT) / 0.5 : 1;
+    var t = stateT;
+    var inT = A.easeOutBack(Math.min(1, t / 0.45));
+    var un = unlockOf(LV.level);
+    var tags = introTags();
+    var cw = Math.min(W - 28, 340);
     c.save();
-    c.globalAlpha = Math.max(0, Math.min(k, out));
-    var cy = H * 0.68;
-    var tip = unlockOf(LV.level);
-    var hgt = tip ? 168 : 120;
-    var g = c.createLinearGradient(0, cy - hgt / 2, 0, cy + hgt / 2);
-    g.addColorStop(0, "rgba(8,12,34,0)");
-    g.addColorStop(0.25, "rgba(8,12,34,0.78)");
-    g.addColorStop(0.75, "rgba(8,12,34,0.78)");
-    g.addColorStop(1, "rgba(8,12,34,0)");
-    c.fillStyle = g;
-    c.fillRect(0, cy - hgt / 2, W, hgt);
+    c.font = A.font(11.5, 800);
+    var unLines = un ? wrapLines(c, un.text, cw - 40, 3) : [];
+    c.font = A.font(10.5, 900);
+    var rows = [], row = [], rw = 0;
+    tags.forEach(function (s) {
+      var w = c.measureText(s).width + 16;
+      if (rw + w > cw - 24 && row.length) {
+        rows.push(row);
+        row = [];
+        rw = 0;
+      }
+      row.push({ s: s, w: w });
+      rw += w + 5;
+    });
+    if (row.length) rows.push(row);
+    var ch = 150 + rows.length * 25 + (un ? 50 + unLines.length * 16 : 0);
+    var x = W / 2 - cw / 2, y = Math.max(78, H * 0.56 - ch / 2);
+    popIn(c, W / 2, y + ch / 2, 0.8 + 0.2 * inT);
+    whiteCard(c, x, y, cw, ch, 24);
+    yellowBadge(c, LV.level + ". BÖLÜM" + (LV.breather ? " · NEFES" : LV.boss ? " · KUPA DELİĞİ" : ""), W / 2, y, 12);
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.font = A.font(12, 800);
-    c.fillStyle = LV.boss ? "#FACC15" : "#8BE9FF";
-    c.fillText((LV.boss ? "KUPA DELİĞİ · " : LV.breather ? "NEFES · " : "") + LV.zoneName.toLocaleUpperCase("tr-TR") + (LV.night ? " · GECE" : ""), W / 2, cy - hgt / 2 + 26);
-    c.font = A.font(34, 900);
+    c.font = A.font(11, 900);
+    c.fillStyle = "#6B6894";
+    c.fillText(upperTR(LV.zoneName) + (LV.night ? " · GECE" : "") + " · " + Math.round(LV.len) + " m", W / 2, y + 30);
+    label(c, "DELİĞE SOK", W / 2, y + 60, 26, NAVY, "center", false);
+    var info = goalText(LV);
+    c.font = A.font(12, 900);
+    var iw = Math.min(cw - 24, c.measureText(info).width + 30);
+    navyPill(c, W / 2 - iw / 2, y + 84, iw, 26);
     c.fillStyle = "#FFFFFF";
-    c.fillText("DELİK " + LV.level, W / 2, cy - hgt / 2 + 58);
-    c.font = A.font(15, 800);
-    c.fillStyle = "rgba(255,255,255,0.85)";
-    c.fillText("Par " + LV.par + " · " + Math.round(LV.len) + " m" + (LV.wind ? " · rüzgâr " + LV.wind.toFixed(1) + " m/s" : ""), W / 2, cy - hgt / 2 + 88);
-    if (tip) {
-      pill(c, W / 2, cy - hgt / 2 + 106, "YENİ: " + tip.name, "#FACC15", "#111827", 12, "center");
-      c.font = A.font(13, 700);
-      c.fillStyle = "#FFFFFF";
-      wrap(c, tip.text, W - 60).forEach(function (ln, i) {
-        c.fillText(ln, W / 2, cy - hgt / 2 + 146 + i * 18);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(fit(c, info, iw - 16), W / 2, y + 97.5);
+    var yy = y + 124;
+    c.font = A.font(10.5, 900);
+    rows.forEach(function (rw2) {
+      var tw = rw2.reduce(function (a, b) {
+        return a + b.w + 5;
+      }, -5);
+      var px = W / 2 - tw / 2;
+      rw2.forEach(function (it) {
+        A.roundRect(c, px, yy, it.w, 20, 10);
+        c.fillStyle = un && FEATURE_LABELS[un.key] && it.s.indexOf(FEATURE_LABELS[un.key]) === 0 ? "#FDE68A" : "#EEF0FF";
+        c.fill();
+        c.fillStyle = NAVY;
+        c.fillText(it.s, px + it.w / 2, yy + 10.5);
+        px += it.w + 5;
+      });
+      yy += 25;
+    });
+    if (un) {
+      yy += 4;
+      A.roundRect(c, x + 12, yy, cw - 24, 36 + unLines.length * 16, 14);
+      c.fillStyle = "#FFF7D6";
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = "#F5B700";
+      c.stroke();
+      c.font = A.font(13, 900);
+      c.fillStyle = NAVY;
+      c.textAlign = "left";
+      c.fillText("YENİ · " + un.name, x + 24, yy + 15);
+      c.font = A.font(11.5, 800);
+      c.fillStyle = "#4B4880";
+      unLines.forEach(function (ln, i) {
+        c.fillText(ln, x + 24, yy + 34 + i * 16);
       });
     }
     c.restore();
+    if (t > 0.6) label(c, "Başlamak için dokun", W / 2, H - 28 - A.safe.bottom, 12, "rgba(255,255,255,0.95)", "center");
   }
 
   function drawBanner(c) {
     if (!banner) return;
     var t = banner.t;
-    var life = state === "goal" || state === "end" || state === "over" ? 99 : 1.8;
+    var life = state === "hole" || state === "end" || state === "over" ? 99 : 1.8;
     if (t > life) {
       banner = null;
       return;
@@ -3301,22 +4584,16 @@
     c.globalAlpha = Math.max(0, a);
     c.translate(W / 2, H * 0.3);
     c.scale(s, s);
-    c.textAlign = "center";
-    c.textBaseline = "middle";
     var size = fitSize(c, banner.text, 46, W - 40);
-    c.font = A.font(size, 900);
-    c.lineJoin = "round";
-    c.lineWidth = size * 0.18;
-    c.strokeStyle = "rgba(8,12,34,0.85)";
-    c.strokeText(banner.text, 0, 0);
-    c.fillStyle = banner.color;
-    c.fillText(banner.text, 0, 0);
+    label(c, banner.text, 0, 0, size, banner.color);
     if (banner.sub) {
-      c.font = A.font(16, 800);
-      c.lineWidth = 5;
-      c.strokeText(banner.sub, 0, size * 0.75);
+      c.font = A.font(13, 900);
+      var sw = c.measureText(banner.sub).width + 28;
+      navyPill(c, -sw / 2, size * 0.62, sw, 26);
       c.fillStyle = "#FFFFFF";
-      c.fillText(banner.sub, 0, size * 0.75);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(banner.sub, 0, size * 0.62 + 13.5);
     }
     c.restore();
   }
@@ -3405,7 +4682,7 @@
   }
 
   A.juiceOff = { thud: true };
-  A.register({ resize: resize, start: start, update: update, render: render, down: down, move: move, up: up, debug: debug, command: command });
+  A.register({ resize: resize, start: start, update: update, render: render, down: down, move: move, up: up, debug: debug, setRoster: setRoster, command: command });
 
   // core.js config'in bölüm modu alanlarını iletmez: config'i burada da okuyoruz (idempotent).
   var coreCmd = window.ArenaCmd;

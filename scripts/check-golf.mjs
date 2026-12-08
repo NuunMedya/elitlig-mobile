@@ -6,15 +6,15 @@
  *   1. Bölüm tablosu: JS üreteci (levelSpec) TS ikiziyle
  *      (lib/puzzle/levels/golf.ts) 1..LEVEL_COUNT+20 bölümün hepsinde birebir
  *      aynı; yenilikler vaktinden önce gelmez, tanıtıldığı bölümde görünür;
- *      par 2–6, kupa ve nefes düzeni doğru; engeller tee'yi ve kaleyi kapatmaz.
+ *      par 2–6, kupa ve nefes düzeni doğru; engeller tee'yi ve deliği kapatmaz.
  *   2. Oynanabilirlik: kusursuz nişanlı bot (yön × temas × güç taraması,
- *      küçük hatalara dayanıklı seçim) her deliği en çok par+2 şutta bitirir,
+ *      küçük hatalara dayanıklı seçim) her deliği şut hakkı içinde bitirir,
  *      çoğunu par'da; ölçülü nişan hatası olan "iyi oyuncu" botu bölümlerin
  *      büyük kısmını kazanır.
  *   3. Mekanik: suya düşen top ceza şutuyla eski yerine döner; çok hafif
  *      atış sayılmaz; tekrar_vur son vuruşu geri alır; duvar dibindeki top
  *      serbest bırakılır; dürbün yolu topun duracağı yere kadar uzatır; şutlar
- *      bitince fail → continue (+2 şut) / giveUp sözleşmeye uyar; gol yıldızı
+ *      bitince fail → continue (+2 şut) / giveUp sözleşmeye uyar; delik yıldızı
  *      par'a göre verilir; fizik belirlenimci (aynı atış = aynı sonuç).
  *
  * Çalıştırma: npm run check:golf   (ayrıntı: -- --verbose)
@@ -137,7 +137,7 @@ const D = box.g();
     const s = TS.golfLevel(n);
     const why = [];
     if (s.par < 2 || s.par > 6) why.push(`par ${s.par}`);
-    if (s.maxShots !== s.par + 2) why.push("maxShots");
+    if (s.maxShots !== s.par + (n > 40 && !s.breather && !s.features.includes("ada") ? 1 : 2)) why.push("maxShots");
     if (s.boss !== (n % 10 === 0)) why.push("kupa");
     if (s.breather && s.par !== 2) why.push("nefes par");
     for (const f of s.features) {
@@ -147,42 +147,47 @@ const D = box.g();
     const intro = TS.unlockOf(n);
     if (intro && !s.features.includes(intro.key)) why.push(`tanıtılan ${intro.key} yok`);
     const last = s.path[s.path.length - 1];
-    if (last[0] !== s.goal.x || last[1] !== s.goal.z) why.push("kale yolun sonunda değil");
+    if (last[0] !== s.hole.x || last[1] !== s.hole.z) why.push("delik yolun sonunda değil");
     for (let i = 1; i < s.path.length; i++) if (Math.hypot(s.path[i][0] - s.path[i - 1][0], s.path[i][1] - s.path[i - 1][1]) < 10) why.push("kısa yol parçası");
     const tee = { x: 0, z: 0 };
-    const goal = { x: s.goal.x, z: s.goal.z };
-    for (const w of s.walls) if (dist(w, tee) < 8 || dist(w, goal) < 9) why.push("duvar tee/kale dibinde");
-    for (const m of s.movers) if (dist(m, tee) < 8 || dist(m, goal) < 9) why.push("bariyer tee/kale dibinde");
-    for (const p of s.ponds) if (!p.isl && (dist(p, tee) < Math.max(p.rx, p.rz) + 2 || dist(p, goal) < 8)) why.push("gölet tee/kale üstünde");
-    for (const t of s.trees) if (dist(t, tee) < 3 || dist(t, goal) < 3) why.push("ağaç tee/kale dibinde");
+    const goal = { x: s.hole.x, z: s.hole.z };
+    for (const w of s.walls) if (dist(w, tee) < 8 || dist(w, goal) < 9) why.push("duvar tee/delik dibinde");
+    for (const m of s.movers) if (dist(m, tee) < 8 || dist(m, goal) < 9) why.push("bariyer tee/delik dibinde");
+    for (const p of s.ponds) if (!p.isl && (dist(p, tee) < Math.max(p.rx, p.rz) + 2 || dist(p, goal) < 8)) why.push("gölet tee/delik üstünde");
+    for (const t of s.trees) if (dist(t, tee) < 3 || dist(t, goal) < 3) why.push("ağaç tee/delik dibinde");
+    for (const r of s.ramps) if (dist(r, tee) < 8 || dist(r, goal) < 9) why.push("rampa tee/delik dibinde");
+    for (const p of s.pads) if (dist(p, tee) < 5 || dist(p, goal) < 9) why.push("yay tee/delik dibinde");
+    for (const df of s.defs) if (dist(df, tee) < 8 || dist(df, goal) < 9) why.push("baraj tee/delik dibinde");
+    for (const b of s.boosts) if (dist(b, tee) < 5 || dist(b, goal) < 8) why.push("hız şeridi tee/delik dibinde");
+    for (const a of s.arms) if (dist(a, tee) < a.len + 4 || dist(a, goal) < a.len + 7) why.push("dönen kol tee/delik dibinde");
+    if (s.tilt && (s.tilt < 0.02 || s.tilt > 0.08)) why.push("eğim");
     if (JSON.stringify(s).includes("null")) why.push("NaN");
     if (why.length) bad.push(`${n}: ${[...new Set(why)].join(", ")}`);
   }
-  check("golf tablo: bölümler geçerli, yenilik vaktinde, engeller tee ve kaleden uzak", bad.length === 0, bad.length ? bad.slice(0, 5).join(" · ") : `${TS.LEVEL_COUNT} bölüm`);
+  check("golf tablo: bölümler geçerli, yenilik vaktinde, engeller tee ve delikten uzak", bad.length === 0, bad.length ? bad.slice(0, 5).join(" · ") : `${TS.LEVEL_COUNT} bölüm`);
 }
 
 /* ── 2) oynanabilirlik (bot) ─────────────────────────────────────────────── */
 
-/** Konum puanı (küçük iyi, metre): gol −20, ceza = yerinde kalmak + 25. */
+/** Konum puanı (küçük iyi, metre): delik −20, ceza = yerinde kalmak + 25. */
 function cost(W, pos, r) {
-  if (r.kind === "goal") return -20;
+  if (r.kind === "hole") return -20;
   if (r.kind === "water" || r.kind === "out") return D.remaining(W, pos.x, pos.z) + 25;
   return D.remaining(W, r.x, r.z);
 }
 
 /**
- * Bot vuruşu: hedefler (kale ağzı, kalenin önü, yolun 25/45/65 m ilerisi) ×
- * temas (yerden, düz, aşırtma) × güç taraması; en iyinin çevresinde ince
- * tarama; son olarak ilk 10 aday küçük nişan hatalarıyla da denenir ve
- * ortalaması en iyi olan seçilir (insanın seçeceği "güvenli" vuruş).
+ * Bot vuruşu: hedefler (delik, yolun 25/45/65 m ilerisi) × temas (yerden,
+ * düz, aşırtma) × güç taraması; deliğe 30 m'den yakınken ayrıca yerden ince
+ * güçlü "putt" taraması; en iyinin çevresinde ince tarama; son olarak ilk 10
+ * aday küçük nişan hatalarıyla da denenir ve ortalaması en iyi olan seçilir
+ * (insanın seçeceği "güvenli" vuruş).
  */
 function bestShot(W, pos, t) {
-  const g = W.goal;
+  const h = W.hole;
   const a = D.along(W, pos.x, pos.z);
-  const targets = [
-    [g.x - g.fx * 0.5, g.z - g.fz * 0.5],
-    [g.x - g.fx * 5, g.z - g.fz * 5],
-  ];
+  const dh = Math.hypot(h.x - pos.x, h.z - pos.z);
+  const targets = [[h.x, h.z]];
   for (const ahead of [25, 45, 65]) {
     if (a.s + ahead < W.total - 4) {
       const P = D.pointAtS(W, a.s + ahead);
@@ -198,22 +203,26 @@ function bestShot(W, pos, t) {
     const yaw = Math.atan2(tx - pos.x, -(tz - pos.z));
     for (const loft of [0, 0.5, 1]) for (let p = 0.03; p <= 1.001; p += 0.07) run({ yaw, power: Math.min(1, p), loft, curl: 0 });
   }
+  if (dh < 30) {
+    const yaw0 = Math.atan2(h.x - pos.x, -(h.z - pos.z));
+    for (let dy = -0.08; dy <= 0.0801; dy += 0.02) for (let p = 0.004; p <= 0.42; p += 0.008) run({ yaw: yaw0 + dy, power: p, loft: 0, curl: 0 });
+  }
   all.sort((x, y) => x.c - y.c);
   const b0 = all[0].sh;
-  for (const dy of [-0.04, -0.02, 0, 0.02, 0.04])
-    for (const dp of [-0.035, -0.02, -0.01, 0, 0.01, 0.02, 0.035])
-      for (const dl of [-0.15, 0, 0.15]) run({ yaw: b0.yaw + dy, power: Math.max(0.01, Math.min(1, b0.power + dp)), loft: Math.max(0, Math.min(1, b0.loft + dl)), curl: 0 });
+  for (const dy of [-0.03, -0.015, -0.006, 0, 0.006, 0.015, 0.03])
+    for (const dp of [-0.03, -0.015, -0.006, -0.002, 0, 0.002, 0.006, 0.015, 0.03])
+      for (const dl of b0.loft === 0 ? [0] : [-0.15, 0, 0.15]) run({ yaw: b0.yaw + dy, power: Math.max(0.004, Math.min(1, b0.power + dp)), loft: Math.max(0, Math.min(1, b0.loft + dl)), curl: 0 });
   all.sort((x, y) => x.c - y.c);
   let best = null;
-  for (const o of all.slice(0, 10)) {
+  for (const o of all.slice(0, 12)) {
     let s = o.c;
     for (const [dy, dp] of [
-      [0.026, 0],
-      [-0.026, 0],
-      [0, 0.035],
-      [0, -0.035],
+      [0.02, 0],
+      [-0.02, 0],
+      [0, 0.03],
+      [0, -0.03],
     ]) {
-      const r = D.simulate(W, pos, { ...o.sh, yaw: o.sh.yaw + dy, power: Math.max(0.01, Math.min(1, o.sh.power * (1 + dp))) }, t);
+      const r = D.simulate(W, pos, { ...o.sh, yaw: o.sh.yaw + dy, power: Math.max(0.004, Math.min(1, o.sh.power * (1 + dp))) }, t);
       s += cost(W, pos, r);
     }
     s /= 5;
@@ -237,7 +246,7 @@ function solve(spec, noise, rand) {
     if (noise) sh = { ...sh, yaw: sh.yaw + (gauss() * noise.yaw * Math.PI) / 180, power: Math.min(1, Math.max(0.01, sh.power * (1 + gauss() * noise.power))) };
     const r = D.simulate(W, pos, sh, t);
     shots++;
-    if (r.kind === "goal") return shots;
+    if (r.kind === "hole") return shots;
     if (r.kind === "water" || r.kind === "out") {
       shots++;
       t = r.t + 1;
@@ -261,36 +270,44 @@ function solve(spec, noise, rand) {
   const ace = res.filter((r) => r.shots === 1).length;
   if (VERBOSE) console.log(res.map((r) => `${r.n}:${r.shots}/${r.par}`).join(" "));
   check(
-    "golf bot: her delik en çok par+2 şutta biter",
+    "golf bot: her delik şut hakkı içinde biter",
     unsolved.length === 0,
     unsolved.length ? `${unsolved.length} delik bitmedi: ${unsolved.slice(0, 8).map((r) => `${r.n} (${r.shots}/${r.par})`).join(", ")}` : `150 delik · ${((Date.now() - t0) / 1000).toFixed(1)} sn`,
   );
-  check("golf bot: kusursuz nişan deliklerin çoğunu par'da bitirir", atPar / res.length >= 0.85, `par ve altı ${atPar}/${res.length} · tek şutta gol ${ace}`);
+  check("golf bot: kusursuz nişan deliklerin çoğunu par'da bitirir", atPar / res.length >= 0.85, `par ve altı ${atPar}/${res.length} · tek vuruşta delik ${ace}`);
 
-  // İnsan payı: ±2° yön, ±%4 güç hatası; her dört delikten biri.
+  // İnsan payı: ±2° yön, ±%4 güç hatası; her bölüm. Zorluk eğrisi: erken
+  // bölümler rahat kazanılır, kazanma oranı bölümle belirgin düşer.
   let rs = 7;
   const rand = () => {
     rs = (rs * 16807) % 2147483647;
     return rs / 2147483647;
   };
-  let won = 0;
-  let total = 0;
+  const bands = [[1, 20], [21, 50], [51, 100], [101, TS.LEVEL_COUNT]];
+  const rate = bands.map(() => [0, 0]);
   const lost = [];
-  for (let n = 1; n <= TS.LEVEL_COUNT; n += 4) {
+  for (let n = 1; n <= TS.LEVEL_COUNT; n += 2) {
     const s = TS.golfLevel(n);
-    total++;
+    const b = bands.findIndex(([a, z]) => n >= a && n <= z);
     const shots = solve(s, { yaw: 2, power: 0.04 }, rand);
-    if (shots <= s.maxShots) won++;
+    rate[b][1]++;
+    if (shots <= s.maxShots) rate[b][0]++;
     else lost.push(n);
   }
-  check("golf bot: nişan hatalı iyi oyuncu deliklerin çoğunu kazanır", won / total >= 0.8, `${won}/${total} kazandı${lost.length ? ` · kaybettiği: ${lost.slice(0, 10).join(", ")}` : ""}`);
+  const pct = rate.map(([w, t]) => Math.round((100 * w) / t));
+  if (VERBOSE) console.log("kaybettiği:", lost.join(", "));
+  check(
+    "golf adalet: iyi oyuncu erken bölümleri rahat kazanır, oran bölümle düşer (erken ≥%85, sonda %35–75)",
+    pct[0] >= 85 && pct[1] >= 70 && pct[3] >= 35 && pct[3] <= 75 && pct[3] < pct[0] - 10,
+    bands.map(([a, z], i) => `${a}–${z}: %${pct[i]}`).join(" · "),
+  );
 }
 
 /* ── 3) mekanik ──────────────────────────────────────────────────────────── */
 
 const SHOT = { yaw: 0.05, power: 0.8, loft: 0.5, curl: 0.4 };
 {
-  const s = TS.golfLevel(37);
+  const s = TS.golfLevel(1);
   const a = D.simulate(D.buildWorld(s), { x: 0, z: 0 }, SHOT, 0);
   const b = D.simulate(D.buildWorld(s), { x: 0, z: 0 }, SHOT, 0);
   const c = D.simulate(D.buildWorld(s), { x: 0, z: 0 }, { ...SHOT, curl: -0.4 }, 0);
@@ -314,9 +331,9 @@ function flyUntilAim(B, max = 40) {
   for (let i = 0; i < max && B.g().state !== "aim" && B.g().state !== "fail" && B.g().state !== "over"; i++) B.run(1);
 }
 {
-  // bölüm 9 (gölet tanıtımı) — suya düşen top ceza ile döner
+  // bölüm 6 (gölet tanıtımı) — suya düşen top ceza ile döner
   const B = boot(3);
-  const d = startAt(B, 9);
+  const d = startAt(B, 6);
   const W = d.World;
   const p = W.LV.ponds[0];
   let wet = null;
@@ -339,7 +356,7 @@ function flyUntilAim(B, max = 40) {
 {
   // çok hafif çekme vuruş sayılmaz; tekrar_vur son vuruşu geri alır
   const B = boot(5);
-  const d = startAt(B, 4);
+  const d = startAt(B, 3);
   const tiny = d.act.kick(0, 0.01, 0.4, 0);
   B.g().act.kick(0, 0.45, 0.4, 0);
   flyUntilAim(B);
@@ -357,7 +374,7 @@ function flyUntilAim(B, max = 40) {
 }
 {
   // duvar dibinde duran top serbest bırakılır (vuruş olanaklı yere)
-  const s = TS.golfLevel(6);
+  const s = TS.golfLevel(4);
   const W = D.buildWorld(s);
   const w = s.walls[0];
   const fx = Math.sin(w.yaw), fz = -Math.cos(w.yaw);
@@ -408,7 +425,7 @@ function flyUntilAim(B, max = 40) {
   );
 }
 {
-  // gol: bölüm 1'i botun bulduğu vuruşlarla oyunda bitir; yıldız par'a göre
+  // delik: bölüm 1'i botun bulduğu vuruşlarla oyunda bitir; yıldız par'a göre
   const B = boot(11);
   startAt(B, 1);
   for (let k = 0; k < 6 && !B.log.find((m) => m.type === "over"); k++) {
@@ -425,7 +442,7 @@ function flyUntilAim(B, max = 40) {
   const over = B.log.find((m) => m.type === "over");
   const info = B.log.find((m) => m.type === "levelInfo");
   check(
-    "golf akış: gol → over (kazanç, yıldız par'a göre), levelInfo gönderilir",
+    "golf akış: delik → over (kazanç, yıldız par'a göre), levelInfo gönderilir",
     Boolean(over && over.stats.won === 1 && over.stats.stars === TS.starsFor(over.stats.shots, over.stats.par) && info && info.goal === TS.goalText(TS.golfLevel(1))),
     over ? `şut ${over.stats.shots}/par ${over.stats.par} → ${over.stats.stars}★, skor ${over.score}` : "bitmedi",
   );

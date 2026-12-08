@@ -33,7 +33,7 @@ const THREE_D = new Set(["golf"]);
  */
 const ARCADE = new Set(["golf"]);
 // Kulüp Şehri (sehir) oyun değil, canlı şehir sahnesi; o da yalnız mini futbolcu kullanır.
-const NO_ATHLETE = new Set(["savunma", "kadro", "sehir", "kariyer"]);
+const NO_ATHLETE = new Set(["savunma", "kadro", "sehir", "kariyer", "golf"]);
 export const kitFiles = (game) => [
   ...THREE_KIT.filter((file) => !(file === "athlete-data.js" && NO_ATHLETE.has(game))),
   ...(ARCADE.has(game) ? ["arcade3d.js"] : []),

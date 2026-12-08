@@ -15,7 +15,7 @@
  * DÜNYA: birimler metre; x sağ, z ileri-geri, tee (0, 0). Yön açısı h için
  * ileri (sin h, −cos h), sağ (cos h, sin h): h = 0 → −z. Parkur `path`
  * çoklu çizgisidir; çim yarı genişliği `hw`, onun dışında 6 m uzun çim, daha
- * ötesi aut. Kale yolun sonunda, ağzı topun geldiği yöne bakar.
+ * ötesi aut. Bayraklı delik yolun sonunda, yeşilin ortasında.
  *
  * GENİŞLETME: yeni bölüm = LEVEL_COUNT'u büyütmek (üreteç n'e bağlıdır,
  * mevcut bölümler DEĞİŞMEZ); yeni engel = UNLOCKS'a (ve JS'e) satır.
@@ -25,8 +25,8 @@ import type { PuzzleGoalSummary } from "@/lib/puzzle/types";
 
 export const LEVEL_COUNT = 150;
 
-export type GolfPieceKey = "tepe" | "duvar" | "su" | "kum" | "agac" | "kayan";
-export type GolfUnlockKey = GolfPieceKey | "viraj" | "ruzgar" | "ada";
+export type GolfPieceKey = "tepe" | "duvar" | "su" | "kum" | "agac" | "kayan" | "rampa" | "yay" | "baraj" | "hiz" | "doner";
+export type GolfUnlockKey = GolfPieceKey | "viraj" | "ruzgar" | "ada" | "egim" | "sis" | "yagmur";
 
 export interface GolfUnlock {
   level: number;
@@ -39,15 +39,23 @@ export interface GolfUnlock {
 
 /** Açılış takvimi — games/golf.js UNLOCKS ile birebir (sıra dahil). */
 export const UNLOCKS: readonly GolfUnlock[] = [
-  { level: 3, key: "tepe", piece: true, name: "TEPE", text: "Tepe: top yokuşta yavaşlar, inişte hızlanır, eğimde yana kayar." },
-  { level: 6, key: "duvar", piece: true, name: "DUVAR", text: "Duvar: topun altına vur, aşırtarak üstünden geçir." },
-  { level: 9, key: "su", piece: true, name: "GÖLET", text: "Gölet: suya düşen top 1 ceza şutuyla eski yerine döner." },
-  { level: 12, key: "kum", piece: true, name: "KUM", text: "Kum havuzu: top sekmez, düştüğü yerde kalır." },
-  { level: 15, key: "agac", piece: true, name: "AĞAÇLAR", text: "Ağaçlar: gövde topu geri sektirir, yapraklar yavaşlatır." },
-  { level: 19, key: "viraj", piece: false, name: "VİRAJ", text: "Viraj: parkur kıvrılır. Topun yanına vur, falsoyla döndür." },
-  { level: 24, key: "ruzgar", piece: false, name: "RÜZGÂR", text: "Rüzgâr: havadaki topu sürükler. Oka bak, nişanı kaydır." },
-  { level: 30, key: "kayan", piece: true, name: "BARİYER", text: "Hareketli bariyer: sağa sola kayar, zamanlamanı ayarla." },
-  { level: 38, key: "ada", piece: false, name: "ADA KALESİ", text: "Ada kalesi: kale suyla çevrili. Kısa ve havadan vur." },
+  { level: 2, key: "tepe", piece: true, name: "TEPE", text: "Tepe: top yokuşta yavaşlar, inişte hızlanır, eğimde yana kayar." },
+  { level: 4, key: "duvar", piece: true, name: "DUVAR", text: "Duvar: topun altına vur, aşırtarak üstünden geçir." },
+  { level: 6, key: "su", piece: true, name: "GÖLET", text: "Gölet: suya düşen top 1 ceza şutuyla eski yerine döner." },
+  { level: 8, key: "kum", piece: true, name: "KUM", text: "Kum havuzu: top sekmez, düştüğü yerde kalır." },
+  { level: 10, key: "agac", piece: true, name: "AĞAÇLAR", text: "Ağaçlar: gövde topu geri sektirir, yapraklar yavaşlatır." },
+  { level: 12, key: "viraj", piece: false, name: "VİRAJ", text: "Viraj: parkur kıvrılır. Topun yanına vur, falsoyla döndür." },
+  { level: 14, key: "rampa", piece: true, name: "RAMPA", text: "Rampa: yerden giden top rampadan uçar. Sert vur, engelin üstünden atla." },
+  { level: 16, key: "ruzgar", piece: false, name: "RÜZGÂR", text: "Rüzgâr: havadaki topu sürükler. Oka bak, nişanı kaydır." },
+  { level: 18, key: "kayan", piece: true, name: "BARİYER", text: "Hareketli bariyer: sağa sola kayar, zamanlamanı ayarla." },
+  { level: 21, key: "yay", piece: true, name: "ZIPLATAN YAY", text: "Zıplatan yay: üstünden geçen top havaya sıçrar. Düşeceği yeri hesapla." },
+  { level: 24, key: "baraj", piece: true, name: "BARAJ", text: "Baraj: savunma oyuncuları yolu keser. Yanından dolaş ya da aşırt." },
+  { level: 27, key: "ada", piece: false, name: "ADA YEŞİLİ", text: "Ada yeşili: delik suyla çevrili. Topu havadan yeşile bırak." },
+  { level: 30, key: "hiz", piece: true, name: "HIZ ŞERİDİ", text: "Hız şeridi: yerden geçen topu oklar yönünde hızlandırır." },
+  { level: 33, key: "doner", piece: true, name: "DÖNEN KOL", text: "Dönen kol: bariyer döner. Arayı kolla ya da üstünden aşırt." },
+  { level: 36, key: "egim", piece: false, name: "EĞİMLİ YEŞİL", text: "Eğimli yeşil: top yokuş aşağı kayar. Nişanı yokuşun üstüne al." },
+  { level: 40, key: "sis", piece: false, name: "SİS", text: "Sis: uzak parkur görünmez. Haritaya dokun, kuşbakışı bak." },
+  { level: 45, key: "yagmur", piece: false, name: "YAĞMUR", text: "Yağmur: ıslak zeminde top çabuk durur, az seker. Daha sert vur." },
 ];
 
 export interface GolfZone {
@@ -65,14 +73,14 @@ export const ZONES: readonly GolfZone[] = [
   { key: "stadyum", name: "Stadyum" },
 ];
 
-const PIECES: readonly GolfPieceKey[] = ["tepe", "duvar", "su", "kum", "agac", "kayan"];
+const PIECES: readonly GolfPieceKey[] = ["tepe", "duvar", "su", "kum", "agac", "kayan", "rampa", "yay", "baraj", "hiz", "doner"];
 const ZONE_W: Record<GolfZone["key"], readonly number[]> = {
-  park: [3, 1, 3, 2, 4, 1],
-  mahalle: [2, 4, 1, 1, 2, 2],
-  sahil: [3, 1, 3, 5, 1, 1],
-  liman: [1, 3, 4, 1, 1, 4],
-  kir: [5, 2, 2, 1, 3, 1],
-  stadyum: [2, 3, 1, 2, 1, 4],
+  park: [3, 1, 3, 2, 4, 1, 2, 2, 1, 1, 1],
+  mahalle: [2, 4, 1, 1, 2, 2, 2, 1, 3, 2, 2],
+  sahil: [3, 1, 3, 5, 1, 1, 1, 3, 1, 2, 1],
+  liman: [1, 3, 4, 1, 1, 4, 2, 1, 2, 3, 3],
+  kir: [5, 2, 2, 1, 3, 1, 3, 2, 1, 1, 1],
+  stadyum: [2, 3, 1, 2, 1, 4, 2, 2, 4, 2, 3],
 };
 export const GREEN_R = 7;
 
@@ -123,6 +131,47 @@ export interface GolfMover {
   phase: number;
 }
 
+/** Rampa: arkadan öne yükselen kama (len boyunca 0 → h), önü dik. */
+export interface GolfRamp {
+  x: number;
+  z: number;
+  yaw: number;
+  w: number;
+  len: number;
+  h: number;
+}
+/** Zıplatan yay (yuvarlak ped). */
+export interface GolfPad {
+  x: number;
+  z: number;
+  r: number;
+}
+/** Baraj: yola dik dizilmiş n savunma oyuncusu. */
+export interface GolfDefenders {
+  x: number;
+  z: number;
+  yaw: number;
+  n: number;
+}
+/** Hız şeridi: yaw yönünde iter (acc m/sn²). */
+export interface GolfBoost {
+  x: number;
+  z: number;
+  yaw: number;
+  w: number;
+  len: number;
+  acc: number;
+}
+/** Dönen kol: (x, z) çevresinde period saniyede bir tur. */
+export interface GolfArm {
+  x: number;
+  z: number;
+  len: number;
+  period: number;
+  phase: number;
+  dir: number;
+}
+
 export interface GolfLevel {
   level: number;
   zone: GolfZone["key"];
@@ -146,7 +195,18 @@ export interface GolfLevel {
   sands: GolfSand[];
   trees: GolfTree[];
   movers: GolfMover[];
-  goal: { x: number; z: number; yaw: number; w: number; h: number; d: number };
+  ramps: GolfRamp[];
+  pads: GolfPad[];
+  defs: GolfDefenders[];
+  boosts: GolfBoost[];
+  arms: GolfArm[];
+  /** Yeşilin eğimi (0: düz) ve yokuş aşağı yön açısı. */
+  tilt: number;
+  tiltDir: number;
+  fog: boolean;
+  rain: boolean;
+  /** Delik (footgolf, 53 cm): yolun sonunda, yeşilin ortasında. */
+  hole: { x: number; z: number };
 }
 
 /** mulberry32 — games/core.js A.seeded ile aynı. */
@@ -190,14 +250,14 @@ export function golfLevel(level: number): GolfLevel {
   const zi = Math.floor((n - 1) / 20) % ZONES.length;
   const zone = ZONES[zi];
   const night = zone.key === "stadyum" || n > 120;
-  const d = Math.min(1, (n - 1) / 120);
+  const d = Math.min(1, (n - 1) / 60);
   const boss = n % 10 === 0;
   const breather = !boss && n % 5 === 0;
 
   let par: number;
   if (n <= 2) par = 2;
   else {
-    par = 2 + (n >= 8 ? 1 : 0) + (n >= 50 ? 1 : 0);
+    par = 2 + (n >= 8 ? 1 : 0) + (n >= 36 ? 1 : 0);
     const u0 = rnd();
     if (u0 < 0.22) par -= 1;
     else if (u0 > 0.78) par += 1;
@@ -223,8 +283,8 @@ export function golfLevel(level: number): GolfLevel {
   };
 
   const legs = par - 1;
-  const len = r2(legs * (44 + rnd() * 12 + d * 10) + (boss ? 8 : 0));
-  const hw = r2(clamp(9.5 - d * 3 + (rnd() - 0.5) * 2, 5.5, 10.5));
+  const len = r2(legs * (46 + rnd() * 11 + d * 12) + (boss ? 8 : 0));
+  const hw = r2(clamp(9 - d * 4.6 + (rnd() - 0.5) * 2, 4, 10));
 
   const nseg = Math.max(2, Math.round(len / 26));
   const segL = len / nseg;
@@ -254,6 +314,11 @@ export function golfLevel(level: number): GolfLevel {
   const sands: GolfSand[] = [];
   const trees: GolfTree[] = [];
   const movers: GolfMover[] = [];
+  const ramps: GolfRamp[] = [];
+  const pads: GolfPad[] = [];
+  const defs: GolfDefenders[] = [];
+  const boosts: GolfBoost[] = [];
+  const arms: GolfArm[] = [];
 
   const pick = (): GolfPieceKey => {
     let total = 0;
@@ -299,12 +364,27 @@ export function golfLevel(level: number): GolfLevel {
         const al = (rnd() - 0.5) * 10;
         trees.push({ x: r2(P.x + rx * off + fx * al), z: r2(P.z + rz * off + fz * al), r: r2(0.22 + rnd() * 0.12), h: r2(5 + rnd() * 3), c: r2(1.8 + rnd() * 1.2) });
       }
-    } else {
+    } else if (key === "kayan") {
       movers.push({ x: r2(P.x), z: r2(P.z), yaw: r2(P.h), w: 3.4, h: 1.5, amp: r2(hw * 0.7), period: r2(2.4 + rnd() * 1.6), phase: r2(rnd()) });
+    } else if (key === "rampa") {
+      off = (rnd() - 0.5) * hw * 0.8;
+      ramps.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), w: r2(2.6 + rnd() * 1.4), len: r2(4 + rnd() * 2), h: r2(0.7 + rnd() * (0.4 + d * 0.5)) });
+    } else if (key === "yay") {
+      off = (rnd() - 0.5) * hw;
+      pads.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), r: r2(1.4 + rnd() * 0.6) });
+    } else if (key === "baraj") {
+      off = (rnd() - 0.5) * hw * 0.8;
+      defs.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), n: 3 + Math.floor(rnd() * (2 + d * 2)) });
+    } else if (key === "hiz") {
+      off = (rnd() - 0.5) * hw * 0.6;
+      boosts.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), yaw: r2(P.h), w: 2.4, len: r2(7 + rnd() * 5), acc: r2(9 + rnd() * 4) });
+    } else {
+      off = (rnd() - 0.5) * hw * 0.5;
+      arms.push({ x: r2(P.x + rx * off), z: r2(P.z + rz * off), len: r2(Math.min(hw * 0.9, 3.2 + rnd() * 1.6)), period: r2(2.6 + rnd() * 1.6), phase: r2(rnd()), dir: rnd() < 0.5 ? -1 : 1 });
     }
   };
 
-  let nObs = Math.max(1, Math.round(legs * (0.7 + d * 0.9)));
+  let nObs = Math.max(1, Math.round(legs * (0.8 + d * 1.9)));
   if (n === 1 || !pool.length) nObs = 0;
   for (let k = 0; k < nObs; k++) {
     const key = k === 0 && forced ? forced : pick();
@@ -333,11 +413,11 @@ export function golfLevel(level: number): GolfLevel {
   }
 
   const E = path[path.length - 1];
-  const goal = { x: E[0], z: E[1], yaw: r2(hdg), w: 3, h: 1.6, d: 1.3 };
+  const hole = { x: E[0], z: E[1] };
 
   const adaAt = unlockLevel("ada");
   if (n >= adaAt && !breather && (n === adaAt || rnd() < 0.1 + d * 0.12)) {
-    ponds.push({ x: goal.x, z: goal.z, rx: GREEN_R + 6, rz: GREEN_R + 6, yaw: 0, isl: GREEN_R - 1.5 });
+    ponds.push({ x: hole.x, z: hole.z, rx: GREEN_R + 6, rz: GREEN_R + 6, yaw: 0, isl: GREEN_R - 1.5 });
     feat("ada");
   }
 
@@ -347,11 +427,33 @@ export function golfLevel(level: number): GolfLevel {
   if (n === windAt) {
     wind = 2.5;
     windDir = r2(Math.PI / 2);
-  } else if (n > windAt && rnd() < 0.3 + d * 0.3 + (zone.key === "sahil" ? 0.25 : 0)) {
-    wind = r2(1.2 + rnd() * (1.2 + d * 2.6));
+  } else if (n > windAt && rnd() < 0.35 + d * 0.4 + (zone.key === "sahil" ? 0.25 : 0)) {
+    wind = r2(1.4 + rnd() * (1.4 + d * 3.6));
     windDir = r2(rnd() * Math.PI * 2);
   }
   if (wind) feat("ruzgar");
+
+  // yeşilin eğimi (yön açısı tiltDir yokuş aşağı), sis, yağmur
+  let tilt = 0;
+  let tiltDir = 0;
+  const egAt = unlockLevel("egim");
+  if (n >= egAt && !breather && !features.includes("ada") && (n === egAt || rnd() < 0.25 + d * 0.2)) {
+    tilt = r2(0.03 + rnd() * (0.015 + d * 0.02));
+    tiltDir = r2(rnd() * Math.PI * 2);
+    feat("egim");
+  }
+  let fog = false;
+  const sisAt = unlockLevel("sis");
+  if (n >= sisAt && (n === sisAt || rnd() < 0.12 + d * 0.1 + (zone.key === "liman" ? 0.15 : 0))) {
+    fog = true;
+    feat("sis");
+  }
+  let rain = false;
+  const yagAt = unlockLevel("yagmur");
+  if (n >= yagAt && (n === yagAt || rnd() < 0.15 + d * 0.1)) {
+    rain = true;
+    feat("yagmur");
+  }
 
   return {
     level: n,
@@ -359,7 +461,7 @@ export function golfLevel(level: number): GolfLevel {
     zoneName: zone.name,
     night,
     par,
-    maxShots: par + 2,
+    maxShots: par + (n > 40 && !breather && !features.includes("ada") ? 1 : 2),
     boss,
     breather,
     wind,
@@ -374,7 +476,16 @@ export function golfLevel(level: number): GolfLevel {
     sands,
     trees,
     movers,
-    goal,
+    ramps,
+    pads,
+    defs,
+    boosts,
+    arms,
+    tilt,
+    tiltDir,
+    fog,
+    rain,
+    hole,
   };
 }
 
@@ -388,6 +499,14 @@ const FEATURE_ICONS: Record<GolfUnlockKey, string> = {
   ruzgar: "flag",
   kayan: "swap-horizontal",
   ada: "boat",
+  rampa: "arrow-up-circle",
+  yay: "arrow-up",
+  baraj: "people",
+  hiz: "flash",
+  doner: "sync",
+  egim: "git-commit",
+  sis: "cloud",
+  yagmur: "rainy",
 };
 const FEATURE_LABELS: Record<GolfUnlockKey, string> = {
   tepe: "Tepeler",
@@ -398,7 +517,15 @@ const FEATURE_LABELS: Record<GolfUnlockKey, string> = {
   viraj: "Viraj",
   ruzgar: "Rüzgâr",
   kayan: "Hareketli bariyer",
-  ada: "Ada kalesi",
+  ada: "Ada yeşili",
+  rampa: "Rampa",
+  yay: "Zıplatan yay",
+  baraj: "Savunma barajı",
+  hiz: "Hız şeridi",
+  doner: "Dönen kol",
+  egim: "Eğimli yeşil",
+  sis: "Sis",
+  yagmur: "Yağmur",
 };
 
 /** Başlangıç penceresi metni — JS goalText ile aynı. */
@@ -406,7 +533,7 @@ export const goalText = (s: GolfLevel) => `Par ${s.par} · en çok ${s.maxShots}
 
 export function goalSummary(level: number): PuzzleGoalSummary {
   const s = golfLevel(level);
-  const goals: PuzzleGoalSummary["goals"] = [{ icon: "football", label: `Topu kaleye sok · Par ${s.par} · ${Math.round(s.len)} m` }];
+  const goals: PuzzleGoalSummary["goals"] = [{ icon: "football", label: `Topu deliğe sok · Par ${s.par} · ${Math.round(s.len)} m` }];
   for (const key of s.features) goals.push({ icon: FEATURE_ICONS[key], label: FEATURE_LABELS[key] });
   if (s.night) goals.push({ icon: "moon", label: "Gece parkuru" });
   return {

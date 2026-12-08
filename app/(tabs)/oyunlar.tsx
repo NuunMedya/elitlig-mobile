@@ -117,7 +117,7 @@ const GAMES: GameRow[] = [
   { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
   { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
   { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
-  { key: "golf", category: "arcade", title: "Futbol Golfü", blurb: "Parkurda en az vuruşla topu kaleye sok", puzzle: "golf", route: "/lig-yolu/golf", auth: true },
+  { key: "golf", category: "arcade", title: "Futbol Golfü", blurb: "Parkurda en az vuruşla topu deliğe sok", puzzle: "golf", route: "/lig-yolu/golf", auth: true },
   { key: "slalom", category: "arcade", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", arena: "slalom", route: "/oyun/slalom", lives: true },
   { key: "sektir", category: "arcade", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", arena: "sektir", route: "/oyun/sektir", lives: true },
   { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", route: "/eliteleague" },
