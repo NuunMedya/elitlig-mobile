@@ -93,7 +93,7 @@ const PARK: MapZone = {
   roadStyle: "dirt",
   roadDone: "#FFC93C",
   node: ["#FFC27A", "#FF8A1F", "#D95F00"],
-  nodeEdge: "#6A2A00",
+  nodeEdge: "rgba(106, 42, 0, 0.3)",
   banner: ["#3FAE4A", "#1E7A2C"],
   leaf: ["#7FD957", "#3FA83A", "#257A26"],
   wood: "#8A5A2B",
@@ -116,7 +116,7 @@ const STREET: MapZone = {
   roadStyle: "asphalt",
   roadDone: "#FFFFFF",
   node: ["#8FD3FF", "#2F8CF0", "#1A5FC0"],
-  nodeEdge: "#0B2A66",
+  nodeEdge: "rgba(11, 42, 102, 0.3)",
   banner: ["#F07B2E", "#B8460E"],
   leaf: ["#9BD95A", "#5FAE34", "#3F8424"],
   wood: "#7A4A26",
@@ -139,7 +139,7 @@ const COAST: MapZone = {
   roadStyle: "boardwalk",
   roadDone: "#FFFFFF",
   node: ["#FF9DB4", "#F2436E", "#C01F4C"],
-  nodeEdge: "#5A0820",
+  nodeEdge: "rgba(90, 8, 32, 0.3)",
   banner: ["#1FB5C8", "#0B7A8C"],
   leaf: ["#7ED957", "#38A83E", "#1F7A2E"],
   wood: "#8A5A2B",
@@ -161,7 +161,7 @@ const TRAINING: MapZone = {
   roadStyle: "track",
   roadDone: "#FFE066",
   node: ["#C9A2FF", "#8A4DF0", "#5B23C0"],
-  nodeEdge: "#2A0B66",
+  nodeEdge: "rgba(42, 11, 102, 0.3)",
   banner: ["#2F8CF0", "#1A5FC0"],
   leaf: ["#7FD957", "#3FA83A", "#257A26"],
   wood: "#6D4C2F",
@@ -183,7 +183,7 @@ const TOWN: MapZone = {
   roadStyle: "stone",
   roadDone: "#FFC93C",
   node: ["#7FE0FF", "#1EA8E0", "#0B70A8"],
-  nodeEdge: "#06355A",
+  nodeEdge: "rgba(6, 53, 90, 0.3)",
   banner: ["#D93A4A", "#9A1A2A"],
   leaf: ["#8FD957", "#4FAE34", "#2F8424"],
   wood: "#7A4A26",
@@ -206,7 +206,7 @@ const CITY: MapZone = {
   roadStyle: "plaza",
   roadDone: "#FF8A1F",
   node: ["#FFC27A", "#FF7A1A", "#D24E00"],
-  nodeEdge: "#5A1E00",
+  nodeEdge: "rgba(90, 30, 0, 0.3)",
   banner: ["#5B48E6", "#3A2AB0"],
   leaf: ["#7FD957", "#3FA83A", "#257A26"],
   wood: "#6D4C2F",
@@ -228,7 +228,7 @@ const NIGHT: MapZone = {
   roadStyle: "glow",
   roadDone: "#FFFFFF",
   node: ["#9FF0FF", "#2FC4E8", "#127EA8"],
-  nodeEdge: "#06304A",
+  nodeEdge: "rgba(6, 48, 74, 0.3)",
   banner: ["#0F7A5E", "#064E3B"],
   leaf: ["#3FAE6E", "#1F8A55", "#0F6A40"],
   wood: "#3F2A18",
@@ -251,7 +251,7 @@ const CHAMPIONS: MapZone = {
   roadStyle: "glow",
   roadDone: "#FFC93C",
   node: ["#FFB0E0", "#E8459A", "#B01E6E"],
-  nodeEdge: "#4A0A2E",
+  nodeEdge: "rgba(74, 10, 46, 0.3)",
   banner: ["#111A4D", "#0B1238"],
   leaf: ["#4E6BD9", "#3A52B8", "#2A3E95"],
   wood: "#9AA6D6",
@@ -274,7 +274,7 @@ const GOLD: MapZone = {
   roadStyle: "carpet",
   roadDone: "#FFFFFF",
   node: ["#C9A2FF", "#8A4DF0", "#5B23C0"],
-  nodeEdge: "#2A0B66",
+  nodeEdge: "rgba(42, 11, 102, 0.3)",
   banner: ["#8A5A00", "#6B4500"],
   leaf: ["#7FD957", "#3FA83A", "#257A26"],
   wood: "#6B4500",
@@ -298,6 +298,7 @@ const GAME_OFFSET: Record<string, number> = {
   soyunma: 5,
   ucle: 2,
   savunma: 3,
+  golf: 4,
 };
 
 /** Eski düz liste (9 basamak, Elit Üçlü sırası). */
@@ -315,13 +316,13 @@ export const zoneOf = (level: number, game?: string | null): MapZone => {
 export const MAP_COMMON = {
   /** Sıradaki düğüm (OYNA): parlak yeşil, beyaz halka, ışıma. */
   current: ["#B6FF7A", "#4CD13F", "#1F9A2E"] as [string, string, string],
-  currentEdge: "#0B4A16",
+  currentEdge: "rgba(11, 74, 22, 0.3)",
   currentInk: "#FFFFFF",
   halo: "rgba(255, 255, 255, 0.55)",
   haloClear: "rgba(255, 255, 255, 0)",
   /** Kilitli düğüm: soluk arduvaz. */
   locked: ["#C3CBDD", "#98A2BC", "#717C98"] as [string, string, string],
-  lockedEdge: "#3A4260",
+  lockedEdge: "rgba(58, 66, 96, 0.3)",
   lockedInk: "#4A5272",
   /** Düğüm halkası. */
   rim: "#FFFFFF",
@@ -329,26 +330,26 @@ export const MAP_COMMON = {
   hardRim: "#FF8A3D",
   /** Kupa / patron düğümü (her 10.). */
   boss: ["#FF8FA0", "#E0304A", "#9A0E24"] as [string, string, string],
-  bossEdge: "#4A0410",
+  bossEdge: "rgba(74, 4, 16, 0.3)",
   cup: "#FFC93C",
   cupDeep: "#C98A00",
   /** Düğüm yazısı. */
   ink: "#FFFFFF",
   inkShadow: "rgba(20, 8, 40, 0.65)",
   star: "#FFC93C",
-  starEdge: "#7A3A00",
+  starEdge: "rgba(122, 58, 0, 0.3)",
   starEmpty: "rgba(20, 24, 60, 0.45)",
   starEmptyEdge: "rgba(20, 24, 60, 0.6)",
   shadow: "rgba(20, 30, 10, 0.28)",
   shadowSoft: "rgba(20, 30, 10, 0.16)",
   /** "SEN" iğnesi. */
   avatar: ["#B07BFF", "#6A2FE0"] as [string, string],
-  avatarEdge: "#24085A",
+  avatarEdge: "rgba(36, 8, 90, 0.3)",
   pinTag: "rgba(16, 20, 40, 0.82)",
   /** Dekor ortakları. */
   white: "#FFFFFF",
   black: "#1F2333",
-  outline: "#2A1C10",
+  outline: "rgba(42, 28, 16, 0.3)",
   net: "rgba(255, 255, 255, 0.8)",
   glow: "rgba(255, 236, 160, 0.6)",
   glowClear: "rgba(255, 236, 160, 0)",
@@ -374,4 +375,28 @@ export const MAP_COMMON = {
   /** Başlangıç kapısı. */
   gate: ["#FFFFFF", "#DCE3F2"] as [string, string],
   gateRibbon: ["#FF7AA6", "#D6286E"] as [string, string],
+} as const;
+
+/**
+ * 2026-12 v6 "IŞIK YOLU": harita artık resimli bir mekân (toprak, kum,
+ * ev, ağaç) değil; oyunun renk dünyasının (WorldBackdrop) üstünde süzülen
+ * ışıklı bir yol. Yol yarı saydam cam şerit, geçilen kısım altın ışık;
+ * düğümler parlak küreler. Mekânlar yalnız düğüm rengini ve pankartı verir.
+ */
+export const MAP_LIGHT = {
+  glow: "rgba(255, 255, 255, 0.10)",
+  road: "rgba(255, 255, 255, 0.18)",
+  roadCore: "rgba(255, 255, 255, 0.12)",
+  dash: "rgba(255, 255, 255, 0.7)",
+  done: "#FFD045",
+  doneGlow: "rgba(255, 208, 69, 0.42)",
+  /** Kilitli düğüm: buzlu cam küre. */
+  locked: ["rgba(255, 255, 255, 0.55)", "rgba(255, 255, 255, 0.22)", "rgba(255, 255, 255, 0.34)"] as [string, string, string],
+  lockedInk: "rgba(255, 255, 255, 0.92)",
+  shadow: "#0A0630",
+  white: "#FFFFFF",
+  /** Zor düğümün turuncu, kupa düğümünün altın çerçevesi. */
+  hard: ["#FFD9A0", "#FF9A1F", "#EA6A0A"] as [string, string, string],
+  gold: ["#FFF8D1", "#FFD045", "#B8640E"] as [string, string, string],
+  bannerRim: "rgba(255, 255, 255, 0.55)",
 } as const;

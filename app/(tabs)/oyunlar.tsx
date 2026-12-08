@@ -1,91 +1,93 @@
 /**
  * OYUN MERKEZİ — uygulamadaki BÜTÜN oyunların ve oyun sıralamalarının tek
- * kapısı. İçine girince uygulamadan çıkıp oyun dünyasına geçilir: koyu gece
- * stadyumu zemini, kurdeleli kategori başlıkları, kalın renkli ikon kareleri.
+ * kapısı. 2026-12 v9 "ATÖLYE / GECE MAÇI": içeri girince uygulamadan çıkılır, oyun
+ * dünyasına girilir. Uygulamanın alt sekme çubuğu bu ekranda GİZLİDİR
+ * (app/(tabs)/_layout.tsx); yerine oyun dünyasının kendi alt menüsü gelir.
  *
- * MANTIK — her şey Kulüp Şehri için oynanır:
- *   · En üstte Kulüp Şehri kartı: statü, harcanabilir yıldız, sıradaki statüye
- *     ilerleme, toplanmayı bekleyen XP yıldızı ve "Şehrini geliştir".
- *   · Altında yıldızın kaynakları tek şeritte. OYUNLAR doğrudan YILDIZ verir
- *     (XP vermez): bölümlü oyunlar (bölüm başına 1–3 yıldız + bölüm primi),
- *     sonsuz ve bilgi oyunları (REKOR YILDIZI: rekorunu geçince yeni eşiklerin
- *     yıldızı + küçük katılım yıldızı, günlük tavanlı), Günün Testi (doğru
- *     sayısına göre en çok 5), Tahmin Ligi ve Fantezi puanları (haftalık
- *     tavanlı). XP yalnız SAHADAN ve GÖREVLERDEN gelir; HAFTALIK birikir ve
- *     hafta kapanınca yıldıza döner (10 XP = 1 yıldız, Kulüp Şehri'nde
- *     "Yıldızları topla"; Pazartesi–Çarşamba 3 gün toplanabilir).
- *     Gerçek maçlar da doğrudan yıldız verir (maç başı 25 + bonus, haftada 2).
- *   · PENALTI DÜELLOSU kartı (components/duel/DuelPromo): penaltıyı arkadaşla
- *     online oynama tanıtımı. Bir OYUN değil, bir OYUN MODU tanıtımıdır; bu
- *     yüzden oyun satırlarının eşitliğini bozmaz. Penaltı satırında da
- *     "DÜELLO" etiketi /duello'ya götürür.
- *   · Günlük giriş ödülü + seri kartı (components/city/DailyReward): yıldız,
- *     jeton, joker; uzun seri ödülleri ve seri koruyucu (eski "Lig Yolu
- *     günlük ödülü" bunun içindedir).
- *   · "Günlük ödüller" şeridi (components/gamehome/Rewards): Hediye · Günlük
- *     Çark · Sandık Seç · Günün Penaltısı; rozet yalnız alınabilir ödülde.
- *   · Oyunlar EŞİT satırlar halinde, yalnız kategori başlıkları altında:
- *       Bilgi yarışmaları · Bulmacalar · Bölümlü arcade · Sonsuz arcade · Lig yarışmaları
- *     Her oyun kendi ANA SAYFASINA açılır (sözleşme §6): bölümlüler
- *     /lig-yolu/<oyun>, sonsuz ve bilgi oyunları /oyun/<oyun>.
- *     Hiçbir oyun ötekinden büyük ya da önde değildir. Her satır aynı bilgiyi
- *     verir: rekor ya da seviye ve o oyunun şehre kazandırdığı yıldız.
- *     Penaltı, Kadro Koşusu ve Savunma Hattı artık bölümlüdür (Lig Yolu modülü).
- *   · En altta sıralamalar, bu haftanın özeti, görevler ve kariyer.
+ *   ┌ ‹                    [● 3.650 | ★ 240] ┐
+ *   │ Bugün ne oynuyoruz?                    │   (gece: başlık şeritte "Oyunlar")
+ *   │ [ GÜNÜN TESTİ · büyük çizimli kart ◂▸ ]│   Günün Testi · Penaltı Düellosu · ELITELEAGUE
+ *   │ [Bulmaca|Arcade|Bilgi|Lig|Online]       │
+ *   │ [ KALDIĞIN YER · geniş kart          ]  │   en ileri gidilen oyun
+ *   │ [kart][kart]                            │   2 sütun, tonlu çizimler
+ *   └ Oyunlar · Ödüller · Sıralama · Şehir · Daha ┘
  *
- * VERİ: rekorlar hesabın oyun kaydından (lib/puzzle/saves `bests`: cihaz önbelleği + sunucu)
- * ve sunucudan (/api/arena/me); şehir /api/puzzle/city; bulmaca seviyesi ve
+ * v9 (2026-12): v8 "Sade" (tek renk blok + tek simge) "çok basit" bulundu;
+ * kullanıcı "sade ama basit olmasın, zekice olsun" dedi ve üç yönden
+ * "gündüz 1 (Atölye), gece 3 (Gece Maçı)" seçti. Her kartta oyunun
+ * mekaniğini anlatan tonlu çizim (lib/game/gameArt), oyuncunun durumu
+ * (ilerleme halkası/çubuğu, yıldız) ve her sekmenin başında geniş
+ * "kaldığın yer" kartı. Gece modunda zeminde silik saha çizgileri.
+ * Günlük ödüller alt menüdeki "Ödüller"de (alınacak varsa rozetli);
+ * ayarlar, kariyer ve görevler "Daha"da.
+ *
+ * Neden böyle: v3 tek uzun listeydi (5 kategori + kaynak şeridi + sıralama +
+ * görev bölümü); kullanıcı "çok aşağı inmek ve dikkatle takip etmek
+ * gerekiyor" dedi. Şimdi bir kategori bir seferde görünür, sıralamalar ve
+ * kariyer alt menüden açılan pencerelerdedir, yıldız kaynakları ⚙ → "Yıldız
+ * nasıl kazanılır?" penceresindedir.
+ *
+ * MANTIK — her şey Kulüp Şehri için oynanır (değişmedi): oyunlar doğrudan
+ * YILDIZ verir; XP yalnız saha ve görevlerden gelir, haftalık birikir ve
+ * şehirde yıldıza döner (10 XP = 1 yıldız). Her oyun kendi ANA SAYFASINA
+ * açılır (sözleşme §6): bölümlüler /lig-yolu/<oyun>, sonsuz ve bilgi
+ * oyunları /oyun/<oyun>. Hiçbir oyun ötekinden büyük değildir; vitrin yalnız
+ * günlük ve çevrimiçi MODLARI öne çıkarır.
+ *
+ * VERİ: rekorlar hesabın oyun kaydından (lib/puzzle/saves `bests`) ve
+ * sunucudan (/api/arena/me); şehir /api/puzzle/city; bulmaca seviyesi ve
  * canları /api/puzzle/me. Misafir oynayabilir; şehir ve bulmacalar girişte.
  *
- * GÜN ANAHTARI: Günün Testi'nin sonucu `app/gunun.tsx` ile AYNI anahtarla
- * (UTC günü, toISOString) okunur.
+ * GÜN ANAHTARI: Günün Testi'nin sonucu `app/gunun.tsx` ile AYNI anahtarla okunur.
  */
 
 import { istanbulToday } from "@/lib/leaderboard";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Ellipse, Path, Polygon, Rect } from "react-native-svg";
 
-import { DailyRewardEntry } from "@/components/city/DailyReward";
+import { DailyRewardSheet } from "@/components/city/DailyReward";
 import { XpTransferBanner } from "@/components/city/XpTransferBanner";
-import { DuelPromo } from "@/components/duel/DuelPromo";
-import { DailyRewardsStrip } from "@/components/gamehome/Rewards";
+import { HomeModal, ModalRow } from "@/components/gamehome/GameHomeKit";
+import { SettingsSheet } from "@/components/gamehome/HomeSheets";
+import { ChestPickSheet, PenaltySheet, WheelSheet, useRewards } from "@/components/gamehome/Rewards";
+import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
+import { CategoryTabs, GameCard, GameText, HudBar, HubNav, Rise, Stage, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
-import { HUB } from "@/lib/game/hubPalette";
-import { cityKeys, getCity, type CityState, type LifeGameKey } from "@/lib/puzzle/api";
+import { GH } from "@/lib/game/gameHomePalette";
+import { TOOL_COLOR, WP } from "@/lib/game/worldPalette";
+import { ART3D, TOON, type Art3DKey } from "@/lib/game/toon";
+import { ToonHud } from "@/components/game3d/HomeParts";
+import { ToonText } from "@/components/game3d/Toon";
+import { cityKeys, getCity, type LifeGameKey } from "@/lib/puzzle/api";
 import { puzzleGame } from "@/lib/puzzle/registry";
 import { useGameSave } from "@/lib/puzzle/saves";
 import type { PuzzleGameKey } from "@/lib/puzzle/types";
 import { usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, layout, radius, space, textScale, touchSlop, type } from "@/theme";
+import { layout, radius, space, textScale, type } from "@/theme";
 
-const TOP = { x: 0.5, y: 0 } as const;
-const BOTTOM = { x: 0.5, y: 1 } as const;
-const LEFT = { x: 0, y: 0.5 } as const;
-const RIGHT = { x: 1, y: 0.5 } as const;
 const fmt = (n: number) => n.toLocaleString("tr-TR");
+const short = (n: number) => (n < 10_000 ? fmt(n) : `${(Math.floor(n / 100) / 10).toLocaleString("tr-TR")}B`);
 /** Bilgi + arcade oyunlarının günlük şehir yıldızı tavanı (sunucu ARENA_STARS_PER_DAY). */
 const ARENA_DAILY_CAP = 30;
+const TAB_KEY = "elitlig.hub.tab.v1";
 
 /* ═══════════════════════ OYUN KATALOĞU (saf veri) ═══════════════════════ */
 
-type Category = "quiz" | "puzzle" | "arcade" | "endless" | "league";
+type Category = "puzzle" | "arcade" | "quiz" | "league" | "online";
 
 interface GameRow {
   key: string;
   category: Category;
   title: string;
   blurb: string;
-  icon: keyof typeof Ionicons.glyphMap;
   /** Skor oyunu (rekor + skora göre yıldız). */
   arena?: ArenaGame;
   /** Seviyeli bulmaca (seviye + yıldız + oyuna özel can). */
@@ -95,55 +97,62 @@ interface GameRow {
   auth?: boolean;
   /** Her tur 1 can (sonsuz + bilgi oyunları, sözleşme §4). */
   lives?: boolean;
-  /** Arkadaşla online düellosu var (satırda "DÜELLO" etiketi, /duello). */
+  /** Arkadaşla online düellosu var (karoda "DÜELLO" rozeti, /duello). */
   duel?: boolean;
+  /** Karo rengi başka bir oyundan (Online sekmesindeki kopyalar). */
+  colorKey?: string;
 }
 
 /** Bölümlü arcade (Penaltı · Kadro · Savunma): Lig Yolu modülü kayıtlıysa ana sayfası /lig-yolu/<oyun>. */
 const levelRoute = (key: "penalti" | "kadro" | "savunma") => (puzzleGame(key) ? `/lig-yolu/${key}` : `/${key}`);
 
 const GAMES: GameRow[] = [
-  // BİLGİ YARIŞMALARI — rekor yıldızı (Günün Testi: doğru sayısına göre)
-  { key: "gunun", category: "quiz", title: "Günün Testi", blurb: "Herkese aynı 10 soru, günde bir kez", icon: "bulb", arena: "gunun", route: "/oyun/gunun" },
-  { key: "kimbu", category: "quiz", title: "Kim Bu?", blurb: "İpuçlarından gizemli oyuncuyu bul", icon: "search", arena: "kimbu", route: "/oyun/kimbu", lives: true },
-  { key: "seri", category: "quiz", title: "Gol Düellosu", blurb: "İki oyuncudan hangisi daha çok gol attı?", icon: "flame", arena: "seri", route: "/oyun/seri", lives: true },
-  { key: "tahmin", category: "quiz", title: "Kim Kazandı?", blurb: "Oynanmış maçların sonucunu bil: 1 · X · 2", icon: "stats-chart", arena: "tahmin", route: "/oyun/tahmin", lives: true },
   // BULMACALAR — bölüm başına 1–3 yıldız
-  { key: "uclu", category: "puzzle", title: "Elit Üçlü", blurb: "Kaydır, üçle, patlat: sahayı temizle", icon: "football", puzzle: "uclu", route: "/lig-yolu/uclu", auth: true },
-  { key: "ucle", category: "puzzle", title: "Üçle Kazan", blurb: "Karoları rafa topla, üçlüyü patlat", icon: "layers", puzzle: "ucle", route: "/lig-yolu/ucle", auth: true },
-  { key: "soyunma", category: "puzzle", title: "Soyunma Odası", blurb: "Formaları takım takım dolaplara diz", icon: "shirt", puzzle: "soyunma", route: "/lig-yolu/soyunma", auth: true },
-  { key: "kantin", category: "puzzle", title: "Stadyum Kantini", blurb: "Taraftarın siparişini doğru sırayla hazırla", icon: "fast-food", puzzle: "kantin", route: "/lig-yolu/kantin", auth: true },
-  { key: "kariyer", category: "puzzle", title: "Kariyer Yolu", blurb: "Mahalle sahasından yıldızlığa: şut, pas, çalım", icon: "trending-up", puzzle: "kariyer", route: "/lig-yolu/kariyer", auth: true },
-  // BÖLÜMLÜ ARCADE — bölüm başına 1–3 yıldız
-  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", icon: "golf", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
-  { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", icon: "people", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
-  { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", icon: "shield", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
-  // SONSUZ ARCADE — rekor yıldızı
-  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", icon: "football", route: "/eliteleague" },
-  { key: "slalom", category: "endless", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", icon: "flag", arena: "slalom", route: "/oyun/slalom", lives: true },
-  { key: "sektir", category: "endless", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", icon: "football-outline", arena: "sektir", route: "/oyun/sektir", lives: true },
+  { key: "uclu", category: "puzzle", title: "Elit Üçlü", blurb: "Kaydır, üçle, patlat: sahayı temizle", puzzle: "uclu", route: "/lig-yolu/uclu", auth: true },
+  { key: "ucle", category: "puzzle", title: "Üçle Kazan", blurb: "Karoları rafa topla, üçlüyü patlat", puzzle: "ucle", route: "/lig-yolu/ucle", auth: true },
+  { key: "soyunma", category: "puzzle", title: "Soyunma Odası", blurb: "Formaları takım takım dolaplara diz", puzzle: "soyunma", route: "/lig-yolu/soyunma", auth: true },
+  { key: "kantin", category: "puzzle", title: "Kantin", blurb: "Taraftarın siparişini doğru sırayla hazırla", puzzle: "kantin", route: "/lig-yolu/kantin", auth: true },
+  { key: "kariyer", category: "puzzle", title: "Kariyer Yolu", blurb: "Mahalle sahasından yıldızlığa: şut, pas, çalım", puzzle: "kariyer", route: "/lig-yolu/kariyer", auth: true },
+  // ARCADE — bölümlü (1–3 yıldız) ve sonsuz (rekor yıldızı)
+  { key: "penalti", category: "arcade", title: "Penaltı", blurb: "Bölüm bölüm seri penaltı: ligin kulüplerini geç", puzzle: "penalti", route: levelRoute("penalti"), auth: true, duel: true },
+  { key: "kadro", category: "arcade", title: "Kadro Koşusu", blurb: "Kapılardan geç, kadronu büyüt, golü at", puzzle: "kadro", route: levelRoute("kadro"), auth: true },
+  { key: "savunma", category: "arcade", title: "Savunma Hattı", blurb: "Oyuncularını diz, hücumu durdur, kaleni koru", puzzle: "savunma", route: levelRoute("savunma"), auth: true },
+  { key: "golf", category: "arcade", title: "Futbol Golfü", blurb: "Parkurda en az vuruşla topu deliğe sok", puzzle: "golf", route: "/lig-yolu/golf", auth: true },
+  { key: "slalom", category: "arcade", title: "Slalom", blurb: "Sokakta top sür: zıpla, kay, şerit değiştir", arena: "slalom", route: "/oyun/slalom", lives: true },
+  { key: "sektir", category: "arcade", title: "Top Sektir", blurb: "Dokun, topu sektir, barajın arasından geçir", arena: "sektir", route: "/oyun/sektir", lives: true },
+  { key: "eliteleague", category: "arcade", title: "ELITELEAGUE", blurb: "Kendi takımın, kendi kadron: maç, sezon ve davet koduyla arkadaşınla", route: "/eliteleague" },
+  // BİLGİ YARIŞMALARI — rekor yıldızı (Günün Testi: doğru sayısına göre)
+  { key: "gunun", category: "quiz", title: "Günün Testi", blurb: "Herkese aynı 10 soru, günde bir kez", arena: "gunun", route: "/oyun/gunun" },
+  { key: "kimbu", category: "quiz", title: "Kim Bu?", blurb: "İpuçlarından gizemli oyuncuyu bul", arena: "kimbu", route: "/oyun/kimbu", lives: true },
+  { key: "seri", category: "quiz", title: "Gol Düellosu", blurb: "İki oyuncudan hangisi daha çok gol attı?", arena: "seri", route: "/oyun/seri", lives: true },
+  { key: "tahmin", category: "quiz", title: "Kim Kazandı?", blurb: "Oynanmış maçların sonucunu bil: 1 · X · 2", arena: "tahmin", route: "/oyun/tahmin", lives: true },
   // LİG YARIŞMALARI — gerçek maçlarla, haftalık tavanlı yıldız
-  { key: "fantezi", category: "league", title: "Fantezi Elitlig", blurb: "Liginin oyuncularıyla haftalık 5 kişilik kadro", icon: "people-circle", route: "/fantezi" },
-  { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", icon: "podium", route: "/tahmin-ligi" },
-  { key: "finalTahmin", category: "league", title: "Final tahmini", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", icon: "ticket", route: "/final-tahmin" },
-  { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", icon: "shield-half", route: "/kulup-arenasi" },
+  { key: "fantezi", category: "league", title: "Fantezi", blurb: "Liginin oyuncularıyla haftalık 5 kişilik kadro", route: "/fantezi" },
+  { key: "tahminLigi", category: "league", title: "Tahmin Ligi", blurb: "Liginin gelecek maçlarına skor tahmini", route: "/tahmin-ligi" },
+  { key: "finalTahmin", category: "league", title: "Final Kuponu", blurb: "Ankara finali için 4–6 tahminlik kupon kur, görsel olarak paylaş", route: "/final-tahmin" },
+  { key: "kulupArenasi", category: "league", title: "Kulüp Arenası", blurb: "Takımların haftalık arena yarışı ve derbi", route: "/kulup-arenasi" },
+  // ONLINE — arkadaşla gerçek zamanlı oynanan modlar (oyunlar kendi sekmelerinde de durur)
+  { key: "penaltiOnline", category: "online", title: "Penaltı", blurb: "Arkadaşını çağır: sırayla sen at, o kurtarsın", route: "/duello", auth: true, colorKey: "penalti" },
+  { key: "eliteleagueOnline", category: "online", title: "ELITELEAGUE", blurb: "Davet koduyla arkadaşınla 7'ye 7 maç", route: "/eliteleague", colorKey: "eliteleague" },
 ];
 
-const CATEGORIES: { key: Category; title: string; hint: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: "quiz", title: "BİLGİ YARIŞMALARI", hint: "Rekorunu kır: yeni eşik = yeni yıldız", icon: "bulb" },
-  { key: "puzzle", title: "BULMACALAR", hint: "Her bölüm 1–3 yıldız · oyun başına 5 can", icon: "extension-puzzle" },
-  { key: "arcade", title: "BÖLÜMLÜ ARCADE", hint: "Her bölüm 1–3 yıldız · bölüm sandıkları", icon: "game-controller" },
-  { key: "endless", title: "SONSUZ ARCADE", hint: "Rekorunu kır: yeni eşik = yeni yıldız", icon: "infinite" },
-  { key: "league", title: "LİG YARIŞMALARI", hint: "Gerçek maçlarla puan · Fantezi ve Tahmin haftalık yıldız", icon: "trophy" },
+const CATEGORIES: { key: Category; label: string }[] = [
+  { key: "puzzle", label: "Bulmaca" },
+  { key: "arcade", label: "Arcade" },
+  { key: "quiz", label: "Bilgi" },
+  { key: "league", label: "Lig" },
+  { key: "online", label: "Online" },
 ];
 
-/** Lig yarışmalarının satır alt yazısı (oyunlar XP vermez; puan yıldıza döner). */
+/** Lig yarışmalarının karo satırı. */
 const LEAGUE_LINE: Record<string, string> = {
-  fantezi: "Haftalık puanına göre yıldız (haftalık tavan)",
-  tahminLigi: "Tahmin puanına göre yıldız (haftalık tavan)",
-  kulupArenasi: "Takımının haftalık yarışı · yıldız vermez",
-  finalTahmin: "Kupon kur ve paylaş · yıldız vermez",
-  eliteleague: "Ligin gerçek takımları · sezon ve kupa",
+  fantezi: "Haftalık kadro",
+  tahminLigi: "Skor tahmini",
+  kulupArenasi: "Haftalık yarış",
+  finalTahmin: "Kupon kur, paylaş",
+  eliteleague: "Sezon ve kupa",
+  penaltiOnline: "Arkadaşınla düello",
+  eliteleagueOnline: "Davet koduyla maç",
 };
 
 /** Rekoru gösterilen oyunlar (kişisel rekor: hesabın oyun kaydı `bests`, oyun adıyla). */
@@ -164,40 +173,68 @@ function parseDaily(raw: string | null): { correct: number; total: number } | nu
 
 /* ═══════════════════════ EKRAN ═══════════════════════ */
 
+type Sheet = null | "boards" | "career" | "stars" | "settings" | "rewards" | "gift" | "wheel" | "chest" | "penalty";
+
 export default function OyunlarScreen() {
   const router = useRouter();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
   const signedIn = Boolean(auth.user);
+  const scroll = useRef<ScrollView>(null);
 
   const cityQuery = useQuery({ queryKey: cityKeys.me(), queryFn: getCity, enabled: signedIn, staleTime: 60_000, retry: false });
   const city = cityQuery.data?.city;
   const puzzle = usePuzzleMe();
   const me = puzzle.data;
+  const rewards = useRewards();
   const summary = useQuery({ queryKey: ["arena", "me", "summary"], queryFn: getMyArenaSummary, enabled: signedIn, staleTime: 60_000, retry: false });
 
   // Günün Testi ile aynı gün anahtarı (İstanbul takvimi; bkz. app/gunun.tsx).
   const today = useMemo(() => istanbulToday(), []);
-  // Kişisel rekorlar hesaba bağlı oyun kaydından (lib/puzzle/saves); Günün
-  // Testi'nin bugünkü sonucu cihazdan.
   const bests = useGameSave("bests");
   const [daily, setDaily] = useState<{ correct: number; total: number } | null>(null);
   const loadLocal = useCallback(async () => {
     const raw = await AsyncStorage.getItem(dailyResultKey(today)).catch(() => null);
     setDaily(parseDaily(raw));
   }, [today]);
-  const local = useMemo(() => ({ best: (bests.data ?? {}) as Partial<Record<ArenaGame, number>>, daily }), [bests.data, daily]);
   useFocusEffect(
     useCallback(() => {
       void loadLocal();
       // Oyun merkezine girince bekleyen çevrimdışı sonuçlar gönderilir (sözleşme §7).
       requestOfflineFlush();
-    }, [loadLocal])
+    }, [loadLocal]),
   );
 
+  // Android geri tuşu/kenar hareketi ‹ ile aynı yere döner (ilk sekmeye değil).
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/(tabs)/menu");
+        return true;
+      });
+      return () => sub.remove();
+    }, [router]),
+  );
+
+  // Son seçilen kategori hatırlanır; ilk açılışta girişliye Bulmaca, misafire Bilgi.
+  const [tab, setTab] = useState<Category>(signedIn ? "puzzle" : "quiz");
+  useEffect(() => {
+    void AsyncStorage.getItem(TAB_KEY)
+      .then((v) => {
+        if (v && CATEGORIES.some((c) => c.key === v)) setTab(v as Category);
+      })
+      .catch(() => undefined);
+  }, []);
+  const pickTab = useCallback((k: Category) => {
+    setTab(k);
+    void AsyncStorage.setItem(TAB_KEY, k).catch(() => undefined);
+  }, []);
+
   const bestOf = (game: ArenaGame): number | null => {
-    const device = local.best[game] ?? null;
+    const device = ((bests.data ?? {}) as Partial<Record<ArenaGame, number>>)[game] ?? null;
     const server = summary.data?.games?.[game]?.best ?? null;
     if (device == null) return server;
     return server == null ? device : Math.max(device, server);
@@ -232,464 +269,272 @@ export default function OyunlarScreen() {
   }, [loadLocal, puzzle, queryClient]);
 
   const go = useCallback((route: string, needsAuth?: boolean) => router.push((needsAuth && !signedIn ? "/giris" : route) as never), [router, signedIn]);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const close = useCallback(() => setSheet(null), []);
+  const goFromSheet = useCallback(
+    (route: string, needsAuth?: boolean) => {
+      setSheet(null);
+      go(route, needsAuth);
+    },
+    [go],
+  );
 
-  const metaOf = (g: GameRow): { line: string; stars: number | null; badge?: string | null; lives?: number | null } => {
+  const metaOf = (g: GameRow): TileMeta => {
+    if (g.category === "online") return { line: LEAGUE_LINE[g.key] ?? "Arkadaşınla oyna", stars: null, flag: "Online" };
     if (g.puzzle) {
       const p = me?.games[g.puzzle];
       const lives = me?.profile.lives_by_game?.[g.puzzle]?.lives ?? null;
-      if (!signedIn) return { line: "Giriş yap, bölüm bölüm ilerle", stars: null };
-      return { line: p ? `${p.level + 1}. bölüm` : "1. bölüm", stars: p?.total_stars ?? 0, lives };
+      if (!signedIn) return { line: "Giriş yap, başla", stars: null, flag: g.duel ? "Düello" : null };
+      // İlerleme: lig basamağı (20 bölüm) içinde geçilen pay.
+      return { line: `${(p?.level ?? 0) + 1}. bölüm`, stars: p?.total_stars ?? 0, lives: lives != null && lives < 5 ? lives : null, flag: g.duel ? "Düello" : null, progress: ((p?.level ?? 0) % 20) / 20 };
     }
     if (g.arena) {
-      const best = bestOf(g.arena);
       const stars = signedIn ? city?.stars.arena_by_game?.[g.arena] ?? 0 : null;
-      const lives = g.lives && signedIn ? me?.profile.lives_by_game?.[g.arena as LifeGameKey]?.lives ?? null : null;
       if (g.key === "gunun") {
-        return { line: "Doğru sayına göre en çok 5 yıldız", stars, badge: local.daily ? `Bugün ${local.daily.correct}/${local.daily.total} · yarın yeni test` : "Bugünkü test hazır · en çok 5 yıldız" };
+        return daily ? { line: `Bugün ${daily.correct}/${daily.total}`, stars, progress: daily.correct / Math.max(1, daily.total) } : { line: "10 soru hazır", stars, flag: "Bugün", hot: true };
       }
-      return { line: best != null ? `Rekor ${fmt(best)} · geç, yıldız kazan` : "İlk rekorunu kur, yıldız kazan", stars, lives };
+      const best = bestOf(g.arena);
+      const lives = g.lives && signedIn ? me?.profile.lives_by_game?.[g.arena as LifeGameKey]?.lives ?? null : null;
+      return { line: best != null ? `Rekor ${short(best)}` : "İlk rekorunu kur", stars, lives: lives != null && lives < 5 ? lives : null };
     }
     const tribun = city?.stars.tribun_detail;
-    if (tribun && g.key === "fantezi") return { line: `Bu hafta +${tribun.week.fantasy}/${tribun.week.cap_fantasy} yıldız`, stars: tribun.fantasy };
-    if (tribun && g.key === "tahminLigi") return { line: `Bu hafta +${tribun.week.predictions}/${tribun.week.cap_predictions} yıldız`, stars: tribun.predictions };
+    if (tribun && g.key === "fantezi") return { line: `Hafta +${tribun.week.fantasy}/${tribun.week.cap_fantasy}`, stars: tribun.fantasy, progress: tribun.week.fantasy / Math.max(1, tribun.week.cap_fantasy) };
+    if (tribun && g.key === "tahminLigi") return { line: `Hafta +${tribun.week.predictions}/${tribun.week.cap_predictions}`, stars: tribun.predictions, progress: tribun.week.predictions / Math.max(1, tribun.week.cap_predictions) };
     return { line: LEAGUE_LINE[g.key] ?? "Puanına göre yıldız", stars: null };
   };
 
+  /* Ölçüler: içerik en çok 520 geniş; kartlar 2 sütun. */
+  const cw = Math.min(width, 520) - layout.screenPadding * 2;
+  const gap = space.md;
+  const cardW = Math.floor((cw - gap) / 2);
+  const navH = 78 + Math.max(insets.bottom, space.sm);
+
+  /* Günün Testi'nin bitmesine kalan saat (İstanbul gece yarısı, UTC+3). */
+  const hoursLeft = Math.max(1, 24 - ((new Date().getUTCHours() + 3) % 24));
+
+  /* Vitrin: yalnız günlük ve çevrimiçi modlar */
+  const features: Feature[] = [
+    {
+      key: "gunun",
+      tag: daily ? "Bugün çözüldü" : `Canlı · ${hoursLeft} saat kaldı`,
+      live: !daily,
+      title: "Günün Testi",
+      sub: daily ? `${daily.correct}/${daily.total} doğru. Yarın yeni 10 soru.` : "Herkese aynı 10 soru. En çok 5 yıldız.",
+      game: "gunun",
+      cta: daily ? "Sonucum" : "Başla",
+      onPress: () => go("/oyun/gunun"),
+    },
+    {
+      key: "duel",
+      tag: "Online",
+      title: "Penaltı Düellosu",
+      sub: "Arkadaşını çağır: sırayla sen at, o kurtarsın",
+      game: "penalti",
+      cta: signedIn ? "Düello" : "Giriş yap",
+      onPress: () => go("/duello", true),
+    },
+    {
+      key: "eliteleague",
+      tag: "Takımınla oyna",
+      title: "ELITELEAGUE",
+      sub: "Ligin gerçek takımlarıyla 7'ye 7 maç, sezon ve kupa",
+      game: "eliteleague",
+      cta: "Oyna",
+      onPress: () => go("/eliteleague"),
+    },
+  ];
+
+  /* Günlük ödüller: alt menüdeki "Ödüller" penceresinde (rozet YALNIZ alınabilir ödülde) */
+  const dailyReady = Boolean(signedIn && me?.profile.daily?.available);
+  const ready = {
+    gift: dailyReady,
+    wheel: Boolean(rewards?.wheel.free),
+    chest: Boolean(rewards?.chest.available),
+    penalty: Boolean(rewards?.penalty.available),
+  };
+  const readyCount = Object.values(ready).filter(Boolean).length;
+
+  const tabs: TabDef<Category>[] = CATEGORIES.map((c) => ({ key: c.key, label: c.label, count: GAMES.filter((g) => g.category === c.key).length }));
+  /* Sekmenin başında geniş kart: girişliyse en ileri gidilen bölümlü oyun ("Kaldığın yer"), yoksa sekmenin ilk oyunu. */
+  const inTab = GAMES.filter((g) => g.category === tab);
+  const levelOf = (g: GameRow) => (signedIn && g.puzzle && g.category !== "online" ? me?.games[g.puzzle]?.level ?? 0 : 0);
+  const lead = inTab.reduce<GameRow | null>((best, g) => (levelOf(g) > 0 && (!best || levelOf(g) > levelOf(best)) ? g : best), null);
+  const shown = lead ? [lead, ...inTab.filter((g) => g !== lead)] : inTab;
+  /* Geniş kartlar: ilk kart; tek kalan son kart da geniş olur (ızgara boşluksuz kapanır). */
+  const wideAt = (i: number) => i === 0 || (i === shown.length - 1 && (shown.length - 1) % 2 === 1);
+
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={HUB.bg} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
+      <Image source={ART3D.stadium} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <View style={styles.veil} pointerEvents="none" />
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xs, paddingBottom: insets.bottom + space.giant }]}
+        ref={scroll}
+        style={StyleSheet.absoluteFill}
+        contentContainerStyle={[styles.content, { width: cw + layout.screenPadding * 2, paddingTop: insets.top + space.sm, paddingBottom: navH + space.xl }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={HUB.white} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={WP.soft} />}
       >
-        {/* Üst şerit */}
-        <View style={styles.topBar}>
-          <Touchable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
-            hitSlop={touchSlop(40)}
-            style={styles.round}
-            accessibilityLabel="Geri"
-            haptic="light"
-          >
-            <Ionicons name="chevron-back" size={24} color={HUB.white} />
-          </Touchable>
-          <Text style={styles.topTitle} {...textScale.badge}>
-            OYUN MERKEZİ
-          </Text>
-          <View style={styles.starPill} accessibilityLabel={`${city?.stars.available ?? 0} harcanabilir yıldız`}>
-            <Ionicons name="star" size={16} color={HUB.star} />
-            <Text style={styles.starPillText} {...textScale.badge}>
-              {city ? fmt(city.stars.available) : "–"}
-            </Text>
-          </View>
-        </View>
-
-        <OfflinePill />
-
-        {/* 1) KULÜP ŞEHRİ — her şey bunun için */}
-        <CityHero
-          signedIn={signedIn}
-          city={city}
-          onOpen={() => go("/kulup-sehri", true)}
-          onRank={() => go("/kulup-sehri-siralama", true)}
+        <ToonHud
+          onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/menu"))}
+          lives={null}
+          coins={signedIn && me ? me.profile.coins : null}
+          onCoins={signedIn ? () => router.push("/kulup-sehri") : undefined}
+          stars={city ? city.stars.available : null}
+          onStars={signedIn ? () => router.push("/kulup-sehri") : undefined}
+          onSettings={() => setSheet("settings")}
         />
-
-        {/* PENALTI DÜELLOSU — arkadaşla online oyun; herkes görsün diye şehrin hemen altında */}
-        <DuelPromo variant="hub" />
-
-        {/* Günlük giriş ödülü ve seri (yıldız + jeton + joker; seri koruyucu) */}
-        {signedIn ? <DailyRewardEntry /> : null}
-        {signedIn ? <DailyRewardsStrip /> : null}
-
+        <ToonText size={width < 360 ? 30 : 36} lines={2} align="left" style={styles.headline}>
+          {"Bugün ne\noynuyoruz?"}
+        </ToonText>
+        <OfflinePill />
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
-        {/* Yıldız kaynakları */}
-        <View style={styles.sources}>
-          <Source icon="extension-puzzle" tint={HUB.ribbon.puzzle[0]} title="Bölümler" text="1–3 yıldız / bölüm" />
-          <Source icon="game-controller" tint={HUB.ribbon.arcade[0]} title="Rekor yıldızı" text={city ? `bugün +${city.stars.arena_today ?? 0}/${ARENA_DAILY_CAP} yıldız` : "rekorunu kır, yıldız al"} />
-          <Source
-            icon="football"
-            tint={HUB.ribbon.quiz[0]}
-            title="Maç"
-            text={city?.stars.match_detail ? `bu hafta ${city.stars.match_detail.week.matches}/${city.stars.match_detail.week.cap_matches} maç` : "25+ yıldız / maç"}
-          />
-          <Source icon="podium" tint={HUB.ribbon.league[0]} title="Lig oyunları" text="Tahmin · Fantezi puanı" />
-          <Source icon="flash" tint={HUB.ribbon.career[0]} title="Saha · Görev" text="Haftalık XP · 10 XP = 1 yıldız" />
-        </View>
+        <Rise index={0}>
+          <Stage items={features} width={cw} />
+        </Rise>
 
-        {/* 2) OYUNLAR — eşit satırlar, yalnız kategori başlıkları */}
-        {CATEGORIES.map((cat) => (
-          <View key={cat.key} style={styles.section}>
-            <Ribbon icon={cat.icon} title={cat.title} hint={cat.hint} colors={HUB.ribbon[cat.key]} />
-            <View style={styles.list}>
-              {GAMES.filter((g) => g.category === cat.key).map((g) => (
-                <GameTile key={g.key} game={g} meta={metaOf(g)} onPress={() => go(g.route, g.auth)} onDuel={g.duel ? () => go("/duello", true) : undefined} />
-              ))}
-            </View>
+        <Rise index={1} style={styles.games}>
+          <CategoryTabs tabs={tabs} value={tab} onChange={pickTab} />
+          <View style={[styles.grid, { gap }]}>
+            {shown.map((g, i) => {
+              const meta = metaOf(g);
+              const key = g.colorKey ?? g.key;
+              const wide = wideAt(i);
+              return (
+                <GameCard
+                  key={g.key}
+                  title={g.title}
+                  game={key}
+                  meta={meta}
+                  width={wide ? cw : cardW}
+                  wide={wide}
+                  tag={i === 0 && lead === g ? "Kaldığın yer" : null}
+                  onPress={() => go(g.route, g.auth)}
+                  onFlag={g.duel && g.category !== "online" ? () => go("/duello", true) : undefined}
+                  accessibilityLabel={`${g.title}. ${g.blurb}. ${meta.line}`}
+                />
+              );
+            })}
           </View>
-        ))}
-
-        {/* 3) SIRALAMALAR */}
-        <View style={styles.section}>
-          <Ribbon icon="podium" title="SIRALAMALAR" hint="Haftalık ve tüm zamanlar" colors={HUB.ribbon.board} />
-          {signedIn ? (
-            <View style={styles.weekRow}>
-              <WeekStat value={week.bestRank != null ? `${week.bestRank}.` : "–"} label="en iyi sıran" />
-              <WeekStat value={week.total ? fmt(week.total) : "–"} label="haftalık puan" />
-              <WeekStat value={String(week.played)} label="oyunda skor" />
-            </View>
-          ) : null}
-          <View style={styles.boardGrid}>
-            <BoardTile icon="trophy" title="Rekor tablosu" sub="Bütün oyunlar" onPress={() => go("/siralama")} />
-            <BoardTile icon="business" title="Şehir sıralaması" sub="Gelişim puanı" onPress={() => go("/kulup-sehri-siralama", true)} />
-            <BoardTile icon="extension-puzzle" title="Bulmaca sıralaması" sub="Toplam yıldız" onPress={() => go("/lig-yolu/siralama", true)} />
-            <BoardTile icon="flash" title="XP sıralaması" sub="Oyuncu ve takım" onPress={() => go("/saha-siralamasi")} />
-          </View>
-        </View>
-
-        {/* 4) GÖREVLER VE KARİYER — XP buradan, şehirde yıldıza döner */}
-        <View style={styles.section}>
-          <Ribbon icon="ribbon" title="GÖREVLER VE KARİYER" hint="Saha + görev XP'si · 10 XP = 1 yıldız" colors={HUB.ribbon.career} />
-          <View style={styles.list}>
-            <LinkRow icon="flag" title="Haftalık görevler" sub="Oyun, şehir ve saha görevleriyle XP kazan" onPress={() => go("/gorevler", true)} />
-            <LinkRow icon="ribbon" title="Elit Kariyer" sub="Seviye, Elit Kart ve rozetler" onPress={() => go("/kariyer")} />
-            <LinkRow icon="gift" title="2026 Özetim" sub="Yılının hikâyesi: gollerin, tahminlerin, tipin — paylaş" onPress={() => go("/yilin-ozeti")} />
-            <LinkRow icon="sparkles" title="Sezon Özeti" sub="Sezonunun paylaşılabilir hikâyesi" onPress={() => go("/sezon-ozeti")} />
-          </View>
-        </View>
+        </Rise>
       </ScrollView>
-    </View>
-  );
-}
 
-/* ═══════════════════════ KULÜP ŞEHRİ KARTI ═══════════════════════ */
+      <HubNav
+        bottomInset={insets.bottom}
+        items={[
+          { key: "games", label: "Oyunlar", icon: "game-controller", active: true, onPress: () => scroll.current?.scrollTo({ y: 0, animated: true }) },
+          { key: "rewards", label: "Ödüller", icon: "gift-outline", badge: readyCount > 0, onPress: () => setSheet("rewards") },
+          { key: "boards", label: "Sıralama", icon: "podium-outline", onPress: () => setSheet("boards") },
+          { key: "city", label: "Şehir", icon: "business-outline", badge: (city?.xp.claimable_stars ?? 0) > 0, onPress: () => go("/kulup-sehri", true) },
+          { key: "more", label: "Daha", icon: "ellipsis-horizontal-circle-outline", onPress: () => setSheet("career") },
+        ]}
+      />
 
-function CityHero({
-  signedIn,
-  city,
-  onOpen,
-  onRank,
-}: {
-  signedIn: boolean;
-  city: CityState | undefined;
-  onOpen: () => void;
-  onRank: () => void;
-}) {
-  const { width } = useWindowDimensions();
-  const w = width - layout.screenPadding * 2;
-  const h = 150;
-  const next = city?.next_tier ?? null;
-  const prog = city ? (next ? Math.max(0, Math.min(1, (city.dev - city.tier.min) / Math.max(1, next.min - city.tier.min))) : 1) : 0;
-  const claim = city?.xp.claimable_stars ?? 0;
-  return (
-    <View style={styles.hero}>
-      <View style={{ height: h }}>
-        <LinearGradient colors={HUB.sky} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
-        <CitySkyline w={w} h={h} />
-        <View style={styles.heroTag}>
-          <Ionicons name="business" size={14} color={HUB.white} />
-          <Text style={styles.heroTagText} {...textScale.badge}>
-            KULÜP ŞEHRİN
-          </Text>
-        </View>
-      </View>
-      <View style={styles.heroBody}>
-        <Text style={styles.heroTitle} numberOfLines={1} {...textScale.dense}>
-          {city ? city.tier.title : "Okul bahçesinden Avrupa devine"}
-        </Text>
-        <Text style={styles.heroSub} numberOfLines={2} {...textScale.dense}>
-          {signedIn
-            ? "Bütün oyunlar şehrine yıldız kazandırır. Yıldızlarla sahanı, tribününü ve tesislerini büyüt."
-            : "Giriş yap: oyunlardan kazandığın yıldızlarla kendi futbol şehrini kur."}
-        </Text>
-        {city ? (
-          <>
-            <View style={styles.heroStats}>
-              <View style={styles.heroStat}>
-                <Ionicons name="star" size={18} color={HUB.star} />
-                <Text style={styles.heroStatValue} {...textScale.badge}>{fmt(city.stars.available)}</Text>
-                <Text style={styles.heroStatLabel} {...textScale.badge}>yıldız</Text>
-              </View>
-              <View style={styles.heroStat}>
-                <Ionicons name="construct" size={16} color={HUB.white} />
-                <Text style={styles.heroStatValue} {...textScale.badge}>
-                  {city.progress.built}/{city.progress.total}
-                </Text>
-                <Text style={styles.heroStatLabel} {...textScale.badge}>basamak</Text>
-              </View>
-              {claim > 0 ? (
-                <View style={[styles.heroStat, styles.heroClaim]}>
-                  <Ionicons name="sparkles" size={16} color={HUB.goldInk} />
-                  <Text style={[styles.heroStatValue, styles.heroClaimText]} {...textScale.badge}>+{fmt(claim)}</Text>
-                  <Text style={[styles.heroStatLabel, styles.heroClaimText]} {...textScale.badge}>topla</Text>
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.track}>
-              <LinearGradient colors={HUB.gold} start={LEFT} end={RIGHT} style={[styles.trackFill, { width: `${prog * 100}%` }]} />
-            </View>
-            <Text style={styles.heroNext} {...textScale.dense}>
-              {next ? `${next.title} için ${fmt(next.min - city.dev)} gelişim puanı` : "Zirvedesin: Avrupa devi!"}
-            </Text>
-          </>
+      {/* ── Pencereler ── */}
+      <HomeModal visible={sheet === "boards"} onClose={close} top="OYUN MERKEZİ" title="Sıralamalar">
+        {signedIn ? (
+          <View style={styles.weekRow}>
+            <WeekStat value={week.bestRank != null ? `${week.bestRank}.` : "–"} label="en iyi sıran" />
+            <WeekStat value={week.total ? short(week.total) : "–"} label="haftalık puan" />
+            <WeekStat value={String(week.played)} label="oyunda skor" />
+          </View>
         ) : null}
-        <View style={styles.heroButtons}>
-          <Touchable onPress={onOpen} style={styles.goldBtn} haptic="medium" accessibilityRole="button" accessibilityLabel="Şehrini geliştir">
-            <View style={styles.goldLip} />
-            <LinearGradient colors={HUB.gold} start={TOP} end={BOTTOM} style={styles.goldFill}>
-              <Ionicons name="hammer" size={20} color={HUB.goldInk} />
-              <Text style={styles.goldText} {...textScale.badge}>
-                {signedIn ? "ŞEHRİNİ GELİŞTİR" : "GİRİŞ YAP"}
-              </Text>
-            </LinearGradient>
-          </Touchable>
-          {signedIn ? (
-            <Touchable onPress={onRank} style={styles.ghostBtn} haptic="light" accessibilityRole="button" accessibilityLabel="Şehir sıralaması">
-              <Ionicons name="podium" size={20} color={HUB.white} />
-            </Touchable>
-          ) : null}
-        </View>
-      </View>
-    </View>
-  );
-}
+        <SheetLink icon="trophy" tint={GH.side.board[1]} title="Rekor tablosu" sub="Bütün oyunlar · haftalık ve tüm zamanlar" onPress={() => goFromSheet("/siralama")} />
+        <SheetLink icon="business" tint={GH.side.city[1]} title="Şehir sıralaması" sub="Kulüp Şehri gelişim puanı" onPress={() => goFromSheet("/kulup-sehri-siralama", true)} />
+        <SheetLink icon="extension-puzzle" tint={GH.side.shop[1]} title="Bulmaca sıralaması" sub="Toplam yıldız" onPress={() => goFromSheet("/lig-yolu/siralama", true)} />
+        <SheetLink icon="flash" tint={GH.side.streak[1]} title="XP sıralaması" sub="Oyuncu ve takım" onPress={() => goFromSheet("/saha-siralamasi")} />
+      </HomeModal>
 
-/** Kartın alacakaranlık şehri: uzak ve yakın bina silüetleri, ışıklı pencereler, kemerli stadyum. */
-function CitySkyline({ w, h }: { w: number; h: number }) {
-  const scene = useMemo(() => {
-    let a = 11;
-    const r = () => {
-      a = (a * 16807) % 2147483647;
-      return a / 2147483647;
-    };
-    const far: { x: number; bw: number; bh: number }[] = [];
-    for (let x = -10; x < w; x += 26 + r() * 18) far.push({ x, bw: 22 + r() * 16, bh: 40 + r() * 50 });
-    const near: { x: number; bw: number; bh: number; win: { x: number; y: number }[] }[] = [];
-    for (let x = -6; x < w; x += 34 + r() * 20) {
-      if (x > w * 0.32 && x < w * 0.7) continue; // stadyuma yer
-      const bw = 26 + r() * 16;
-      const bh = 34 + r() * 46;
-      const win: { x: number; y: number }[] = [];
-      for (let wy = h - bh + 8; wy < h - 10; wy += 11) for (let wx = x + 5; wx < x + bw - 6; wx += 9) if (r() < 0.55) win.push({ x: wx, y: wy });
-      near.push({ x, bw, bh, win });
-    }
-    return { far, near };
-  }, [w, h]);
-  const cx = w * 0.51;
-  const base = h - 8;
-  return (
-    <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
-      <Circle cx={w * 0.84} cy={34} r={20} fill={HUB.window} opacity={0.85} />
-      {scene.far.map((b, i) => (
-        <Rect key={`f${i}`} x={b.x} y={h - b.bh} width={b.bw} height={b.bh} fill={HUB.skylineFar} />
-      ))}
-      {/* projektör hüzmeleri */}
-      <Polygon points={`${cx - 70},${base - 70} ${cx - 120},0 ${cx - 40},0`} fill={HUB.beam} />
-      <Polygon points={`${cx + 70},${base - 70} ${cx + 120},0 ${cx + 40},0`} fill={HUB.beam} />
-      {/* stadyum: kase, kemer, saha */}
-      <Path d={`M ${cx - 80} ${base} Q ${cx} ${base - 120} ${cx + 80} ${base}`} stroke={HUB.arch} strokeWidth={5} fill="none" />
-      <Ellipse cx={cx} cy={base - 18} rx={86} ry={30} fill={HUB.stadiumShade} />
-      <Ellipse cx={cx} cy={base - 24} rx={80} ry={24} fill={HUB.stadium} />
-      <Ellipse cx={cx} cy={base - 22} rx={58} ry={14} fill={HUB.grass[1]} />
-      <Ellipse cx={cx} cy={base - 22} rx={22} ry={6} fill="none" stroke={HUB.white} strokeWidth={1.4} />
-      <Rect x={cx - 74} y={base - 72} width={4} height={50} fill={HUB.stadiumShade} />
-      <Rect x={cx + 70} y={base - 72} width={4} height={50} fill={HUB.stadiumShade} />
-      <Rect x={cx - 80} y={base - 78} width={16} height={8} fill={HUB.window} />
-      <Rect x={cx + 64} y={base - 78} width={16} height={8} fill={HUB.window} />
-      {scene.near.map((b, i) => (
-        <React.Fragment key={`n${i}`}>
-          <Rect x={b.x} y={h - b.bh} width={b.bw} height={b.bh} fill={HUB.skyline} />
-          {b.win.map((p, j) => (
-            <Rect key={j} x={p.x} y={p.y} width={4} height={5} fill={HUB.window} />
-          ))}
-        </React.Fragment>
-      ))}
-    </Svg>
+      <HomeModal visible={sheet === "rewards"} onClose={close} top="HER GÜN" title="Günlük ödüller">
+        {signedIn ? <RewardLink icon="gift" art="gift" tint={TOOL_COLOR.gift} title="Günlük hediye" sub={ready.gift ? "Bugünkü hediyen hazır" : "Yarın yeni hediye"} ready={ready.gift} onPress={() => setSheet("gift")} /> : null}
+        <RewardLink icon="aperture" art="wheel" tint={TOOL_COLOR.wheel} title="Şans çarkı" sub={ready.wheel ? "Ücretsiz çevirmen hazır" : "Reklamla ek çevirme"} ready={ready.wheel} onPress={() => setSheet("wheel")} />
+        <RewardLink icon="cube" art="chest" tint={TOOL_COLOR.chest} title="Sandık seç" sub={ready.chest ? "Bugünkü sandığın hazır" : "Yarın yeni sandık"} ready={ready.chest} onPress={() => setSheet("chest")} />
+        <RewardLink icon="football" art="goal" tint={TOOL_COLOR.penalty} title="Ödül penaltısı" sub={ready.penalty ? "Bugünkü atışın hazır" : "Yarın yeni atış"} ready={ready.penalty} onPress={() => setSheet("penalty")} />
+      </HomeModal>
+
+      <HomeModal visible={sheet === "career"} onClose={close} top="OYUN MERKEZİ" title="Daha fazla">
+        <SheetLink icon="ribbon" tint={GH.side.rules[1]} title="Elit Kariyer" sub="Seviye, Elit Kart ve rozetler" onPress={() => goFromSheet("/kariyer")} />
+        <SheetLink icon="flag" tint={GH.side.streak[1]} title="Haftalık görevler" sub="Oyun, şehir ve saha görevleriyle XP" onPress={() => goFromSheet("/gorevler", true)} />
+        <SheetLink icon="gift" tint={GH.side.gift[1]} title="2026 Özetim" sub="Yılının hikâyesi · paylaş" onPress={() => goFromSheet("/yilin-ozeti")} />
+        <SheetLink icon="sparkles" tint={GH.side.spin[1]} title="Sezon Özeti" sub="Sezonunun paylaşılabilir hikâyesi" onPress={() => goFromSheet("/sezon-ozeti")} />
+        <SheetLink icon="star" tint={GH.side.board[1]} title="Yıldız nasıl kazanılır?" sub="Bölümler, rekorlar, maç ve lig oyunları" onPress={() => setSheet("stars")} />
+        <SheetLink icon="settings" tint={GH.side.rules[1]} title="Ayarlar" sub="Ses, titreşim ve kurallar" onPress={() => setSheet("settings")} />
+      </HomeModal>
+
+      <HomeModal visible={sheet === "stars"} onClose={close} top="KULÜP ŞEHRİ" title="Yıldız nasıl kazanılır?">
+        <ModalRow icon="extension-puzzle" tint={GH.side.shop[1]} title="Bölümler" sub="Bulmaca ve bölümlü arcade: bölüm başına 1–3 yıldız + bölüm primi" />
+        <ModalRow icon="game-controller" tint={GH.side.streak[1]} title="Rekor yıldızı" sub={city ? `Rekorunu geçince yeni eşiklerin yıldızı · bugün +${city.stars.arena_today ?? 0}/${ARENA_DAILY_CAP}` : "Rekorunu geçince yeni eşiklerin yıldızı (günlük tavanlı)"} />
+        <ModalRow
+          icon="football"
+          tint={GH.side.city[1]}
+          title="Maç"
+          sub={city?.stars.match_detail ? `Maç başı 25+ yıldız · bu hafta ${city.stars.match_detail.week.matches}/${city.stars.match_detail.week.cap_matches} maç` : "Maç başı 25+ yıldız (haftada 2 maç)"}
+        />
+        <ModalRow icon="podium" tint={GH.side.board[1]} title="Lig oyunları" sub="Tahmin Ligi ve Fantezi puanı (haftalık tavanlı)" />
+        <ModalRow icon="flash" tint={GH.side.rules[1]} title="Saha · Görev" sub="Haftalık XP birikir, şehirde yıldıza döner: 10 XP = 1 yıldız" />
+      </HomeModal>
+
+      <SettingsSheet visible={sheet === "settings"} onClose={close} onRules={() => setSheet("stars")} onBoard={() => setSheet("boards")} />
+      {signedIn ? <DailyRewardSheet visible={sheet === "gift"} onClose={close} /> : null}
+      <WheelSheet visible={sheet === "wheel"} onClose={close} game={null} />
+      <ChestPickSheet visible={sheet === "chest"} onClose={close} game={null} />
+      <PenaltySheet visible={sheet === "penalty"} onClose={close} game={null} />
+    </View>
   );
 }
 
 /* ═══════════════════════ PARÇALAR ═══════════════════════ */
 
-function Source({ icon, tint, title, text }: { icon: keyof typeof Ionicons.glyphMap; tint: string; title: string; text: string }) {
-  return (
-    <View style={styles.source}>
-      <View style={[styles.sourceIcon, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={15} color={HUB.white} />
-      </View>
-      <Text style={styles.sourceTitle} numberOfLines={1} adjustsFontSizeToFit {...textScale.badge}>{title}</Text>
-      <Text style={styles.sourceText} numberOfLines={2} {...textScale.badge}>{text}</Text>
-    </View>
-  );
-}
-
-function Ribbon({ icon, title, hint, colors: fill }: { icon: keyof typeof Ionicons.glyphMap; title: string; hint: string; colors: [string, string] }) {
-  return (
-    <View style={styles.ribbonRow}>
-      <LinearGradient colors={fill} start={LEFT} end={RIGHT} style={styles.ribbon}>
-        <Ionicons name={icon} size={16} color={HUB.white} />
-        <Text style={styles.ribbonText} {...textScale.badge}>{title}</Text>
-      </LinearGradient>
-      <Text style={styles.ribbonHint} numberOfLines={1} {...textScale.badge}>{hint}</Text>
-    </View>
-  );
-}
-
-function GameTile({ game, meta, onPress, onDuel }: { game: GameRow; meta: { line: string; stars: number | null; badge?: string | null; lives?: number | null }; onPress: () => void; onDuel?: () => void }) {
-  const fill = HUB.game[game.key] ?? HUB.game.uclu;
-  return (
-    <Touchable onPress={onPress} style={styles.tile} haptic="selection" accessibilityRole="button" accessibilityLabel={`${game.title}. ${game.blurb}. ${meta.line}`}>
-      <LinearGradient colors={fill} start={TOP} end={BOTTOM} style={styles.tileIcon}>
-        <View style={styles.tileShine} />
-        <Ionicons name={game.icon} size={28} color={HUB.white} />
-      </LinearGradient>
-      <View style={styles.tileTexts}>
-        <View style={styles.tileTitleRow}>
-          <Text style={styles.tileTitle} numberOfLines={1} {...textScale.dense}>{game.title}</Text>
-          {onDuel ? (
-            <Touchable onPress={onDuel} hitSlop={touchSlop(28)} haptic="selection" accessibilityRole="button" accessibilityLabel={`${game.title}: arkadaşınla düello`}>
-              <LinearGradient colors={HUB.duel} start={LEFT} end={RIGHT} style={styles.duelChip}>
-                <Ionicons name="people" size={11} color={HUB.white} />
-                <Text style={styles.duelChipText} {...textScale.badge}>DÜELLO</Text>
-              </LinearGradient>
-            </Touchable>
-          ) : null}
-        </View>
-        <Text style={styles.tileBlurb} numberOfLines={1} {...textScale.dense}>{game.blurb}</Text>
-        <View style={styles.tileMeta}>
-          <Text style={styles.tileLine} numberOfLines={1} {...textScale.badge}>{meta.badge ?? meta.line}</Text>
-          {meta.stars != null ? (
-            <View style={styles.metaChip}>
-              <Ionicons name="star" size={11} color={HUB.star} />
-              <Text style={styles.metaChipText} {...textScale.badge}>{fmt(meta.stars)}</Text>
-            </View>
-          ) : null}
-          {meta.lives != null ? (
-            <View style={styles.metaChip}>
-              <Ionicons name="heart" size={11} color={HUB.heart} />
-              <Text style={styles.metaChipText} {...textScale.badge}>{meta.lives}/5</Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-      <View style={styles.playBtn}>
-        <Ionicons name="play" size={18} color={HUB.white} />
-      </View>
-    </Touchable>
-  );
-}
-
 function WeekStat({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.weekStat}>
-      <Text style={styles.weekValue} {...textScale.badge}>{value}</Text>
-      <Text style={styles.weekLabel} numberOfLines={1} {...textScale.badge}>{label}</Text>
+      <GameText size={20} ink={GH.cardInk}>
+        {value}
+      </GameText>
+      <Text style={styles.weekLabel} numberOfLines={1} {...textScale.badge}>
+        {label}
+      </Text>
     </View>
   );
 }
 
-function BoardTile({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
+function RewardLink({ icon, art, tint, title, sub, ready, onPress }: { icon: keyof typeof Ionicons.glyphMap; art?: Art3DKey; tint: string; title: string; sub: string; ready: boolean; onPress: () => void }) {
   return (
-    <Touchable onPress={onPress} style={styles.board} haptic="selection" accessibilityRole="button" accessibilityLabel={title}>
-      <LinearGradient colors={HUB.ribbon.board} start={TOP} end={BOTTOM} style={styles.boardIcon}>
-        <Ionicons name={icon} size={20} color={HUB.white} />
-      </LinearGradient>
-      <Text style={styles.boardTitle} numberOfLines={1} {...textScale.dense}>{title}</Text>
-      <Text style={styles.boardSub} numberOfLines={1} {...textScale.badge}>{sub}</Text>
+    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`}>
+      <ModalRow
+        icon={icon}
+        art={art ? <Image source={ART3D[art]} style={styles.rowArt} resizeMode="contain" /> : undefined}
+        tint={tint}
+        title={title}
+        sub={sub}
+        right={ready ? <View style={styles.readyDot} /> : <Ionicons name="chevron-forward" size={20} color={GH.cardSoft} />}
+      />
     </Touchable>
   );
 }
 
-function LinkRow({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
+function SheetLink({ icon, tint, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; tint: string; title: string; sub: string; onPress: () => void }) {
   return (
-    <Touchable onPress={onPress} style={styles.link} haptic="selection" accessibilityRole="button" accessibilityLabel={title}>
-      <LinearGradient colors={HUB.ribbon.career} start={TOP} end={BOTTOM} style={styles.linkIcon}>
-        <Ionicons name={icon} size={18} color={HUB.white} />
-      </LinearGradient>
-      <View style={styles.tileTexts}>
-        <Text style={styles.linkTitle} numberOfLines={1} {...textScale.dense}>{title}</Text>
-        <Text style={styles.tileBlurb} numberOfLines={1} {...textScale.dense}>{sub}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={HUB.muted} />
+    <Touchable onPress={onPress} haptic="selection" feedback="card" accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`}>
+      <ModalRow icon={icon} tint={tint} title={title} sub={sub} right={<Ionicons name="chevron-forward" size={20} color={GH.cardSoft} />} />
     </Touchable>
   );
 }
 
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
-const shadowText = { textShadowColor: HUB.inkShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 };
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.inkBlock },
-  content: { paddingHorizontal: layout.screenPadding, gap: space.lg },
-
-  topBar: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  round: { width: 42, height: 42, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.card, borderWidth: 2, borderColor: HUB.cardEdge },
-  topTitle: { ...type.h2, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 2, flex: 1, textAlign: "center", ...shadowText },
-  starPill: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, height: 36, borderRadius: radius.pill, backgroundColor: HUB.chip, borderWidth: 2, borderColor: HUB.cardEdge },
-  starPillText: { ...type.label, fontFamily: fonts.bold, color: HUB.white },
-
-  hero: { borderRadius: radius.xxl, overflow: "hidden", borderWidth: 3, borderColor: HUB.gold[0], backgroundColor: HUB.skyline },
-  heroTag: { position: "absolute", top: space.sm, left: space.sm, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: HUB.chip },
-  heroTagText: { ...type.micro, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 1.5 },
-  heroBody: { padding: space.lg, gap: space.sm },
-  heroTitle: { ...type.display, fontFamily: fonts.bold, color: HUB.white, ...shadowText },
-  heroSub: { ...type.bodySm, color: HUB.muted },
-  heroStats: { flexDirection: "row", gap: space.sm, flexWrap: "wrap" },
-  heroStat: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: HUB.chip },
-  heroStatValue: { ...type.h3, fontFamily: fonts.bold, color: HUB.white },
-  heroStatLabel: { ...type.micro, color: HUB.muted },
-  heroClaim: { backgroundColor: HUB.star },
-  heroClaimText: { color: HUB.goldInk },
-  track: { height: 12, borderRadius: radius.pill, backgroundColor: HUB.track, overflow: "hidden" },
-  trackFill: { height: 12, borderRadius: radius.pill },
-  heroNext: { ...type.caption, color: HUB.muted },
-  heroButtons: { flexDirection: "row", gap: space.sm, marginTop: space.xs },
-  goldBtn: { flex: 1, height: 56 },
-  goldLip: { position: "absolute", top: 4, left: 0, right: 0, height: 52, borderRadius: radius.pill, backgroundColor: HUB.goldLip },
-  goldFill: { height: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill, borderWidth: 2, borderColor: HUB.white },
-  goldText: { ...type.h3, fontFamily: fonts.bold, color: HUB.goldInk, letterSpacing: 1 },
-  ghostBtn: { width: 56, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.card, borderWidth: 2, borderColor: HUB.cardEdge },
-
-  sources: { flexDirection: "row", flexWrap: "wrap", gap: space.s },
-  source: { width: "30%", flexGrow: 1, alignItems: "center", gap: 2, paddingVertical: space.sm, paddingHorizontal: space.xxs, borderRadius: radius.lg, backgroundColor: HUB.card, borderWidth: 1, borderColor: HUB.cardEdge },
-  sourceIcon: { width: 28, height: 28, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", marginBottom: 2 },
-  sourceTitle: { ...type.micro, fontFamily: fonts.bold, color: HUB.white },
-  sourceText: { ...type.micro, color: HUB.muted, textAlign: "center" },
-
-
-  section: { gap: space.sm },
-  ribbonRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  ribbon: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, borderWidth: 2, borderColor: HUB.white },
-  ribbonText: { ...type.label, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 1.2, ...shadowText },
-  ribbonHint: { ...type.micro, color: HUB.faint, flex: 1 },
-  list: { gap: space.sm },
-
-  tile: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, paddingRight: space.md, borderRadius: radius.xl, backgroundColor: HUB.card, borderWidth: 1, borderColor: HUB.cardEdge },
-  tileIcon: { width: 60, height: 60, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: HUB.white, overflow: "hidden" },
-  tileShine: { position: "absolute", top: 4, left: 8, right: 8, height: 14, borderRadius: radius.pill, backgroundColor: HUB.white, opacity: 0.25 },
-  tileTexts: { flex: 1, gap: 2 },
-  tileTitleRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
-  tileTitle: { ...type.h3, fontFamily: fonts.bold, color: HUB.white, flexShrink: 1 },
-  duelChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.s, paddingVertical: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: HUB.white },
-  duelChipText: { ...type.micro, fontFamily: fonts.bold, color: HUB.white, letterSpacing: 0.8 },
-  tileBlurb: { ...type.caption, color: HUB.muted },
-  tileMeta: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: 2 },
-  tileLine: { ...type.micro, fontFamily: fonts.bold, color: HUB.white, opacity: 0.9, marginRight: space.xxs },
-  metaChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: space.s, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: HUB.chip },
-  metaChipText: { ...type.micro, fontFamily: fonts.bold, color: HUB.white },
-  playBtn: { width: 38, height: 38, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: HUB.green, borderWidth: 2, borderColor: HUB.white },
+  screen: { flex: 1, backgroundColor: TOON.blue.grad[1] },
+  rowArt: { width: 40, height: 40 },
+  veil: { ...StyleSheet.absoluteFillObject, backgroundColor: TOON.scrim, opacity: 0.35 },
+  readyDot: { width: 12, height: 12, borderRadius: radius.pill, backgroundColor: WP.badge },
+  headline: { marginTop: space.xs },
+  content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.lg },
+  games: { gap: space.md },
+  grid: { flexDirection: "row", flexWrap: "wrap" },
 
   weekRow: { flexDirection: "row", gap: space.sm },
-  weekStat: { flex: 1, alignItems: "center", paddingVertical: space.sm, borderRadius: radius.lg, backgroundColor: HUB.card, borderWidth: 1, borderColor: HUB.cardEdge },
-  weekValue: { ...type.h2, fontFamily: fonts.bold, color: HUB.white },
-  weekLabel: { ...type.micro, color: HUB.muted },
-  boardGrid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  board: { width: "48%", flexGrow: 1, gap: space.xxs, padding: space.md, borderRadius: radius.xl, backgroundColor: HUB.card, borderWidth: 1, borderColor: HUB.cardEdge },
-  boardIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: "center", justifyContent: "center", marginBottom: space.xs, borderWidth: 2, borderColor: HUB.white },
-  boardTitle: { ...type.label, fontFamily: fonts.bold, color: HUB.white },
-  boardSub: { ...type.micro, color: HUB.muted },
-  link: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.sm, paddingRight: space.md, borderRadius: radius.xl, backgroundColor: HUB.card, borderWidth: 1, borderColor: HUB.cardEdge },
-  linkIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: HUB.white },
-  linkTitle: { ...type.label, fontFamily: fonts.bold, color: HUB.white },
+  weekStat: { flex: 1, alignItems: "center", paddingVertical: space.sm, borderRadius: radius.lg, backgroundColor: GH.panel },
+  weekLabel: { ...type.micro, color: GH.cardSoft },
 });

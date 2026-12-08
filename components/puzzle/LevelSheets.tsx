@@ -28,6 +28,8 @@ import { useLifeCountdown } from "@/lib/puzzle/usePuzzle";
 import { colors, fonts, radius, space, textScale, touchSlop, type } from "@/theme";
 
 import { tierOf } from "./LevelMap";
+import { ToonButton, ToonPanel, ToonText } from "@/components/game3d/Toon";
+import { TOON } from "@/lib/game/toon";
 import { RewardedAd, WatchAdForLife } from "./RewardedLife";
 
 const TOP = { x: 0.5, y: 0 } as const;
@@ -73,27 +75,32 @@ function GameCard({
           style={[styles.cardWrap, { width: cardW, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}
           accessibilityViewIsModal
         >
-          <View style={[styles.card, { maxHeight: height - 96 }]}>
-            <LinearGradient colors={S.card} start={TOP} end={BOTTOM} style={StyleSheet.absoluteFill} />
-            <ScrollView contentContainerStyle={styles.cardBody} showsVerticalScrollIndicator={false} bounces={false}>
-              {/* Temiz başlık: küçük üst satır + büyük başlık (kurdele yok). */}
-              <View style={styles.head} accessibilityRole="header">
-                {ribbonTop ? (
-                  <Text style={styles.headTop} numberOfLines={1} {...textScale.badge}>
-                    {ribbonTop}
-                  </Text>
-                ) : null}
-                <Text style={styles.headTitle} numberOfLines={1} {...textScale.badge}>
-                  {ribbon}
-                </Text>
+          {/* v11 oyun penceresi: altın çerçeve, mor başlık panosu, krem gövde. */}
+          <View style={[styles.frame, { maxHeight: height - 96 }]}>
+            <ToonPanel tone={TOON.purple} rounded={radius.xl} depth={5} inner={styles.toonHead}>
+              {ribbonTop ? (
+                <ToonText size={12} stroke={TOON.purple.ink} color={TOON.purple.hi}>
+                  {ribbonTop}
+                </ToonText>
+              ) : null}
+              <View accessibilityRole="header">
+                <ToonText size={28} stroke={TOON.purple.ink}>
+                  {ribbon.toLocaleUpperCase("tr-TR") === ribbon ? ribbon.charAt(0) + ribbon.slice(1).toLocaleLowerCase("tr-TR") : ribbon}
+                </ToonText>
               </View>
-              {children}
-            </ScrollView>
-            <View style={styles.cardFoot}>{footer}</View>
+            </ToonPanel>
+            <View style={styles.card}>
+              <ScrollView contentContainerStyle={styles.cardBody} showsVerticalScrollIndicator={false} bounces={false}>
+                {children}
+              </ScrollView>
+              <View style={styles.cardFoot}>{footer}</View>
+            </View>
           </View>
           {closable ? (
             <Touchable onPress={onClose} hitSlop={touchSlop(36)} accessibilityRole="button" accessibilityLabel="Kapat" style={styles.close} haptic="light">
-              <Ionicons name="close" size={20} color={S.cardInk} />
+              <ToonPanel tone={TOON.red} rounded={radius.pill} depth={3} inner={styles.closeFace}>
+                <Ionicons name="close" size={22} color={TOON.white} />
+              </ToonPanel>
             </Touchable>
           ) : null}
         </Animated.View>
@@ -126,6 +133,11 @@ export function GameButton({
 }) {
   const danger = tone === "danger";
   const h = small ? 48 : 56;
+  if (!danger) {
+    // v11: parlak yeşil oyun düğmesi (konturlu yazı).
+    const text = label.toLocaleUpperCase("tr-TR") === label ? label.charAt(0) + label.slice(1).toLocaleLowerCase("tr-TR") : label;
+    return <ToonButton label={text} tone={TOON.green} height={h} size={small ? 20 : 24} onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} />;
+  }
   const lipH = danger ? 0 : 4;
   return (
     <Touchable
@@ -605,33 +617,15 @@ function Reward({ icon, tint, value, label }: { icon: keyof typeof Ionicons.glyp
 }
 
 const styles = StyleSheet.create({
-  dim: { flex: 1, backgroundColor: S.dim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
+  dim: { flex: 1, backgroundColor: TOON.scrim, alignItems: "center", justifyContent: "center", paddingVertical: space.xl },
   cardWrap: {},
-  card: {
-    borderRadius: radius.xxl,
-    overflow: "hidden",
-    shadowColor: S.cardShadow,
-    shadowOpacity: 0.3,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 12,
-  },
-  cardBody: { paddingTop: space.xl, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
+  frame: { borderRadius: radius.xxl, padding: 5, backgroundColor: TOON.yellow.grad[1], borderWidth: 2, borderColor: TOON.yellow.lip },
+  toonHead: { paddingVertical: space.md, paddingHorizontal: space.huge, alignItems: "center" },
+  card: { flexShrink: 1, marginTop: space.sm, borderRadius: radius.xl, overflow: "hidden", backgroundColor: TOON.cream.grad[0] },
+  cardBody: { paddingTop: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
   cardFoot: { paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.xs },
-  head: { alignItems: "center", gap: space.xxs, paddingHorizontal: space.xl },
-  headTop: { ...type.micro, fontFamily: fonts.bold, color: S.cardSoft, letterSpacing: 1.5 },
-  headTitle: { ...type.display, fontFamily: fonts.bold, color: S.cardInk },
-  close: {
-    position: "absolute",
-    top: space.md,
-    right: space.md,
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: S.panel,
-  },
+  close: { position: "absolute", top: -10, right: -8 },
+  closeFace: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
   footCol: { gap: space.sm },
 
   cupBadge: {

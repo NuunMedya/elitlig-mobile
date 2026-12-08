@@ -1164,7 +1164,7 @@ const styles = StyleSheet.create({
 
   center: { flex: 1, justifyContent: "center", padding: layout.screenPadding },
   stateCard: { alignItems: "center", gap: space.md, paddingVertical: space.xxl },
-  stateTitle: { ...type.h1, fontFamily: fonts.heading, color: CARTOON.cardInk, textAlign: "center" },
+  stateTitle: { ...type.h1, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center" },
   stateBody: { ...type.body, fontFamily: fonts.semibold, color: CARTOON.cardMuted, textAlign: "center" },
 
   pageContent: {
@@ -1177,7 +1177,7 @@ const styles = StyleSheet.create({
 
   /* — Giriş kartı — */
   hero: { gap: space.md, alignItems: "center", paddingTop: space.xxxl },
-  heroTitle: { ...type.display, fontFamily: fonts.heading, color: CARTOON.cardInk, textAlign: "center" },
+  heroTitle: { ...type.display, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center" },
   heroBody: { ...type.body, fontFamily: fonts.semibold, color: CARTOON.cardMuted, textAlign: "center" },
   heroFacts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm },
   fact: {
@@ -1308,13 +1308,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   qTagText: { ...type.micro, fontFamily: fonts.bold, color: QUIZ.indigoInk, letterSpacing: 1 },
-  prompt: { ...type.display, fontFamily: fonts.heading, color: CARTOON.cardInk, textAlign: "center" },
+  prompt: { ...type.display, fontFamily: fonts.game, color: CARTOON.cardInk, textAlign: "center" },
 
   /* — Şıklar — */
   options: { gap: space.md },
   optionFace: { minHeight: 62, paddingVertical: space.md, paddingHorizontal: space.lg },
   optionRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  optionText: { ...type.h1, fontFamily: fonts.heading, color: CARTOON.white, textAlign: "center", flexShrink: 1, ...shadow },
+  optionText: { ...type.h1, fontFamily: fonts.game, color: CARTOON.white, textAlign: "center", flexShrink: 1, ...shadow },
 
   /* — Eylemler — */
   actionRow: { flexDirection: "row", gap: space.sm, alignSelf: "stretch" },

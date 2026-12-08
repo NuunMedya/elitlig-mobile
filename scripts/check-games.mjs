@@ -206,7 +206,7 @@ function window_cmd(A, cmd) {
 
 /* ── 1) Beş oyun da hatasız döner ─────────────────────────────────────────── */
 
-for (const game of ["penalti", "slalom", "sektir", "savunma", "kadro", "sehir", "kariyer"]) {
+for (const game of ["penalti", "slalom", "sektir", "savunma", "kadro", "sehir", "kariyer", "golf"]) {
   let error = null;
   try {
     const { A, run, log } = boot(game);

@@ -9,7 +9,7 @@ bozması gerekiyorsa önce bu belgeyi günceller.
 
 | Tür | Oyunlar | İlerleme | Yıldız kaynağı | Can |
 | --- | --- | --- | --- | --- |
-| **Bölümlü** (Lig Yolu) | uclu, ucle, soyunma, kantin, kariyer, **penalti, kadro, savunma** | `/api/puzzle/:game/start` → `/finish` | Bölüm başına 1–3★ + bölüm primi (sunucu `rules.levelBonus`) | Oyun başına 5, kaybedilen bölüm 1 can |
+| **Bölümlü** (Lig Yolu) | uclu, ucle, soyunma, kantin, kariyer, **penalti, kadro, savunma, golf** | `/api/puzzle/:game/start` → `/finish` | Bölüm başına 1–3★ + bölüm primi (sunucu `rules.levelBonus`) | Oyun başına 5, kaybedilen bölüm 1 can |
 | **Sonsuz** | slalom, sektir | arena skoru | Rekor yıldızı (§3) + küçük katılım yıldızı | Her tur 1 can (`/api/arena/sessions` açılırken düşer) |
 | **Bilgi** | seri (Gol Düellosu), kimbu, tahmin (Kim Kazandı?) | arena skoru | Rekor yıldızı (§3) + küçük katılım yıldızı | Her tur 1 can |
 | **Günlük** | gunun (Günün Testi) | günde 1 | Doğru sayısına göre (en çok 5★) | Yok (zaten günde 1) |
@@ -22,7 +22,7 @@ yönlenir. Bu üç oyunun arena skorları rekor tablosu için gönderilmeye deva
 edebilir ama `ECONOMY_V3_FROM` sonrasında **arena yıldızı vermez** (yıldızı
 bölüm verir; çift sayım olmaz).
 
-## 2. WebView bölüm modu (penalti · kadro · savunma · kariyer)
+## 2. WebView bölüm modu (penalti · kadro · savunma · kariyer · golf)
 
 Oyun modülünün `Game` bileşeni (`components/puzzle/games/<oyun>/`) bir
 `WebGame` açar ve TEK bir bölüm oynatır.
@@ -43,6 +43,7 @@ Oyun → RN:
 {type:"ready"}
 {type:"levelInfo", level:N, goal:"…", tip:"…"|null}       // isteğe bağlı
 {type:"fail", level:N, canContinue:true|false}            // isteğe bağlı: kaybetmek üzere, reklamla devam sorulabilir
+{type:"undoState", can:true|false}                        // golf: "Tekrar Vur" şu an kullanılabilir mi (RN düğmesi buna göre açılır)
 {type:"over", score, stats:{level:N, won:0|1, stars:0..3, …oyuna özgü}}
 ```
 
@@ -57,7 +58,7 @@ Oyun → RN:
   yeni özelliğin/karakterin açıldığı (`UNLOCKS`). JS oyunundaki tablolarla
   AYNI olmalıdır (kontrol betiği karşılaştırır ya da tek kaynak üretilir).
 
-Bölüm sayıları (en az): kadro **250**, savunma **100**, penalti **150**, kariyer **150**,
+Bölüm sayıları (en az): kadro **250**, savunma **100**, penalti **150**, kariyer **150**, golf **150**,
 uclu **100** (genişletilebilir: yeni bölüm eklemek = seviye tablosuna satır
 eklemek / üreteç aralığını büyütmek; mevcut bölümler DEĞİŞMEZ).
 
@@ -123,6 +124,8 @@ kazanılan bölümler 1/2/3 basamağa çıkar; bir sonraki bölüm başında
 | kadro | `takviye` | Takviye +5 | 100 |
 | savunma | `gunes` | Güneş Paketi | 100 |
 | savunma | `duvar` | Ek Stoper | 120 |
+| golf | `durbun` | Dürbün | 100 |
+| golf | `tekrar_vur` | Tekrar Vur | 120 |
 
 Her yeni anahtardan başlangıçta 2 tane vardır; mağazada `<anahtar>_3` paketi
 (fiyat × 3 − 40). Seri hediyesi oyunun anahtarlarını katalog sırasıyla verir:

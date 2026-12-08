@@ -5,6 +5,7 @@
  */
 import { kadroModule } from "@/components/puzzle/games/kadro";
 import { kantinModule } from "@/components/puzzle/games/kantin";
+import { golfModule } from "@/components/puzzle/games/golf";
 import { kariyerModule } from "@/components/puzzle/games/kariyer";
 import { penaltiModule } from "@/components/puzzle/games/penalti";
 import { savunmaModule } from "@/components/puzzle/games/savunma";
@@ -14,8 +15,8 @@ import { ucluModule } from "@/components/puzzle/games/uclu";
 
 import type { PuzzleGameKey, PuzzleGameModule } from "./types";
 
-// Bölümlü arcade (sözleşme §1): Penaltı, Kadro Koşusu, Savunma Hattı, Kariyer Yolu — WebView bölüm modu.
-export const PUZZLE_GAMES: readonly PuzzleGameModule[] = [kariyerModule, ucluModule, ucleModule, soyunmaModule, kantinModule, penaltiModule, kadroModule, savunmaModule];
+// Bölümlü arcade (sözleşme §1): Penaltı, Kadro Koşusu, Savunma Hattı, Kariyer Yolu, Futbol Golfü — WebView bölüm modu.
+export const PUZZLE_GAMES: readonly PuzzleGameModule[] = [kariyerModule, ucluModule, ucleModule, soyunmaModule, kantinModule, penaltiModule, kadroModule, savunmaModule, golfModule];
 
 const BY_KEY = new Map<string, PuzzleGameModule>(PUZZLE_GAMES.map((m) => [m.key, m]));
 

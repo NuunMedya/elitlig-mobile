@@ -309,7 +309,7 @@ function GameLinkRow({ onPress, label, children }: { onPress: () => void; label:
 
 const styles = StyleSheet.create({
   heartRow: { flexDirection: "row", justifyContent: "center", gap: space.xs },
-  big: { ...type.h1, fontFamily: fonts.bold, color: GH.cardInk, textAlign: "center" },
+  big: { ...type.h1, fontFamily: fonts.game, color: GH.cardInk, textAlign: "center" },
   timer: { flexDirection: "row", alignSelf: "center", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: GH.panel },
   timerText: { ...type.label, fontFamily: fonts.bold, color: GH.cardInk },
   body: { ...type.bodySm, color: GH.cardSoft, textAlign: "center" },
