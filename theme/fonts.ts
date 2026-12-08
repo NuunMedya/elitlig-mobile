@@ -50,6 +50,17 @@ export const fonts = {
   display: "Archivo-SemiBold",
   /** Archivo 700 — skor, dakika, büyük metrik. */
   bold: "Archivo-Bold",
+  /** Barlow Condensed 800 İtalik — YALNIZ oyun dünyası (Oyun Merkezi, oyun
+   *  ana sayfaları, oyun içi başlıklar): forma sırtı ve stat tabelası gibi
+   *  dar, eğik, hızlı spor yazısı. 2026-12 v6: Baloo'nun tombul yuvarlak
+   *  hatları "çizgi film" okunuyordu. Uygulamanın geri kalanında kullanılmaz. */
+  game: "BarlowCondensed-ExtraBoldItalic",
+  /** Barlow Condensed 900 İtalik — oyun dünyasının büyük başlık ve rakamları. */
+  gameBlack: "BarlowCondensed-BlackItalic",
+  /** Baloo 2 800 — 2026-12 v11 oyun dünyası (oyun evleri, Oyun Merkezi,
+   *  ödül pencereleri): 3B oyun görselleriyle aynı tombul, kalın, konturlu
+   *  oyun yazısı. Türkçe glifler tam (ğ ş İ dâhil, doğrulandı). */
+  toon: "Baloo2-ExtraBold",
 } as const;
 
 export type FontFamily = (typeof fonts)[keyof typeof fonts];
@@ -68,6 +79,9 @@ export function useAppFonts(): boolean {
     [fonts.heading]: require("../assets/fonts/PlusJakartaSans-Bold.ttf"),
     [fonts.display]: require("../assets/fonts/Archivo-SemiBold.ttf"),
     [fonts.bold]: require("../assets/fonts/Archivo-Bold.ttf"),
+    [fonts.game]: require("../assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf"),
+    [fonts.gameBlack]: require("../assets/fonts/BarlowCondensed-BlackItalic.ttf"),
+    [fonts.toon]: require("../assets/fonts/Baloo2-ExtraBold.ttf"),
   });
   return loaded || error != null;
 }

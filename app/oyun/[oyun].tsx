@@ -15,8 +15,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { useWindowDimensions } from "react-native";
 
-import { ArenaScene, GameTitle, HeroStats, type ArenaStat } from "@/components/gamehome/ArenaScene";
+import { type ArenaStat } from "@/components/gamehome/ArenaScene";
+import { Showcase } from "@/components/game3d/HomeParts";
 import { GameHome } from "@/components/gamehome/GameHome";
 import { fmtShort } from "@/components/gamehome/GameHomeKit";
 import { getMyArenaSummary } from "@/lib/api/arena";
@@ -38,6 +40,7 @@ export default function ScoreGameHome() {
   const summary = useQuery({ queryKey: ["arena", "me", "summary"], queryFn: getMyArenaSummary, enabled: signedIn, staleTime: 60_000, retry: false });
   const city = useQuery({ queryKey: cityKeys.me(), queryFn: getCity, enabled: signedIn, staleTime: 60_000, retry: false }).data?.city;
   const bests = useGameSave("bests");
+  const { width, height } = useWindowDimensions();
 
   // Günün Testi: bugün oynandı mı (app/gunun.tsx ile aynı UTC gün anahtarı).
   const [today, setToday] = useState<{ correct: number } | null>(null);
@@ -67,12 +70,12 @@ export default function ScoreGameHome() {
   const daily = def.kind === "daily";
   const stats = ([
     daily
-      ? { icon: "checkmark-done", label: "Bugünkü test", value: today ? `${today.correct}/10` : "–/10" }
-      : { icon: "trophy", label: "Rekor", value: best != null ? fmtShort(best) : "–" },
+      ? { kind: "daily", label: "Bugünkü test", value: today ? `${today.correct}/10` : "–/10" }
+      : { kind: "best", label: "Rekor", value: best != null ? fmtShort(best) : "–" },
     !daily && signedIn && city
-      ? { icon: "star", label: "Bugünkü yıldız", value: `${fmtShort(Math.min(city.stars.arena_today ?? 0, ARENA_DAILY_CAP))}/${ARENA_DAILY_CAP}` }
+      ? { kind: "stars", label: "Bugünkü yıldız", value: `${fmtShort(Math.min(city.stars.arena_today ?? 0, ARENA_DAILY_CAP))}/${ARENA_DAILY_CAP}` }
       : gameStars != null
-        ? { icon: "star", label: "Toplam yıldız", value: fmtShort(gameStars) }
+        ? { kind: "stars", label: "Toplam yıldız", value: fmtShort(gameStars) }
         : null,
   ] as (ArenaStat | null)[]).filter((x): x is ArenaStat => x != null);
 
@@ -80,12 +83,19 @@ export default function ScoreGameHome() {
     <GameHome
       title={def.title}
       livesGame={def.lives}
+      game={def.key}
       onInsets={onInsets}
-      background={<ArenaScene gameKey={def.key} top={insets.top} bottom={insets.bottom} side={insets.side} />}
-      eventBar={<GameTitle gameKey={def.key} title={def.title} />}
-      abovePlay={<HeroStats stats={stats} />}
+      center={
+        <Showcase
+          game={def.key}
+          title={def.title}
+          tagline={def.tagline}
+          stats={stats.map((x) => ({ art: x.kind === "best" ? "trophy" : x.kind === "stars" ? "star" : "hourglass", label: x.label, value: x.value }))}
+          size={Math.round(Math.max(110, Math.min(width - insets.side * 2 - 8, 220, height - insets.top - insets.bottom - 190)))}
+        />
+      }
       play={{
-        title: daily && today ? "SONUCUN" : "OYNA",
+        title: daily && today ? "Sonucun" : "Oyna",
         sub: daily ? (today ? "Yarın yeni test" : "Bugünün 10 sorusu hazır") : best != null ? "Rekorunu geç" : "İlk rekorunu kur",
         onPress: () => router.push(def.route),
         accessibilityLabel: `${def.title} oyna${best != null ? `, rekorun ${best}` : ""}`,

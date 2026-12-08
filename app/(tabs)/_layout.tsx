@@ -174,9 +174,10 @@ export default function TabsLayout() {
         tabBar={(props) => {
           /* MESAJLAR özel alt çubuğunu kendisi çizer (components/chat/MessagesTabBar):
              genel çubuk gizlenir, ekran tüm yüksekliği alır. "Geri" için son ana
-             sekme hatırlanır (lib/messagesNav). */
+             sekme hatırlanır (lib/messagesNav). OYUN MERKEZİ bir oyun dünyasıdır:
+             ekran kendi alt menüsünü çizer (app/(tabs)/oyunlar.tsx). */
           const activeName = props.state.routes[props.state.index]?.name;
-          if (activeName === "mesajlar") return null;
+          if (activeName === "mesajlar" || activeName === "oyunlar") return null;
           rememberMainTab(activeName);
           return mode.adminActive ? (
             <GlowTabBar {...props} tabs={adminTabs} variant="admin" center={adminCenter} />

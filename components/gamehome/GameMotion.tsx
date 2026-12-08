@@ -76,3 +76,23 @@ export function Shimmer({ active, width = 64, rounded = radius.lg }: { active: b
 const styles = StyleSheet.create({
   band: { position: "absolute", top: -4, bottom: -4, left: 0 },
 });
+
+/* ═══════════════════════ KIPIRDAMA ═══════════════════════ */
+
+/** Alınabilir ödül arada bir sağa sola sallanır (dikkat çeker, yormaz). */
+export function Wiggle({ active, delay, children }: { active: boolean; delay: number; children: React.ReactNode }) {
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce || !active) {
+      v.setValue(0);
+      return;
+    }
+    const step = (to: number) => Animated.timing(v, { toValue: to, duration: 90, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    const loop = Animated.loop(Animated.sequence([Animated.delay(2600 + delay), step(1), step(-1), step(0.7), step(-0.7), step(0)]));
+    loop.start();
+    return () => loop.stop();
+  }, [active, delay, reduce, v]);
+  return <Animated.View style={{ transform: [{ rotate: v.interpolate({ inputRange: [-1, 1], outputRange: ["-9deg", "9deg"] }) }] }}>{children}</Animated.View>;
+}
+

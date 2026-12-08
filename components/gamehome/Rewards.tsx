@@ -46,7 +46,9 @@ import { usePuzzleCache, usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
 import { fonts, radius, space, textScale, type } from "@/theme";
 
-import { BallShape, ChestArt, CoinArt, Grad, PrizeArt, starPoints, useGid } from "./GameArt";
+import { ChestObj, CoinObj, PrizeObj } from "@/components/gamehub/Objects";
+
+import { BallShape, Grad, starPoints, useGid } from "./GameArt";
 import { RailButton, HomeModal, type RailItem } from "./GameHomeKit";
 import { Bob } from "./GameMotion";
 
@@ -112,7 +114,7 @@ export function RewardReveal({ reward, title = "Kazandın!", note }: { reward: G
         <>
           <Burst size={150} />
           <View style={styles.revealIcon}>
-            <PrizeArt kind={firstKind(reward)} size={68} />
+            <PrizeObj kind={firstKind(reward)} size={68} />
           </View>
         </>
       )}
@@ -120,7 +122,7 @@ export function RewardReveal({ reward, title = "Kazandın!", note }: { reward: G
       <View style={styles.revealLines}>
         {lines.map((l, i) => (
           <View key={i} style={styles.revealChip}>
-            <PrizeArt kind={l.kind} size={22} />
+            <PrizeObj kind={l.kind} size={22} />
             <Text style={styles.revealChipText} numberOfLines={1} {...textScale.badge}>{l.text}</Text>
           </View>
         ))}
@@ -289,23 +291,14 @@ export function WheelSheet({ visible, onClose, game }: { visible: boolean; onClo
 
 /** Çarkın yüzü: renkli dilimler, ikon + değer, derinlik gölgesi, merkez. */
 const WheelFace = React.memo(function WheelFace({ size, segments }: { size: number; segments: WheelSegment[] }) {
-  const g = useGid("wf");
   const c = size / 2;
   const R = c - 14;
   const n = segments.length;
   const seg = (Math.PI * 2) / n;
   return (
     <Svg width={size} height={size}>
-      <Defs>
-        <Grad id={`${g}rim`} stops={A.wheelRim} />
-        <Grad id={`${g}hub`} stops={A.gold} />
-        <RadialGradient id={`${g}sh`} cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0.55" stopColor={GH.burstClear} />
-          <Stop offset="1" stopColor={A.shade} />
-        </RadialGradient>
-      </Defs>
       <Circle cx={c} cy={c} r={c - 1} fill={A.outline} />
-      <Circle cx={c} cy={c} r={c - 4} fill={`url(#${g}rim)`} />
+      <Circle cx={c} cy={c} r={c - 4} fill={A.wheelRim[1]} />
       <Circle cx={c} cy={c} r={R + 2} fill={A.outline} />
       {segments.map((s, i) => {
         const a0 = i * seg - Math.PI / 2;
@@ -343,8 +336,7 @@ const WheelFace = React.memo(function WheelFace({ size, segments }: { size: numb
           </G>
         );
       })}
-      <Circle cx={c} cy={c} r={R} fill={`url(#${g}sh)`} />
-      <Circle cx={c} cy={c} r={R * 0.2} fill={`url(#${g}hub)`} stroke={A.outline} strokeWidth={3} />
+      <Circle cx={c} cy={c} r={R * 0.2} fill={A.gold[1]} stroke={A.outline} strokeWidth={3} />
       <Polygon points={starPoints(c, c + 1, R * 0.11)} fill={A.coin[0]} stroke={A.coinEdge} strokeWidth={1.4} />
     </Svg>
   );
@@ -361,19 +353,14 @@ function WheelBulbs({ size, lit }: { size: number; lit: number }) {
         const on = lit ? true : i % 2 === 0;
         return <Circle key={i} cx={c + (c - 8) * Math.cos(a)} cy={c + (c - 8) * Math.sin(a)} r={3.6} fill={on ? A.bulb : A.wheelRim[2]} stroke={A.outline} strokeWidth={1} />;
       })}
-      <Ellipse cx={c * 0.62} cy={c * 0.4} rx={c * 0.32} ry={c * 0.12} fill={A.shineSoft} transform={`rotate(-35 ${c * 0.62} ${c * 0.4})`} />
     </Svg>
   );
 }
 
 function WheelPointer() {
-  const g = useGid("wp");
   return (
     <Svg width={44} height={50} viewBox="0 0 44 50">
-      <Defs>
-        <Grad id={g} stops={A.heart} />
-      </Defs>
-      <Path d="M 22 48 L 6 18 Q 4 4 22 3 Q 40 4 38 18 Z" fill={`url(#${g})`} stroke={A.outline} strokeWidth={3} strokeLinejoin="round" />
+      <Path d="M 22 48 L 6 18 Q 4 4 22 3 Q 40 4 38 18 Z" fill={A.heart[1]} stroke={A.outline} strokeWidth={3} strokeLinejoin="round" />
       <Circle cx={22} cy={17} r={6} fill={A.wheelHub[0]} stroke={A.outline} strokeWidth={2} />
     </Svg>
   );
@@ -485,12 +472,12 @@ export function ChestPickSheet({ visible, onClose, game }: { visible: boolean; o
               <View style={[styles.chestPlinth, picked && styles.chestPlinthOn]} />
               <Bob active={available && !result && busy == null} delay={i * 260}>
                 <Animated.View style={{ transform: [{ rotate: shake }, { scale: picked ? 1.08 : 1 }] }}>
-                  <ChestArt size={cw - 4} open={Boolean(result)} glow={picked} tone={picked ? "gold" : "wood"} />
+                  <ChestObj size={cw - 4} open={Boolean(result)} />
                 </Animated.View>
               </Bob>
               {opt ? (
                 <View style={[styles.chestPrize, opt.big && styles.chestPrizeBig, picked && styles.chestPrizeOn]}>
-                  <PrizeArt kind={firstKind(opt)} size={18} />
+                  <PrizeObj kind={firstKind(opt)} size={18} />
                   <Text style={[styles.chestPrizeText, picked && styles.chestPrizeTextOn]} numberOfLines={1} {...textScale.badge}>
                     {shortPrize(opt)}
                   </Text>
@@ -876,7 +863,7 @@ export function StarChestSheet({ visible, onClose, opening }: { visible: boolean
       <View style={styles.starChestStage}>
         {open ? <Burst size={190} /> : null}
         <Animated.View style={{ transform: [{ rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ["-7deg", "7deg"] }) }, { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
-          <ChestArt size={128} open={open} glow={open || opening} tone="gold" />
+          <ChestObj size={128} open={open || opening} />
         </Animated.View>
       </View>
       {opening ? (
@@ -895,11 +882,11 @@ export function StarChestSheet({ visible, onClose, opening }: { visible: boolean
           </View>
           <View style={styles.scRow}>
             <View style={styles.revealChip}>
-              <CoinArt size={22} />
+              <CoinObj size={22} />
               <Text style={styles.revealChipText} {...textScale.badge}>{contents.coins} jeton</Text>
             </View>
             <View style={styles.revealChip}>
-              <PrizeArt kind="booster" size={22} />
+              <PrizeObj kind="booster" size={22} />
               <Text style={styles.revealChipText} {...textScale.badge}>{contents.boosters} güçlendirici</Text>
             </View>
           </View>
@@ -991,7 +978,7 @@ const styles = StyleSheet.create({
   reveal: { alignItems: "center", gap: space.sm, paddingTop: space.sm },
   revealIcon: { height: 76, alignItems: "center", justifyContent: "center" },
   burst: { position: "absolute", top: -34, left: "50%" },
-  revealTitle: { ...type.h2, fontFamily: fonts.bold, color: GH.cardInk },
+  revealTitle: { ...type.h2, fontFamily: fonts.game, color: GH.cardInk },
   revealLines: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.s },
   revealChip: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.xs, paddingRight: space.md, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: GH.panel, borderWidth: 1.5, borderColor: GH.panelEdge },
   revealChipText: { ...type.label, fontFamily: fonts.bold, color: GH.cardInk },
@@ -1021,7 +1008,7 @@ const styles = StyleSheet.create({
   penBanner: { paddingHorizontal: space.lg, paddingVertical: space.s, borderRadius: radius.pill, borderWidth: 3, borderColor: GH.white },
   penBannerGoal: { backgroundColor: GH.meter.good },
   penBannerMiss: { backgroundColor: GH.meter.bad },
-  penBannerText: { ...type.h1, fontFamily: fonts.bold, color: GH.white, letterSpacing: 1, textShadowColor: GH.textShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  penBannerText: { ...type.h1, fontFamily: fonts.game, color: GH.white, letterSpacing: 1, textShadowColor: GH.textShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
 
   meter: { alignSelf: "center", gap: 3 },
   meterTrack: { height: 18, borderRadius: radius.pill, overflow: "hidden", borderWidth: 2, borderColor: GH.hudCapEdge },
