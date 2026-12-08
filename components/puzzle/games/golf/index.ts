@@ -28,7 +28,7 @@ export const golfModule: PuzzleGameModule = {
     {
       key: "durbun",
       title: "Dürbün",
-      description: "Bu delikte nişan yolu topun duracağı yere kadar tam görünür.",
+      description: "Bu delikte nişan yolu topun düşeceği ve duracağı yere kadar görünür; deliğe girecek mi, suya mı düşecek önceden bilirsin.",
       icon: "eye",
       kind: "pre",
     },
