@@ -40,6 +40,7 @@ import { colors, haptics, radius, space, textScale, type } from "@/theme";
 import { DirectoryImportSheet } from "./DirectoryImport";
 import { ImportLeadsSheet } from "./ImportSheets";
 import { CloseSupplierSheet, LostSheet, WinSheet } from "./LeadDialogs";
+import { PhoneSaveSheet } from "./PhoneSaveSheet";
 import { useProject } from "./ProjectContext";
 import { ContactActions, Dot, shareCsv, useChunk } from "./ui";
 import { SelectMark, useBulkBar, useSelection } from "./shell/useBulkBar";
@@ -66,6 +67,14 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
   const picked = useSelection<number>();
   const [bulkStage, setBulkStage] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  /** Telefon rehberine toplu kayıt: hangi kişiler ve nereden. */
+  // Kapanış animasyonunda içerik boşalmasın diye son liste tutulur, görünürlük ayrı.
+  const [phoneSave, setPhoneSaveData] = useState<{ leads: Lead[]; scope: string } | null>(null);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const setPhoneSave = (v: { leads: Lead[]; scope: string }) => {
+    setPhoneSaveData(v);
+    setPhoneOpen(true);
+  };
 
   // Başka sekmeden süzgeçle gelindiyse (huni, "bugün aranacak") süzgeçleri yeniden kur.
   useEffect(() => {
@@ -161,6 +170,12 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
           onAll: () => picked.setAll(sorted.map((l) => l.id)),
           actions: [
             { key: "stage", icon: "swap-horizontal-outline", label: "Aşama", primary: true, onPress: () => setBulkStage(true) },
+            {
+              key: "phone",
+              icon: "person-add-outline",
+              label: "Rehbere",
+              onPress: () => setPhoneSave({ leads: sorted.filter((l) => picked.sel?.has(l.id)), scope: "Seçili" }),
+            },
             {
               key: "del",
               icon: "trash-outline",
@@ -301,6 +316,13 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
         actions={[
           { label: "Rehberden ekle", hint: "Rehberim, Elitlig üye rehberi, portföy", icon: "book-outline", hidden: !canEdit, onPress: () => setPicking(true) },
           { label: "Tablodan aktar", hint: "Excel / CSV satırlarını yapıştırın", icon: "clipboard-outline", hidden: !canEdit, onPress: () => setImporting(true) },
+          {
+            label: "Telefon rehberine kaydet",
+            hint: "Telefonu olan herkes, adının başında önekle (ör. CCLCUP)",
+            icon: "person-add-outline",
+            disabled: !sorted.some((l) => l.phone),
+            onPress: () => setPhoneSave({ leads: sorted, scope: sorted.length === mine.length ? "Listedeki" : "Süzgeçte görünen" }),
+          },
           { label: "Listeyi CSV olarak paylaş", icon: "share-outline", disabled: !sorted.length, onPress: exportCsv },
         ]}
       />
@@ -327,6 +349,7 @@ export function Leads({ fixedKind = null, initialStage = "" }: { fixedKind?: Lea
           if (l && st) setTimeout(() => toStage(l, st), 250);
         }}
       />
+      <PhoneSaveSheet visible={phoneOpen} onClose={() => setPhoneOpen(false)} leads={phoneSave?.leads ?? []} scope={phoneSave?.scope ?? ""} />
       <ImportLeadsSheet visible={importing} onClose={() => setImporting(false)} kind={kind} stage={stage || undefined} />
       <DirectoryImportSheet visible={picking} onClose={() => setPicking(false)} kind={kind} stage={stage || undefined} />
       {kindOf(winning) === "supplier" ? <CloseSupplierSheet lead={winning} onClose={() => setWinning(null)} /> : <WinSheet lead={winning} onClose={() => setWinning(null)} />}
