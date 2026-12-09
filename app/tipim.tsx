@@ -1,6 +1,8 @@
 /**
- * TİPİM — oyuncu kendi çizgi karakterini oluşturur (faz 1: yüz, ten, saç,
+ * TİPİM — oyuncu kendi gerçekçi portresini oluşturur (faz 1: yüz, ten, saç,
  * kaş, göz, burun, ağız, sakal, bıyık, kulak, ayrıntı; hepsi ücretsiz).
+ * Her sekmede şekil seçenekleri + ince ayar kaydırıcıları (göz aralığı,
+ * burun genişliği, çene…) var; kişi kendi yüzüne benzetebilsin.
  * Faz 2'de aynı ekrana forma ve aksesuar sekmeleri (yıldız / EL ile) gelir.
  *
  * Çizim lib/look/look.ts, kayıt GET/PUT /api/puzzle/look (lib/look/api.ts).
@@ -13,16 +15,19 @@ import { Alert, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions }
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Plate, ToonButton, ToonPanel, ToonText } from "@/components/game3d/Toon";
+import { AdjSlider } from "@/components/look/AdjSlider";
 import { LookAvatar } from "@/components/look/LookAvatar";
 import { Touchable, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { ART3D, TOON } from "@/lib/game/toon";
 import { lookKeys, saveMyLook, useMyLook } from "@/lib/look/api";
-import { LOOK_KEYS, LOOK_PARTS, LOOK_TABS, TAB_FRAME, isColorPart, randomLook, type Look, type LookPartKey } from "@/lib/look/look";
+import { LOOK_ADJ, LOOK_FRAMES, LOOK_KEYS, LOOK_PARTS, LOOK_TABS, TAB_FRAME, isColorPart, randomLook, type Look, type LookAdjKey, type LookPartKey } from "@/lib/look/look";
 import { useAuth } from "@/providers/AuthProvider";
 import { fonts, space, type } from "@/theme";
 
-const sameLook = (a: Look, b: Look) => LOOK_KEYS.every((k) => a[k] === b[k]);
+const adjKey = (l: Look) => LOOK_ADJ.map((a) => l.adj?.[a.key] ?? 0).join(",");
+const sameLook = (a: Look, b: Look) => LOOK_KEYS.every((k) => a[k] === b[k]) && adjKey(a) === adjKey(b);
+const [, , BUST_W, BUST_H] = LOOK_FRAMES.bust.split(" ").map(Number);
 
 function RoundBtn({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
@@ -76,6 +81,18 @@ export default function TipimScreen() {
 
   const pick = useCallback((key: LookPartKey, id: string) => setLook((cur) => (cur[key] === id ? cur : { ...cur, [key]: id })), []);
 
+  const tune = useCallback(
+    (key: LookAdjKey, v: number) =>
+      setLook((cur) => {
+        if ((cur.adj?.[key] ?? 0) === v) return cur;
+        const adj = { ...cur.adj };
+        if (v) adj[key] = v;
+        else delete adj[key];
+        return { ...cur, adj };
+      }),
+    [],
+  );
+
   const shuffle = useCallback(() => {
     rolls.current += 1;
     setLook(randomLook(`zar:${auth.user?.id ?? 0}:${Date.now()}:${rolls.current}`));
@@ -96,9 +113,13 @@ export default function TipimScreen() {
   }, [look, queryClient, toast]);
 
   // seçenek küçük resimleri: yalnız bu sekmenin DIŞINDAKİ parçalar değişince yeniden çizilir
-  const baseKey = LOOK_KEYS.filter((k) => k !== tab)
-    .map((k) => look[k])
-    .join("|");
+  const baseKey =
+    LOOK_KEYS.filter((k) => k !== tab)
+      .map((k) => look[k])
+      .join("|") +
+    "|" +
+    adjKey(look);
+  const sliders = LOOK_ADJ.filter((a) => a.tab === tab);
   const options = LOOK_PARTS[tab];
   const thumbs = useMemo(
     () => options.map((opt) => ({ opt, look: { ...look, [tab]: opt.id } as Look })),
@@ -109,7 +130,7 @@ export default function TipimScreen() {
   if (!auth.user) return <Redirect href="/giris" />;
 
   const previewH = Math.min(260, Math.max(170, height * 0.3));
-  const previewW = (previewH * 200) / 240;
+  const previewW = (previewH * BUST_W) / BUST_H;
   const panelW = width - space.md * 2;
   const color = isColorPart(tab);
   const cols = 4;
@@ -156,6 +177,13 @@ export default function TipimScreen() {
         </ScrollView>
 
         <ScrollView style={styles.grid} contentContainerStyle={[styles.gridInner, { gap }]} showsVerticalScrollIndicator={false}>
+          {sliders.length ? (
+            <View style={styles.sliders}>
+              {sliders.map((a) => (
+                <AdjSlider key={a.key} label={a.label} value={look.adj?.[a.key] ?? 0} onChange={(v) => tune(a.key, v)} />
+              ))}
+            </View>
+          ) : null}
           {thumbs.map(({ opt, look: l }) => {
             const on = look[tab] === opt.id;
             return (
@@ -219,6 +247,7 @@ const styles = StyleSheet.create({
   tabText: { ...type.label, color: TOON.outline },
   tabTextOn: { color: TOON.white },
   grid: { flex: 1 },
+  sliders: { width: "100%", backgroundColor: TOON.white, borderRadius: 14, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: 2 },
   gridInner: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: space.md, paddingBottom: space.lg },
   card: { borderRadius: 14, backgroundColor: TOON.white, alignItems: "center", justifyContent: "center", overflow: "hidden", borderWidth: 3, borderColor: "transparent" },
   cardOn: { borderColor: TOON.yellow.grad[1] },

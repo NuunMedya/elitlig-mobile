@@ -1,6 +1,6 @@
 /**
- * TİPİM çizimi (lib/look/look.ts → SVG metni → react-native-svg SvgXml).
- * frame: "bust" (omuzlarla, 200×240), "head" (172×200) ya da düzenleyici
+ * TİPİM gerçekçi portresi (lib/look/look.ts → SVG metni → react-native-svg SvgXml).
+ * frame: "bust" (omuzlarla, 200×250), "head" (184×222) ya da düzenleyici
  * yakın planları ("eyes", "mouth", "beard").
  */
 import React, { memo, useMemo } from "react";

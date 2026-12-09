@@ -68,7 +68,21 @@ function wellFormed(svg) {
     const e = wellFormed(svg);
     if (e) errs.push(`rastgele ${i}: ${e}`);
   }
-  check("tipim çizim: her seçenek, her çerçeve ve 300 rastgele tip iyi biçimli SVG", !errs.length, errs.length ? errs.slice(0, 6).join(" · ") : `${n} çizim`);
+  // ince ayar uçları: her kaydırıcı −10 ve +10, hepsi birden uçta
+  for (const a of L.LOOK_ADJ)
+    for (const v of [L.ADJ_MIN, L.ADJ_MAX]) {
+      const svg = L.lookSvg({ ...L.DEFAULT_LOOK, beard: "dolgun", mustache: "pala", adj: { [a.key]: v } }, { uid: `a${n}` });
+      n++;
+      const e = wellFormed(svg);
+      if (e) errs.push(`adj ${a.key}=${v}: ${e}`);
+    }
+  for (const v of [L.ADJ_MIN, L.ADJ_MAX]) {
+    const adj = Object.fromEntries(L.LOOK_ADJ.map((a) => [a.key, v]));
+    const e = wellFormed(L.lookSvg({ ...L.DEFAULT_LOOK, adj }, { uid: `aa${v}` }));
+    n++;
+    if (e) errs.push(`adj hepsi=${v}: ${e}`);
+  }
+  check("tipim çizim: her seçenek, her çerçeve, her ince ayar ucu ve 300 rastgele tip iyi biçimli SVG", !errs.length, errs.length ? errs.slice(0, 6).join(" · ") : `${n} çizim`);
 }
 
 /* 3) normalize / rastgele */
@@ -77,8 +91,9 @@ function wellFormed(svg) {
   const r1 = JSON.stringify(L.randomLook("a")), r2 = JSON.stringify(L.randomLook("a"));
   const varied = new Set(Array.from({ length: 40 }, (_, i) => L.randomLook(`v${i}`).hair)).size;
   check(
-    "tipim normalize ve rastgele: bilinmeyen → varsayılan, aynı tohum aynı tip, çeşitli",
-    n.face === "kare" && n.hair === L.DEFAULT_LOOK.hair && !("hat" in n) && r1 === r2 && varied >= 10,
+    "tipim normalize ve rastgele: bilinmeyen → varsayılan, ince ayar −10…10, aynı tohum aynı tip, çeşitli",
+    n.face === "kare" && n.hair === L.DEFAULT_LOOK.hair && !("hat" in n) && r1 === r2 && varied >= 10 &&
+      JSON.stringify(L.normalizeLook({ adj: { eyeSize: 40, noseWidth: -3.4, x: 5, mouthWidth: "a", jawWidth: 0 } }).adj) === JSON.stringify({ eyeSize: 10, noseWidth: -3 }),
     `farklı saç ${varied}/40`,
   );
 }
