@@ -33,7 +33,8 @@
  *   oyun → RN  ready · levelInfo · undoState {can} · fail {canContinue} · over {score, stats}
  *
  * Güçlendiriciler: durbun (bölüm öncesi: nişan yolu topun duracağı yere
- * kadar görünür; yoksa yalnız uçuşun ilk bölümü), tekrar_vur (oyun içi: son
+ * kadar, iniş/duruş noktası ve sonucuyla görünür; yoksa yalnız yönü gösteren
+ * ilk birkaç metre), tekrar_vur (oyun içi: son
  * vuruşu geri al).
  *
  * FİZİK (gerçek ölçüler, metre/saniye): top yarıçapı 0,11 m; yerçekimi,
@@ -1090,6 +1091,7 @@
   var contact = { loft: 0.45, curl: 0 };
   var gesture = null; // { mode: "turn"|"pull"|"contact"|"map", x0, y0, x, y, lx, moved }
   var pull = null; // { power, fine }
+  var PREVIEW_M = 5; // jokersiz nişan yolunun en uzun hali (metre)
   var preview = null; // { pts, land, kind, carry, full }
   var previewKey = "";
   var pending = null; // atış: { yaw, power, loft, curl, t0 }
@@ -1478,7 +1480,11 @@
     }
   }
 
-  /** Nişan yolu: dürbünle topun duracağı yere kadar, yoksa uçuşun ilk %55'i. */
+  /**
+   * Nişan yolu: dürbünle (joker) topun duracağı yere kadar, iniş ve duruş
+   * noktası, sonuç (DELİK!/SU!/AUT!) ile; jokersiz yalnız yönü gösteren kısa
+   * bir başlangıç (uçuşun ilk %25'i, en çok PREVIEW_M metre), mesafe yazısı yok.
+   */
   function refreshPreview(force) {
     if (!pull || pull.power < MIN_POWER) {
       preview = null;
@@ -1491,7 +1497,16 @@
     var pts = r.path;
     var land = r.land < 0 ? pts.length - 1 : r.land;
     var full = lvl.scope;
-    var cut = full ? pts.length : Math.max(3, Math.round(land * 0.55));
+    var cut = pts.length;
+    if (!full) {
+      cut = Math.max(3, Math.round(land * 0.25));
+      for (var ci = 1; ci < cut; ci++) {
+        if (Math.hypot(pts[ci][0] - ball.x, pts[ci][2] - ball.z) > PREVIEW_M) {
+          cut = Math.max(3, ci);
+          break;
+        }
+      }
+    }
     var lp = pts[land];
     preview = {
       pts: pts.slice(0, cut),
@@ -4421,7 +4436,7 @@
     c.strokeStyle = NAVY;
     c.stroke();
     label(c, "%" + Math.round(p * 100), bx - 22, fy, 14, "#FFFFFF", "right");
-    if (preview) {
+    if (preview && preview.full) {
       var bad = preview.full && (preview.kind === "water" || preview.kind === "out");
       var txt = preview.full ? (preview.kind === "hole" ? "DELİK!" : preview.kind === "water" ? "SU!" : preview.kind === "out" ? "AUT!" : "≈ " + Math.round(Math.hypot(preview.end[0] - ball.x, preview.end[2] - ball.z)) + " m") : "uçuş ≈ " + Math.round(preview.carry) + " m";
       pill(c, W / 2, H * 0.17, txt, bad ? "#B4234A" : preview.kind === "hole" ? "#15803D" : null, bad ? "#FFFFFF" : GOLD, 14, "center");

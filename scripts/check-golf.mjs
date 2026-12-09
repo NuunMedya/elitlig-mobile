@@ -395,8 +395,8 @@ function flyUntilAim(B, max = 40) {
   B1.g().act.pull(0.6, 0);
   const p2 = B1.g().preview;
   check(
-    "golf dürbün: nişan yolu topun duracağı yere uzar",
-    Boolean(p1 && p2 && !p1.full && p2.full && p2.end && p2.pts.length > p1.pts.length * 2),
+    "golf dürbün: jokersiz nişan yolu yalnız ilk 5 m, dürbünle topun duracağı yere uzar",
+    Boolean(p1 && p2 && !p1.full && !p1.end && !p1.land && p2.full && p2.end && p2.pts.length > p1.pts.length * 4 && p1.pts.every((q) => Math.hypot(q[0] - A1.g().ball.x, q[2] - A1.g().ball.z) <= 5.6)),
     p1 && p2 ? `dürbünsüz ${p1.pts.length} nokta · dürbünle ${p2.pts.length} nokta` : "önizleme yok",
   );
 }
