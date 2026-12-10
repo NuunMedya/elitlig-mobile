@@ -65,7 +65,6 @@ import { TOOL_COLOR, WP } from "@/lib/game/worldPalette";
 import { ART3D, TOON, type Art3DKey } from "@/lib/game/toon";
 import { ToonHud } from "@/components/game3d/HomeParts";
 import { ToonText } from "@/components/game3d/Toon";
-import { TipimBadge } from "@/components/look/TipimBadge";
 import { cityKeys, getCity, type LifeGameKey } from "@/lib/puzzle/api";
 import { puzzleGame } from "@/lib/puzzle/registry";
 import { useGameSave } from "@/lib/puzzle/saves";
@@ -385,12 +384,9 @@ export default function OyunlarScreen() {
           onStars={signedIn ? () => router.push("/kulup-sehri") : undefined}
           onSettings={() => setSheet("settings")}
         />
-        <View style={styles.headRow}>
-          <ToonText size={width < 360 ? 30 : 36} lines={2} align="left" style={styles.headline}>
-            {"Bugün ne\noynuyoruz?"}
-          </ToonText>
-          {signedIn ? <TipimBadge onPress={() => router.push("/tipim")} /> : null}
-        </View>
+        <ToonText size={width < 360 ? 30 : 36} lines={2} align="left" style={styles.headline}>
+          {"Bugün ne\noynuyoruz?"}
+        </ToonText>
         <OfflinePill />
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
@@ -533,8 +529,7 @@ const styles = StyleSheet.create({
   rowArt: { width: 40, height: 40 },
   veil: { ...StyleSheet.absoluteFillObject, backgroundColor: TOON.scrim, opacity: 0.35 },
   readyDot: { width: 12, height: 12, borderRadius: radius.pill, backgroundColor: WP.badge },
-  headline: { marginTop: space.xs, flexShrink: 1 },
-  headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  headline: { marginTop: space.xs },
   content: { alignSelf: "center", paddingHorizontal: layout.screenPadding, gap: space.lg },
   games: { gap: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap" },
