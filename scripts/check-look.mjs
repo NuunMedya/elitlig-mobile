@@ -2,13 +2,14 @@
  * TİPİM DENETİMİ — lib/look/look.ts:
  *   1. Katalog: 13 parça, kimlikler benzersiz ve ASCII (sunucu kataloguyla aynı
  *      biçim), renk parçalarında renk, sekmeler her parçayı bir kez gösterir.
- *   2. Çizim: her parçanın her seçeneği ve 300 rastgele tip, her çerçevede
- *      iyi biçimli SVG verir (etiketler kapanır, NaN/undefined yok, clipPath
- *      kimlikleri benzersiz ve yalnız tanımlı kimliklere başvurulur).
+ *   2. Katmanlar: her seçeneğin her ten, yüz ve renk birleşiminde istediği
+ *      resim scripts/tipim-manifest.txt listesinde (web sitesinde
+ *      /tipim/v1/ altında yayında olanlar) var; listede kullanılmayan yok.
  *   3. normalizeLook bilinmeyen alanları varsayılana çeker; randomLook belirlenimci.
  *
  * Çalıştırma: npm run check:look
  */
+import { readFileSync } from "node:fs";
 import * as L from "../lib/look/look.ts";
 
 const fails = [];
@@ -32,43 +33,34 @@ const check = (name, pass, detail) => (pass ? ok : fails).push(`${name}${detail 
   check("tipim katalog: 13 parça, benzersiz ASCII kimlik, renkler, sekmeler", keys.length === 13 && !bad.length, bad.length ? bad.join(" · ") : `${total} seçenek`);
 }
 
-/* 2) çizim */
-function wellFormed(svg) {
-  const stack = [];
-  const re = /<\/?([a-zA-Z]+)([^>]*?)(\/?)>/g;
-  let m;
-  while ((m = re.exec(svg))) {
-    const [all, name, , self] = m;
-    if (all.startsWith("</")) {
-      if (stack.pop() !== name) return `kapanış ${name}`;
-    } else if (!self) stack.push(name);
-  }
-  if (stack.length) return `açık kaldı: ${stack.join(",")}`;
-  if (/NaN|undefined|Infinity/.test(svg)) return "NaN/undefined";
-  const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
-  if (new Set(ids).size !== ids.length) return "çift kimlik";
-  for (const r of svg.matchAll(/url\(#([^)]+)\)/g)) if (!ids.includes(r[1])) return `tanımsız ${r[1]}`;
-  return null;
-}
+/* 2) katmanlar: her seçeneğin her ten/yüz/renk birleşimi yayındaki resim listesinde var */
 {
-  const errs = [];
-  let n = 0;
-  const frames = Object.keys(L.LOOK_FRAMES);
-  for (const k of L.LOOK_KEYS)
-    for (const o of L.LOOK_PARTS[k])
-      for (const fr of frames) {
-        const svg = L.lookSvg({ ...L.DEFAULT_LOOK, [k]: o.id }, { uid: `c${n}`, frame: fr });
-        n++;
-        const e = wellFormed(svg);
-        if (e) errs.push(`${k}.${o.id}@${fr}: ${e}`);
-      }
-  for (let i = 0; i < 300; i++) {
-    const svg = L.lookSvg(L.randomLook(`denetim${i}`), { uid: `r${i}` });
-    n++;
-    const e = wellFormed(svg);
-    if (e) errs.push(`rastgele ${i}: ${e}`);
-  }
-  check("tipim çizim: her seçenek, her çerçeve ve 300 rastgele tip iyi biçimli SVG", !errs.length, errs.length ? errs.slice(0, 6).join(" · ") : `${n} çizim`);
+  const have = new Set(
+    readFileSync(new URL("./tipim-manifest.txt", import.meta.url), "utf8").split("\n").map((x) => x.trim()).filter(Boolean),
+  );
+  const need = new Set();
+  const P = L.LOOK_PARTS;
+  const others = L.LOOK_KEYS.filter((k) => !["face", "skin", "hairColor", "eyeColor"].includes(k));
+  const span = Math.max(...others.map((k) => P[k].length));
+  for (const face of P.face)
+    for (const skin of P.skin)
+      for (const hc of P.hairColor)
+        for (const ec of P.eyeColor)
+          for (let j = 0; j < span; j++) {
+            const look = { face: face.id, skin: skin.id, hairColor: hc.id, eyeColor: ec.id };
+            for (const k of others) look[k] = P[k][j % P[k].length].id;
+            for (const p of L.lookLayers(look)) need.add(p);
+          }
+  for (let i = 0; i < 300; i++) for (const p of L.lookLayers(L.randomLook(`denetim${i}`))) need.add(p);
+  const missing = [...need].filter((p) => !have.has(p));
+  const unused = [...have].filter((p) => !need.has(p));
+  check(
+    "tipim katmanlar: her seçenek ve 300 rastgele tip için resim var, fazlası yok",
+    !missing.length && !unused.length,
+    missing.length ? `eksik ${missing.length}: ${missing.slice(0, 5).join(", ")}` : unused.length ? `kullanılmayan ${unused.length}: ${unused.slice(0, 5).join(", ")}` : `${need.size} resim`,
+  );
+  const L0 = L.lookLayers(L.DEFAULT_LOOK);
+  check("tipim katmanlar: taban en altta, saç en üstte", L0[0].startsWith("base/") && (L.DEFAULT_LOOK.hair === "kel" || L0.at(-1).startsWith("hair/")));
 }
 
 /* 3) normalize / rastgele */

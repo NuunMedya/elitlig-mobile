@@ -1,9 +1,9 @@
 /**
- * TİPİM — oyuncu kendi çizgi karakterini oluşturur (faz 1: yüz, ten, saç,
+ * TİPİM — oyuncu kendi gerçekçi portresini parça parça oluşturur (faz 1: yüz, ten, saç,
  * kaş, göz, burun, ağız, sakal, bıyık, kulak, ayrıntı; hepsi ücretsiz).
  * Faz 2'de aynı ekrana forma ve aksesuar sekmeleri (yıldız / EL ile) gelir.
  *
- * Çizim lib/look/look.ts, kayıt GET/PUT /api/puzzle/look (lib/look/api.ts).
+ * Katmanlar lib/look/look.ts (lookLayers), kayıt GET/PUT /api/puzzle/look (lib/look/api.ts).
  */
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { Touchable, useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { ART3D, TOON } from "@/lib/game/toon";
 import { lookKeys, saveMyLook, useMyLook } from "@/lib/look/api";
-import { LOOK_KEYS, LOOK_PARTS, LOOK_TABS, TAB_FRAME, isColorPart, randomLook, type Look, type LookPartKey } from "@/lib/look/look";
+import { LOOK_FRAMES, LOOK_KEYS, LOOK_PARTS, LOOK_TABS, TAB_FRAME, isColorPart, randomLook, type Look, type LookPartKey } from "@/lib/look/look";
 import { useAuth } from "@/providers/AuthProvider";
 import { fonts, space, type } from "@/theme";
 
@@ -109,12 +109,15 @@ export default function TipimScreen() {
   if (!auth.user) return <Redirect href="/giris" />;
 
   const previewH = Math.min(260, Math.max(170, height * 0.3));
-  const previewW = (previewH * 200) / 240;
+  const previewW = previewH * 0.8;
   const panelW = width - space.md * 2;
   const color = isColorPart(tab);
   const cols = 4;
   const gap = 10;
   const cell = Math.floor((panelW - space.md * 2 - gap * (cols - 1)) / cols);
+  // küçük resim kartın içine sığsın: çerçevenin en-boy oranına göre genişlik
+  const [, , fw, fh] = LOOK_FRAMES[TAB_FRAME[tab]];
+  const thumbW = Math.min(cell - 6, ((cell * 1.12 - 6) * fw) / fh);
 
   return (
     <View style={styles.screen}>
@@ -155,7 +158,7 @@ export default function TipimScreen() {
           })}
         </ScrollView>
 
-        <ScrollView style={styles.grid} contentContainerStyle={[styles.gridInner, { gap }]} showsVerticalScrollIndicator={false}>
+        <ScrollView key={tab} style={styles.grid} contentContainerStyle={[styles.gridInner, { gap }]} showsVerticalScrollIndicator={false}>
           {thumbs.map(({ opt, look: l }) => {
             const on = look[tab] === opt.id;
             return (
@@ -173,7 +176,7 @@ export default function TipimScreen() {
                   {color ? (
                     <View style={[styles.swatch, { width: cell * 0.66, height: cell * 0.66, borderRadius: cell, backgroundColor: opt.color }]} />
                   ) : (
-                    <LookAvatar look={l} width={cell - 8} frame={TAB_FRAME[tab]} />
+                    <LookAvatar look={l} width={thumbW} frame={TAB_FRAME[tab]} />
                   )}
                   {on ? (
                     <View style={styles.check}>
