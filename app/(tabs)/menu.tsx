@@ -59,6 +59,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import { colors, elevate, fonts, hairline, isDark, layout, radius, space, textScale, type } from "@/theme";
+import { NewYearBanner } from "@/components/newyear/NewYearBanner";
 import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
 
 /* ============================ SABİTLER / TİPLER ============================ */
@@ -537,6 +538,7 @@ export default function MenuTabScreen() {
           </Reveal>
         )}
 
+        <NewYearBanner style={styles.newYear} />
         <WrappedBanner variant="card" />
 
         {/* Yönetici üye görünümünde: yönetim moduna tek dokunuşla dönüş. */}
@@ -685,6 +687,9 @@ const styles = StyleSheet.create({
   },
   dangerGroup: {
     marginTop: space.md,
+  },
+  newYear: {
+    marginVertical: space.md,
   },
   heroSkeleton: {
     marginTop: space.sm,
