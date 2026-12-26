@@ -36,6 +36,8 @@ export interface NewYearState {
   tickets: NewYearTicket[];
 }
 
+/** Kampanya bu ziyaretçiye açık mı? Kitleyi sunucu belirler (yalnız yönetim / herkes). */
+export const getNewYearAccess = () => get<{ visible: boolean }>("/api/new-year/access");
 export const getNewYear = () => get<NewYearState>("/api/new-year");
 export const getNewYearDeck = () => get<{ numbers: string[] }>("/api/new-year/deck");
 export const claimNewYearTicket = (number: string) => post<NewYearState>("/api/new-year/tickets", { number });

@@ -1,5 +1,6 @@
 /**
  * YILBAŞI BİLETİ GİRİŞ KARTI — Maçlar'ın (açılış) ve Menü'nün en üstünde.
+ * Yalnız sunucunun izin verdiği kitleye çizilir (useNewYearAccess).
  * Yılbaşından sonra iki hafta "Biletlerin" diliyle durur, sonra kaybolur.
  */
 
@@ -11,13 +12,15 @@ import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "r
 import { Touchable } from "@/components/ui";
 import { newYearPhase } from "@/lib/newYear";
 import { dark as P, fonts, radius, space, textScale, type } from "@/theme";
+import { useNewYearAccess } from "./useNewYearAccess";
 
 const ART = require("../../assets/yilbasi/serit.webp");
 
 export function NewYearBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const router = useRouter();
   const phase = newYearPhase();
-  if (phase === "hidden") return null;
+  const access = useNewYearAccess();
+  if (phase === "hidden" || !access.data?.visible) return null;
   const open = phase === "open";
   const action = open ? "Biletini seç" : "Biletlerim";
   return (

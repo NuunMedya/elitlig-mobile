@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TicketArt } from "@/components/newyear/TicketArt";
 import { TicketSteps, type StepKey } from "@/components/newyear/TicketSteps";
 import { TicketStory } from "@/components/newyear/TicketStory";
+import { useNewYearAccess } from "@/components/newyear/useNewYearAccess";
 import { ErrorState, Reveal, Skeleton, Touchable, useToast } from "@/components/ui";
 import {
   claimNewYearTicket,
@@ -76,7 +77,9 @@ export default function NewYearTicketScreen() {
   const width = Math.min(windowWidth, MAX_WIDTH) - layout.screenPadding * 2;
   const userId = auth.user?.id ?? 0;
 
-  const query = useQuery({ queryKey: ["new-year", userId], queryFn: getNewYear, enabled: Boolean(auth.user), staleTime: 60_000 });
+  const access = useNewYearAccess();
+  const visible = access.data?.visible === true;
+  const query = useQuery({ queryKey: ["new-year", userId], queryFn: getNewYear, enabled: Boolean(auth.user && visible), staleTime: 60_000 });
   const close = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/skorlar"));
 
   return (
@@ -91,7 +94,11 @@ export default function NewYearTicketScreen() {
         </Text>
         <View style={styles.back} />
       </View>
-      {auth.initializing || (auth.user && query.isPending) ? (
+      {access.isError && !access.data ? (
+        <ErrorState error={access.error} onRetry={access.refetch} />
+      ) : access.data && !visible ? (
+        <Text style={styles.guest}>Bu sayfa şu an kullanılamıyor.</Text>
+      ) : auth.initializing || !visible || (auth.user && query.isPending) ? (
         <View style={[styles.column, styles.loading]}>
           <Skeleton height={150} radius="xl" />
           <Skeleton height={380} radius="xl" />
