@@ -92,3 +92,6 @@ export async function openYouTube(url: string): Promise<void> {
   }
   await openLink(url);
 }
+
+/** Instagram profili: aynı yol — uygulama kuruluysa orada (oturum açık) açılır. */
+export const openInstagram = openYouTube;

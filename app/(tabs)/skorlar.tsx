@@ -126,6 +126,7 @@ import { useFollowFlow } from "@/providers/FollowFlowProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import { animateNextLayout, colors, hairline, layout, radius, space } from "@/theme";
 import { AdBanner } from "@/components/ads/AdBanner";
+import { NewYearBanner } from "@/components/newyear/NewYearBanner";
 import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
 
 /* ═══════════════════════ SABİTLER VE KÜÇÜK YARDIMCILAR ═══════════════════════ */
@@ -930,6 +931,7 @@ export default function ScoresScreen() {
 
   const listHeader = (
     <View onLayout={onListHeaderLayout}>
+      <NewYearBanner style={styles.wrappedCard} />
       {/* Boşken yer kaplamasın: üst boşluk kartın kendi stilinde. */}
       <View style={styles.wrappedBanner}>
         <WrappedBanner style={styles.wrappedCard} />
