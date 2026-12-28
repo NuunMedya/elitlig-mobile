@@ -27,7 +27,7 @@ import { leagueOptionsLoader, seasonOptionsLoader } from "@/lib/api/admin/lookup
 import { getSeasonMeetings, type MeetingGroup, type MeetingOpponent, type MeetingOutside, type MeetingState, type MeetingTeam } from "@/lib/api/seasonGroups";
 import { mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const PERMS = ["groups.view"];
 
@@ -260,7 +260,7 @@ function TeamRow({ team, forceOpen }: { team: MeetingTeam; forceOpen: boolean })
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  scroll: { padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant * 2 },
+  scroll: { ...frame.page, padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant * 2 },
   intro: { ...type.caption, color: colors.textSecondary },
   muted: { ...type.caption, color: colors.textTertiary },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },

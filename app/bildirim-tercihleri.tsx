@@ -87,7 +87,7 @@ import {
 } from "@/hooks/usePushStatus";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PUSH_ASKED_KEY } from "@/lib/storage";
 
@@ -714,6 +714,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
 
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.giant,

@@ -75,7 +75,7 @@ import {
   type EventsResponse,
 } from "@/lib/api/admin/tools";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, haptics, layout, radius, space, textScale, touchSlop, type } from "@/theme";
+import { frame, colors, haptics, layout, radius, space, textScale, touchSlop, type } from "@/theme";
 
 const VIEW_KEY = "tools:agenda:view:v2";
 const HIDDEN_KEY = "tools:agenda:hidden";
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
   navTitle: { ...type.h3, color: colors.textPrimary, textAlign: "center" },
   pad: { paddingHorizontal: layout.screenPadding, paddingTop: space.md },
   gap: { gap: space.md },
-  scroll: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, paddingTop: space.sm, gap: space.md },
+  scroll: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, paddingTop: space.sm, gap: space.md },
   timeWrap: { flex: 1, paddingHorizontal: space.sm, paddingBottom: space.sm },
   dayPanel: { gap: space.sm },
   addBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.brand },

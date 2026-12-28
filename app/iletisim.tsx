@@ -65,7 +65,7 @@ import { instagramUrl } from "@/lib/socials";
 import { youtubeChannelUrl } from "@/lib/youtube";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 /* ========================= SUNUCU SÖZLEŞMESİ / TİPLER ===================== */
 
@@ -769,6 +769,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.giant,

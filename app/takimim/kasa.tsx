@@ -71,7 +71,7 @@ import {
 import { formatDateShort, formatMoney, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
    Sabitler ve saf yardımcılar
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
   flexShrink: { flexShrink: 1 },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.xxxl },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.xxxl },
   loading: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, gap: space.md },
   header: { paddingTop: space.md, gap: space.md },
   sectionHead: { marginTop: space.sm },

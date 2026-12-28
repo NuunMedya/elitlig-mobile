@@ -59,7 +59,8 @@ export interface ChatHeaderProps {
   /** Yazan yokken gösterilecek durum (çevrimiçi, son görülme, üyeler…). */
   status: string;
   online?: boolean;
-  onBack: () => void;
+  /** Verilmezse geri düğmesi çizilmez (tablette listenin yanındaki pano). */
+  onBack?: () => void;
   onPressTitle?: () => void;
   actions: HeaderAction[];
 }
@@ -68,9 +69,13 @@ export const ChatHeader = memo(function ChatHeader({ conversation, title, status
   return (
     <View style={styles.bar}>
       <LinearGradient colors={colors.gradientSignature} start={G_START} end={G_END} style={styles.glowLine} pointerEvents="none" />
-      <Touchable feedback="icon" haptic="light" onPress={onBack} hitSlop={6} accessibilityRole="button" accessibilityLabel="Geri" style={styles.back}>
-        <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
-      </Touchable>
+      {onBack ? (
+        <Touchable feedback="icon" haptic="light" onPress={onBack} hitSlop={6} accessibilityRole="button" accessibilityLabel="Geri" style={styles.back}>
+          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+        </Touchable>
+      ) : (
+        <View style={styles.backGap} />
+      )}
       <Touchable
         feedback="none"
         haptic="none"
@@ -115,6 +120,7 @@ export const SelectionHeader = memo(function SelectionHeader({ count, onClose, a
 const styles = StyleSheet.create({
   bar: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.xs, paddingRight: space.sm, backgroundColor: colors.surface1 },
   glowLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: 1, opacity: 0.55 },
+  backGap: { width: space.sm },
   back: { width: 36, height: 48, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.m, paddingVertical: space.s },
   avatarGap: { width: 40, height: 40 },

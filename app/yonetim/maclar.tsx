@@ -101,7 +101,7 @@ import { formatDayHeading, formatTime } from "@/lib/format";
 import type { ApiMatch, MacDurumu } from "@/lib/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 /* ═══════════════════════════ SABİTLER VE YARDIMCILAR ═══════════════════════ */
 
@@ -1157,6 +1157,7 @@ const styles = StyleSheet.create({
   },
   skeletonTiles: { flexDirection: "row", gap: space.sm },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
     flexGrow: 1,

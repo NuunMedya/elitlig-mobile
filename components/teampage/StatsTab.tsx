@@ -38,7 +38,7 @@ import {
   type IconTileTone,
 } from "@/components/ui";
 import { formatDateShort, formatPercent } from "@/lib/format";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 import {
   decimal,
   signed,
@@ -538,6 +538,7 @@ const CardCount = React.memo(function CardCount({
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.xs,
     paddingBottom: space.huge,
   },

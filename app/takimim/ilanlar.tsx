@@ -67,7 +67,7 @@ import {
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Section = "basvuru" | "davet";
 const SECTIONS: SegmentedItem<Section>[] = [
@@ -433,7 +433,7 @@ function RecruitmentSheet({ visible, onClose, onCreated }: { visible: boolean; o
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, paddingTop: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, paddingTop: space.md },
   block: { marginTop: space.xl },
   stack: { gap: space.sm },
   flex: { flex: 1, minWidth: 0 },

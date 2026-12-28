@@ -49,7 +49,7 @@ import {
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 const SLOT_COUNT = 3;
 const placementLabel = (value: string | null) =>
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   loading: { gap: space.md, padding: layout.screenPadding },
-  content: { padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant },
+  content: { ...frame.page, padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant },
   intro: { ...type.bodySm, color: colors.textSecondary },
   locked: {
     flexDirection: "row",

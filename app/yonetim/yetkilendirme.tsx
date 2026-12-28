@@ -232,6 +232,7 @@ export default function PermissionsScreen() {
         />
       ) : (
         <AdminList
+        columns={1}
           data={roleRows}
           loading={matrix.isLoading}
           error={matrix.error}

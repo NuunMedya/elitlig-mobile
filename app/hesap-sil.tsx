@@ -64,7 +64,7 @@ import { ApiError } from "@/lib/http";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { AuthNotice } from "@/components/account/AuthShell";
-import { colors, elevate, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const DANGER = toneColors("danger");
 
@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
 
   content: {
+    ...frame.form,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.giant,

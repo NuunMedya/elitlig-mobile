@@ -100,6 +100,7 @@ export default function TrashScreen() {
       }
     >
       <AdminList
+        columns={1}
         data={rows}
         loading={query.isLoading}
         error={query.error}

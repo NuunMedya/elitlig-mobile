@@ -48,7 +48,7 @@ import {
   type KadroEntry,
 } from "@/lib/kadro/layout";
 import type { ApiPlayer, ApiTeam } from "@/lib/types";
-import { colors, hairline, layout, radius, space, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, type, displayName } from "@/theme";
 
 type PickRow = { id: number | null; name: string; team: string; image: string | null };
 
@@ -329,7 +329,7 @@ export default function KadroKurucuScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: layout.screenPadding, gap: layout.sectionGap, paddingBottom: space.xxl },
+  content: { ...frame.page, padding: layout.screenPadding, gap: layout.sectionGap, paddingBottom: space.xxl },
   lead: { ...type.bodySm, color: colors.textSecondary },
   card: {
     backgroundColor: colors.surface1,

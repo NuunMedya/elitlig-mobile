@@ -34,7 +34,7 @@ import {
 } from "@/lib/api/todos";
 import { ROLE_LABELS } from "@/lib/api/admin";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 type Kind = TodoCreateInput["kind"];
 type DueChoice = "none" | "today" | "tomorrow" | "3d" | "1w";
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   fieldGap: { marginTop: space.xs },
   note: { flexDirection: "row", alignItems: "center", gap: space.xs },
   flex: { flex: 1 },
-  content: { padding: layout.screenPadding, gap: layout.sectionGap, paddingBottom: space.xxl },
+  content: { ...frame.page, padding: layout.screenPadding, gap: layout.sectionGap, paddingBottom: space.xxl },
   field: { gap: space.sm },
   fieldHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.sm },
   fieldLabel: { ...type.labelSm, color: colors.textSecondary },

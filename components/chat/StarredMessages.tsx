@@ -19,7 +19,7 @@ import { getStarred, starMessage, type StarredMessage } from "@/lib/api/chat";
 import { listTime, messageSummary } from "@/lib/chatUtils";
 import { useAuth } from "@/providers/AuthProvider";
 import { chatPalette, colors } from "@/lib/chatPalette";
-import { hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const KEY = ["chat", "starred"] as const;
 
@@ -114,7 +114,7 @@ const StarredRow = memo(function StarredRow({ item, showChat, onPress, onUnstar 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   pad: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
-  list: { flexGrow: 1, gap: space.sm, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
+  list: { ...frame.page, flexGrow: 1, gap: space.sm, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
   card: { gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   head: { flexDirection: "row", alignItems: "center", gap: space.sm },
   body: { flex: 1, minWidth: 0 },

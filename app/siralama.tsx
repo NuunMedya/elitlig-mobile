@@ -77,6 +77,7 @@ import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import {
+  frame,
   colors,
   dividers,
   fonts,
@@ -858,6 +859,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
   },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

@@ -70,7 +70,7 @@ import { getPanelMe, type PanelPendingChange } from "@/lib/api/panel";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { openLink } from "@/lib/links";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, glowStyle, hairline, layout, radius, ratingLabel, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, glowStyle, hairline, layout, radius, ratingLabel, space, textScale, type, upperTR } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -839,6 +839,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

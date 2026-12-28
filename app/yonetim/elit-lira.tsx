@@ -27,7 +27,7 @@ import {
   getEconomy, getElMember, getSuspicious, presetRange, reportKeys, type CampaignRow, type CityTab,
 } from "@/lib/api/admin/reports";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, space, textScale, type } from "@/theme";
+import { frame, colors, layout, space, textScale, type } from "@/theme";
 
 const DEFAULT_RANGE: Record<CityTab, string> = { kampanya: "month", ekonomi: "last30", akademi: "last30", supheli: "last7" };
 const PAGE = 50;
@@ -138,6 +138,7 @@ function CampaignTab({ header, range, invalid, manage, onAdjust }: TabProps & { 
 
   return (
     <AdminList<CampaignRow>
+        columns={1}
       data={invalid ? [] : rows}
       loading={query.isLoading && !invalid}
       error={query.error}
@@ -439,7 +440,7 @@ function AdjustSheet({ target, onClose, onDone }: { target: AdjustTarget | null;
 
 const styles = StyleSheet.create({
   head: { gap: space.sm },
-  scroll: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
+  scroll: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
   listPad: { paddingBottom: space.giant * 2 },
   dates: { flexDirection: "row", gap: space.sm },
   flex: { flex: 1 },

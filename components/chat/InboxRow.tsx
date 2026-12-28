@@ -288,9 +288,11 @@ export interface ConversationRowProps {
   position?: RowPosition;
   /** Kaydırma eylemi (verilmezse satır kaydırılmaz). */
   onSwipe?: (conversation: ChatConversation, action: SwipeAction, inbox: boolean) => void;
+  /** Tablette yan panoda açık olan sohbet: satır marka tonunda durur. */
+  active?: boolean;
 }
 
-export const ConversationRow = memo(function ConversationRow({ conversation, inbox, meId, onPress, onLongPress, position = "single", onSwipe }: ConversationRowProps) {
+export const ConversationRow = memo(function ConversationRow({ conversation, inbox, meId, onPress, onLongPress, position = "single", onSwipe, active = false }: ConversationRowProps) {
   const draft = useDraft(inbox ? 0 : conversation.id);
   const typing = useTypingNames(inbox ? 0 : conversation.id).length > 0;
   const direct = conversation.type === "direct" && !inbox;
@@ -351,7 +353,8 @@ export const ConversationRow = memo(function ConversationRow({ conversation, inb
         accessibilityRole="button"
         accessibilityLabel={`${conversation.title}${kind ? `, ${kind}` : ""}${state}. ${summary}`}
         accessibilityHint="Sohbet seçenekleri için basılı tut; okundu ya da arşiv için yana kaydır"
-        style={[styles.row, styles.rowSurface, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
+        accessibilityState={{ selected: active }}
+        style={[styles.row, styles.rowSurface, active ? styles.rowActive : null, conversation.muted ? styles.rowMuted : null, roundFor(position)]}
       >
         <ToneWash unread={washed} flashKey={activity} />
         <InboxAvatar
@@ -661,6 +664,7 @@ const styles = StyleSheet.create({
   slide: { backgroundColor: colors.surface1 },
   row: { height: INBOX_ROW_HEIGHT, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.md },
   rowSurface: { backgroundColor: colors.surface1 },
+  rowActive: { backgroundColor: colors.brandDim },
   divider: { position: "absolute", top: 0, left: DIVIDER_LEFT, right: 0, height: hairline, backgroundColor: colors.border },
   toneStrip: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5 },
   rowMuted: { opacity: 0.62 },

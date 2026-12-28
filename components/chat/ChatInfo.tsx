@@ -57,7 +57,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { useCall } from "@/providers/CallProvider";
 import { colors } from "@/lib/chatPalette";
-import { glowStyle, hairline, layout, palette, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, glowStyle, hairline, layout, palette, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Sahne degradesi: yatay, sağdan sola. */
 const G_START = { x: 1, y: 0.5 } as const;
@@ -556,7 +556,7 @@ function AddMembersSheet({ visible, conversationId, exclude, onClose, onAdded }:
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingBottom: space.giant },
+  content: { ...frame.page, paddingBottom: space.giant },
   pad: { paddingHorizontal: layout.screenPadding, paddingVertical: space.sm },
   /* Kimlik sahnesi: gece mürekkebi + aurora, beyaz metin. */
   avatarGlow: { borderRadius: radius.pill },

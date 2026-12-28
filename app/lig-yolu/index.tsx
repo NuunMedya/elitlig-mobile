@@ -23,7 +23,7 @@ import { ErrorState, ScreenHeader, SectionHeader, SkeletonCard, Touchable, toneC
 import { PUZZLE_GAMES } from "@/lib/puzzle/registry";
 import { nextLevelOf, usePuzzleMe } from "@/lib/puzzle/usePuzzle";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 export default function PuzzleHubScreen() {
   const auth = useAuth();
@@ -126,7 +126,7 @@ export default function PuzzleHubScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, gap: space.md, paddingTop: space.sm },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, gap: space.md, paddingTop: space.sm },
   section: { paddingHorizontal: 0 },
   cityIcon: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.inkTileBorder },
   stadium: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: colors.inkBlock, borderWidth: hairline, borderColor: colors.inkTileBorder },

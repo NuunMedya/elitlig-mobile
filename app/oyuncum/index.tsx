@@ -106,6 +106,7 @@ import { formatDateShort, formatTime, mediaUrl } from "@/lib/format";
 import { ApiError, get } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import {
+  frame,
   colors,
   hairline,
   layout,
@@ -1496,12 +1497,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.giant,
     gap: space.md,
   },
   listContent: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

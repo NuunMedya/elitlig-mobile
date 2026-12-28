@@ -22,7 +22,7 @@ import { getBlockedUsers, unblockUser, type BlockedUser } from "@/lib/api/chat";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 export default function BlockedUsersScreen() {
   const auth = useAuth();
@@ -148,7 +148,7 @@ export default function BlockedUsersScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
   info: {
     flexDirection: "row",
     alignItems: "flex-start",

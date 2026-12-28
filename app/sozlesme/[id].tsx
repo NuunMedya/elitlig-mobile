@@ -59,6 +59,7 @@ import { formatDateWithYear } from "@/components/club/dates";
 import { get } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import {
+  frame,
   colors,
   fonts,
   hairline,
@@ -610,6 +611,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.read,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

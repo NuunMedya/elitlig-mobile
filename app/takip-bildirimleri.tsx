@@ -71,7 +71,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
 import { SignatureStripe, StageCard } from "@/components/league/kit";
-import { colors, elevate, hairline, layout, radius, space, textScale, touchSlop, type, upperTR } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, touchSlop, type, upperTR } from "@/theme";
 
 /** Bölüm sırası ve başlıkları. */
 const SECTIONS: { type: FollowType; title: string; icon: keyof typeof Ionicons.glyphMap; tone: IconTileTone }[] = [
@@ -472,6 +472,7 @@ const FollowCard = memo(function FollowCard({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.giant,

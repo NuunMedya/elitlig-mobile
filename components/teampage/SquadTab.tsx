@@ -35,7 +35,7 @@ import {
   Touchable,
 } from "@/components/ui";
 import { formatTl, formatTlCompact, type TeamMarketValue } from "@/lib/api/marketValue";
-import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import {
   cleanPosition,
   LINE_LABEL,
@@ -334,6 +334,7 @@ function CardStat({ value, label, strong, muted }: { value: number; label: strin
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingBottom: space.huge,
   },
   skeleton: {

@@ -114,6 +114,18 @@ export interface GlowTabBarProps extends BottomTabBarProps {
   banner?: React.ReactNode;
 }
 
+/** Sekmeye basma: alt çubuk ve tabletteki sol menü (NavRail) ortak kullanır. */
+export function pressTab({ state, navigation }: Pick<BottomTabBarProps, "state" | "navigation">, name: string) {
+  const route = state.routes.find((item) => item.name === name);
+  if (!route) return;
+  const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+  if (event.defaultPrevented) return;
+  haptics.select();
+  /* Hedefi AÇIKÇA verilen eylem: `target: state.key` eylemi doğrudan BU sekme
+     gezginine bağlar (iç içe gezginlerde yanlış yuvaya düşmesin). */
+  navigation.dispatch({ ...CommonActions.navigate(route.name, route.params), target: state.key });
+}
+
 type Slot = { kind: "tab"; tab: GlowTab } | { kind: "center"; center: GlowTabCenter };
 
 export function GlowTabBar({ state, navigation, insets, tabs, variant = "member", center, banner }: GlowTabBarProps) {
@@ -230,23 +242,7 @@ export function GlowTabBar({ state, navigation, insets, tabs, variant = "member"
           const route = routeByName.get(tab.name);
           const focused = index === activeIndex && matchedIndex >= 0;
 
-          const onPress = () => {
-            if (!route) return;
-            const event = navigation.emit({
-              type: "tabPress",
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (event.defaultPrevented) return;
-            haptics.select();
-            /* Hedefi AÇIKÇA verilen eylem: `target: state.key` eylemi doğrudan
-               BU sekme gezginine bağlar (iç içe gezginlerde yanlış yuvaya
-               düşmesin). */
-            navigation.dispatch({
-              ...CommonActions.navigate(route.name, route.params),
-              target: state.key,
-            });
-          };
+          const onPress = () => pressTab({ state, navigation }, tab.name);
 
           const onLongPress = () => {
             if (!route) return;
@@ -421,7 +417,7 @@ function CenterButton({ center, reduceMotion }: { center: GlowTabCenter; reduceM
 
 /* ═══════════════════════════════ TONLAR ═══════════════════════════════ */
 
-const MEMBER_TONE = {
+export const MEMBER_TONE = {
   bar: colors.tabBar,
   gradient: colors.gradientTabBar,
   border: colors.tabBarBorder,
@@ -433,7 +429,7 @@ const MEMBER_TONE = {
   glow: colors.glow,
 } as const;
 
-const ADMIN_TONE = {
+export const ADMIN_TONE = {
   bar: colors.adminBar,
   gradient: colors.gradientAdminBar,
   border: colors.adminBarBorder,

@@ -24,7 +24,7 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { CollapsibleTop, EmptyState, ErrorState, IconTile, Reveal, SectionHeader, SkeletonListRow, Touchable } from "@/components/ui";
 import { formatDateShort, timeAgo } from "@/lib/format";
 import type { NewsItem } from "@/lib/types";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 import type { TabShell } from "./model";
 
 export interface TransfersTabProps extends TabShell {
@@ -156,6 +156,7 @@ const NODE = 30;
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.xs,
     paddingBottom: space.huge,
   },

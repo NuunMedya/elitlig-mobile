@@ -46,7 +46,7 @@ import { DeadlineBanner, remainingShort } from "@/components/club/DeadlineBanner
 import { getOfferInbox, type TransferOffer } from "@/lib/api/panel";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, layout, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, fonts, layout, space, textScale, type, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -409,6 +409,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

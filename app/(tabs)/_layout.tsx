@@ -45,11 +45,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AppDrawer } from "@/components/admin/home/AppDrawer";
-import { GlowTabBar, Touchable, type GlowTab, type GlowTabCenter } from "@/components/ui";
+import { GlowTabBar, NavRail, Touchable, type GlowTab, type GlowTabCenter } from "@/components/ui";
 import { useAdminCounters } from "@/hooks/useAdminCounters";
 import { useLiveFavoriteCount } from "@/hooks/useLiveFavoriteCount";
 import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { rememberMainTab } from "@/lib/messagesNav";
+import { useLayout } from "@/lib/useLayout";
 import { INTRO_SEEN_KEY } from "@/lib/storage";
 import { ADMIN_HOME, MEMBER_HOME, useAdminMode } from "@/providers/AdminModeProvider";
 import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
@@ -64,6 +65,8 @@ export default function TabsLayout() {
   const mode = useAdminMode();
   const router = useRouter();
   const segments = useSegments();
+  /* Tablette sekmeler solda dikey durur (NavRail); telefonda alt çubuk. */
+  const { tablet } = useLayout();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Rozet kaynakları: hepsi kendi içinde "girişsizde sorgu açma" ve
@@ -170,15 +173,24 @@ export default function TabsLayout() {
       <Tabs
         /* GECE TEMASI: sekme değişince içerik kapsülle aynı yöne hafifçe
            kayarak gelir (PUSH SLIDE); alt menünün hareketiyle tek cümle. */
-        screenOptions={{ headerShown: false, animation: "shift" }}
+        screenOptions={{ headerShown: false, animation: "shift", tabBarPosition: tablet ? "left" : "bottom" }}
         tabBar={(props) => {
           /* MESAJLAR özel alt çubuğunu kendisi çizer (components/chat/MessagesTabBar):
              genel çubuk gizlenir, ekran tüm yüksekliği alır. "Geri" için son ana
              sekme hatırlanır (lib/messagesNav). OYUN MERKEZİ bir oyun dünyasıdır:
              ekran kendi alt menüsünü çizer (app/(tabs)/oyunlar.tsx). */
           const activeName = props.state.routes[props.state.index]?.name;
-          if (activeName === "mesajlar" || activeName === "oyunlar") return null;
-          rememberMainTab(activeName);
+          if (activeName !== "oyunlar") rememberMainTab(activeName);
+          if (activeName === "oyunlar") return null;
+          if (tablet) {
+            // Sol menü Mesajlar'ın kendi alt çubuğuyla çakışmaz: orada da durur.
+            return mode.adminActive ? (
+              <NavRail {...props} tabs={adminTabs} variant="admin" center={adminCenter} />
+            ) : (
+              <NavRail {...props} tabs={memberTabs} onBackToAdmin={mode.memberPreview ? mode.enterAdmin : undefined} />
+            );
+          }
+          if (activeName === "mesajlar") return null;
           return mode.adminActive ? (
             <GlowTabBar {...props} tabs={adminTabs} variant="admin" center={adminCenter} />
           ) : (

@@ -57,7 +57,7 @@ import { useNotificationBell } from "@/hooks/useNotificationBell";
 import { formatDateShort } from "@/lib/format";
 import { useAdminMode } from "@/providers/AdminModeProvider";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 type RoleTab = "takim" | "oyuncu" | "lig";
 
@@ -285,7 +285,7 @@ function LeagueSection({ go }: { go: (href: string) => void }) {
 const styles = StyleSheet.create({
   quests: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingTop: space.sm, paddingBottom: space.xxl },
+  content: { ...frame.page, paddingTop: space.sm, paddingBottom: space.xxl },
   pad: { paddingHorizontal: layout.screenPadding },
   flex: { flex: 1, minWidth: 0 },
   loading: { gap: space.md, paddingTop: space.sm },

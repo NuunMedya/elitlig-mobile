@@ -54,7 +54,7 @@ import {
 import { formatDateShort } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 interface Draft {
   preference: Preference | null;
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
   lede: { ...type.caption, color: colors.textSecondary },
   card: {
     gap: space.md,

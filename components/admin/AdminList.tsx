@@ -17,6 +17,9 @@
  * filtre çipleri (sayaçlı) → ek süzgeç → özet satırı ("124 kayıt", solda
  * küçük degrade ray). İlk sekiz satır `Reveal` ile sırayla süzülerek girer;
  * satırlar arası boşluk space.sm, her satır kendi kartıdır (RecordCard).
+ *
+ * TABLET: kartlar 2–3 sütuna dizilir (`columns` verilmezse genişlikten çıkar).
+ * Sıralı ya da gruplu listeler `columns={1}` verir ve ortalı tek sütun kalır.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -44,7 +47,8 @@ import {
 } from "@/components/ui";
 import { LinearGradient } from "expo-linear-gradient";
 
-import { colors, layout, radius, space, textScale, type } from "@/theme";
+import { useLayout } from "@/lib/useLayout";
+import { colors, frame, layout, radius, space, textScale, type } from "@/theme";
 
 export interface FilterOption<T extends string = string> {
   key: T;
@@ -87,6 +91,8 @@ export interface AdminListProps<T> {
   ListFooterComponent?: React.ReactElement | null;
   /** Satırlar arası boşluk (varsayılan space.sm). */
   gap?: number;
+  /** Sütun sayısı; verilmezse telefonda 1, tablette genişliğe göre 2–3. */
+  columns?: number;
 }
 
 export function AdminList<T>({
@@ -116,7 +122,10 @@ export function AdminList<T>({
   contentStyle,
   ListFooterComponent,
   gap = space.sm,
+  columns,
 }: AdminListProps<T>) {
+  const { width, tablet } = useLayout();
+  const cols = Math.max(1, columns ?? (tablet ? Math.min(3, Math.floor(width / MIN_COLUMN)) : 1));
   const [text, setText] = useState(search ?? "");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -203,13 +212,19 @@ export function AdminList<T>({
   const renderRow = useCallback<ListRenderItem<T>>(
     (info) => {
       const node = renderItem(info);
-      return info.index < 8 ? <Reveal index={info.index}>{node}</Reveal> : node;
+      const row = info.index < 8 ? <Reveal index={info.index}>{node}</Reveal> : node;
+      // Eksik kalan son satırda kart genişlemesin: sütun payı sabittir.
+      return cols > 1 ? <View style={{ width: `${100 / cols}%`, paddingHorizontal: space.xs }}>{row}</View> : row;
     },
-    [renderItem]
+    [cols, renderItem]
   );
 
   return (
     <FlatList
+      // numColumns çalışırken değişemez; tablet çevrilince liste yeniden kurulur.
+      key={`sutun-${cols}`}
+      numColumns={cols}
+      columnWrapperStyle={cols > 1 ? styles.columns : undefined}
       data={data ?? []}
       renderItem={renderRow}
       keyExtractor={keyExtractor}
@@ -219,7 +234,7 @@ export function AdminList<T>({
       ListFooterComponent={
         loadingMore ? <SkeletonListFooter /> : ListFooterComponent ?? <View style={styles.footerSpace} />
       }
-      contentContainerStyle={[styles.content, contentStyle]}
+      contentContainerStyle={[styles.content, cols > 1 ? frame.grid : frame.page, contentStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       onEndReachedThreshold={0.4}
@@ -232,7 +247,11 @@ export function AdminList<T>({
   );
 }
 
+/** Bir kaydın okunaklı kaldığı en dar sütun. */
+const MIN_COLUMN = 380;
+
 const styles = StyleSheet.create({
+  columns: { marginHorizontal: -space.xs },
   content: {
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant * 2,

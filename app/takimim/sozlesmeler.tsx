@@ -41,7 +41,7 @@ import { CONTRACT_STATUS_LABELS, getTeamContracts, type TeamContract } from "@/l
 import { formatMoney } from "@/lib/api/transfers";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const TONE: Record<string, Tone> = {
   ACTIVE: "win",
@@ -211,7 +211,7 @@ const ContractCard = React.memo(function ContractCard({ contract, onPress }: { c
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { paddingVertical: space.md, gap: space.md },
   skeleton: { gap: space.md },
   gap: { height: space.sm },

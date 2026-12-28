@@ -49,7 +49,7 @@ import {
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, haptics, layout, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, haptics, layout, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Segment = "tahmin" | "siralama";
 const SEGMENTS: SegmentedItem<Segment>[] = [
@@ -311,7 +311,7 @@ function Board({ scope }: { scope: ScopeArgs }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
   sectionRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.sm },
   section: { ...type.overline, color: colors.textTertiary },
   sectionCount: { ...type.numSmStrong, color: colors.brandAccent },

@@ -64,7 +64,7 @@ import {
   type StaffMember,
 } from "@/lib/api/admin/staff";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 const PERMS = ["staff.assign"] as const;
 
@@ -599,7 +599,7 @@ const DUTY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: layout.screenPadding },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding },
   header: { gap: space.md, paddingTop: space.sm, paddingBottom: space.sm },
   progress: { gap: space.s },
   progressHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },

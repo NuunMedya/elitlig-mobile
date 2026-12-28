@@ -54,7 +54,7 @@ import { findPortalBySlug, getLeaguePortals, PORTALS_QUERY_KEY, type LeaguePorta
 import { getStandings } from "@/lib/api/standings";
 import { mediaUrl } from "@/lib/format";
 import type { ApiMatch, PlayerSort, StandingRow } from "@/lib/types";
-import { colors, layout, space, type } from "@/theme";
+import { frame, colors, layout, space, type } from "@/theme";
 
 type PortalTab = "ozet" | "maclar" | "puan" | "oyuncular";
 
@@ -489,7 +489,7 @@ export type { LeaguePortal };
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   loading: { padding: layout.screenPadding, gap: space.md },
-  content: { padding: layout.screenPadding, paddingBottom: space.xxl },
+  content: { ...frame.page, padding: layout.screenPadding, paddingBottom: space.xxl },
   sections: { gap: layout.sectionGap },
   stack: { gap: space.sm },
   band: { paddingHorizontal: layout.screenPadding, paddingBottom: space.xs, gap: space.xs },

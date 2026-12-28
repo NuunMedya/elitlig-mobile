@@ -39,7 +39,7 @@ import { getClubBoard, getMyDuel } from "@/lib/api/community";
 import { mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type BoardScope = "tr" | "city";
 
@@ -186,7 +186,7 @@ export default function ClubArenaScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.giant, gap: space.md },
   hero: { padding: space.lg, gap: space.sm },
   heroOver: { ...type.overline, color: colors.brandOnDark },
   heroTitle: { ...type.display, color: colors.onDark },

@@ -124,6 +124,7 @@ export default function StandingsAdminScreen() {
       actions={canEdit && ready && !groupView ? [{ icon: "refresh-outline", accessibilityLabel: "Yeniden hesapla", onPress: askRecalc }] : undefined}
     >
       <AdminList
+        columns={1}
         data={ready ? (query.data ? rows : undefined) : []}
         loading={ready && query.isLoading}
         error={query.error}

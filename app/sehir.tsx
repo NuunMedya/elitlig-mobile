@@ -53,6 +53,7 @@ import { INTRO_SEEN_KEY } from "@/lib/storage";
 import type { MetaOption } from "@/lib/types";
 import { useScope } from "@/providers/ScopeProvider";
 import {
+  frame,
   colors,
   fonts,
   glowStyle,
@@ -365,6 +366,7 @@ const styles = StyleSheet.create({
   },
 
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.xxl,
   },

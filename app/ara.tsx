@@ -70,7 +70,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { ApiTeam, PlayerRankRow } from "@/lib/types";
 import { useFavorite, type FavoriteTeam } from "@/providers/FavoriteProvider";
 import { useScope, type ScopeStep } from "@/providers/ScopeProvider";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, touchSlop, type, upperTR, displayName } from "@/theme";
+import { frame, colors, elevate, fonts, hairline, layout, radius, space, textScale, touchSlop, type, upperTR, displayName } from "@/theme";
 
 type SearchKind = "takim" | "oyuncu";
 
@@ -866,6 +866,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.xxxl,

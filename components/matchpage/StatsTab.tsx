@@ -42,7 +42,7 @@ import {
   Touchable,
   type IconTileTone,
 } from "@/components/ui";
-import { colors, fonts, hairline, layout, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, space, textScale, type, displayName } from "@/theme";
 import type { StatRow, TopPlayer } from "@/lib/matchStats";
 import type { MatchAnalysis } from "@/lib/matchAnalytics";
 import {
@@ -411,6 +411,7 @@ const TopPlayerRow = memo(function TopPlayerRow({
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.lg,
     paddingBottom: space.huge * 2,
   },

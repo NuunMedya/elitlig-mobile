@@ -64,7 +64,7 @@ import {
 } from "@/lib/api/finalTahmin";
 import { ApiError } from "@/lib/http";
 import { shareFileName } from "@/lib/share/shareFileName";
-import { colors, fonts, hairline, layout, radius, space, type, upperTR, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, type, upperTR, displayName } from "@/theme";
 
 const ORDER: FinalCategory[] = ["SCORE", "TOTAL_GOALS", "BTTS", "FIRST_HALF", "MATCH_RESULT", "GOAL_SCORER", "CARD"];
 const TAB_ITEMS: TabItem<FinalCategory>[] = ORDER.map((key) => ({ key, label: FINAL_CATEGORY_TITLES[key] }));
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   loading: { padding: layout.screenPadding, gap: space.md },
   tabBand: { paddingBottom: space.xs },
-  content: { padding: layout.screenPadding, gap: space.md, paddingBottom: space.xxl },
+  content: { ...frame.page, padding: layout.screenPadding, gap: space.md, paddingBottom: space.xxl },
   sections: { gap: space.md },
   lead: { ...type.bodySm, color: colors.textSecondary },
   hint: { ...type.bodySm, color: colors.textTertiary },

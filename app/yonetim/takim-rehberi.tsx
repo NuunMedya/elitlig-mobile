@@ -131,6 +131,7 @@ export default function TeamsDirectoryScreen() {
       actions={items.length ? [exportAction(() => teamDirectoryCsv(items))] : undefined}
     >
       <AdminList<Row>
+        columns={1}
         data={rows}
         loading={query.isLoading}
         error={query.error}

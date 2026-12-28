@@ -44,6 +44,7 @@ import {
 import { formatPercent } from "@/lib/format";
 import type { ApiMatch, PlayerRankRow, StandingRow } from "@/lib/types";
 import {
+  frame,
   colors,
   defaultZoneRules,
   elevate,
@@ -698,6 +699,7 @@ export function lineColor(line: PosLine): string {
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.xs,
     paddingBottom: space.huge,
   },

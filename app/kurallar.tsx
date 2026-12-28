@@ -52,7 +52,7 @@ import { useRouter } from "expo-router";
 import { getScopeRuleBook, ruleBookSections } from "@/lib/api/ruleBooks";
 import { formatDateLong } from "@/lib/format";
 import { useScope } from "@/providers/ScopeProvider";
-import { animateNextLayout, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, animateNextLayout, colors, elevate, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -534,6 +534,7 @@ const styles = StyleSheet.create({
    * `screenPadding`'ini taşır (yapışkan başlığın zemini kenardan kenara).
    */
   content: {
+    ...frame.read,
     paddingBottom: space.giant,
     flexGrow: 1,
   },

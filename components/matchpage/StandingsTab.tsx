@@ -18,7 +18,7 @@ import { Animated, StyleSheet, Text, View, type RefreshControlProps } from "reac
 
 import { LinearGradient } from "expo-linear-gradient";
 import { Aurora, CollapsibleBody, CollapsibleTop, EmptyState, ErrorState, Odometer, RankBadge, Reveal, SkeletonStandings, TeamLogo, Touchable } from "@/components/ui";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import type { StandingRow } from "@/lib/types";
 import type { ScrollChrome } from "./shared";
 
@@ -384,6 +384,7 @@ const StandingItem = memo(function StandingItem({
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.md,
     paddingBottom: space.huge * 2,
   },

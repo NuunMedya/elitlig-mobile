@@ -25,7 +25,7 @@ import { formatDateShort } from "@/lib/format";
 import { matchState } from "@/lib/match";
 import { queryKeys } from "@/lib/queryKeys";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, dark, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, dark, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { DUEL_A, DUEL_B, DuelBar, HaloFrame, duelWinner } from "@/components/teampage/ProfileKit";
 import { PlayerDuelSection } from "@/components/h2h/PlayerDuelSection";
 import { CompareShare } from "@/components/share/CompareShare";
@@ -949,6 +949,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   listContent: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

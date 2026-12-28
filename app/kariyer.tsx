@@ -74,7 +74,7 @@ import {
 import { questRoute } from "@/lib/quests";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 const LAYER_ORDER: CareerLayer[] = ["saha", "tribun", "arena"];
 const LAYER_ICONS: Record<CareerLayer, keyof typeof Ionicons.glyphMap> = { saha: "football", tribun: "analytics", arena: "game-controller" };
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
 
   hero: { borderRadius: radius.xxl, padding: space.lg, gap: space.lg, overflow: "hidden", backgroundColor: colors.inkBlock, borderWidth: hairline, borderColor: colors.borderOnDark },
   heroTop: { flexDirection: "row", alignItems: "center", gap: space.lg },

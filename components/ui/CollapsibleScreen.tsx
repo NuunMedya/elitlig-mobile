@@ -45,6 +45,7 @@ import {
   Animated,
   StyleSheet,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -134,11 +135,15 @@ const num = (value: unknown) => (typeof value === "number" ? value : 0);
  */
 export function CollapsibleTop({ contentStyle }: { contentStyle?: StyleProp<ViewStyle> }) {
   const ctx = useContext(CollapsibleTopContext);
+  const { width } = useWindowDimensions();
   if (!ctx) return null;
   const flat = (StyleSheet.flatten(contentStyle) ?? {}) as ViewStyle;
   const top = num(flat.paddingTop ?? flat.paddingVertical ?? flat.padding);
   const side = num(flat.paddingHorizontal ?? flat.padding);
-  return <View style={{ marginTop: -top, marginHorizontal: -side }}>{ctx.node}</View>;
+  /* TABLET: içerik `frame` ile daraltılıp ortalanmışsa kimlik yine kenardan
+     kenara uzanır; kalan iki yan boşluk da geri alınır. */
+  const gutter = typeof flat.maxWidth === "number" ? Math.max(0, (width - flat.maxWidth) / 2) : 0;
+  return <View style={{ marginTop: -top, marginHorizontal: -side - gutter }}>{ctx.node}</View>;
 }
 
 /** Kaydırmayan hâller (yükleniyor, boş, hata): üst parça + içerik. */

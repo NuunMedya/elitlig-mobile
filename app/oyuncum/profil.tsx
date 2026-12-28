@@ -56,7 +56,7 @@ import { cancelChangeRequest } from "@/lib/api/profile";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Web FIELD_LABELS — değişiklik talebinde hangi alanın değiştiği. */
 const FIELD_LABELS: Record<string, string> = {
@@ -476,7 +476,7 @@ export default function MyPlayerProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingTop: space.sm, paddingBottom: space.giant },
+  content: { ...frame.form, paddingTop: space.sm, paddingBottom: space.giant },
   loading: { gap: space.md, padding: layout.screenPadding },
   pad: { paddingHorizontal: layout.screenPadding },
   flex: { flex: 1, minWidth: 0 },

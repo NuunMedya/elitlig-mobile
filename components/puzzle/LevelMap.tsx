@@ -166,7 +166,7 @@ export function LevelMap({
   }, [contentBottom, contentTop, current, height]);
   return (
     <View style={styles.fill}>
-    <Image source={ART3D.grass} style={StyleSheet.absoluteFill} resizeMode="cover" />
+    <Image source={ART3D.grass} style={[StyleSheet.absoluteFill, styles.backdrop]} resizeMode="cover" />
     <FlatList
       ref={listRef}
       data={data}
@@ -467,6 +467,8 @@ function StartGate({ geo }: { geo: Geo; game: string | null }) {
 }
 
 const styles = StyleSheet.create({
+  /* Görselin kendi pikseli `absoluteFill`i ezer; tablette zemin yarıda kesilmesin. */
+  backdrop: { width: "100%", height: "100%" },
   fill: { flex: 1 },
   list: { backgroundColor: "transparent" },
   row: { height: ROW, overflow: "visible" },

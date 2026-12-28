@@ -35,7 +35,7 @@ import {
   Touchable,
 } from "@/components/ui";
 import { formatDateShort } from "@/lib/format";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import type { ApiMatch } from "@/lib/types";
 import { PaperCard } from "./parts";
 import {
@@ -363,6 +363,7 @@ const MeetingRow = memo(function MeetingRow({
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.lg,
     paddingBottom: space.huge * 2,
   },

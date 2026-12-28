@@ -77,7 +77,7 @@ import {
 } from "@/lib/api/team";
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, elevate, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Takım paneli önbelleğiyle paylaşılan anahtar — kadro değişince diğer ekranlar da tazelenir. */
 export const SQUAD_BUILDER_KEY = ["takim", "squad-builder"] as const;
@@ -1009,6 +1009,7 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.huge,

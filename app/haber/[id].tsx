@@ -82,6 +82,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import type { NewsItem } from "@/lib/types";
 import { SignatureStripe } from "@/components/league/kit";
 import {
+  frame,
   colors,
   fonts,
   hairline,
@@ -323,7 +324,7 @@ export default function NewsDetailScreen() {
       <SafeAreaView style={styles.screen} edges={["top"]}>
         <ScreenHeader title="Haber" back />
         <View style={styles.loading}>
-          <Skeleton height={Math.round(width * 0.58)} radius="none" />
+          <Skeleton height={Math.min(420, Math.round(width * 0.58))} radius="none" />
           <View style={styles.loadingText}>
             <Skeleton height={20} width="88%" />
             <Skeleton height={20} width="62%" />
@@ -493,7 +494,7 @@ export default function NewsDetailScreen() {
 const Hero = React.memo(function Hero({ cover, width }: { cover: string | null; width: number }) {
   if (!cover) return null;
   return (
-    <View style={[styles.hero, { height: Math.round(width * 0.62) }]}>
+    <View style={[styles.hero, { height: Math.min(420, Math.round(width * 0.62)) }]}>
       <Image
         source={{ uri: cover }}
         style={StyleSheet.absoluteFill}
@@ -519,6 +520,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.read,
     paddingBottom: space.xxxl,
   },
 

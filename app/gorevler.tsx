@@ -93,7 +93,7 @@ import {
   type QuestTab,
 } from "@/lib/quests";
 import { useAuth } from "@/providers/AuthProvider";
-import { animateNextLayout, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, animateNextLayout, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Filter = "all" | QuestTab;
 
@@ -812,7 +812,7 @@ function TeamQuestRow({ quest }: { quest: TeamQuest }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, gap: space.md, paddingTop: space.sm },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant * 2, gap: space.md, paddingTop: space.sm },
   flex: { flex: 1 },
 
   /* — Sahne — */

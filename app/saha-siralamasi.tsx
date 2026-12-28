@@ -60,7 +60,7 @@ import {
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Kind = LeaderType | "xp";
 const TYPES: SegmentedItem<Kind>[] = [
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   head: { gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   bleed: { marginHorizontal: -layout.screenPadding },
   controlRow: { flexDirection: "row", alignItems: "center", gap: space.sm },

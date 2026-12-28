@@ -45,7 +45,7 @@ import { DeadlineBanner, isUrgentDeadline, remainingShort } from "@/components/c
 import { getMyPenalties, type Penalty } from "@/lib/api/panel";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -422,6 +422,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

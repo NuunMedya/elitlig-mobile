@@ -20,7 +20,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Badge, BottomSheet, Chip, ChipGroup, EmptyState, ErrorState, KeyValueRow, Skeleton, Touchable, useRefresh, type Tone } from "@/components/ui";
 import { getPublicAppeals, type PublicAppeal } from "@/lib/api/panel";
 import { formatDateShort } from "@/lib/format";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Filter = "all" | "review" | "decided";
 
@@ -153,7 +153,7 @@ function Gap() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { paddingVertical: space.md, gap: space.sm },
   lock: { flexDirection: "row", alignItems: "center", gap: space.xs },
   lockText: { ...type.caption, color: colors.textTertiary, flexShrink: 1 },

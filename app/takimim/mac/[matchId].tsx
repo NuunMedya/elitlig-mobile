@@ -90,7 +90,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { mediaUrl } from "@/lib/format";
 import { matchWhen } from "@/components/club/NextMatchCard";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, elevate, hairline, haptics, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 /** Ekranda tutulan satır — sunucu biçimine kaydederken MatchPlanPlayer'a çevrilir. */
 interface Entry extends MatchPlanPlayer {
@@ -1162,6 +1162,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   loading: { padding: layout.screenPadding },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     gap: space.sm,

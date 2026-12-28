@@ -57,7 +57,7 @@ import { hasAnyPermission, hasRole } from "@/lib/admin/access";
 import type { ToolAppKey } from "@/lib/admin/toolApps";
 import { AdminTabRootContext } from "@/providers/AdminModeProvider";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, space, textScale, type } from "@/theme";
+import { frame, colors, layout, space, textScale, type } from "@/theme";
 
 import { ToolAppHeader } from "./tools/ToolApp";
 import { TOOL_BAR_HEIGHT, ToolBarInsetContext, ToolBarPlacementContext } from "./tools/ToolBottomBar";
@@ -216,6 +216,7 @@ const styles = StyleSheet.create({
   lockedTitle: { ...type.h2, color: colors.textPrimary, textAlign: "center", marginTop: space.sm },
   lockedBody: { ...type.bodySm, color: colors.textSecondary, textAlign: "center", marginBottom: space.sm },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.giant * 2,

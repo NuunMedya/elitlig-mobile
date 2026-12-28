@@ -48,7 +48,7 @@ import {
 import { getMyPenalties, type Penalty } from "@/lib/api/panel";
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Filter = "aksiyon" | "tumu";
 function deadlineOf(penalty: Penalty): { text: string; urgent: boolean } | null {
@@ -229,7 +229,7 @@ const PenaltyCard = React.memo(function PenaltyCard({ penalty, onPress }: { pena
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { paddingVertical: space.md, gap: space.md },
   skeleton: { gap: space.md },
   gap: { height: space.sm },

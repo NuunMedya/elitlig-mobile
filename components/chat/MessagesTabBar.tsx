@@ -128,8 +128,9 @@ export const MessagesTabBar = memo(function MessagesTabBar({ value, unread, more
 
   return (
     <Animated.View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.xs) }, barStyle]} accessibilityRole="tablist" accessibilityLabel="Mesajlar gezintisi">
-      <Animated.View pointerEvents="none" style={[styles.pill, { transform: [{ translateX: pillX }] }]} />
       <View style={styles.row}>
+        {/* Kapsül satırın İÇİNDE: tablette satır ortalanır, konumlar satıra göredir. */}
+        <Animated.View pointerEvents="none" style={[styles.pill, { transform: [{ translateX: pillX }] }]} />
 
         <TabButton label="Tümü" icon="chatbubbles-outline" iconOn="chatbubbles" selected={active === "all"} onPress={() => onSelect("all")} onCenter={onCenter("all")} />
         <TabButton label="Okunmamış" icon="mail-unread-outline" iconOn="mail-unread" selected={active === "unread"} badge={unread} onPress={() => onSelect("unread")} onCenter={onCenter("unread")} />
@@ -226,7 +227,8 @@ const TabButton = memo(function TabButton({ label, icon, iconOn, selected, badge
 
 const styles = StyleSheet.create({
   bar: { backgroundColor: colors.surface1, borderTopWidth: hairline, borderTopColor: colors.border },
-  row: { flexDirection: "row", alignItems: "center", height: BAR_HEIGHT },
+  /** Tablette düğmeler ekran boyunca dağılmaz, ortada toplanır. */
+  row: { flexDirection: "row", alignItems: "center", height: BAR_HEIGHT, width: "100%", maxWidth: 640, alignSelf: "center" },
   tab: { flex: 1, height: BAR_HEIGHT, alignItems: "center", justifyContent: "center", gap: space.xxs },
   iconBox: { width: PILL_WIDTH, height: PILL_HEIGHT, alignItems: "center", justifyContent: "center" },
   label: { ...type.micro, letterSpacing: 0 },

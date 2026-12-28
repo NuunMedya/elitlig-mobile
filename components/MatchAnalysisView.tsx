@@ -51,7 +51,7 @@ import {
   type SimulationScenario,
 } from "@/lib/api/team";
 import { formatDecimal, mediaUrl } from "@/lib/format";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 /* ══════════════════════════════════════════════════════════════════════════
    Küçük yapı taşları
@@ -664,6 +664,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.huge,
     gap: space.sm,

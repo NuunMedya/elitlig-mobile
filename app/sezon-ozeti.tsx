@@ -51,7 +51,7 @@ import { getSeasonSummary, type SeasonSummary } from "@/lib/api/community";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Gösterilecek hikâye karosu. */
 interface Story {
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.lg },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.lg },
 
   /* — Paylaşılan sahne — */
   hero: {

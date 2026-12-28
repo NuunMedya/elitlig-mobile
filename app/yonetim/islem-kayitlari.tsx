@@ -92,6 +92,7 @@ export default function ActivityLogsScreen() {
       }
     >
       <AdminList
+        columns={1}
         data={items}
         loading={query.isLoading}
         error={query.error}

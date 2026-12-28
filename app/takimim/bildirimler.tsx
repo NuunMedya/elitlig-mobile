@@ -40,7 +40,7 @@ import { getPanelNotifications, markAllNotifsRead, markNotifRead, type PanelNoti
 import { timeAgo } from "@/lib/format";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const PARAM_TO_KIND: Record<string, NotificationKind> = { transfer: "transfer", disiplin: "discipline", mac: "match" };
 const KIND_TO_PARAM: Record<NotificationKind, string> = { transfer: "transfer", discipline: "disiplin", match: "mac" };
@@ -183,7 +183,7 @@ export default function TeamNotificationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   intro: {
     flexDirection: "row",
     alignItems: "center",

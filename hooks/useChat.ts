@@ -90,8 +90,21 @@ interface TypingEvent {
 
 /** Şu an açık olan sohbet; kökteki köprü okunmamış sayacını buna göre işler. */
 let activeConversationId: number | null = null;
-export function setActiveChatConversation(id: number | null): void {
+let activeOwner: object | null = null;
+/**
+ * Açık sohbeti yazar; dönen fonksiyon kapatır. Tablette sohbet listenin yanında
+ * da açıktır: üstüne açılan oda kaydını yazdıktan SONRA sökülen yan pano, onun
+ * kaydını silmesin diye yalnız son yazan silebilir.
+ */
+export function openActiveChatConversation(id: number): () => void {
+  const owner = {};
+  activeOwner = owner;
   activeConversationId = id;
+  return () => {
+    if (activeOwner !== owner) return;
+    activeOwner = null;
+    activeConversationId = null;
+  };
 }
 
 const byRecent = byRecency;

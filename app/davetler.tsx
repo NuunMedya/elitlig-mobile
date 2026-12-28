@@ -94,6 +94,7 @@ import { useTeamAccess } from "@/components/club/team/useTeamAccess";
 import { useAuth } from "@/providers/AuthProvider";
 import { SignatureStripe } from "@/components/league/kit";
 import {
+  frame,
   colors,
   elevate,
   fonts,
@@ -1323,6 +1324,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant + space.giant,
   },

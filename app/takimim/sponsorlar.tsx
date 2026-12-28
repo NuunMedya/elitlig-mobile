@@ -58,7 +58,7 @@ import {
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 const placementLabel = (key: string | null) => SPONSOR_PLACEMENTS.find((item) => item.key === key)?.label ?? null;
 const errorText = (error: unknown, fallback: string) =>
@@ -362,7 +362,7 @@ function SponsorSheet({ slot, onClose, onSaved }: { slot: SponsorSlot | null; on
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
   stack: { gap: space.md },
   flex: { flex: 1, minWidth: 0 },
   section: { marginTop: space.md },

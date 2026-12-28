@@ -184,6 +184,7 @@ export function EqReservationsSection() {
 
   return (
     <AdminList<ResRow>
+        columns={1}
       data={rows}
       loading={query.isLoading}
       error={query.error}
@@ -325,6 +326,7 @@ export function EqHistorySection() {
   }, [query.data, q]);
   return (
     <AdminList
+        columns={1}
       data={list}
       loading={query.isLoading}
       error={query.error}

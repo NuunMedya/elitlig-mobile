@@ -84,7 +84,7 @@ import {
 } from "@/lib/playerCompare";
 import { queryKeys } from "@/lib/queryKeys";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* Sahne gradyanı yatay, sağdan sola (yüzey gradyanı kuralı). */
 const INK_START = { x: 1, y: 0.5 };
@@ -729,6 +729,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.giant,

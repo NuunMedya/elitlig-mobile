@@ -37,7 +37,7 @@ import {
 import { getTeamStatistics, type StatCombo } from "@/lib/api/club/overview";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const comboKey = (combo: { season_id: number | null; league_id: number | null }) => `${combo.season_id ?? 0}:${combo.league_id ?? 0}`;
 const comboLabel = (combo: StatCombo) => [combo.season_name, combo.league_name].filter(Boolean).join(" · ") || "Diğer maçlar";
@@ -281,7 +281,7 @@ function ResultDot({ result }: { result: "W" | "D" | "L" }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingBottom: space.giant, paddingTop: space.md },
+  content: { ...frame.page, paddingBottom: space.giant, paddingTop: space.md },
   pad: { paddingHorizontal: layout.screenPadding, gap: space.md },
   chips: { marginBottom: space.md },
   bars: { gap: space.md },

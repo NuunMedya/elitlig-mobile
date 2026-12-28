@@ -68,7 +68,7 @@ import {
 } from "@/lib/api/weeklyAwards";
 import { formatDateShort, formatDecimal, mediaUrl } from "@/lib/format";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, glowStyle, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /** Ödülün ikon karosu rengi — eski ödüller sabit renkte; yeni kategoriler türüne göre. */
 const LEGACY_TONE: Record<string, IconTileTone> = {
@@ -405,7 +405,7 @@ export default function WeeklyAwardsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, paddingTop: space.md, gap: space.lg },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, paddingTop: space.md, gap: space.lg },
   skeleton: { gap: space.md },
   title: { ...type.h2, color: colors.textPrimary },
 

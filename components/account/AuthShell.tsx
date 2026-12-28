@@ -45,6 +45,7 @@ import {
   type ScreenHeaderAction,
 } from "@/components/ui";
 import {
+  frame,
   colors,
   elevate,
   hairline,
@@ -520,6 +521,7 @@ const styles = StyleSheet.create({
   },
 
   content: {
+    ...frame.form,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.lg,
     paddingBottom: space.giant,

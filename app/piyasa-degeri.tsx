@@ -44,7 +44,7 @@ import {
   type MarketValueSort,
 } from "@/lib/api/marketValue";
 import { formatNumber } from "@/lib/format";
-import { colors, layout, space, type, displayName } from "@/theme";
+import { frame, colors, layout, space, type, displayName } from "@/theme";
 
 const PAGE = 50;
 
@@ -249,7 +249,7 @@ export default function MarketValueRankingScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   loading: { padding: layout.screenPadding, gap: space.md },
-  list: { paddingHorizontal: layout.screenPadding, paddingBottom: space.xxl },
+  list: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.xxl },
   listHeader: { gap: space.md, paddingTop: space.sm, paddingBottom: space.sm },
   searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   search: { flex: 1 },

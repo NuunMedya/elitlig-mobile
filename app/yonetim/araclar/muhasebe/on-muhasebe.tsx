@@ -57,7 +57,7 @@ import {
   type LedgerEntry,
   type LedgerFilters,
 } from "@/lib/api/admin/accounting";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 const APP = TOOL_APPS.muhasebe;
 const EMPTY_FILTERS: LedgerFilters = { type: "", status: "", category: "", query: "", account: "" };
@@ -544,7 +544,7 @@ function groupByDay(entries: LedgerEntry[]) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   flexWide: { flex: 2 },
-  content: { paddingBottom: space.giant * 2 },
+  content: { ...frame.page, paddingBottom: space.giant * 2 },
   sticky: { gap: space.sm, paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.sm, backgroundColor: colors.bg },
   body: { gap: space.md, paddingHorizontal: layout.screenPadding, paddingTop: space.xs },
   searchRow: { flexDirection: "row", alignItems: "center", gap: space.sm },

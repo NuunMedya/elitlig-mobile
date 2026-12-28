@@ -112,7 +112,20 @@ function withPositions(rows: Row[]): Row[] {
 
 const rowHeight = (row: Row): number => (row.type === "section" ? INBOX_SECTION_HEIGHT : row.type === "note" ? INBOX_NOTE_HEIGHT : INBOX_ROW_HEIGHT);
 
+/** Listeden açılmak istenen sohbet. */
+export interface OpenChatTarget {
+  id: number;
+  /** Yönetimin ortak kutusundaki üye yazışması. */
+  admin: boolean;
+  /** Gidilecek mesaj (arama sonucu). */
+  message?: number;
+}
+
 export interface ChatInboxProps {
+  /** Verilirse sohbet yeni ekranda değil burada açılır (tablette yan pano). */
+  onOpenChat?: (target: OpenChatTarget) => void;
+  /** Yan panoda açık sohbet; satırı vurgulanır. */
+  activeChat?: OpenChatTarget | null;
   /** Açılış görünümü (derin bağlantılar: `?bolum=bekleyen` → "awaiting"). */
   view?: MessagesView;
   /** Sekme kökünde çizilir: güvenli alanı ekran verir, alt çubuk görünür. */
@@ -123,7 +136,7 @@ export interface ChatInboxProps {
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
-export function ChatInbox({ view: initialView = "all", embedded = false, headerActions, onScroll }: ChatInboxProps) {
+export function ChatInbox({ view: initialView = "all", embedded = false, headerActions, onScroll, onOpenChat, activeChat }: ChatInboxProps) {
   const auth = useAuth();
   const router = useRouter();
   const toast = useToast();
@@ -341,15 +354,22 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
   );
 
   /* ---------- gezinme ---------- */
+  const openTarget = useCallback(
+    (target: OpenChatTarget) => {
+      if (onOpenChat) onOpenChat(target);
+      else if (target.admin) router.push(`/yonetim/sohbet/${target.id}` as never);
+      else router.push({ pathname: "/sohbet/[id]", params: { id: String(target.id), ...(target.message ? { mesaj: String(target.message) } : {}) } });
+    },
+    [onOpenChat, router],
+  );
   const open = useCallback(
     (conversation: ChatConversation, inbox: boolean) => {
       optimisticOpen(queryClient, conversation, inbox);
-      if (inbox) router.push(`/yonetim/sohbet/${conversation.id}` as never);
-      else router.push({ pathname: "/sohbet/[id]", params: { id: String(conversation.id) } });
+      openTarget({ id: conversation.id, admin: inbox });
     },
-    [queryClient, router],
+    [openTarget, queryClient],
   );
-  const openHit = useCallback((hit: ChatSearchHit) => router.push({ pathname: "/sohbet/[id]", params: { id: String(hit.conversation_id), mesaj: String(hit.id) } }), [router]);
+  const openHit = useCallback((hit: ChatSearchHit) => openTarget({ id: hit.conversation_id, admin: false, message: hit.id }), [openTarget]);
   const onLongPress = useCallback((conversation: ChatConversation, inbox: boolean) => setRowMenu({ conversation, inbox }), []);
   // Yanıt bekleyenler görünümünde (+) yönetim adına yeni yazışma açar; başka her yerde kişisel sohbet.
   const compose = useCallback(() => router.push((view === "awaiting" ? "/yonetim/sohbet/yeni" : "/sohbet/yeni") as never), [router, view]);
@@ -367,14 +387,14 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
       void openConversation({ type: "direct", user_id: user.user_id })
         .then(({ conversation }) => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.chatConversations() });
-          router.push({ pathname: "/sohbet/[id]", params: { id: String(conversation.id) } });
+          openTarget({ id: conversation.id, admin: false });
         })
         .catch((error: unknown) => toast.show({ message: errorMessage(error), tone: "danger" }))
         .finally(() => {
           opening.current = false;
         });
     },
-    [queryClient, router, toast],
+    [openTarget, queryClient, toast],
   );
 
   /** Üye yazışmasını okundu say (yönetim API'si) — iyimser, hata olursa yeniden yüklenir. */
@@ -418,10 +438,10 @@ export function ChatInbox({ view: initialView = "all", embedded = false, headerA
         case "person":
           return <PersonRow user={item.user} query={query} onPress={openPerson} position={item.position} />;
         default:
-          return <ConversationRow conversation={item.conversation} inbox={item.inbox} meId={meId} onPress={open} onLongPress={onLongPress} position={item.position} onSwipe={onSwipe} />;
+          return <ConversationRow conversation={item.conversation} inbox={item.inbox} meId={meId} onPress={open} onLongPress={onLongPress} position={item.position} onSwipe={onSwipe} active={activeChat?.id === item.conversation.id && activeChat.admin === item.inbox} />;
       }
     },
-    [byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query],
+    [activeChat, byId, meId, onLongPress, onSwipe, open, openHit, openPerson, query],
   );
   /* İlk 8 satır sırayla aşağıdan belirir; görünüm değişince yeniden oynar. */
   const renderItem = useCallback(

@@ -43,7 +43,7 @@ import {
   type BroadcastSource,
 } from "@/lib/matchMedia";
 import type { ApiMatch, MatchState } from "@/lib/types";
-import { colors, dark as darkPalette, fonts, glowStyle, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, dark as darkPalette, fonts, glowStyle, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 import { progressLabel, type ClipDownloads, type DownloadState } from "./clipDownload";
 import { partStyles } from "./parts";
@@ -389,7 +389,10 @@ const GoalClipGrid = memo(function GoalClipGrid({
   const { width } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<ClipFilter>("all");
-  const cardWidth = Math.floor((width - layout.screenPadding * 2 - space.sm) / 2);
+  // İçerik `frame.page` ile sınırlıdır; tablette satır başına üç ya da dört video.
+  const room = Math.min(width, frame.page.maxWidth) - layout.screenPadding * 2;
+  const perRow = room >= 860 ? 4 : room >= 560 ? 3 : 2;
+  const cardWidth = Math.floor((room - space.sm * (perRow - 1)) / perRow);
   const mine = useMemo(() => (isMine ? clips.filter(isMine) : []), [clips, isMine]);
   if (!clips.length) return null;
 

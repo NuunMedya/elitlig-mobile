@@ -45,7 +45,7 @@ export const MatchCardRail = memo(function MatchCardRail({
 }: MatchCardRailProps) {
   const { width } = useWindowDimensions();
   const single = matches.length === 1;
-  const cardWidth = single ? width - inset * 2 : Math.min(320, Math.round((width - inset * 2) * 0.84));
+  const cardWidth = single ? Math.min(560, width - inset * 2) : Math.min(320, Math.round((width - inset * 2) * 0.84));
 
   const cards = matches.map((match) => (
     <MatchCard

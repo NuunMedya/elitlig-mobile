@@ -46,7 +46,7 @@ import { getMyContracts, type Contract } from "@/lib/api/panel";
 import { mediaUrl } from "@/lib/format";
 import { formatDateWithYear } from "@/components/club/dates";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 /* ============================ SABİTLER / TİPLER ============================ */
 
@@ -411,6 +411,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

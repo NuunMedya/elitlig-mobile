@@ -40,7 +40,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
   Keyboard,
   LayoutAnimation,
   Modal,
@@ -51,6 +50,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type PanResponderInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -80,6 +80,13 @@ export interface BottomSheetProps {
 const CLOSE_DISTANCE = 100;
 const CLOSE_VELOCITY = 0.6;
 
+/** Tablet yan çevrilebilir; verilmezse iOS paneli dikeye zorlar. */
+const ORIENTATIONS: ("portrait" | "landscape")[] = ["portrait", "landscape"];
+
+/** Tablette panel ekran boyunca uzamaz, altta ortalı durur. */
+const PANEL_MAX_WIDTH = 680;
+const PANEL_MAX_WIDTH_FULL = 820;
+
 export function BottomSheet({
   visible,
   onClose,
@@ -93,7 +100,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  const screenHeight = Dimensions.get("window").height;
+  const { height: screenHeight } = useWindowDimensions();
 
   /** Modal'ın kendisi çıkış animasyonu bitene kadar açık kalmalı. */
   const [mounted, setMounted] = useState(visible);
@@ -228,6 +235,7 @@ export function BottomSheet({
   const panelStyle = [
     styles.panel,
     elevate(4),
+    { maxWidth: snap === "full" ? PANEL_MAX_WIDTH_FULL : PANEL_MAX_WIDTH },
     snap === "full"
       ? { height: screenHeight - insets.top - space.md }
       : snap === "half"
@@ -257,6 +265,7 @@ export function BottomSheet({
       transparent
       animationType="none"
       statusBarTranslucent
+      supportedOrientations={ORIENTATIONS}
       onRequestClose={requestClose}
     >
       <View style={styles.root} onLayout={(event) => setRootHeight(event.nativeEvent.layout.height)}>
@@ -328,6 +337,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlay,
   },
   panel: {
+    width: "100%",
+    alignSelf: "center",
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
     // Üst köşeler yuvarlak; alt köşeler ekran kenarına yapışır.

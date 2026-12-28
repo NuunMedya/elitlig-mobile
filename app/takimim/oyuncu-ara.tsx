@@ -76,7 +76,7 @@ import { formatDecimal, formatNumber, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, hairline, layout, positionColor, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, positionColor, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { positionLine } from "@/lib/api/team";
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
@@ -575,7 +575,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { gap: space.md, paddingTop: space.md, paddingBottom: space.md },
   skeleton: { gap: space.md },
   resultBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

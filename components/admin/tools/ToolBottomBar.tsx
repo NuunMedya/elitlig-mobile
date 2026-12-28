@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Touchable } from "@/components/ui";
 import { TOOL_APPS, type ToolAppKey } from "@/lib/admin/toolApps";
-import { colors, elevate, hairline, radius, space, textScale, type } from "@/theme";
+import { colors, elevate, frame, hairline, radius, space, textScale, type } from "@/theme";
 
 export const TOOL_BAR_HEIGHT = 60;
 const SLOTS = 4;
@@ -91,6 +91,7 @@ export function ToolBottomBar<K extends string>({
   return (
     <>
       <View style={[styles.bar, elevate(2), { paddingBottom: Math.max(insets.bottom, space.xs) }]} accessibilityRole="tablist">
+        <View style={styles.barRow}>
         {items
           .filter((i) => shown.includes(i.key))
           .map((item) => (
@@ -119,6 +120,7 @@ export function ToolBottomBar<K extends string>({
             accessibilityLabel={`Diğer bölümler (${overflow.length})`}
           />
         ) : null}
+        </View>
       </View>
 
       <Modal visible={more} transparent animationType="slide" onRequestClose={() => setMore(false)} statusBarTranslucent>
@@ -216,9 +218,9 @@ function BarButton({
 }
 
 const styles = StyleSheet.create({
+  /** Tablette düğmeler ekran boyunca dağılmaz, ortada toplanır. */
+  barRow: { flex: 1, flexDirection: "row", alignItems: "stretch", width: "100%", maxWidth: 760, alignSelf: "center" },
   bar: {
-    flexDirection: "row",
-    alignItems: "stretch",
     minHeight: TOOL_BAR_HEIGHT,
     paddingTop: space.xs,
     paddingHorizontal: space.xs,
@@ -246,6 +248,7 @@ const styles = StyleSheet.create({
   badgeText: { ...type.nano, color: colors.textOnBrand },
   scrim: { flex: 1, backgroundColor: "rgba(8,6,20,0.45)" },
   sheet: {
+    ...frame.form,
     maxHeight: "75%",
     paddingTop: space.xs,
     paddingHorizontal: space.md,

@@ -135,6 +135,7 @@ import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import {
+  frame,
   colors,
   elevate,
   fonts,
@@ -1632,6 +1633,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.xxxl,
   },

@@ -86,7 +86,7 @@ import { instagramUrl } from "@/lib/socials";
 import type { PlayerRankRow } from "@/lib/types";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { fonts, haptics, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, fonts, haptics, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 /* ═════════════════════════ OYUN SABİTLERİ (değişmedi) ═════════════════════ */
 
@@ -1168,6 +1168,7 @@ const styles = StyleSheet.create({
   stateBody: { ...type.body, fontFamily: fonts.semibold, color: CARTOON.cardMuted, textAlign: "center" },
 
   pageContent: {
+    ...frame.page,
     padding: layout.screenPadding,
     paddingTop: space.lg,
     gap: space.lg,

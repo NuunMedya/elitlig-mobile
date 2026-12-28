@@ -134,6 +134,7 @@ export default function SponsorsScreen() {
     >
       {tab === "sponsors" ? (
       <AdminList<Sponsor[]>
+        columns={1}
         data={pairs}
         loading={list.isLoading || catalog.isLoading}
         error={list.error || catalog.error}

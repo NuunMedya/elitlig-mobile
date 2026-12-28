@@ -98,7 +98,7 @@ import { useContactActions } from "@/components/admin/contacts/useContactActions
 import { callCenterKeys, getTeamContact } from "@/lib/api/admin/callCenter";
 import { fold } from "@/components/admin/callCenter/ccUtils";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, elevate, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 /* ═══════════════════════════ SABİTLER VE YARDIMCILAR ═══════════════════════ */
 
@@ -1628,6 +1628,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.giant,

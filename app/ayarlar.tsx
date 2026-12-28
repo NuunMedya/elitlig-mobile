@@ -67,7 +67,7 @@ import { usePrivacyPreferences } from "@/lib/puzzle/useCity2";
 import { formatNumber } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, glowStyle, hairline, isDark, layout, paletteFor, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, glowStyle, hairline, isDark, layout, paletteFor, radius, space, textScale, type } from "@/theme";
 
 /* ============================ GÖRÜNÜM SEÇİMİ ============================ */
 
@@ -521,6 +521,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.form,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.giant,

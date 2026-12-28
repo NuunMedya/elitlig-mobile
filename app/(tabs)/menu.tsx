@@ -54,11 +54,12 @@ import { instagramUrl } from "@/lib/socials";
 import { reloadForTheme } from "@/lib/themeTransition";
 import { youtubeChannelUrl } from "@/lib/youtube";
 import { queryKeys } from "@/lib/queryKeys";
+import { useLayout } from "@/lib/useLayout";
 import { useAdminMode } from "@/providers/AdminModeProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, fonts, hairline, isDark, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, fonts, hairline, isDark, layout, radius, space, textScale, type } from "@/theme";
 import { NewYearBanner } from "@/components/newyear/NewYearBanner";
 import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
 
@@ -102,6 +103,7 @@ export default function MenuTabScreen() {
   const auth = useAuth();
   const adminMode = useAdminMode();
   const scope = useScope();
+  const { wide } = useLayout();
   const favorite = useFavorite();
   const router = useRouter();
   const toast = useToast();
@@ -512,17 +514,8 @@ export default function MenuTabScreen() {
 
   /* ------------------------------ ÇİZİM ---------------------------------- */
 
-  return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScreenHeader title="Menü" scrollY={scrollY} actions={bell ? [bell] : undefined} />
-
-      <ScrollView
-        {...scrollProps}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          user ? <RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} /> : undefined
-        }
-      >
+  const primary = (
+      <>
         {auth.initializing ? (
           <Skeleton height={232} radius="xxl" style={styles.heroSkeleton} />
         ) : (
@@ -583,6 +576,11 @@ export default function MenuTabScreen() {
           style={styles.section}
         />
 
+      </>
+  );
+
+  const secondary = (
+      <>
         <MenuGroup title="Lig ve istatistik" icon="stats-chart" tone="cyan" style={styles.section}>
           {/* Karşılaştırma çifti — iki araç yan yana; kartın üst bandı. */}
           <View style={styles.comparePair}>
@@ -632,6 +630,32 @@ export default function MenuTabScreen() {
             {versionLabel()}
           </Text>
         </View>
+      </>
+  );
+
+  return (
+    <SafeAreaView style={styles.screen} edges={["top"]}>
+      <ScreenHeader title="Menü" scrollY={scrollY} actions={bell ? [bell] : undefined} />
+
+      <ScrollView
+        {...scrollProps}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          user ? <RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} /> : undefined
+        }
+      >
+        {/* Yatay tablette kimlik ve günlük işler solda, lig araçları ve ayarlar sağda. */}
+        {wide ? (
+          <View style={styles.columns}>
+            <View style={styles.column}>{primary}</View>
+            <View style={styles.column}>{secondary}</View>
+          </View>
+        ) : (
+          <>
+            {primary}
+            {secondary}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -679,9 +703,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   content: {
+    ...frame.grid,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.huge,
   },
+  columns: { flexDirection: "row", gap: space.xl },
+  column: { flex: 1, minWidth: 0 },
   section: {
     marginTop: space.xl,
   },

@@ -78,7 +78,7 @@ import {
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTeamAccess } from "@/components/club/team/useTeamAccess";
-import { colors, elevate, hairline, haptics, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, elevate, hairline, haptics, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 
 type Tab = "pano" | "taleplerim";
 
@@ -750,6 +750,7 @@ function RequestCard({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     gap: space.md,

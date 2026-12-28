@@ -111,8 +111,9 @@ export function PillTabBar<K extends string>({
 
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
-      <Animated.View pointerEvents="none" style={[styles.pill, { backgroundColor: identity.accentSoft, opacity: pillOpacity, transform: [{ translateX: pillX }] }]} />
       <View style={styles.row}>
+        {/* Kapsül satırın İÇİNDE: tablette satır ortalanır, konumlar satıra göredir. */}
+        <Animated.View pointerEvents="none" style={[styles.pill, { backgroundColor: identity.accentSoft, opacity: pillOpacity, transform: [{ translateX: pillX }] }]} />
         {left.map(renderTab)}
         <View style={styles.addSlot}>
           <Touchable
@@ -179,7 +180,8 @@ function TabButton<K extends string>({ tab, selected, accent, onPress, onCenter 
 
 const styles = StyleSheet.create({
   bar: { backgroundColor: colors.surface1, borderTopWidth: hairline, borderTopColor: colors.border },
-  row: { flexDirection: "row", alignItems: "center", height: BAR_HEIGHT },
+  /** Tablette düğmeler ekran boyunca dağılmaz, ortada toplanır. */
+  row: { flexDirection: "row", alignItems: "center", height: BAR_HEIGHT, width: "100%", maxWidth: 640, alignSelf: "center" },
   tab: { flex: 1, height: BAR_HEIGHT, alignItems: "center", justifyContent: "center", gap: space.xxs },
   iconBox: { width: PILL_WIDTH, height: PILL_HEIGHT, alignItems: "center", justifyContent: "center" },
   label: { ...type.micro },

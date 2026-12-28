@@ -33,7 +33,7 @@ import {
 import { getPanelMe } from "@/lib/api/panel";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Scope = "player" | "team";
 
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
   loading: { padding: layout.screenPadding },
-  content: { padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant },
+  content: { ...frame.page, padding: layout.screenPadding, gap: space.md, paddingBottom: space.giant },
   intro: { ...type.bodySm, color: colors.textSecondary },
   strong: { ...type.label, color: colors.textPrimary },
   mode: {

@@ -94,6 +94,8 @@ export const layout = {
    * görünüyor ve son satır artık barın altında kalmıyor.
    */
   tabBarHeight: 60,
+  /** Tablette sol menünün genişliği (components/ui/NavRail). */
+  navRailWidth: 84,
   tabStripHeight: 42,
   dateStripHeight: 56,
   minTouch: 44,            // erişilebilirlik alt sınırı (hitSlop ile tamamlanır)
@@ -114,6 +116,24 @@ export const layout = {
   starColumnWidth: 42,
   timeColumnWidth: 42,
   scoreColumnWidth: 56,    // "12–10" scoreSm(17px) ile tek blokta ortalanır
+} as const;
+
+/**
+ * İÇERİK ÇERÇEVELERİ — tablette satır ve form ekran boyunca uzamasın.
+ *
+ * Kaydırma kabının `contentContainerStyle`'ına yayılır. Telefonda etkisizdir
+ * (genişlik zaten sınırın altındadır); geniş ekranda içerik ortalanır.
+ *   form : giriş, kayıt, ayar formları ve düğmeler
+ *   read : haber, kural, sözleşme gibi okunan metin
+ *   page : kart ve satır listeleri
+ *   grid : çok sütunlu panolar
+ */
+const framed = (maxWidth: number) => ({ width: "100%", maxWidth, alignSelf: "center" }) as const;
+export const frame = {
+  form: framed(560),
+  read: framed(760),
+  page: framed(960),
+  grid: framed(1320),
 } as const;
 
 /**

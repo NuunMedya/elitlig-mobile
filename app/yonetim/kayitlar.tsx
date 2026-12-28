@@ -19,7 +19,7 @@ import { CountStrip, DangerNote } from "@/components/admin/team/ManageKit";
 import { Avatar, Badge, Chip, ChipGroup, EmptyState, ErrorState, ScreenHeader, SkeletonListRow, Touchable, useHeaderScroll, useRefresh } from "@/components/ui";
 import { adminChat, formatDurationMs, type AdminCallRecord } from "@/lib/api/chat";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 const dateTime = (value?: string | null) => {
   if (!value) return "";
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   headerBottom: { paddingBottom: space.sm },
   skeleton: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
-  list: { flexGrow: 1, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
+  list: { ...frame.page, flexGrow: 1, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant },
   listHeader: { gap: space.md, marginBottom: space.md },
   separator: { height: space.sm },
   row: {

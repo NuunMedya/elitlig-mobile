@@ -80,6 +80,7 @@ import { formatDateShort, formatTime } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import {
+  frame,
   colors,
   fonts,
   hairline,
@@ -849,6 +850,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.sm,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.sm,
     paddingBottom: space.xxxl,

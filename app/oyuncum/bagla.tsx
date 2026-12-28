@@ -67,7 +67,7 @@ import {
   type TeamCandidate,
 } from "@/lib/api/playerProfile";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, radius, space, type, upperTR, displayName } from "@/theme";
+import { frame, colors, layout, radius, space, type, upperTR, displayName } from "@/theme";
 
 type Kind = "player" | "team";
 
@@ -449,7 +449,7 @@ export default function ProfileLinkScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.giant * 2, gap: space.md },
+  content: { ...frame.form, paddingHorizontal: layout.screenPadding, paddingTop: space.sm, paddingBottom: space.giant * 2, gap: space.md },
   body: { ...type.body, color: colors.textSecondary },
   hint: { ...type.bodySm, color: colors.textSecondary },
   notice: { flexDirection: "row", alignItems: "center", gap: space.sm, backgroundColor: colors.warnDim, borderRadius: radius.md, padding: space.md },

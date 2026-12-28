@@ -228,6 +228,8 @@ export type { TabBarIconProps } from "./TabBarIcon";
 
 /** Yüzen alt menü barı — seçili sekmeye uzanan ışık. */
 export { GlowTabBar } from "./GlowTabBar";
+export { NavRail } from "./NavRail";
+export type { NavRailProps } from "./NavRail";
 export type { GlowTabBarProps, GlowTab, GlowTabCenter } from "./GlowTabBar";
 
 /* — Hareket kiti: giriş, skor vurgusu, canlı halkası, sayfa noktaları — */

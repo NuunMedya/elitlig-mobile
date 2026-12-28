@@ -294,6 +294,22 @@ adıyla birlikte girilmiş ("Yusuf YILDIRIM İNFERNO FK"). `stripTeamSuffix` eki
 kadro yükünün kendisinde bir kez atar; ek yalnız sonda ve kelime sınırında
 eşleşirse atılır.
 
+## Tablet düzeni
+
+Ekran sınıfını yalnız `lib/useLayout.ts` belirler: `tablet` (kısa kenar ≥ 600)
+ve `wide` (genişlik ≥ 900, yani yatay tablet). Tamamı JS'tir, OTA ile gider.
+
+- Sekmeler solda dikey menüdedir (`components/ui/NavRail.tsx`); telefonda alt çubuk.
+- Tablet iki yöne döner, telefon dikey kalır; oyunlar (eliteleague dışında)
+  tablette de dikeydir (`app/_layout.tsx`).
+- İçerik genişliği `frame` tokenlarıyla sınırlanır (`theme/space.ts`: form,
+  read, page, grid). Yeni ekranda `contentContainerStyle`'a birini yay.
+- `AdminList` kartları kendiliğinden 2–3 sütun olur; sıralı ya da gruplu liste
+  `columns={1}` verir.
+- Not Defteri ve Mesajlar yatay tablette liste + içerik yan yana açılır.
+- iPad: `app.json` `ios.supportsTablet: false` olduğu için iPad uygulamayı
+  iPhone ölçüsünde çalıştırır; bu düzen orada ancak yeni mağaza sürümüyle görünür.
+
 ## Bilgi mimarisi — beş bölüm, tek kapı
 
 Alt çubuk beş bölümdür; her biri tek bir soruyu yanıtlar ve bir hedefe

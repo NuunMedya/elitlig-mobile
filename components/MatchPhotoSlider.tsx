@@ -34,7 +34,8 @@ const SCRIM = [withAlpha(darkPalette.bg, 0), withAlpha(darkPalette.bg, 0.88)] as
 export function MatchPhotoSlider({ matches }: { matches: ApiMatch[] }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const cardW = width - layout.screenPadding * 2;
+  // Tablette kart ekranı kaplamaz; yanındaki fotoğraf da görünür.
+  const cardW = Math.min(520, width - layout.screenPadding * 2);
   const step = cardW + space.sm;
   const scrollX = useRef(new Animated.Value(0)).current;
   const progress = useMemo(() => Animated.divide(scrollX, step), [scrollX, step]);

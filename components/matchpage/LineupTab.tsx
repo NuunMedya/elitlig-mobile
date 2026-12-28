@@ -57,6 +57,7 @@ import {
 } from "@/components/ui";
 import { positionLabel, positionLine } from "@/lib/api/team";
 import {
+  frame,
   colors,
   fonts,
   hairline,
@@ -214,7 +215,8 @@ export function LineupTab({
   }
 
   const anyStarters = homePitch.length > 0 || awayPitch.length > 0;
-  const pitchWidth = width - layout.screenPadding * 2;
+  // Tablette saha büyüyüp ekranı aşmasın.
+  const pitchWidth = Math.min(560, width - layout.screenPadding * 2);
 
   return (
     <>
@@ -596,6 +598,7 @@ const SheetStat = memo(function SheetStat({ label, value }: { label: string; val
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingTop: space.lg,
     paddingBottom: space.huge * 2,
   },
@@ -609,6 +612,9 @@ const styles = StyleSheet.create({
 
   /* — Saha — */
   pitchBlock: {
+    width: "100%",
+    maxWidth: 560 + layout.screenPadding * 2,
+    alignSelf: "center",
     paddingHorizontal: layout.screenPadding,
   },
   noPitch: {

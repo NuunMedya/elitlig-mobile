@@ -45,7 +45,7 @@ import {
 } from "@/components/ui";
 import { formatPercent, formatTime } from "@/lib/format";
 import type { ApiMatch } from "@/lib/types";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR, displayName } from "@/theme";
 import { splitDate } from "@/components/playerpage/MatchLogRow";
 import {
   buildRecords,
@@ -441,6 +441,7 @@ const TeamMatchRow = React.memo(function TeamMatchRow({
 
 const styles = StyleSheet.create({
   content: {
+    ...frame.page,
     paddingBottom: space.huge,
   },
   inset: {

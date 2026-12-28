@@ -161,7 +161,7 @@ export function GameHome({ title, livesGame, background, center, eventBar, starC
   const centerBottom = bars.bottom;
   return (
     <View style={styles.screen}>
-      <Image source={ART3D.stadium} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={ART3D.stadium} style={[StyleSheet.absoluteFill, styles.backdrop]} resizeMode="cover" />
       {background ? <View style={StyleSheet.absoluteFill}>{background}</View> : null}
 
       {/* Orta: bölüm taşı / oyunun vitrini */}
@@ -286,6 +286,8 @@ export function GameHome({ title, livesGame, background, center, eventBar, starC
 }
 
 const styles = StyleSheet.create({
+  /* Görselin kendi pikseli `absoluteFill`i ezer; tablette zemin yarıda kesilmesin. */
+  backdrop: { width: "100%", height: "100%" },
   screen: { flex: 1, backgroundColor: TOON.blue.grad[1] },
   center: { position: "absolute", alignItems: "center", justifyContent: "center" },
   top: { position: "absolute", top: 0, left: 0, right: 0 },

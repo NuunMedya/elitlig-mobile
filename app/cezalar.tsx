@@ -45,7 +45,7 @@ import { getPublicInquiries, getPublicPenalties, type Inquiry, type PublicPenalt
 import { formatDateShort } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 // CEZALAR: disiplin kuruluna sevk edilen oyuncular · KARARLAR: hakkında
 // inceleme başlatılan maçlar ve olaylar. Takım başvuruları ve savunma /
@@ -359,7 +359,7 @@ const ProcessCard = React.memo(function ProcessCard({ item, onPress }: { item: P
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   headerBottom: { gap: space.sm },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   filters: { paddingVertical: space.md },
   skeleton: { gap: space.sm },
   gap: { height: space.sm },

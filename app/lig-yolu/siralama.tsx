@@ -16,7 +16,7 @@ import { Avatar, Chip, ChipGroup, EmptyState, ErrorState, ScreenHeader, Segmente
 import { getLeaderboard, puzzleKeys } from "@/lib/puzzle/api";
 import { PUZZLE_GAMES } from "@/lib/puzzle/registry";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 export default function PuzzleLeaderboardScreen() {
   const auth = useAuth();
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   filters: { paddingHorizontal: layout.screenPadding, paddingBottom: space.sm, gap: space.sm },
   pad: { padding: layout.screenPadding },
-  list: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, gap: space.sm },
+  list: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant, gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   rowMe: { borderColor: colors.brandAccent, backgroundColor: colors.brandDim },
   rank: { ...type.h3, fontFamily: fonts.bold, color: colors.textSecondary, width: 28, textAlign: "center" },

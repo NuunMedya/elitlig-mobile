@@ -52,7 +52,7 @@ import {
   PAGE_SIZE,
   patchConversationCache,
   patchMessageCache,
-  setActiveChatConversation,
+  openActiveChatConversation,
   updateMessagesCache,
   useAdminConversationMessages,
   useChatConnected,
@@ -149,9 +149,11 @@ export interface ChatRoomProps {
   admin?: boolean;
   /** Açılışta gidilecek mesaj (arama sonucu, yıldızlı mesaj, medya). */
   jumpTo?: number | null;
+  /** Tablette listenin yanındaki pano: geri düğmesi yoktur, sohbet kapanınca (silme, çıkma) çağrılır. */
+  onClose?: () => void;
 }
 
-export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatRoomProps) {
+export function ChatRoom({ conversationId, admin = false, jumpTo = null, onClose }: ChatRoomProps) {
   const auth = useAuth();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -193,9 +195,13 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
   const [anchorVersion, setAnchorVersion] = useState(0);
 
   const goBack = useCallback(() => {
+    if (onClose) {
+      onClose();
+      return;
+    }
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/(tabs)/mesajlar", params: admin ? { bolum: "uye" } : {} });
-  }, [admin, router]);
+  }, [admin, onClose, router]);
 
   const api = useMemo(
     () =>
@@ -206,10 +212,10 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
   );
 
   useEffect(() => {
-    setActiveChatConversation(conversationId);
+    const release = openActiveChatConversation(conversationId);
     // Bubble Rise: açılıştaki mesajlar yükselmez, bundan sonra gelenler yükselir.
     beginRiseSession();
-    return () => setActiveChatConversation(null);
+    return release;
   }, [conversationId]);
 
   const memberQuery = useConversationMessages(admin ? 0 : conversationId);
@@ -1185,7 +1191,7 @@ export function ChatRoom({ conversationId, admin = false, jumpTo = null }: ChatR
   const header = selecting ? (
     <SelectionHeader count={selected?.size ?? 0} onClose={() => setSelected(null)} actions={selectionActions} />
   ) : (
-    <ChatHeader conversation={conversation} title={title} status={status} online={Boolean(otherPresence?.online)} onBack={goBack} onPressTitle={openInfo} actions={headerActions} />
+    <ChatHeader conversation={conversation} title={title} status={status} online={Boolean(otherPresence?.online)} onBack={onClose ? undefined : goBack} onPressTitle={openInfo} actions={headerActions} />
   );
 
   if (!conversation) {

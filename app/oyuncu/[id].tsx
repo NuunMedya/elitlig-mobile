@@ -136,6 +136,7 @@ import { OfferCta } from "@/components/club/team/OfferCta";
 import { FollowActions } from "@/components/FollowActions";
 import { HaloFrame, MiniStat } from "@/components/teampage/ProfileKit";
 import {
+  frame,
   colors,
   dark,
   fonts,
@@ -2270,12 +2271,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.separator,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.giant,
     gap: space.md,
   },
   listContent: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

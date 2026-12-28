@@ -27,7 +27,7 @@ import {
   revertQuest, syncCareerLedgers, updateQuest, type CareerQuestItem, type CareerUserRow, type CareerWeek, type QuestPoolRow,
 } from "@/lib/api/admin/reports";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, space, textScale, type } from "@/theme";
+import { frame, colors, layout, space, textScale, type } from "@/theme";
 
 const nf = new Intl.NumberFormat("tr-TR");
 const num = (v: unknown) => (v == null ? "—" : nf.format(Number(v) || 0));
@@ -510,7 +510,7 @@ function UserSheet({ userId, week, onClose }: { userId: number | null; week?: st
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
+  scroll: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
   head: { gap: space.sm },
   listPad: { paddingBottom: space.giant * 2 },
   sub: { ...type.caption, color: colors.textTertiary },

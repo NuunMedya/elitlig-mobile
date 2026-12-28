@@ -47,7 +47,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DailyRewardSheet } from "@/components/city/DailyReward";
@@ -59,6 +59,7 @@ import { WorldBackdrop } from "@/components/gamehub/HubBackdrop";
 import { CategoryTabs, GameCard, GameText, HudBar, HubNav, Rise, Stage, type Feature, type TabDef, type TileMeta } from "@/components/gamehub/HubKit";
 import { OfflinePill, requestOfflineFlush } from "@/components/offline/OfflineSync";
 import { Touchable } from "@/components/ui";
+import { useLayout } from "@/lib/useLayout";
 import { getMyArenaSummary, type ArenaGame } from "@/lib/api/arena";
 import { GH } from "@/lib/game/gameHomePalette";
 import { TOOL_COLOR, WP } from "@/lib/game/worldPalette";
@@ -179,7 +180,7 @@ export default function OyunlarScreen() {
   const router = useRouter();
   const auth = useAuth();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, tablet } = useLayout();
   const queryClient = useQueryClient();
   const signedIn = Boolean(auth.user);
   const scroll = useRef<ScrollView>(null);
@@ -303,10 +304,11 @@ export default function OyunlarScreen() {
     return { line: LEAGUE_LINE[g.key] ?? "Puanına göre yıldız", stars: null };
   };
 
-  /* Ölçüler: içerik en çok 520 geniş; kartlar 2 sütun. */
-  const cw = Math.min(width, 520) - layout.screenPadding * 2;
+  /* Ölçüler: telefonda en çok 520 geniş, 2 sütun; tablette 960, 4 eş sütun. */
+  const cw = Math.min(width, tablet ? 960 : 520) - layout.screenPadding * 2;
+  const cols = tablet ? 4 : 2;
   const gap = space.md;
-  const cardW = Math.floor((cw - gap) / 2);
+  const cardW = Math.floor((cw - gap * (cols - 1)) / cols);
   const navH = 78 + Math.max(insets.bottom, space.sm);
 
   /* Günün Testi'nin bitmesine kalan saat (İstanbul gece yarısı, UTC+3). */
@@ -361,11 +363,11 @@ export default function OyunlarScreen() {
   const lead = inTab.reduce<GameRow | null>((best, g) => (levelOf(g) > 0 && (!best || levelOf(g) > levelOf(best)) ? g : best), null);
   const shown = lead ? [lead, ...inTab.filter((g) => g !== lead)] : inTab;
   /* Geniş kartlar: ilk kart; tek kalan son kart da geniş olur (ızgara boşluksuz kapanır). */
-  const wideAt = (i: number) => i === 0 || (i === shown.length - 1 && (shown.length - 1) % 2 === 1);
+  const wideAt = (i: number) => !tablet && (i === 0 || (i === shown.length - 1 && (shown.length - 1) % 2 === 1));
 
   return (
     <View style={styles.screen}>
-      <Image source={ART3D.stadium} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={ART3D.stadium} style={[StyleSheet.absoluteFill, styles.backdrop]} resizeMode="cover" />
       <View style={styles.veil} pointerEvents="none" />
 
       <ScrollView
@@ -391,7 +393,7 @@ export default function OyunlarScreen() {
         {city ? <XpTransferBanner transfer={city.xp.transfer} perStar={city.xp.per_star} /> : null}
 
         <Rise index={0}>
-          <Stage items={features} width={cw} />
+          <Stage items={features} width={Math.min(cw, 460)} />
         </Rise>
 
         <Rise index={1} style={styles.games}>
@@ -525,6 +527,8 @@ function SheetLink({ icon, tint, title, sub, onPress }: { icon: keyof typeof Ion
 /* ═══════════════════════ STİLLER ═══════════════════════ */
 
 const styles = StyleSheet.create({
+  /* Görselin kendi pikseli `absoluteFill`i ezer; tablette zemin yarıda kesilmesin. */
+  backdrop: { width: "100%", height: "100%" },
   screen: { flex: 1, backgroundColor: TOON.blue.grad[1] },
   rowArt: { width: 40, height: 40 },
   veil: { ...StyleSheet.absoluteFillObject, backgroundColor: TOON.scrim, opacity: 0.35 },

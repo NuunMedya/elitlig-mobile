@@ -23,6 +23,7 @@ import { AuthGate, AuthProvider } from "@/providers/AuthProvider";
 import { FavoriteProvider } from "@/providers/FavoriteProvider";
 import { FollowFlowProvider } from "@/providers/FollowFlowProvider";
 import { ScopeProvider } from "@/providers/ScopeProvider";
+import { isTabletDevice } from "@/lib/useLayout";
 import { colors } from "@/theme";
 
 /**
@@ -63,6 +64,9 @@ focusManager.setEventListener((handleFocus) => {
   });
   return () => subscription.remove();
 });
+
+/** Yön kararı cihazın kendisine göredir; açılışta bir kez okunur. */
+const TABLET = isTabletDevice();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -162,7 +166,8 @@ export default function RootLayout() {
                     gestureResponseDistance: { start: 0, end: 20 },
                     // Uygulama dikeydir; yalnız mobil reji (canlı yayın) yatay açılır.
                     // app.json "orientation": "default" — kilit ekran başına buradan.
-                    orientation: "portrait",
+                    // Tablet iki yöne de döner; telefon dikey kalır.
+                    orientation: TABLET ? "default" : "portrait",
                     // Oyun ekranlarında geri jesti kapalı: aşağıdaki GAME_SCREENS.
                     gestureEnabled: true,
                   }}
@@ -254,7 +259,7 @@ export default function RootLayout() {
                   <Stack.Screen name="sifremi-unuttum" options={{ presentation: "modal", animation: "slide_from_bottom", gestureEnabled: false }} />
                   {/* Oyun ekranları: kaydırarak geri kapalı (oyun içi hareketle karışmasın). */}
                   {GAME_SCREENS.filter((n) => n !== "eliteleague" && n !== "duello/[id]").map((name) => (
-                    <Stack.Screen key={name} name={name} options={{ gestureEnabled: false }} />
+                    <Stack.Screen key={name} name={name} options={{ gestureEnabled: false, orientation: "portrait" }} />
                   ))}
                 </Stack>
                 </EdgeSwipeBack>

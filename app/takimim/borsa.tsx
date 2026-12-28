@@ -70,7 +70,7 @@ import {
 import { mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 import { parseAmount } from "@/lib/api/admin/accounting";
 
 type Segment = "borsa" | "oyuncular" | "ilanlarim";
@@ -825,7 +825,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   segment: { paddingHorizontal: layout.screenPadding, paddingTop: space.md },
   loading: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { gap: space.md, paddingVertical: space.md },
   resultText: { ...type.caption, color: colors.textTertiary },
   scopeNote: { ...type.caption, color: colors.textSecondary },

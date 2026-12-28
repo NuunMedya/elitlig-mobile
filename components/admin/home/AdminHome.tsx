@@ -58,6 +58,7 @@ import { useAppActive } from "@/hooks/useLiveFavoriteCount";
 import { useNotificationBell } from "@/hooks/useNotificationBell";
 import { FEATURED_ADMIN_APPS, MORE_ADMIN_APPS, visibleAdminApps, type AdminApp } from "@/lib/adminApps";
 import { useAdminPins } from "@/lib/admin/adminPins";
+import { useLayout } from "@/lib/useLayout";
 import { visibleModuleGroups, type AdminModule } from "@/lib/adminModules";
 import { moduleToneMap } from "./moduleTones";
 import { getAdminMatches, getAdminRequests, ROLE_LABELS } from "@/lib/api/admin";
@@ -65,7 +66,7 @@ import { useAdminDashboard, type QuickAction } from "@/lib/api/admin/dashboard";
 import { useAdminMode } from "@/providers/AdminModeProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, fonts, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 import { appBadge } from "./AppDrawer";
 import { AppCard, AppIconTile, Rise } from "./AppTiles";
@@ -202,6 +203,7 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
   const go = useCallback((route: string) => router.push(route as Href), [router]);
   const openApp = useCallback((app: AdminApp) => router.push(app.route as Href), [router]);
 
+  const { tablet, wide } = useLayout();
   const featured = useMemo(() => visibleAdminApps(auth.user, FEATURED_ADMIN_APPS), [auth.user]);
   const { pins } = useAdminPins();
   const { pinned, pinTone } = useMemo(() => {
@@ -357,94 +359,17 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
     },
   ];
 
-  /* Karolar ikişerli satırlara bölünür (tek kalan karo satırı tek başına doldurur). */
+  /* Karolar ikişerli satırlara bölünür (tek kalan karo satırı tek başına
+     doldurur); dikey tablette satır dört karo alır. */
+  const perRow = tablet && !wide ? 4 : 2;
   const rows: AdminApp[][] = [];
-  for (let i = 0; i < featured.length; i += 2) rows.push(featured.slice(i, i + 2));
+  for (let i = 0; i < featured.length; i += perRow) rows.push(featured.slice(i, i + perRow));
 
   const quick = dashboard.quickActions.slice(0, 8);
   const attentionTotal = attention.reduce((sum, item) => sum + item.count, 0);
 
-  return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScreenHeader
-        title="Yönetim"
-        overline={scope.cityLabel ? `Elitlig · ${scope.cityLabel}` : "Elitlig"}
-        back={!asTab}
-        scrollY={scrollY}
-        actions={actions}
-      />
-
-      <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
-        {/* 1 · SAHNE */}
-        <Rise index={0}>
-          <View style={styles.stage}>
-            <LinearGradient
-              colors={colors.gradientAdminStage}
-              start={STAGE_START}
-              end={STAGE_END}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
-            <Aurora variant="stage" height={220} />
-            {/* Altın üst ışık — "yönetim modundasın" imzası. */}
-            <LinearGradient
-              colors={[colors.adminBar, colors.adminAccent, colors.adminBar]}
-              start={RIM_START}
-              end={RIM_END}
-              style={styles.stageRim}
-              pointerEvents="none"
-            />
-
-            <View style={styles.identity}>
-              <LinearGradient colors={colors.gradientAdminAccent} style={styles.monogramRing}>
-                <View style={styles.monogram}>
-                  <Text style={styles.monogramText} {...textScale.badge}>
-                    {initials(displayName)}
-                  </Text>
-                </View>
-              </LinearGradient>
-              <View style={styles.identityBody}>
-                <Text style={styles.date} numberOfLines={1} {...textScale.badge}>
-                  {upperTR(today)}
-                </Text>
-                <Text style={styles.hello} numberOfLines={1} {...textScale.dense}>
-                  {greeting(new Date().getHours())}, {firstName}
-                </Text>
-                <View style={styles.rolePill}>
-                  <Ionicons name="shield-checkmark" size={11} color={colors.adminAccent} />
-                  <Text style={styles.roleText} numberOfLines={1} {...textScale.badge}>
-                    {upperTR(roleLabel)}
-                  </Text>
-                </View>
-              </View>
-              <Touchable
-                feedback="button"
-                haptic="selection"
-                onPress={mode.enterMember}
-                style={styles.previewButton}
-                accessibilityRole="button"
-                accessibilityLabel="Üye gözünden gör"
-                accessibilityHint="Uygulamayı normal kullanıcının gördüğü hâle çevirir"
-                testID="admin-home-preview-member"
-              >
-                <Ionicons name="eye-outline" size={18} color={colors.adminAccent} />
-                <Text style={styles.previewText} numberOfLines={1} {...textScale.badge}>
-                  Üye gözü
-                </Text>
-              </Touchable>
-            </View>
-
-            <Text style={styles.stageOverline} {...textScale.badge}>
-              {upperTR("Bugünün özeti")}
-            </Text>
-            <View style={styles.metrics}>
-              {metrics.map((metric) => (
-                <SummaryCell key={metric.key} metric={metric} onPress={go} />
-              ))}
-            </View>
-          </View>
-        </Rise>
-
+  const main = (
+      <>
         {/* 2 · SENİ BEKLEYENLER */}
         <Rise index={1}>
           <SectionHeader
@@ -586,6 +511,11 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
           </>
         ) : null}
 
+      </>
+  );
+
+  const side = (
+      <>
         {/* 6 · BUGÜN — web /editor özetinin yerel karşılığı. */}
         <SectionHeader title="Bugün" inset="flush" style={styles.sectionHeader} />
         <DashboardSummary onNavigate={go} showQuickActions={false} showMetrics={false} />
@@ -653,6 +583,102 @@ export function AdminHome({ asTab = false }: { asTab?: boolean }) {
           Sayaçlar ekran açıkken kendiliğinden tazelenir. Yaptığınız her işlem üye tarafında anında görünür; geri
           alınamayan eylemler onay ister.
         </Text>
+      </>
+  );
+
+  return (
+    <SafeAreaView style={styles.screen} edges={["top"]}>
+      <ScreenHeader
+        title="Yönetim"
+        overline={scope.cityLabel ? `Elitlig · ${scope.cityLabel}` : "Elitlig"}
+        back={!asTab}
+        scrollY={scrollY}
+        actions={actions}
+      />
+
+      <ScrollView {...scrollProps} contentContainerStyle={styles.content} refreshControl={refresh.control}>
+        {/* 1 · SAHNE */}
+        <Rise index={0}>
+          <View style={styles.stage}>
+            <LinearGradient
+              colors={colors.gradientAdminStage}
+              start={STAGE_START}
+              end={STAGE_END}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <Aurora variant="stage" height={220} />
+            {/* Altın üst ışık — "yönetim modundasın" imzası. */}
+            <LinearGradient
+              colors={[colors.adminBar, colors.adminAccent, colors.adminBar]}
+              start={RIM_START}
+              end={RIM_END}
+              style={styles.stageRim}
+              pointerEvents="none"
+            />
+
+            <View style={styles.identity}>
+              <LinearGradient colors={colors.gradientAdminAccent} style={styles.monogramRing}>
+                <View style={styles.monogram}>
+                  <Text style={styles.monogramText} {...textScale.badge}>
+                    {initials(displayName)}
+                  </Text>
+                </View>
+              </LinearGradient>
+              <View style={styles.identityBody}>
+                <Text style={styles.date} numberOfLines={1} {...textScale.badge}>
+                  {upperTR(today)}
+                </Text>
+                <Text style={styles.hello} numberOfLines={1} {...textScale.dense}>
+                  {greeting(new Date().getHours())}, {firstName}
+                </Text>
+                <View style={styles.rolePill}>
+                  <Ionicons name="shield-checkmark" size={11} color={colors.adminAccent} />
+                  <Text style={styles.roleText} numberOfLines={1} {...textScale.badge}>
+                    {upperTR(roleLabel)}
+                  </Text>
+                </View>
+              </View>
+              <Touchable
+                feedback="button"
+                haptic="selection"
+                onPress={mode.enterMember}
+                style={styles.previewButton}
+                accessibilityRole="button"
+                accessibilityLabel="Üye gözünden gör"
+                accessibilityHint="Uygulamayı normal kullanıcının gördüğü hâle çevirir"
+                testID="admin-home-preview-member"
+              >
+                <Ionicons name="eye-outline" size={18} color={colors.adminAccent} />
+                <Text style={styles.previewText} numberOfLines={1} {...textScale.badge}>
+                  Üye gözü
+                </Text>
+              </Touchable>
+            </View>
+
+            <Text style={styles.stageOverline} {...textScale.badge}>
+              {upperTR("Bugünün özeti")}
+            </Text>
+            <View style={styles.metrics}>
+              {metrics.map((metric) => (
+                <SummaryCell key={metric.key} metric={metric} onPress={go} />
+              ))}
+            </View>
+          </View>
+        </Rise>
+
+        {/* Yatay tablette işler solda, günün özeti ve bildirimler sağda. */}
+        {wide ? (
+          <View style={styles.columns}>
+            <View style={styles.mainColumn}>{main}</View>
+            <View style={styles.sideColumn}>{side}</View>
+          </View>
+        ) : (
+          <>
+            {main}
+            {side}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -788,9 +814,13 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   content: {
+    ...frame.grid,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant * 2,
   },
+  columns: { flexDirection: "row", gap: space.xl },
+  mainColumn: { flex: 3, minWidth: 0 },
+  sideColumn: { flex: 2, minWidth: 0 },
   sectionHeader: {
     marginTop: space.xl,
   },

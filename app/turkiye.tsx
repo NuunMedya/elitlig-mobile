@@ -73,6 +73,7 @@ import type { PlayerRankRow, PlayerSort } from "@/lib/types";
 import { GroupSeparator, groupRowStyle, groupStyles } from "@/components/league/shared";
 import { formatDecimal } from "@/lib/format";
 import {
+  frame,
   colors,
   fonts,
   glowStyle,
@@ -745,6 +746,7 @@ const styles = StyleSheet.create({
     color: colors.onDark,
   },
   list: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.giant,
   },

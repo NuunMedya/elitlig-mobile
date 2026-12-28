@@ -63,7 +63,7 @@ import {
 import { formatDateShort } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 const STATUS_TONE: Record<AppealStatus, Tone> = {
   pending: "warn",
@@ -447,7 +447,7 @@ const AppealCard = React.memo(function AppealCard({ appeal }: { appeal: Appeal }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.form, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { paddingVertical: space.md, gap: space.md },
   intro: { gap: space.sm, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
   introText: { ...type.body, color: colors.textSecondary },

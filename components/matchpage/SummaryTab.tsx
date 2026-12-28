@@ -58,6 +58,7 @@ import { openLink } from "@/lib/links";
 import { eventKind, matchState } from "@/lib/match";
 import { youtubeChannelUrl, youtubeLiveUrl } from "@/lib/youtube";
 import {
+  frame,
   colors,
   fonts,
   hairline,
@@ -953,6 +954,7 @@ const MatchFacts = memo(function MatchFacts({ match, state }: { match: ApiMatch;
 
 const styles = StyleSheet.create({
   listContent: {
+    ...frame.page,
     paddingBottom: space.huge * 2,
   },
   block: {

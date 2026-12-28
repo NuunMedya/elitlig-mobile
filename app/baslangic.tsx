@@ -61,7 +61,7 @@ import { INTRO_SEEN_KEY } from "@/lib/storage";
 import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite, type FavoriteTeam } from "@/providers/FavoriteProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, glowStyle, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Step = "lig" | "takim" | "bildirim";
 const STEPS: Step[] = ["lig", "takim", "bildirim"];
@@ -572,6 +572,7 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   content: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.md,
     paddingBottom: space.xxl,

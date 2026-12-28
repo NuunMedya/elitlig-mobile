@@ -32,7 +32,7 @@ import {
 import { getMyWeek, saveMyTemplate, saveMyWeek, type MyWeekDay, type WeekDayInput } from "@/lib/api/availability";
 import { formatDateShort } from "@/lib/format";
 import { ApiError } from "@/lib/http";
-import { colors, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Source = "manual" | "template" | "copy";
 
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   flexCenter: { flex: 1, alignItems: "center" },
   pad: { padding: layout.screenPadding, gap: space.md },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
   card: {
     gap: space.sm,
     padding: space.md,

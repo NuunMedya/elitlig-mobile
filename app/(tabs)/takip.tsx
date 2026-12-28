@@ -88,7 +88,7 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useFavorite, type FavoriteScope, type FavoriteTeam, type FollowTarget } from "@/providers/FavoriteProvider";
 import { useFollowFlow } from "@/providers/FollowFlowProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, elevate, hairline, layout, radius, space, textScale, type } from "@/theme";
+import { frame, colors, elevate, hairline, layout, radius, space, textScale, type } from "@/theme";
 
 type Position = "single" | "first" | "middle" | "last";
 
@@ -643,6 +643,7 @@ const styles = StyleSheet.create({
   /* flexGrow YOK: web'de yatay ScrollView'lar (şerit, maç rayı) varsayılan
      flexGrow taşır; içerik kabı büyürse boş alanı onlar doldurup uzar. */
   content: {
+    ...frame.page,
     paddingBottom: layout.tabBarHeight + space.xxl,
   },
   pad: {

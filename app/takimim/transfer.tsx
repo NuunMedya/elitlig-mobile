@@ -52,7 +52,7 @@ import { getPanelNotifications } from "@/lib/api/panel";
 import { getMyListings, formatMoney } from "@/lib/api/transfers";
 import { formatDateShort, mediaUrl } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
-import { colors, layout, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, layout, space, textScale, type, displayName } from "@/theme";
 
 export default function TransferDeskScreen() {
   const auth = useAuth();
@@ -303,7 +303,7 @@ function Gap() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingBottom: space.giant },
   header: { paddingTop: space.md, paddingBottom: space.md },
   skeleton: { gap: space.md },
   gap: { height: space.md },

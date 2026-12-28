@@ -30,7 +30,7 @@ import { adminChat, getDirectory, openConversation, updateGroup, type ChatUser, 
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors } from "@/lib/chatPalette";
-import { glowStyle, hairline, layout, palette, radius, space, textScale, type } from "@/theme";
+import { frame, glowStyle, hairline, layout, palette, radius, space, textScale, type } from "@/theme";
 
 type CardPosition = "single" | "first" | "middle" | "last";
 
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   pickedEmpty: { ...type.bodySm, color: colors.textTertiary },
   searchWrap: { paddingHorizontal: layout.screenPadding },
   skeleton: { paddingHorizontal: layout.screenPadding, paddingTop: space.sm },
-  list: { flexGrow: 1, paddingBottom: space.huge },
+  list: { ...frame.page, flexGrow: 1, paddingBottom: space.huge },
   groupForm: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, gap: space.xs },
   row: {
     flexDirection: "row",

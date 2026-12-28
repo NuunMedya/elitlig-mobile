@@ -29,7 +29,7 @@ import {
   type EqEvent, type EqItemDetail,
 } from "@/lib/api/admin/equipment";
 import { ApiError } from "@/lib/http";
-import { colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { frame, colors, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
 
 type Tab = "info" | "assign" | "res" | "maint" | "log";
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -407,7 +407,7 @@ function InfoTab({ data }: { data: EqItemDetail }) {
 const styles = StyleSheet.create({
   pad: { margin: layout.screenPadding, gap: space.md },
   flex: { flex: 1, minWidth: 0, gap: space.xs },
-  scroll: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
+  scroll: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant * 2, gap: space.md },
   stage: { borderRadius: radius.xxl, overflow: "hidden", backgroundColor: colors.adminBar, padding: space.lg, gap: space.md, borderWidth: hairline, borderColor: colors.inkTileBorder },
   heroTop: { flexDirection: "row", alignItems: "center", gap: space.md },
   heroIcon: { width: 56, height: 56, borderRadius: radius.lg, alignItems: "center", justifyContent: "center", backgroundColor: colors.inkPill, borderWidth: hairline, borderColor: colors.inkPillBorder },

@@ -84,7 +84,7 @@ import { formatDateShort, mediaUrl } from "@/lib/format";
 import { ApiError } from "@/lib/http";
 import { useAuth } from "@/providers/AuthProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { colors, layout, radius, space, textScale, type, displayName } from "@/theme";
+import { frame, colors, layout, radius, space, textScale, type, displayName } from "@/theme";
 
 type Segment = "kadro" | "siralama";
 const SEGMENTS: SegmentedItem<Segment>[] = [
@@ -673,7 +673,7 @@ function Board({ scope }: { scope: Scope }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  content: { paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
+  content: { ...frame.page, paddingHorizontal: layout.screenPadding, paddingTop: space.md, paddingBottom: space.giant, gap: space.md },
   hints: { gap: space.xs },
   hint: { flexDirection: "row", alignItems: "center", gap: space.s },
   hintText: { ...type.bodySm, color: colors.textSecondary, flex: 1 },

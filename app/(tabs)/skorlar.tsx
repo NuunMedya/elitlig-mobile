@@ -121,10 +121,11 @@ import {
 import { matchState } from "@/lib/match";
 import { queryKeys } from "@/lib/queryKeys";
 import type { ApiMatch } from "@/lib/types";
+import { useLayout } from "@/lib/useLayout";
 import { useFavorite } from "@/providers/FavoriteProvider";
 import { useFollowFlow } from "@/providers/FollowFlowProvider";
 import { useScope } from "@/providers/ScopeProvider";
-import { animateNextLayout, colors, hairline, layout, radius, space } from "@/theme";
+import { frame, animateNextLayout, colors, hairline, layout, radius, space } from "@/theme";
 import { AdBanner } from "@/components/ads/AdBanner";
 import { NewYearBanner } from "@/components/newyear/NewYearBanner";
 import { WrappedBanner } from "@/components/wrapped/WrappedBanner";
@@ -183,6 +184,9 @@ function mergeById(...lists: (ApiMatch[] | undefined)[]): ApiMatch[] {
 }
 
 /* ═══════════════════════════════ BÖLÜM TİPLERİ ═══════════════════════════════ */
+
+/** Listenin bir satırı: telefonda tek maç, tablette yan yana iki maç. */
+type MatchRow = ApiMatch[];
 
 interface ScoreSectionMeta {
   /** Bölüm kimliği — katlama durumu ve SectionList anahtarı bunu kullanır. */
@@ -773,24 +777,52 @@ export default function ScoresScreen() {
 
   const { logoFor } = teams;
 
+  const { tablet } = useLayout();
+  const perRow = tablet ? 2 : 1;
+  const rowSections = useMemo(
+    () =>
+      sections.map((section) => {
+        const data: MatchRow[] = [];
+        for (let i = 0; i < section.data.length; i += perRow) data.push(section.data.slice(i, i + perRow));
+        return { ...section, data };
+      }),
+    [perRow, sections],
+  );
+
   const renderItem = useCallback(
-    ({ item, index, section }: SectionListRenderItemInfo<ApiMatch, ScoreSectionMeta>) => (
-      <MatchListItem
-        index={index}
-        match={item}
-        last={index === section.data.length - 1}
-        homeLogo={logoFor(item.home_team_id, item.first_team_name)}
-        awayLogo={logoFor(item.away_team_id, item.second_team_name)}
-        isFollowing={followedMatchIds.has(Number(item.id))}
-        onOpen={openMatch}
-        onToggleStar={toggleMatchFollow}
-      />
-    ),
-    [logoFor, followedMatchIds, openMatch, toggleMatchFollow],
+    ({ item: row, index, section }: SectionListRenderItemInfo<MatchRow, ScoreSectionMeta>) => {
+      const last = index === section.data.length - 1;
+      const cells = row.map((match) => (
+        <MatchListItem
+          key={match.id}
+          index={index}
+          match={match}
+          last={last && perRow === 1}
+          homeLogo={logoFor(match.home_team_id, match.first_team_name)}
+          awayLogo={logoFor(match.away_team_id, match.second_team_name)}
+          isFollowing={followedMatchIds.has(Number(match.id))}
+          onOpen={openMatch}
+          onToggleStar={toggleMatchFollow}
+        />
+      ));
+      if (perRow === 1) return cells[0];
+      return (
+        <View style={[styles.pairRow, last ? styles.pairRowLast : null]}>
+          {cells.map((cell) => (
+            <View key={cell.key} style={styles.pairCell}>
+              {cell}
+            </View>
+          ))}
+          {/* Tek kalan maçın yanı kart zemininde boş durur. */}
+          {row.length < perRow ? <View style={[styles.pairCell, styles.pairBlank]} /> : null}
+        </View>
+      );
+    },
+    [logoFor, followedMatchIds, openMatch, perRow, toggleMatchFollow],
   );
 
   const renderSectionHeader = useCallback(
-    ({ section }: { section: SectionListData<ApiMatch, ScoreSectionMeta> }) => (
+    ({ section }: { section: SectionListData<MatchRow, ScoreSectionMeta> }) => (
       <ScoreSectionHeader
         sectionKey={section.key}
         kind={section.kind}
@@ -817,7 +849,7 @@ export default function ScoresScreen() {
    * Ofsetler içerik başına göredir; liste başlığı (vitrin/ipucu) ölçülüp eklenir.
    */
   const getItemLayout = useCallback(
-    (data: SectionListData<ApiMatch, ScoreSectionMeta>[] | null, index: number) => {
+    (data: SectionListData<MatchRow, ScoreSectionMeta>[] | null, index: number) => {
       let offset = listHeaderHeight;
       let cursor = 0;
 
@@ -1011,9 +1043,9 @@ export default function ScoresScreen() {
         ) : failed ? (
           <ErrorState error={primaryError} onRetry={handleRefresh} />
         ) : (
-          <SectionList<ApiMatch, ScoreSectionMeta>
+          <SectionList<MatchRow, ScoreSectionMeta>
             {...scrollProps}
-            sections={sections}
+            sections={rowSections}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             renderSectionHeader={renderSectionHeader}
@@ -1066,7 +1098,7 @@ export default function ScoresScreen() {
   );
 }
 
-const keyExtractor = (item: ApiMatch) => String(item.id);
+const keyExtractor = (row: MatchRow) => row.map((match) => match.id).join("-");
 
 /* ═══════════════════════════ LİSTE PARÇALARI ════════════════════════════ */
 
@@ -1207,6 +1239,7 @@ const styles = StyleSheet.create({
   },
 
   controls: {
+    ...frame.page,
     paddingHorizontal: layout.screenPadding,
     paddingBottom: space.sm,
   },
@@ -1240,11 +1273,23 @@ const styles = StyleSheet.create({
   /* Liste — contentContainer'a ÜST dolgu verilmez: `getItemLayout` ofsetleri
      içerik başlangıcına göredir (liste başlığı ölçülüp eklenir). */
   list: {
+    ...frame.grid,
     paddingHorizontal: layout.screenPadding,
     // Alt panel listenin ALTINDA ayrı durur; yalnız nefes payı yeter.
     paddingBottom: space.lg,
     flexGrow: 1,
   },
+  /* TABLET: aynı lig kartının içinde maçlar ikişer yan yana. */
+  pairRow: { flexDirection: "row" },
+  pairRowLast: {
+    overflow: "hidden",
+    borderBottomWidth: hairline,
+    borderColor: colors.border,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
+  },
+  pairCell: { flex: 1, minWidth: 0 },
+  pairBlank: { backgroundColor: colors.surface1, borderRightWidth: hairline, borderColor: colors.border },
   homeAd: { marginTop: space.sm, marginBottom: 0 },
   sectionHeader: {
     height: SECTION_HEADER_HEIGHT,
