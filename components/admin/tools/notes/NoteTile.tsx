@@ -10,16 +10,17 @@
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { memo, useMemo } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { Touchable, withAlpha } from "@/components/ui";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
-import type { Notebook, ToolNote } from "@/lib/api/admin/tools";
+import type { Notebook, NoteDrawingPreview, ToolNote } from "@/lib/api/admin/tools";
 import { colors, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
 
 import { highlight, lastEdited, notebookPath, plainText, previewOf, taskStats } from "./noteUtils";
 
 const APP = TOOL_APPS["not-defteri"];
+const DRAWING_HEIGHT = 120;
 const TASK_LINE = /^(\s*)[-*+]\s+\[([ xX])\]\s?(.*)$/;
 
 export interface TileTask {
@@ -74,6 +75,8 @@ export interface NoteTileProps {
   query?: string;
   snippet?: string | null;
   notebooks: Notebook[];
+  /** Notun ilk çizim sayfası. */
+  drawing?: NoteDrawingPreview;
   selecting?: boolean;
   selected?: boolean;
   onOpen: (note: ToolNote) => void;
@@ -90,6 +93,7 @@ export const NoteTile = memo(function NoteTile({
   query,
   snippet,
   notebooks,
+  drawing,
   selecting,
   selected,
   onOpen,
@@ -104,12 +108,12 @@ export const NoteTile = memo(function NoteTile({
   const editable = note.access !== "viewer" && !note.deleted_at;
   const limit = layout === "grid" ? 4 : 3;
   const bodyText = snippet || (split.tasks.length ? split.text.replace(/\s*\n+\s*/g, " · ").replace(/\s+/g, " ") : previewOf(note, layout === "grid" ? 220 : 140));
-  const empty = !note.title && !bodyText && !split.tasks.length;
+  const empty = !note.title && !bodyText && !split.tasks.length && !drawing;
   const notebook = note.notebook_id != null ? notebooks.find((n) => Number(n.id) === Number(note.notebook_id)) : null;
   const tint = note.color ? { backgroundColor: withAlpha(note.color, 0.2), borderColor: withAlpha(note.color, 0.7) } : null;
   const shared = (note.access != null && note.access !== "owner") || (note.share_count ?? 0) > 0;
   const allDone = stats.total > 0 && stats.open === 0;
-  const label = [note.title || "Başlıksız not", stats.total ? `${stats.done} / ${stats.total} görev tamam` : null, note.pinned ? "sabit" : null].filter(Boolean).join(", ");
+  const label = [note.title || "Başlıksız not", stats.total ? `${stats.done} / ${stats.total} görev tamam` : null, drawing ? `${drawing.count} çizim` : null, note.pinned ? "sabit" : null].filter(Boolean).join(", ");
 
   return (
     <Touchable
@@ -125,7 +129,7 @@ export const NoteTile = memo(function NoteTile({
       <View style={styles.head}>
         {note.emoji ? <Text style={styles.emoji}>{note.emoji}</Text> : null}
         <View style={styles.grow}>
-          <Marked text={note.title || (empty ? "Boş not" : "Başlıksız not")} query={query} style={[styles.title, note.title ? null : styles.muted]} lines={2} />
+          <Marked text={note.title || (empty ? "Boş not" : drawing && !bodyText ? "Çizim notu" : "Başlıksız not")} query={query} style={[styles.title, note.title ? null : styles.muted]} lines={2} />
         </View>
         {selecting ? (
           <View style={[styles.check, selected ? styles.checkOn : null]}>{selected ? <Ionicons name="checkmark" size={16} color={APP.onAccent} /> : null}</View>
@@ -144,6 +148,19 @@ export const NoteTile = memo(function NoteTile({
           <Ionicons name="pin" size={16} color={APP.accent} />
         ) : null}
       </View>
+
+      {drawing?.preview ? (
+        <View style={[styles.drawing, layout === "list" ? styles.drawingList : null]}>
+          <Image source={{ uri: drawing.preview }} style={styles.drawingImage} resizeMode="cover" />
+          {drawing.count > 1 ? (
+            <View style={styles.drawingCount}>
+              <Text style={styles.pillText} {...textScale.badge}>
+                {drawing.count} sayfa
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       {bodyText ? <Marked text={bodyText} query={query} style={styles.body} lines={layout === "grid" ? 5 : 2} /> : null}
 
@@ -222,19 +239,21 @@ export const NoteTile = memo(function NoteTile({
 /* ═══════════════════════════ DUVAR YERLEŞİMİ ═══════════════════════════ */
 
 /** Kartın yaklaşık yüksekliği: sütunları dengelemek için (ölçmeden). */
-function estimate(note: ToolNote, layout: "grid" | "list"): number {
+function estimate(note: ToolNote, layout: "grid" | "list", drawn = false): number {
   const split = splitNote(note);
   const textLines = Math.min(layout === "grid" ? 5 : 2, Math.ceil((previewOf(note, 220).length || 0) / 26));
-  return 92 + textLines * 20 + Math.min(split.tasks.length, layout === "grid" ? 4 : 3) * 30 + (note.tags.length ? 6 : 0);
+  return 92 + (drawn ? DRAWING_HEIGHT + space.sm : 0) + textLines * 20 + Math.min(split.tasks.length, layout === "grid" ? 4 : 3) * 30 + (note.tags.length ? 6 : 0);
 }
 
-export function useColumns(): number {
-  const { width } = useWindowDimensions();
+/** `available`: liste bölmesinin genişliği (geniş tablette pencereden dardır). */
+export function useColumns(available?: number): number {
+  const window = useWindowDimensions();
+  const width = available ?? window.width;
   return width >= 900 ? 4 : width >= 600 ? 3 : 2;
 }
 
 /** Notları sütunlara dağıtır; her sütun yüksekliği en kısa olana ekler. */
-export function Masonry<T extends { note: ToolNote }>({ items, columns, render }: { items: T[]; columns: number; render: (item: T, index: number) => React.ReactNode }) {
+export function Masonry<T extends { note: ToolNote }>({ items, columns, drawn, render }: { items: T[]; columns: number; drawn?: (note: ToolNote) => boolean; render: (item: T, index: number) => React.ReactNode }) {
   const cols = useMemo(() => {
     const out: { item: T; index: number }[][] = Array.from({ length: columns }, () => []);
     const heights = new Array<number>(columns).fill(0);
@@ -242,10 +261,10 @@ export function Masonry<T extends { note: ToolNote }>({ items, columns, render }
       let at = 0;
       for (let i = 1; i < columns; i += 1) if (heights[i] < heights[at]) at = i;
       out[at].push({ item, index });
-      heights[at] += estimate(item.note, "grid");
+      heights[at] += estimate(item.note, "grid", drawn?.(item.note));
     });
     return out;
-  }, [items, columns]);
+  }, [items, columns, drawn]);
   return (
     <View style={styles.masonry}>
       {cols.map((col, i) => (
@@ -274,6 +293,10 @@ const styles = StyleSheet.create({
   muted: { color: colors.textSecondary },
   body: { ...type.bodySm, color: colors.textSecondary },
   mark: { backgroundColor: APP.accentSoft, color: colors.textPrimary },
+  drawing: { height: DRAWING_HEIGHT, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.surface3 },
+  drawingList: { height: 92 },
+  drawingImage: { width: "100%", height: "100%" },
+  drawingCount: { position: "absolute", right: space.xs, bottom: space.xs, paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: colors.surface1 },
   check: { width: 22, height: 22, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.textTertiary, alignItems: "center", justifyContent: "center" },
   checkOn: { backgroundColor: APP.accent, borderColor: APP.accent },
   tasks: { gap: space.xxs },

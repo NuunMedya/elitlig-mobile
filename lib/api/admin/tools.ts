@@ -1,4 +1,4 @@
-import { del, get, patch, post, put } from "../../http";
+import { ApiError, del, get, patch, post, put } from "../../http";
 
 /**
  * ARAÇLAR — kişisel Not Defteri, Ajanda ve Araçlar Merkezi özeti.
@@ -280,6 +280,9 @@ export const toolKeys = {
   notesAll: () => ["admin", "tools", "notes"] as const,
   notesFull: () => ["admin", "tools", "notes", "full"] as const,
   notesView: (view: "active" | "archived" | "trash") => ["admin", "tools", "notes", "view", view] as const,
+  noteDrawings: (noteId: number) => ["admin", "tools", "note-drawings", noteId] as const,
+  noteDrawingPreviews: () => ["admin", "tools", "note-drawings", "previews"] as const,
+  noteDrawingsAll: () => ["admin", "tools", "note-drawings"] as const,
   events: (from: string, to: string) => ["admin", "tools", "events", from, to] as const,
   eventsAll: () => ["admin", "tools", "events"] as const,
 };
@@ -350,3 +353,52 @@ export const setNoteShares = (id: number, shares: { user_id: number; role: "view
 export const leaveNote = (id: number) => del<{ ok: boolean }>(`/api/tools/notes/${id}/shares/me`);
 export const listNoteShareCandidates = (q: string) =>
   get<{ items: NoteShareCandidate[] }>("/api/tools/notes/share-candidates", { q }).then((d) => d.items ?? []);
+
+/* ═════════════ NOT DEFTERİ: tablet kalemiyle çizim sayfaları ═════════════ */
+
+export interface NoteDrawing {
+  id: number;
+  note_id: number;
+  /** JPEG/PNG data URL; kart ve bölüm küçük resmi. */
+  preview: string | null;
+  /** Kayıtta geri gönderilir; eskiyse sunucu 409 döner. */
+  version: number;
+  sort_order: number;
+  updatedAt: string;
+}
+
+export interface NoteDrawingPreview {
+  note_id: number;
+  id: number;
+  count: number;
+  preview: string | null;
+}
+
+/** Vuruş verisi 1,5 MB'a çıkabilir; zayıf bağlantıda varsayılan süre yetmez. */
+const DRAWING_TIMEOUT = 45_000;
+const drawingsUrl = (noteId: number) => `/api/tools/notes/${noteId}/drawings`;
+
+/** Eski sunucuda uç yoktur (404) → null: çizim özelliği gizlenir. */
+export const listDrawingPreviews = (): Promise<NoteDrawingPreview[] | null> =>
+  get<{ items: NoteDrawingPreview[] }>("/api/tools/notes/drawings/previews")
+    .then((d) => d.items ?? [])
+    .catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+
+export const listDrawings = (noteId: number) => get<{ items: NoteDrawing[] }>(drawingsUrl(noteId)).then((d) => d.items ?? []);
+
+export const getDrawing = (noteId: number, id: number) =>
+  get<{ item: NoteDrawing & { data: string } }>(`${drawingsUrl(noteId)}/${id}`).then((d) => d.item);
+
+export const createDrawing = (noteId: number, input: { data: string; preview: string | null }) =>
+  post<{ item: NoteDrawing }>(drawingsUrl(noteId), input, { timeout: DRAWING_TIMEOUT }).then((d) => d.item);
+
+export const updateDrawing = (noteId: number, id: number, input: { data: string; preview: string | null; base_version: number }) =>
+  patch<{ item: NoteDrawing }>(`${drawingsUrl(noteId)}/${id}`, input, { timeout: DRAWING_TIMEOUT }).then((d) => d.item);
+
+export const deleteDrawing = (noteId: number, id: number) => del<{ ok: boolean }>(`${drawingsUrl(noteId)}/${id}`);
+
+/** Not çoğaltılırken çizimleri de taşır. */
+export const copyDrawings = (noteId: number, fromId: number) => post<{ ok: boolean; copied: number }>(`${drawingsUrl(noteId)}/copy`, { from_note_id: fromId });

@@ -44,6 +44,7 @@ export function NotesMenu({
   onLayout,
   onSort,
   onTemplates,
+  onNewDrawing,
   onNewList,
   onNewNotebook,
   onExport,
@@ -62,6 +63,8 @@ export function NotesMenu({
   onLayout: (layout: NoteLayout) => void;
   onSort: (sort: Sort) => void;
   onTemplates: () => void;
+  /** Yoksa (sunucu çizimi tanımıyor) satır görünmez. */
+  onNewDrawing?: () => void;
   onNewList: () => void;
   onNewNotebook: () => void;
   onExport: () => void;
@@ -111,6 +114,7 @@ export function NotesMenu({
         YENİ
       </Text>
       <View style={styles.actions}>
+        {onNewDrawing ? <Action icon="brush-outline" label="Yeni çizim notu" hint="Tablet kalemi ya da parmakla çiz; saha kâğıdında taktik göster" onPress={onNewDrawing} /> : null}
         <Action icon="color-palette-outline" label="Şablondan yeni not" hint="Toplantı, maç raporu, saha keşfi, günlük, fikir" onPress={onTemplates} />
         <Action icon="checkbox-outline" label="Yeni liste" hint="İşaretlenebilir maddeler" onPress={onNewList} />
         <Action icon="folder-open-outline" label="Yeni defter" hint="Notları konuya göre grupla (en çok 3 düzey)" onPress={onNewNotebook} />

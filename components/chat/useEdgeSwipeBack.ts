@@ -11,7 +11,7 @@
  * karar `onMoveShouldSetPanResponderCapture` içinde verilir).
  */
 
-import { EDGE_ZONE, startX } from "@/lib/swipeGesture";
+import { EDGE_ZONE, isSwipeLocked, startX } from "@/lib/swipeGesture";
 import { useMemo, useRef } from "react";
 import { Animated, Dimensions, PanResponder } from "react-native";
 
@@ -34,7 +34,7 @@ export function useEdgeSwipeBack(onBack: () => void, { enabled = true, reduce = 
       if (reduce) tx.setValue(0);
       else Animated.spring(tx, { toValue: 0, ...spring.sheet }).start();
     };
-    const wants = (x0: number, dx: number, dy: number) => enabledRef.current && x0 <= EDGE && dx > MIN_DX && Math.abs(dy) < 12 && dx > Math.abs(dy) * 2.5;
+    const wants = (x0: number, dx: number, dy: number) => enabledRef.current && !isSwipeLocked() && x0 <= EDGE && dx > MIN_DX && Math.abs(dy) < 12 && dx > Math.abs(dy) * 2.5;
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_e, g) => wants(startX(g), g.dx, g.dy),
       onMoveShouldSetPanResponder: (_e, g) => wants(startX(g), g.dx, g.dy),

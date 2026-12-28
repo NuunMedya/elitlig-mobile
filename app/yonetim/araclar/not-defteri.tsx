@@ -36,7 +36,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Share, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet, AdminScreen, confirmAction, type SheetAction } from "@/components/admin";
 import { PillTabBar } from "@/components/admin/tools/PillTabBar";
@@ -59,6 +60,7 @@ import {
   VersionsSheet,
   notebookDeleteCopy,
 } from "@/components/admin/tools/notes/NoteSheets";
+import { useDrawingPreviews } from "@/components/admin/tools/notes/drawing/NoteDrawings";
 import { QuickNoteSheet, type QuickNotePayload } from "@/components/admin/tools/notes/QuickNoteSheet";
 import {
   SMART_LISTS,
@@ -84,6 +86,7 @@ import { Chip, ChipGroup, EmptyState, ErrorState, Input, Reveal, SectionHeader, 
 import { errorText } from "@/lib/admin/errors";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
 import {
+  copyDrawings,
   createNote,
   deleteNote,
   destroyNote,
@@ -99,6 +102,7 @@ import {
   type NoteInput,
   type ToolNote,
 } from "@/lib/api/admin/tools";
+import { useLayout } from "@/lib/useLayout";
 import { useAuth } from "@/providers/AuthProvider";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -133,10 +137,14 @@ interface OpenSheet {
 
 export default function NotebookScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const auth = useAuth();
   const queryClient = useQueryClient();
-  const columns = useColumns();
+  const { width, wide } = useLayout();
+  /* Geniş tablet: solda liste, sağda açık not. */
+  const listWidth = Math.round(Math.min(440, Math.max(360, width * 0.36)));
+  const columns = useColumns(wide ? listWidth : undefined);
   const params = useLocalSearchParams<{ not?: string; bolum?: string; liste?: string; defter?: string }>();
 
   const [tab, setTab] = useState<Tab>("notes");
@@ -149,7 +157,10 @@ export default function NotebookScreen() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMore, setBulkMore] = useState(false);
   const [editorId, setEditorId] = useState<number | null>(null);
-  const [justCreated, setJustCreated] = useState<number | null>(null);
+  /** Az önce açılan notlar: boş bırakılırsa çöpe gitmeden silinir. */
+  const fresh = useRef(new Set<number>());
+  /** Tuvali hemen açılacak not. */
+  const [drawFor, setDrawFor] = useState<number | null>(null);
   const [quick, setQuick] = useState<{ open: boolean; nonce: number; kind: "text" | "checklist" }>({ open: false, nonce: 0, kind: "text" });
   const [menuOpen, setMenuOpen] = useState(false);
   const [cardMenu, setCardMenu] = useState<ToolNote | null>(null);
@@ -194,6 +205,12 @@ export default function NotebookScreen() {
     void queryClient.invalidateQueries({ queryKey: toolKeys.notesAll() });
     void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
   }, [queryClient]);
+
+  /* Çizimler: kart küçük resimleri. `null` = sunucu henüz çizimi tanımıyor. */
+  const drawings = useDrawingPreviews();
+  const canDraw = drawings.data !== null;
+  const previewOf = useMemo(() => new Map((drawings.data ?? []).map((d) => [d.note_id, d])), [drawings.data]);
+  const isDrawn = useCallback((n: ToolNote) => Boolean(previewOf.get(n.id)?.preview), [previewOf]);
 
   const findNote = useCallback((id: number | null) => (id == null ? null : (items.find((n) => n.id === id) ?? trashItems.find((n) => n.id === id) ?? null)), [items, trashItems]);
   const editorNote = findNote(editorId);
@@ -288,16 +305,24 @@ export default function NotebookScreen() {
   );
 
   /** Düzenleyici kaydı: yeniden adlandırılan notun [[bağlantıları]] diğer notlarda güncellenir. */
+  const serverTitles = useRef(new Map<number, string | null>());
   const saveNote = useCallback(
     async (id: number, input: NoteInput) => {
       const before = items.find((n) => n.id === id);
+      // Önbellek hemen güncellenir: kayıt sürerken nota geri dönülürse eski metin görünmez.
+      if (before) replaceLocal({ ...before, ...input } as ToolNote);
+      // Başarısız kayıttan sonra da bağlantılar sunucudaki eski ada göre yenilenir.
+      if (before && !serverTitles.current.has(id)) serverTitles.current.set(id, before.title);
       const saved = await updateNote(id, input);
+      const oldTitle = serverTitles.current.get(id);
+      serverTitles.current.delete(id);
       replaceLocal(saved);
       void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
-      if (before?.title && saved.title && before.title !== saved.title) {
-        const affected = items.filter((n) => n.id !== id && n.access !== "viewer" && !n.deleted_at && renameLinks(n.body || "", before.title!, saved.title!) !== (n.body || ""));
+      if (oldTitle && saved.title && oldTitle !== saved.title) {
+        const newTitle = saved.title;
+        const affected = items.filter((n) => n.id !== id && n.access !== "viewer" && !n.deleted_at && renameLinks(n.body || "", oldTitle, newTitle) !== (n.body || ""));
         affected.forEach((n) => {
-          const body = renameLinks(n.body || "", before.title!, saved.title!);
+          const body = renameLinks(n.body || "", oldTitle, newTitle);
           replaceLocal({ ...n, body });
           void updateNote(n.id, { body }).then(replaceLocal).catch(() => undefined);
         });
@@ -411,12 +436,16 @@ export default function NotebookScreen() {
           pinned: false,
         });
         addToTop(copy);
+        if (previewOf.has(note.id)) {
+          await copyDrawings(copy.id, note.id);
+          void queryClient.invalidateQueries({ queryKey: toolKeys.noteDrawingsAll() });
+        }
         toast.show({ message: "Not çoğaltıldı.", tone: "success" });
       } catch (error) {
         toast.show({ message: errorText(error, "Not çoğaltılamadı."), tone: "danger" });
       }
     },
-    [addToTop, toast]
+    [addToTop, toast, previewOf, queryClient]
   );
 
   const copyText = useCallback(
@@ -456,7 +485,7 @@ export default function NotebookScreen() {
       addToTop(item);
       if (["archived", "trash", "shared"].includes(scope.list)) setScope(BASE);
       setQuery("");
-      setJustCreated(item.id);
+      fresh.current.add(item.id);
       setEditorId(item.id);
     },
     [addToTop, scope.list]
@@ -499,6 +528,17 @@ export default function NotebookScreen() {
     [defaults, openCreated, toast]
   );
 
+  const createDrawingNote = useCallback(async () => {
+    setMenuOpen(false);
+    try {
+      const item = await createNote(defaults({ title: "", body: "" }));
+      openCreated(item);
+      setDrawFor(item.id);
+    } catch (error) {
+      toast.show({ message: errorText(error, "Not oluşturulamadı."), tone: "danger" });
+    }
+  }, [defaults, openCreated, toast]);
+
   const openQuick = useCallback((kind: "text" | "checklist" = "text") => setQuick((q) => ({ open: true, nonce: q.nonce + 1, kind })), []);
 
   const openByTitle = useCallback(
@@ -524,26 +564,33 @@ export default function NotebookScreen() {
   );
 
   /* ───────────── düzenleyici eylemleri ───────────── */
+  /** Yeni açılıp boş bırakılan not silinir. */
+  const dropIfEmpty = useCallback(
+    (id: number, empty: boolean) => {
+      if (!fresh.current.delete(id) || !empty) return;
+      setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== id) }));
+      void destroyNote(id).catch(() => undefined);
+    },
+    [setFull]
+  );
   const closeEditor = useCallback(
     (empty: boolean) => {
       const id = editorId;
       setEditorId(null);
-      if (id != null && justCreated === id) {
-        setJustCreated(null);
-        if (empty) {
-          setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== id) }));
-          void destroyNote(id).catch(() => undefined);
-        }
-      }
+      if (id != null) dropIfEmpty(id, empty);
       void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
     },
-    [editorId, justCreated, setFull, queryClient]
+    [editorId, dropIfEmpty, queryClient]
   );
 
-  const openSheet = useCallback((kind: SheetKind, note: ToolNote, selectionText?: string) => {
-    setSheet({ kind, noteId: note.id, selection: selectionText, returnToEditor: true });
-    setEditorId(null);
-  }, []);
+  const openSheet = useCallback(
+    (kind: SheetKind, note: ToolNote, selectionText?: string) => {
+      // Bölmedeki not açık kalır; alt sayfadaki, üstüne yeni sayfa gelebilsin diye kapanır.
+      setSheet({ kind, noteId: note.id, selection: selectionText, returnToEditor: !wide });
+      if (!wide) setEditorId(null);
+    },
+    [wide]
+  );
   const closeSheet = useCallback(() => {
     const back = sheet?.returnToEditor ? sheet.noteId : null;
     setSheet(null);
@@ -556,6 +603,7 @@ export default function NotebookScreen() {
       if (kind === "duplicate") return void duplicate(note);
       if (kind === "markdown") return shareMarkdown([note]);
       if (kind === "copy") return void copyText(note);
+      if (["archive", "restore", "destroy", "leave"].includes(kind)) fresh.current.delete(note.id);
       if (kind === "archive") {
         setEditorId(null);
         return void archiveOne(note);
@@ -563,6 +611,7 @@ export default function NotebookScreen() {
       if (kind === "trash") {
         const ok = await confirmAction({ title: "Not çöpe taşınsın mı?", message: "Not çöp kutusuna gider; 30 gün içinde geri alabilirsin.", confirmLabel: "Çöpe taşı", destructive: true });
         if (!ok) return;
+        fresh.current.delete(note.id);
         setEditorId(null);
         return void trashOne(note);
       }
@@ -736,8 +785,9 @@ export default function NotebookScreen() {
         query={query.trim() || undefined}
         snippet={hit.snippet}
         notebooks={notebooks}
+        drawing={previewOf.get(note.id)}
         selecting={selection != null}
-        selected={selection?.has(note.id)}
+        selected={selection ? selection.has(note.id) : wide && editorId === note.id}
         onOpen={(n) => setEditorId(n.id)}
         onSelect={toggleSelect}
         onToggleTask={toggleTask}
@@ -766,7 +816,7 @@ export default function NotebookScreen() {
 
   const renderGroup = (list: typeof visible, offset = 0) =>
     layout === "grid" ? (
-      <Masonry items={list} columns={columns} render={(hit, i) => renderTile(hit, offset + i)} />
+      <Masonry items={list} columns={columns} drawn={isDrawn} render={(hit, i) => renderTile(hit, offset + i)} />
     ) : (
       <View style={styles.listGap}>{list.map((hit, i) => renderTile(hit, offset + i))}</View>
     );
@@ -775,22 +825,21 @@ export default function NotebookScreen() {
   const pinnedHits = showGroups ? visible.filter((h) => h.note.pinned) : [];
   const otherHits = showGroups && pinnedHits.length ? visible.filter((h) => !h.note.pinned) : visible;
 
+  /* Özet telefonda listenin başında, geniş tablette boş duran sağ bölmededir. */
+  const summary = loadingFirst ? null : (
+    <>
+      <Reveal index={0}>
+        <NotesHero stats={stats} dateText={new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })} onList={openList} />
+      </Reveal>
+      <Reveal index={1}>
+        <NotesAttention stats={stats} onList={openList} onOpen={(n) => setEditorId(n.id)} />
+      </Reveal>
+    </>
+  );
+
   const notesBody = (
     <>
-      {isBase && !filtered ? (
-        <>
-          {loadingFirst ? null : (
-            <>
-              <Reveal index={0}>
-                <NotesHero stats={stats} dateText={new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })} onList={openList} />
-              </Reveal>
-              <Reveal index={1}>
-                <NotesAttention stats={stats} onList={openList} onOpen={(n) => setEditorId(n.id)} />
-              </Reveal>
-            </>
-          )}
-        </>
-      ) : null}
+      {isBase && !filtered && !wide ? summary : null}
 
       <Input
         variant="search"
@@ -935,6 +984,7 @@ export default function NotebookScreen() {
           : []
         : [
             { icon: (layout === "grid" ? "list-outline" : "grid-outline") as keyof typeof Ionicons.glyphMap, onPress: () => chooseLayout(layout === "grid" ? "list" : "grid"), accessibilityLabel: layout === "grid" ? "Liste görünümü" : "Izgara görünümü" },
+            ...(canDraw ? [{ icon: "brush-outline" as const, onPress: () => void createDrawingNote(), accessibilityLabel: "Yeni çizim notu" }] : []),
             { icon: "mic-outline" as const, onPress: () => router.push("/yonetim/araclar/sesli-not"), accessibilityLabel: "Sesli hızlı not (Siri)" },
           ];
 
@@ -953,7 +1003,8 @@ export default function NotebookScreen() {
   const pickerNotes = picker ? items.filter((n) => picker.ids.includes(n.id)) : [];
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, wide ? styles.split : null]}>
+      <View style={wide ? [styles.listPane, { width: listWidth }] : styles.fill}>
       <AdminScreen
         app="not-defteri"
         title="Not defteri"
@@ -1013,6 +1064,44 @@ export default function NotebookScreen() {
         )
       ) : null}
 
+      </View>
+
+      <NoteEditor
+        visible={editorId != null && editorNote != null}
+        pane={wide}
+        note={editorNote}
+        notes={items}
+        notebooks={notebooks}
+        tagSuggestions={tagNames}
+        drawNew={drawFor != null && drawFor === editorId}
+        onDrawOpened={() => setDrawFor(null)}
+        onClose={closeEditor}
+        onLeave={dropIfEmpty}
+        onUpdate={saveNote}
+        onAction={(kind, note, extra) => void onEditorAction(kind, note, extra)}
+        onOpenTitle={(title) => void openByTitle(title)}
+        onCreateNotebook={() => {
+          setReopenAfterNotebook(editorId);
+          // Defter kaydedilince not yeni defterle yeniden açılır; boş olsa da silinmemeli.
+          if (editorId != null && wide) fresh.current.delete(editorId);
+          setEditorId(null);
+          setTimeout(() => setNotebookSheet({ initial: {} }), 150);
+        }}
+      />
+      {wide && !editorNote ? (
+        <ScrollView style={styles.placeholder} contentContainerStyle={[styles.placeholderContent, { paddingTop: insets.top + space.xxl }]}>
+          {loadError ? null : summary}
+          <EmptyState
+            variant="inline"
+            icon="document-text-outline"
+            title="Bir not seç"
+            body={canDraw ? "Soldan bir not aç, yeni not yaz ya da kalemle çiz." : "Soldan bir not aç ya da yeni not yaz."}
+            action={{ label: "Yeni not", onPress: () => openQuick() }}
+            secondaryAction={canDraw ? { label: "Yeni çizim", onPress: () => void createDrawingNote() } : undefined}
+          />
+        </ScrollView>
+      ) : null}
+
       <QuickNoteSheet
         visible={quick.open}
         nonce={quick.nonce}
@@ -1049,6 +1138,14 @@ export default function NotebookScreen() {
           setMenuOpen(false);
           setTimeout(() => openQuick(), 200);
         }}
+        onNewDrawing={
+          canDraw
+            ? () => {
+                setMenuOpen(false);
+                setTimeout(() => void createDrawingNote(), 250);
+              }
+            : undefined
+        }
         onNewList={() => {
           setMenuOpen(false);
           setTimeout(() => openQuick("checklist"), 200);
@@ -1068,23 +1165,6 @@ export default function NotebookScreen() {
         onEmptyTrash={() => {
           setMenuOpen(false);
           void emptyTrash();
-        }}
-      />
-
-      <NoteEditor
-        visible={editorId != null && editorNote != null}
-        note={editorNote}
-        notes={items}
-        notebooks={notebooks}
-        tagSuggestions={tagNames}
-        onClose={closeEditor}
-        onUpdate={saveNote}
-        onAction={(kind, note, extra) => void onEditorAction(kind, note, extra)}
-        onOpenTitle={(title) => void openByTitle(title)}
-        onCreateNotebook={() => {
-          setReopenAfterNotebook(editorId);
-          setEditorId(null);
-          setTimeout(() => setNotebookSheet({ initial: {} }), 150);
         }}
       />
 
@@ -1249,6 +1329,11 @@ export default function NotebookScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1 },
+  split: { flexDirection: "row" },
+  placeholderContent: { flexGrow: 1, width: "100%", maxWidth: 620, alignSelf: "center", gap: space.md, paddingHorizontal: space.xl, paddingBottom: space.xxl },
+  listPane: { overflow: "hidden" },
+  placeholder: { flex: 1, borderLeftWidth: hairline, borderLeftColor: colors.border },
   listGap: { gap: space.sm },
   group: { gap: space.sm },
   scopeRow: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },

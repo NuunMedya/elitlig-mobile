@@ -22,7 +22,7 @@
 import { router, usePathname, useSegments } from "expo-router";
 import React, { useMemo, useRef } from "react";
 import { PanResponder, Platform, View, type GestureResponderEvent, type PanResponderGestureState } from "react-native";
-import { EDGE_ZONE } from "@/lib/swipeGesture";
+import { EDGE_ZONE, isSwipeLocked } from "@/lib/swipeGesture";
 
 /** Oyunun oynandığı ekranlar (oyun ANA SAYFALARI değil). */
 export const GAME_SCREENS = ["lig-yolu/oyna", "slalom", "sektir", "arena", "kimbu", "tahmin", "gunun", "penalti", "savunma", "kadro", "eliteleague", "duello/[id]"] as const;
@@ -49,7 +49,7 @@ export function EdgeSwipeBack({ children }: { children: React.ReactNode }) {
   state.current = { enabled, gameCenter };
 
   const responder = useMemo(() => {
-    const wants = (_e: GestureResponderEvent, g: PanResponderGestureState) => state.current.enabled && g.x0 <= EDGE && g.dx > 14 && Math.abs(g.dy) < g.dx * 0.6;
+    const wants = (_e: GestureResponderEvent, g: PanResponderGestureState) => state.current.enabled && !isSwipeLocked() && g.x0 <= EDGE && g.dx > 14 && Math.abs(g.dy) < g.dx * 0.6;
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: wants,
       onMoveShouldSetPanResponder: wants,

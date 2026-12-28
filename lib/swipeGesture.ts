@@ -39,3 +39,20 @@ export function isHorizontalSwipe(g: PanResponderGestureState, min = 20): boolea
 
 /** Satır/sayfa jestleri için: kenardan başlamayan, kesin yatay hareket. */
 export const wantsRowSwipe = (g: PanResponderGestureState, min = 20) => !startsAtEdge(g) && isHorizontalSwipe(g, min);
+
+/**
+ * GERİ ÇEKME KİLİDİ — tam ekran çizim açıkken kenardan başlayan çizgi "geri"
+ * sayılmasın. Modal içindeki dokunuşlar React ağacında yukarı çıktığı için
+ * alttaki ekranın geri çekmesi çizimi yarıda kesebilir.
+ */
+let swipeLocks = 0;
+export const isSwipeLocked = () => swipeLocks > 0;
+export function lockSwipes(): () => void {
+  swipeLocks += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    swipeLocks -= 1;
+  };
+}

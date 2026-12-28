@@ -10,6 +10,10 @@
  * bağlantıları, geri bağlantılar, sözcük sayısı.
  * "⋯" MENÜSÜ: sürüm geçmişi, paylaş, bağla, göreve çevir, ajandaya ekle,
  * çoğalt, Markdown / metin paylaş, arşivle, çöpe taşı, paylaşımdan ayrıl.
+ * ÇİZİMLER: tablet kalemiyle çizim sayfaları (drawing/NoteDrawings.tsx).
+ * İKİ KABUK: telefonda tam ekran alt sayfa; geniş tablette (`pane`) listenin
+ * yanında duran bölme. Aynı bileşen örneği kalır: ekran döndürülünce yazılan
+ * metin kaybolmaz.
  * Salt okunur (görüntüleyici ya da çöpteki) notta yalnız önizleme açılır.
  */
 
@@ -17,9 +21,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet, type SheetAction } from "@/components/admin";
-import { BottomSheet, Button, Chip, ChipGroup, Input, Touchable, withAlpha } from "@/components/ui";
+import { BottomSheet, Button, Chip, ChipGroup, Input, Touchable, useToast, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDateTime } from "@/lib/admin/format";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
@@ -29,6 +34,7 @@ import type { Notebook, NoteInput, ToolNote } from "@/lib/api/admin/tools";
 import { colors, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
 
 import { ChecklistEditor, NoteColorPicker, TagInput } from "../NoteParts";
+import { NoteDrawings } from "./drawing/NoteDrawings";
 import { NoteMarkdown } from "./NoteMarkdown";
 import { NotebookPicker } from "./NoteSheets";
 import {
@@ -62,6 +68,8 @@ export type EditorAction =
   | "leave";
 
 interface Draft {
+  /** Taslağın ait olduğu not: kayıt her zaman buna yazılır. */
+  id: number;
   kind: "text" | "checklist";
   title: string;
   body: string;
@@ -74,6 +82,7 @@ interface Draft {
 }
 
 const draftOf = (note: ToolNote): Draft => ({
+  id: note.id,
   kind: note.kind,
   title: note.title || "",
   body: note.body || "",
@@ -113,23 +122,34 @@ const TOOLBAR: { kind: FormatKind; icon: keyof typeof Ionicons.glyphMap; label: 
 
 export function NoteEditor({
   visible,
+  pane = false,
   note,
   notes,
   notebooks,
   tagSuggestions,
+  drawNew,
+  onDrawOpened,
   onClose,
+  onLeave,
   onUpdate,
   onAction,
   onOpenTitle,
   onCreateNotebook,
 }: {
   visible: boolean;
+  /** Geniş tablet: alt sayfa yerine ekranın sağ bölmesi. */
+  pane?: boolean;
   note: ToolNote | null;
   notes: ToolNote[];
   notebooks: Notebook[];
   tagSuggestions: string[];
+  /** Not çizim için açıldı: tuval hemen gelir. */
+  drawNew?: boolean;
+  onDrawOpened?: () => void;
   /** `empty`: not hiçbir içerik taşımıyor (yeni açılmış, boş). */
   onClose: (empty: boolean) => void;
+  /** Bölmede başka nota geçildi. */
+  onLeave?: (id: number, empty: boolean) => void;
   onUpdate: (id: number, input: NoteInput) => Promise<unknown>;
   onAction: (kind: EditorAction, note: ToolNote, extra?: string) => void;
   onOpenTitle: (title: string) => void;
@@ -148,49 +168,86 @@ export function NoteEditor({
   const latest = useRef<Draft | null>(draft);
   latest.current = draft;
   const sel = useRef({ start: 0, end: 0 });
-  const openedId = useRef<number | null>(null);
+  const dirty = useRef(false);
+  /** Yalnız çizim taşıyan not boş sayılmaz. */
+  const drawnId = useRef<number | null>(null);
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const callbacks = useRef({ onUpdate, onLeave, pane });
+  callbacks.current = { onUpdate, onLeave, pane };
 
   const readOnly = !note || note.access === "viewer" || Boolean(note.deleted_at);
   const owner = !note?.access || note.access === "owner";
 
+  const isEmpty = (d: Draft | null) => !d || (!d.title.trim() && !d.body.trim() && d.checklist.length === 0 && drawnId.current !== d.id);
+
+  /** Nottan çıkılırken bekleyen yazı KENDİ notuna kaydedilir. */
+  const leave = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    const value = latest.current;
+    if (!value) return;
+    if (dirty.current) {
+      dirty.current = false;
+      const send = () => {
+        callbacks.current.onUpdate(value.id, payloadOf(value)).catch((error: unknown) =>
+          toast.show({ message: errorText(error, "Not kaydedilemedi."), tone: "danger", action: { label: "Tekrar dene", onPress: send } })
+        );
+      };
+      send();
+    }
+    if (callbacks.current.pane) callbacks.current.onLeave?.(value.id, isEmpty(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* Not değişince ya da sayfa açılınca taslak yeniden kurulur (kayıt dönüşü taslağı ezmez). */
+  const noteId = visible && note ? note.id : null;
+  const opened = useRef<number | null>(null);
   useEffect(() => {
-    if (!visible || !note) {
-      openedId.current = null;
+    if (opened.current === noteId) return;
+    if (opened.current != null) leave();
+    opened.current = noteId;
+    if (!note || noteId == null) {
+      latest.current = null;
+      setDraft(null);
       return;
     }
-    if (openedId.current === note.id) return;
-    openedId.current = note.id;
-    setDraft(draftOf(note));
+    const next = draftOf(note);
+    latest.current = next;
+    setDraft(next);
     setState("saved");
     setMode(note.access === "viewer" || note.deleted_at ? "preview" : "write");
-    sel.current = { start: (note.body || "").length, end: (note.body || "").length };
-  }, [visible, note]);
+    sel.current = { start: next.body.length, end: next.body.length };
+  }, [noteId, note, leave]);
 
   useEffect(
     () => () => {
-      if (timer.current) clearTimeout(timer.current);
+      if (opened.current != null) leave();
+      opened.current = null;
     },
-    []
+    [leave]
   );
 
   const persist = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     const value = latest.current;
-    if (!value || !note || readOnly) return;
+    if (!value || !dirty.current) return;
+    dirty.current = false;
     setState("saving");
     try {
-      await onUpdate(note.id, payloadOf(value));
-      setState((s) => (s === "saving" ? "saved" : s));
+      await callbacks.current.onUpdate(value.id, payloadOf(value));
+      if (latest.current?.id === value.id) setState((s) => (s === "saving" ? "saved" : s));
     } catch (error) {
+      if (latest.current?.id !== value.id) return;
+      dirty.current = true;
       setState({ error: errorText(error, "Kaydedilemedi.") });
     }
-  }, [note, readOnly, onUpdate]);
+  }, []);
 
   const change = useCallback(
     (patch: Partial<Draft>) => {
       if (readOnly) return;
       setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
+      dirty.current = true;
       setState("dirty");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void persist(), 700);
@@ -199,10 +256,8 @@ export function NoteEditor({
   );
 
   const close = () => {
-    if (state === "dirty") void persist();
-    const d = latest.current;
-    const empty = !d || (!d.title.trim() && !d.body.trim() && d.checklist.length === 0);
-    onClose(empty);
+    if (dirty.current) void persist();
+    onClose(isEmpty(latest.current));
   };
 
   /** Seçim ayarı: bir kare zorlanır, sonra kullanıcıya geri bırakılır. */
@@ -272,15 +327,15 @@ export function NoteEditor({
     [notes, note, linkQuery]
   );
 
-  if (!note || !draft) {
-    return <BottomSheet visible={false} onClose={() => undefined}>{null}</BottomSheet>;
+  if (!note || !draft || draft.id !== note.id) {
+    return pane ? null : <BottomSheet visible={false} onClose={() => undefined}>{null}</BottomSheet>;
   }
 
   const current = { ...note, ...payloadOf(draft), color: draft.color || null, emoji: draft.emoji || null } as ToolNote;
   const stats = textStats({ title: draft.title, body: draft.body, checklist: draft.checklist });
   const tasks = taskStats({ body: draft.body, checklist: draft.checklist });
   const act = (kind: EditorAction, extra?: string) => {
-    if (state === "dirty") void persist();
+    if (dirty.current) void persist();
     setMenu(false);
     onAction(kind, current, extra);
   };
@@ -306,13 +361,8 @@ export function NoteEditor({
   const showPreview = readOnly || mode === "preview";
   const bodyForPreview = [draft.body, ...(draft.kind === "checklist" ? draft.checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.text}`) : [])].filter(Boolean).join("\n");
 
-  return (
-    <BottomSheet
-      visible={visible}
-      onClose={close}
-      title={note.deleted_at ? "Çöpteki not" : readOnly ? "Not (salt okunur)" : "Not"}
-      snap="full"
-      footer={
+  const title = note.deleted_at ? "Çöpteki not" : readOnly ? "Not (salt okunur)" : "Not";
+  const footer = (
         <View style={styles.footer}>
           <Touchable feedback="icon" haptic="light" onPress={() => setMenu(true)} style={styles.footIcon} accessibilityRole="button" accessibilityLabel="Not işlemleri">
             <Ionicons name="ellipsis-horizontal-circle-outline" size={26} color={colors.textPrimary} />
@@ -322,8 +372,9 @@ export function NoteEditor({
           </Text>
           {note.deleted_at ? <Button label="Geri al" icon="arrow-undo" onPress={() => act("restore")} size="md" /> : <Button label="Bitti" onPress={close} size="md" />}
         </View>
-      }
-    >
+  );
+  const content = (
+    <>
       {note.deleted_at ? (
         <Banner icon="trash-outline" text="Bu not çöp kutusunda; 30 gün sonra kalıcı silinir." />
       ) : note.access === "viewer" ? (
@@ -425,6 +476,18 @@ export function NoteEditor({
           <ChecklistEditor items={draft.checklist} onChange={(checklist) => change({ checklist })} />
         )}
       </View>
+
+      <NoteDrawings
+        key={note.id}
+        noteId={note.id}
+        noteTitle={draft.title}
+        readOnly={readOnly}
+        openNew={drawNew}
+        onOpenedNew={onDrawOpened}
+        onHas={() => {
+          drawnId.current = note.id;
+        }}
+      />
 
       {tasks.total > 0 ? (
         <Text style={styles.meta} {...textScale.dense}>
@@ -578,6 +641,22 @@ export function NoteEditor({
           />
         </View>
       </BottomSheet>
+    </>
+  );
+
+  if (pane) {
+    return (
+      <View style={styles.pane}>
+        <ScrollView key={note.id} style={styles.grow} contentContainerStyle={[styles.paneContent, { paddingTop: insets.top + space.lg }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          {content}
+        </ScrollView>
+        <View style={[styles.paneFooter, { paddingBottom: insets.bottom + space.sm }]}>{footer}</View>
+      </View>
+    );
+  }
+  return (
+    <BottomSheet visible={visible} onClose={close} title={title} snap="full" footer={footer}>
+      {content}
     </BottomSheet>
   );
 }
@@ -595,6 +674,9 @@ function Banner({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: st
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
+  pane: { flex: 1, minWidth: 0, backgroundColor: colors.bg, borderLeftWidth: hairline, borderLeftColor: colors.border },
+  paneContent: { width: "100%", maxWidth: 860, alignSelf: "center", paddingHorizontal: space.xl, paddingBottom: space.xxxl },
+  paneFooter: { paddingHorizontal: space.xl, paddingTop: space.sm, borderTopWidth: hairline, borderTopColor: colors.border, backgroundColor: colors.surface1 },
   footer: { flexDirection: "row", alignItems: "center", gap: space.md },
   footIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   state: { flex: 1, ...type.caption, color: colors.textTertiary, textAlign: "right" },
