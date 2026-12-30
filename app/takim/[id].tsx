@@ -102,14 +102,17 @@ type TeamTab = "genel" | "fikstur" | "sonuclar" | "kadro" | "istatistik" | "tran
 
 const TAB_ITEMS: TabItem<TeamTab>[] = [
   { key: "genel", label: "Genel" },
-  { key: "fikstur", label: "Fikstür" },
-  { key: "sonuclar", label: "Sonuçlar" },
+  { key: "fikstur", label: "Maçlar" },
   { key: "kadro", label: "Kadro" },
   { key: "istatistik", label: "İstatistik" },
   { key: "transfer", label: "Transferler" },
 ];
 
-const TAB_KEYS: string[] = TAB_ITEMS.map((item) => item.key);
+/**
+ * "Sonuçlar" ayrı sekme değil, Maçlar'ın ikinci görünümüdür; rota değeri
+ * (`?tab=sonuclar`) eski bağlantılar ve bildirimler için aynen yaşar.
+ */
+const TAB_KEYS: string[] = [...TAB_ITEMS.map((item) => item.key), "sonuclar"];
 
 /**
  * Rota anahtarını normalleştirir.
@@ -611,6 +614,17 @@ export default function TeamDetailScreen() {
   const openResults = useCallback(() => changeTab("sonuclar"), [changeTab]);
   const openSquad = useCallback(() => changeTab("kadro"), [changeTab]);
 
+  /* Maçlar sekmesi: yaklaşan maç yoksa boş listeye değil sonuçlara açılır. */
+  const noFixtures = !matchesQuery.isLoading && upcoming.length === 0 && awaiting.length === 0 && recent.length > 0;
+  const changeStrip = useCallback(
+    (next: TeamTab) => changeTab(next === "fikstur" && noFixtures ? "sonuclar" : next),
+    [changeTab, noFixtures],
+  );
+  const changeMatchMode = useCallback(
+    (mode: "fixtures" | "results") => changeTab(mode === "fixtures" ? "fikstur" : "sonuclar"),
+    [changeTab],
+  );
+
   /** Rakip seçilince karşılaştırma sayfasına aynı parametrelerle gidilir. */
   const pickRival = useCallback(
     (rivalId: number, rivalName: string) => {
@@ -756,7 +770,7 @@ export default function TeamDetailScreen() {
       title={teamLabel}
       actions={headerActions}
       hero={hero}
-      strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
+      strip={<Tabs items={TAB_ITEMS} value={tab === "sonuclar" ? "fikstur" : tab} onChange={changeStrip} sticky />}
     >
 
       {tab === "genel" ? (
@@ -796,7 +810,9 @@ export default function TeamDetailScreen() {
         />
       ) : tab === "fikstur" ? (
         <MatchesTab
+          key="fixtures"
           mode="fixtures"
+          onChangeMode={changeMatchMode}
           scrollProps={scrollProps}
           refreshControl={refresh.control}
           matches={upcoming}
@@ -810,7 +826,9 @@ export default function TeamDetailScreen() {
         />
       ) : tab === "sonuclar" ? (
         <MatchesTab
+          key="results"
           mode="results"
+          onChangeMode={changeMatchMode}
           scrollProps={scrollProps}
           refreshControl={refresh.control}
           matches={recent}

@@ -11,12 +11,12 @@
  *   3. SIRADAKİ MAÇ — iki takım + geri sayım + kart İÇİNDE katılım yanıtı.
  *   4. KISAYOLLAR — altı sık iş, DURUM satırı ve rozetle: Tekliflerim ·
  *      Sözleşmelerim · İstatistik · Profilim · Maçlarım · Davetler.
- *   5. TÜM ARAÇLAR — web oyuncu menüsünün kalanı, gruplu açık ızgara
- *      (Kariyer · İletişim). Eski düzende aynı kapılar hem karo hem dört ayrı
- *      menü listesinde İKİ KEZ duruyordu; sayfa yarı yarıya kısaldı.
- *   6. ÖZET — sezonum şeridi, son performansım, takımımın ligdeki durumu.
- *   7. OYUNCU AYARLARI — bilgileri düzenle, bildirim tercihleri, profil
- *      modları, hesap: oyuncu modunun ayarları TEK yerde, sayfanın sonunda.
+ *   5. ÖZET — sezonum şeridi, son performansım, takımımın ligdeki durumu.
+ *   6. DİĞER ARAÇLAR — yukarıda kapısı OLMAYAN işler, tek ızgarada.
+ *
+ * HER İŞE TEK KAPI: geçmiş maçlar Maçlarım'ın sekmesidir, açık profil
+ * kahramana dokununca açılır, bildirimler zildedir. Bilgi düzenleme Profilim'de;
+ * profil modları, hesap ve bildirim tercihleri Menü ▸ Hesabım ve Ayarlar'dadır.
  *
  * VERİ: sinyaller (`useClubSignals`) panel/me, maçlarım, teklif, davet ve
  * ceza sayaçlarını zaten taşır. Bu bileşen yalnız kendine özgü dört sorguyu
@@ -409,28 +409,15 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
 
   const sections: BoardSection[] = [
     {
-      key: "kariyer",
+      key: "diger",
       title: "Kariyer",
       tools: [
         { key: "ceza", icon: "shield-checkmark", label: "Ceza ve savunma", href: "/cezalarim", tone: "danger", count: counts.penaltiesOpen || undefined, urgent: true },
         { key: "sponsor", icon: "ribbon", label: "Sponsorluk", href: "/oyuncum/sponsorlar", tone: "warn" },
+        { key: "ara", icon: "search", label: "Futbolcu ara", href: "/takimim/oyuncu-ara", tone: "info" },
         { key: "kariyer", icon: "trophy", label: level ? `Elit Kariyer · Sv ${level.level}` : "Elit Kariyer", href: "/kariyer?tab=kariyer", tone: "warn" },
         { key: "yil", icon: "gift", label: "2026 özetim", href: "/yilin-ozeti", tone: "accent" },
         { key: "ozet", icon: "sparkles", label: "Sezon özetim", href: "/sezon-ozeti", tone: "brand" },
-        { key: "gecmis", icon: "time", label: "Geçmiş maçlar", href: "/oyuncum?tab=maclarim&durum=oynanan", tone: "neutral" },
-        { key: "ara", icon: "search", label: "Futbolcu ara", href: "/takimim/oyuncu-ara", tone: "info" },
-        { key: "takim", icon: "shield", label: "Takımım", href: playerTeam ? `/takim/${playerTeam.id}` : "/davetler", tone: "brand" },
-        { key: "acik-profil", icon: "open-outline", label: "Açık profilim", href: `/oyuncu/${player.id}`, tone: "neutral" },
-      ],
-    },
-    {
-      key: "iletisim",
-      title: "İletişim",
-      tools: [
-        { key: "bildirim", icon: "notifications", label: "Bildirimler", href: "/bildirimler", tone: "brand" },
-        { key: "mesaj", icon: "chatbubbles", label: "Mesajlar", href: "/mesajlar", tone: "info" },
-        { key: "b-transfer", icon: "swap-horizontal", label: "Transfer bildirimi", href: "/bildirimler?filtre=transfer", tone: "accent" },
-        { key: "b-mac", icon: "football", label: "Maç bildirimi", href: "/bildirimler?filtre=mac", tone: "live" },
       ],
     },
   ];
@@ -521,15 +508,8 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
         </PanelSection>
       </Reveal>
 
-      {/* 5 — TÜM ARAÇLAR */}
+      {/* 5 — ÖZET */}
       <Reveal index={4}>
-        <PanelSection title="Tüm araçlar">
-          <ToolBoard sections={sections} go={go} />
-        </PanelSection>
-      </Reveal>
-
-      {/* 6 — ÖZET */}
-      <Reveal index={5}>
         <PanelSection
           title="Sezonum"
           meta={stats?.season ?? undefined}
@@ -570,21 +550,12 @@ export function CareerHome({ signals, go, onAttention }: CareerHomeProps) {
             </PanelCard>
           </PanelSection>
         ) : null}
+      </Reveal>
 
-        {/* 7 — OYUNCU AYARLARI */}
-        <PanelSection title="Oyuncu ayarları">
-          <PanelCard padded={false}>
-            <PanelRow icon="create" tone="info" title="Bilgilerimi düzenle" hint="Fotoğraf, mevki, iletişim — onayla yayınlanır" onPress={() => go("/oyuncum/duzenle")} />
-            <PanelRow
-              icon="notifications"
-              tone="brand"
-              title="Bildirim tercihleri"
-              hint="Maç, teklif, disiplin — hangisi telefonuna gelsin"
-              onPress={() => go("/bildirim-tercihleri")}
-            />
-            <PanelRow icon="toggle" tone="neutral" title="Profil modları" hint="Oyuncu / takım başkanı alanını aç-kapat" onPress={() => go("/oyuncum/modlar")} />
-            <PanelRow icon="person-circle" tone="neutral" title="Hesabım" hint="Üyelik bilgileri ve güvenlik" onPress={() => go("/hesabim")} last />
-          </PanelCard>
+      {/* 6 — DİĞER ARAÇLAR */}
+      <Reveal index={5}>
+        <PanelSection title="Diğer araçlar">
+          <ToolBoard sections={sections} go={go} />
         </PanelSection>
       </Reveal>
 
