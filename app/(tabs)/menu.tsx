@@ -10,9 +10,12 @@
  *      kart bugünkü Günün Testi durumunu da gösterir. Altında üç hızlı karo:
  *      Kulüp Şehri · Görevler · Rekorlar.
  *   3. GRUPLAR — her biri ikonlu başlık + TEK kart:
- *        Takip · Görevler ve ödüller · Lig ve istatistik (karşılaştırma
- *        çifti + liste) · Destek · Ayarlar (tema anahtarı burada).
+ *        Takip · Sıralama ve karşılaştırma · Oyuncular ve transfer ·
+ *        Ayarlar ve destek (tema anahtarı burada).
  *   4. Dipte sosyal hesaplar ve sürüm.
+ *
+ * HER İŞE TEK KAPI: Görevler karoda, Hesabım kimlik kartında, şehir ve takip
+ * bildirimleri Ayarlar'dadır; aynı satır burada ikinci kez çizilmez.
  *
  * Rol araçları (Takım paneli, oyuncu paneli, yönetim) YÖNETİM sekmesindedir.
  *
@@ -287,12 +290,9 @@ export default function MenuTabScreen() {
     };
   }, [career?.level, router]);
 
-  /** Haftalık görev özeti: "4/20 · +120 XP" — karo ve satır izi. */
+  /** Haftalık görev özeti: "4/20" — Görevler karosunun izi. */
   const weekly = career?.weekly_quests;
   const questHint = weekly ? `${formatNumber(weekly.done_count)}/${formatNumber(weekly.total)}` : undefined;
-  const weekXp = career?.layers_week
-    ? Object.values(career.layers_week).reduce((sum, value) => sum + (Number(value) || 0), 0)
-    : null;
 
   /* ------------------------------ İÇERİK --------------------------------- */
 
@@ -316,45 +316,11 @@ export default function MenuTabScreen() {
         value: followCount ? formatNumber(followCount) : undefined,
         onPress: () => go("/(tabs)/takip"),
       },
-      {
-        key: "takip-bildirim",
-        icon: "notifications",
-        tone: "cyan",
-        title: "Takip bildirimleri",
-        subtitle: "Her takım ve maç için ayrı aç/kapat",
-        onPress: () => go("/takip-bildirimleri"),
-      },
     ],
     [followCount, go]
   );
 
-  const rewardItems = useMemo<MenuItemSpec[]>(
-    () => [
-      {
-        key: "gorevler",
-        icon: "flag",
-        tone: "gold",
-        title: "Haftalık görevler",
-        subtitle:
-          weekXp != null && weekXp > 0
-            ? `Bu hafta +${formatNumber(weekXp)} XP kazandın`
-            : "Görevleri tamamla, XP ve rozet kazan",
-        value: questHint,
-        onPress: () => go("/gorevler"),
-      },
-      {
-        key: "haftanin-enleri",
-        icon: "medal",
-        tone: "pink",
-        title: "Haftanın enleri",
-        subtitle: "Haftanın kadrosu ve ödülleri",
-        onPress: () => go("/haftanin-enleri"),
-      },
-    ],
-    [go, questHint, weekXp]
-  );
-
-  const leagueItems = useMemo<MenuItemSpec[]>(
+  const rankingItems = useMemo<MenuItemSpec[]>(
     () => [
       {
         key: "turkiye",
@@ -365,12 +331,12 @@ export default function MenuTabScreen() {
         onPress: () => go("/turkiye"),
       },
       {
-        key: "tum-oyuncular",
-        icon: "people",
-        tone: "violet",
-        title: "Tüm oyuncular",
-        subtitle: "Oyuncu listesi: ara, süz, profiline git",
-        onPress: () => go("/oyuncular"),
+        key: "haftanin-enleri",
+        icon: "medal",
+        tone: "pink",
+        title: "Haftanın enleri",
+        subtitle: "Haftanın kadrosu ve ödülleri",
+        onPress: () => go("/haftanin-enleri"),
       },
       {
         key: "piyasa-degeri",
@@ -379,6 +345,20 @@ export default function MenuTabScreen() {
         title: "Piyasa değeri",
         subtitle: "Oyuncuların güncel değeri ve değişimi",
         onPress: () => go("/piyasa-degeri"),
+      },
+    ],
+    [go]
+  );
+
+  const playerItems = useMemo<MenuItemSpec[]>(
+    () => [
+      {
+        key: "tum-oyuncular",
+        icon: "people",
+        tone: "violet",
+        title: "Tüm oyuncular",
+        subtitle: "Oyuncu listesi: ara, süz, profiline git",
+        onPress: () => go("/oyuncular"),
       },
       {
         key: "kadro-kurucu",
@@ -408,19 +388,11 @@ export default function MenuTabScreen() {
     [go]
   );
 
-  const supportItems = useMemo<MenuItemSpec[]>(
-    () => [
-      { key: "kurallar", icon: "book", tone: "neutral", title: "Lig kuralları", subtitle: "Talimatlar ve oyun kuralları", onPress: () => go("/kurallar") },
-      { key: "iletisim", icon: "chatbubbles", tone: "mint", title: "İletişim", subtitle: "Telefon, WhatsApp, e-posta", onPress: () => go("/iletisim") },
-    ],
-    [go]
-  );
-
-  /* AYARLAR — tema anahtarı + tek Ayarlar kapısı. Hesabı sil (App Store
+  /* AYARLAR VE DESTEK — tema anahtarı, tek Ayarlar kapısı, kurallar, iletişim. Hesabı sil (App Store
      5.1.1-v) profil ayarlarında durur: Hesabım ▸ Hesabı sil ve Ayarlar ▸
      Oturum. Menünün en altında yalnız "Oturumu kapat" vardır. */
   const settingsItems = useMemo<MenuItemSpec[]>(() => {
-    const list: MenuItemSpec[] = [
+    return [
       {
         key: "tema",
         icon: darkOn ? "moon" : "sunny",
@@ -435,30 +407,13 @@ export default function MenuTabScreen() {
         icon: "settings",
         tone: "neutral",
         title: "Ayarlar",
-        subtitle: user ? "Bildirimler, lig, hesap ve güvenlik" : "Görünüm, lig ve bildirim seçimi",
+        subtitle: user ? "Bildirimler, şehir, lig, hesap ve güvenlik" : "Görünüm, şehir, lig ve bildirim seçimi",
         onPress: () => go("/ayarlar"),
       },
-      {
-        key: "sehir",
-        icon: "location",
-        tone: "cyan",
-        title: "Şehir",
-        value: scope.cityLabel || "Seç",
-        onPress: () => scope.openScopeSheet("city"),
-      },
+      { key: "kurallar", icon: "book", tone: "neutral", title: "Lig kuralları", subtitle: "Talimatlar ve oyun kuralları", onPress: () => go("/kurallar") },
+      { key: "iletisim", icon: "chatbubbles", tone: "mint", title: "İletişim", subtitle: "Telefon, WhatsApp, e-posta", onPress: () => go("/iletisim") },
     ];
-    if (user) {
-      list.push({
-        key: "hesabim",
-        icon: "person",
-        tone: "violet",
-        title: "Hesabım",
-        subtitle: "Bilgiler, şifre, engellenenler, hesabı sil",
-        onPress: openAccount,
-      });
-    }
-    return list;
-  }, [darkOn, go, openAccount, scope, toggleTheme, user]);
+  }, [darkOn, go, toggleTheme, user]);
 
   /* Oturumu kapat — onaylı; Ayarlar'daki çıkışla aynı akış. */
   const confirmSignOut = useCallback(() => {
@@ -568,20 +523,12 @@ export default function MenuTabScreen() {
 
         <MenuGroup title="Takip" icon="star" tone="violet" items={followItems} style={styles.section} />
 
-        <MenuGroup
-          title="Görevler ve ödüller"
-          icon="trophy"
-          tone="gold"
-          items={rewardItems}
-          style={styles.section}
-        />
-
       </>
   );
 
   const secondary = (
       <>
-        <MenuGroup title="Lig ve istatistik" icon="stats-chart" tone="cyan" style={styles.section}>
+        <MenuGroup title="Sıralama ve karşılaştırma" icon="stats-chart" tone="cyan" style={styles.section}>
           {/* Karşılaştırma çifti — iki araç yan yana; kartın üst bandı. */}
           <View style={styles.comparePair}>
             <CompareTile
@@ -599,14 +546,14 @@ export default function MenuTabScreen() {
             />
           </View>
           <View style={styles.compareRule} />
-          {leagueItems.map((item, index) => (
-            <MenuGroupRow key={item.key} item={item} last={index === leagueItems.length - 1} />
+          {rankingItems.map((item, index) => (
+            <MenuGroupRow key={item.key} item={item} last={index === rankingItems.length - 1} />
           ))}
         </MenuGroup>
 
-        <MenuGroup title="Destek" icon="help-buoy" tone="mint" items={supportItems} style={styles.section} />
+        <MenuGroup title="Oyuncular ve transfer" icon="people" tone="violet" items={playerItems} style={styles.section} />
 
-        <MenuGroup title="Ayarlar" icon="settings" tone="neutral" items={settingsItems} style={styles.section} />
+        <MenuGroup title="Ayarlar ve destek" icon="settings" tone="neutral" items={settingsItems} style={styles.section} />
 
         {dangerItems.length ? <MenuGroup items={dangerItems} style={styles.dangerGroup} /> : null}
 
@@ -663,7 +610,7 @@ export default function MenuTabScreen() {
 
 /* ============================== ALT BİLEŞENLER ============================= */
 
-/** Lig ve istatistik kartının üst bandındaki karşılaştırma aracı. */
+/** Sıralama ve karşılaştırma kartının üst bandındaki karşılaştırma aracı. */
 const CompareTile = React.memo(function CompareTile({
   icon,
   title,

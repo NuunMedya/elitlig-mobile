@@ -54,10 +54,12 @@ import {
   ScreenHeader,
   Skeleton,
   SkeletonCard,
+  SegmentedControl,
   Tabs,
   useCollapsibleHeader,
   useRefresh,
   useToast,
+  type SegmentedItem,
   type TabItem,
 } from "@/components/ui";
 import { H2hSheet, type H2hRival } from "@/components/teampage/H2hSheet";
@@ -102,14 +104,23 @@ type TeamTab = "genel" | "fikstur" | "sonuclar" | "kadro" | "istatistik" | "tran
 
 const TAB_ITEMS: TabItem<TeamTab>[] = [
   { key: "genel", label: "Genel" },
-  { key: "fikstur", label: "Fikstür" },
-  { key: "sonuclar", label: "Sonuçlar" },
+  { key: "fikstur", label: "Maçlar" },
   { key: "kadro", label: "Kadro" },
   { key: "istatistik", label: "İstatistik" },
   { key: "transfer", label: "Transferler" },
 ];
 
-const TAB_KEYS: string[] = TAB_ITEMS.map((item) => item.key);
+/** Maçlar sekmesinin iki görünümü. */
+const MATCH_VIEWS: SegmentedItem<TeamTab>[] = [
+  { key: "fikstur", label: "Yaklaşan" },
+  { key: "sonuclar", label: "Sonuçlar" },
+];
+
+/**
+ * "Sonuçlar" ayrı sekme değil, Maçlar'ın ikinci görünümüdür; rota değeri
+ * (`?tab=sonuclar`) eski bağlantılar ve bildirimler için aynen yaşar.
+ */
+const TAB_KEYS: string[] = [...TAB_ITEMS.map((item) => item.key), "sonuclar"];
 
 /**
  * Rota anahtarını normalleştirir.
@@ -611,6 +622,13 @@ export default function TeamDetailScreen() {
   const openResults = useCallback(() => changeTab("sonuclar"), [changeTab]);
   const openSquad = useCallback(() => changeTab("kadro"), [changeTab]);
 
+  /* Maçlar sekmesi: yaklaşan maç yoksa boş listeye değil sonuçlara açılır. */
+  const noFixtures = !matchesQuery.isLoading && upcoming.length === 0 && awaiting.length === 0 && recent.length > 0;
+  const changeStrip = useCallback(
+    (next: TeamTab) => changeTab(next === "fikstur" && noFixtures ? "sonuclar" : next),
+    [changeTab, noFixtures],
+  );
+
   /** Rakip seçilince karşılaştırma sayfasına aynı parametrelerle gidilir. */
   const pickRival = useCallback(
     (rivalId: number, rivalName: string) => {
@@ -756,7 +774,12 @@ export default function TeamDetailScreen() {
       title={teamLabel}
       actions={headerActions}
       hero={hero}
-      strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
+      strip={<Tabs items={TAB_ITEMS} value={tab === "sonuclar" ? "fikstur" : tab} onChange={changeStrip} sticky />}
+      lead={
+        tab === "fikstur" || tab === "sonuclar" ? (
+          <SegmentedControl items={MATCH_VIEWS} value={tab} onChange={changeTab} size="sm" />
+        ) : null
+      }
     >
 
       {tab === "genel" ? (
@@ -796,6 +819,7 @@ export default function TeamDetailScreen() {
         />
       ) : tab === "fikstur" ? (
         <MatchesTab
+          key="fixtures"
           mode="fixtures"
           scrollProps={scrollProps}
           refreshControl={refresh.control}
@@ -810,6 +834,7 @@ export default function TeamDetailScreen() {
         />
       ) : tab === "sonuclar" ? (
         <MatchesTab
+          key="results"
           mode="results"
           scrollProps={scrollProps}
           refreshControl={refresh.control}

@@ -8,7 +8,7 @@
  *   │  ╭──────────────── skor tablosu (grafit kart) ────────────────╮    │
  *   │  │  LİG · SEZON   arma 13 – 9 arma   golcüler · künye · takip  │    │
  *   └──╰─────────────────────────────────────────────────────────────╯───┘
- *      Özet · Kadro · İstatistik · H2H · Puan                              kâğıt sekmeler
+ *      Özet · Kadro · İstatistik                                           kâğıt sekmeler
  *      ……… sekme içeriği (kâğıt) ………
  *
  * NEDEN KENDİ ATMOSFERİ (Arena §3, README "Maç detayı — sahne"): takım ve
@@ -20,7 +20,10 @@
  * "ÖZM 13–9 VUR" kısaltmasını taşır; sekmeler tablo geçince satırın altına
  * yapışır.
  *
- * SABİT SEKMELER: Özet · Kadro · İstatistik · H2H · Puan — maçın durumuna ve
+ * SABİT SEKMELER: Özet · Kadro · İstatistik. İstatistik'in içinde üç görünüm
+ * vardır: Maç · Aralarında (`?tab=h2h`) · Puan durumu (`?tab=puan`); eski rota
+ * değerleri aynen çalışır. Oynanmamış maçta İstatistik, boş maç kartına değil
+ * Aralarında'ya açılır. Sekmeler maçın durumuna ve
  * veriye göre gizlenmez, adı/sırası değişmez; verisi olmayan sekme kendi
  * içinde boş durum gösterir. Maç CANLIYKEN Özet'e yalnız kırmızı nokta
  * eklenir (eskiden canlı maçta ilk sekmenin adı "Canlı" oluyordu; ondan da
@@ -82,11 +85,13 @@ import {
   ErrorState,
   ScreenHeader,
   Skeleton,
+  SegmentedControl,
   Tabs,
   refreshControlProps,
   useCollapsibleHeader,
   useRefresh,
   type ScreenHeaderAction,
+  type SegmentedItem,
   type TabItem,
 } from "@/components/ui";
 import { useLiveMatch } from "@/hooks/useLiveMatch";
@@ -121,6 +126,14 @@ function needsStatusPolling(match: { date?: string | null; time?: string | null 
   const diff = Date.now() - kickoff;
   return diff > -2 * 60 * 60_000 && diff < 6 * 60 * 60_000;
 }
+
+/** İstatistik sekmesinin üç görünümü. */
+const STATS_VIEWS: SegmentedItem<MatchTab>[] = [
+  { key: "istatistik", label: "Maç" },
+  { key: "h2h", label: "Aralarında" },
+  { key: "puan", label: "Puan durumu" },
+];
+
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
@@ -228,8 +241,6 @@ export default function MatchDetailScreen() {
       live ? { key: "canli", label: "Özet", badge: "dot" } : { key: "ozet", label: "Özet" },
       { key: "kadro", label: "Kadro" },
       { key: "istatistik", label: "İstatistik" },
-      { key: "h2h", label: "H2H" },
-      { key: "puan", label: "Puan" },
     ],
     [live],
   );
@@ -241,6 +252,12 @@ export default function MatchDetailScreen() {
       router.setParams({ tab: next });
     },
     [router, resetScroll],
+  );
+
+  const statsView = activeTab === "istatistik" || activeTab === "h2h" || activeTab === "puan";
+  const changeStrip = useCallback(
+    (next: MatchTab) => changeTab(next === "istatistik" && state === "scheduled" ? "h2h" : next),
+    [changeTab, state],
   );
 
   /* ---- Takım maçları: Özet (form, aralarındaki maçlar, fotoğraflar) ve H2H ---- */
@@ -465,9 +482,10 @@ export default function MatchDetailScreen() {
       stripSurface={colors.matchCanvas}
       strip={
         <View style={styles.strip}>
-          <Tabs items={tabItems} value={activeTab} onChange={changeTab} sticky surface={colors.matchCanvas} />
+          <Tabs items={tabItems} value={statsView ? "istatistik" : activeTab} onChange={changeStrip} sticky surface={colors.matchCanvas} />
         </View>
       }
+      lead={statsView ? <SegmentedControl items={STATS_VIEWS} value={activeTab} onChange={changeTab} size="sm" /> : null}
     >
 
       {activeTab === "ozet" || activeTab === "canli" ? (
@@ -656,7 +674,7 @@ function BodySkeleton() {
   return (
     <View style={styles.loading} accessibilityLabel="Maç yükleniyor">
       <View style={styles.skeletonTabs}>
-        {[44, 52, 72, 36, 40].map((width, index) => (
+        {[44, 52, 72].map((width, index) => (
           <Skeleton key={index} width={width} height={14} />
         ))}
       </View>

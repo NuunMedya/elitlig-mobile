@@ -11,14 +11,18 @@
  *   2. Yapılacaklar      en ağır iş büyük "öncelikli" kartta, kalanlar tek
  *                       kartta satır satır (izin, revizyon, başvuru, yoklama,
  *                       sözleşmesiz, kadro taslağı, FFP, disiplin…)
- *   3. Kısayollar        haftalık döngünün altı işi, IconTile + DURUM satırı
- *   4. Sıradaki maç      armalar + başlama saati, hazırlık yüzdesi, üç adım
+ *   3. Sıradaki maç      armalar + başlama saati, hazırlık yüzdesi, üç adım
+ *   4. Kısayollar        haftalık döngünün altı işi, IconTile + DURUM satırı
  *   5. Kadro özeti       oyuncu sayısı, sözleşme oranı, mevki dağılımı, gol
  *                       katkısı ilk üçü
  *   6. Kasa özeti        bakiye, gelir/gider oranı, FFP, kadro değeri
- *   7. Tüm araçlar       kalan her şey dört grupta, açık ızgara
- *   8. Kulüp ayarları    yönetim yetkisi, bildirim tercihleri, profil modları,
- *                       hesap — sayfanın sonunda
+ *   7. Tüm araçlar       kalan her şey iki grupta, açık ızgara
+ *
+ * HER İŞE TEK KAPI: bir ekranın SEKMESİ burada ayrıca karo olmaz (fikstür ve
+ * sonuçlar Maçlar'ın, diziliş ve sezon kadrosu Kadro'nun, davetler İlanlar'ın,
+ * forma, sayfa içeriği ve yetki Kulüp bilgileri'nin içindedir). Hesap, profil
+ * modları ve bildirim tercihleri kulübe değil hesaba aittir: Menü ▸ Hesabım
+ * ve Ayarlar.
  *
  * TAKIMSIZ BAŞKAN: mod açık ama takım bağlı değilse boş durum bekleyen
  * yönetim talebini (onay bekliyor / reddedildi + not) gösterir; yeniden
@@ -34,7 +38,6 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { MenuGroup, type MenuItemSpec } from "@/components/account/MenuBlocks";
 import { AttentionRail } from "@/components/club/home/AttentionRail";
 import { ClubHero, type HeroFact } from "@/components/club/home/ClubHero";
 import { FinanceSummary, SquadSummary } from "@/components/club/home/ClubSummaries";
@@ -160,23 +163,13 @@ export function ClubHome({ signals, go, onAttention }: ClubHomeProps) {
   const sections = useMemo<BoardSection[]>(
     () => [
       {
-        key: "mac",
-        title: "Maç",
+        key: "saha",
+        title: "Maç ve kadro",
         tools: [
-          { key: "fikstur", icon: "calendar-number", label: "Fikstür", href: "/takimim/mac-merkezi?tab=yaklasan", tone: "live" },
-          { key: "sonuclar", icon: "time", label: "Sonuçlar", href: "/takimim/mac-merkezi?tab=oynanan", tone: "neutral" },
+          { key: "maclar", icon: "calendar-number", label: "Maçlar", href: "/takimim/mac-merkezi", tone: "live" },
           { key: "musaitlik", icon: "checkbox", label: "Müsaitlik", href: "/takimim/musaitlik", tone: "win" },
           { key: "istatistik", icon: "stats-chart", label: "İstatistik", href: "/takimim/istatistik", tone: "brand" },
-        ],
-      },
-      {
-        key: "kadro",
-        title: "Kadro ve transfer",
-        tools: [
-          { key: "sezon", icon: "id-card", label: "Sezon kadrosu", href: "/takimim/kadro?gorunum=sezon", tone: "info" },
-          { key: "dizilis", icon: "grid", label: "İdeal diziliş", href: "/takimim/kadro?gorunum=dizilis", tone: "info" },
-          { key: "basvuru", icon: "megaphone", label: "İlan ve başvuru", href: "/takimim/ilanlar", tone: "warn", count: pendingApplications || undefined },
-          { key: "davet", icon: "paper-plane", label: "Davetler", href: "/takimim/ilanlar?bolum=davet", tone: "info", count: counts.invitesSent || undefined },
+          { key: "ilan", icon: "megaphone", label: "İlan ve davet", href: "/takimim/ilanlar", tone: "warn", count: pendingApplications || undefined },
           { key: "borsa", icon: "storefront", label: "Transfer borsası", href: "/takimim/borsa", tone: "accent" },
           { key: "sozlesme", icon: "document-text", label: "Sözleşmeler", href: "/takimim/sozlesmeler", tone: "info" },
         ],
@@ -185,24 +178,14 @@ export function ClubHome({ signals, go, onAttention }: ClubHomeProps) {
         key: "kulup",
         title: "Kulüp",
         tools: [
-          { key: "kimlik", icon: "shield-half", label: "Kimlik ve logo", href: "/takimim/bilgiler?bolum=kimlik", tone: "brand", count: signals.pendingChanges.length || undefined },
-          { key: "forma", icon: "shirt", label: "Formalar", href: "/takimim/bilgiler?bolum=formalar", tone: "accent" },
-          { key: "icerik", icon: "book", label: "Sayfa içeriği", href: "/takimim/bilgiler?bolum=sayfa", tone: "accent" },
+          { key: "bilgiler", icon: "shield-half", label: "Kulüp bilgileri", href: "/takimim/bilgiler", tone: "brand", count: signals.pendingChanges.length || undefined },
           { key: "sponsor", icon: "ribbon", label: "Sponsorlar", href: "/takimim/sponsorlar", tone: "warn" },
           { key: "disiplin", icon: "alert-circle", label: "Disiplin", href: "/takimim/disiplin", tone: "danger", count: counts.penaltiesOpen || undefined, urgent: true },
-          { key: "sayfa", icon: "open-outline", label: "Takım sayfası", href: team ? `/takim/${team.id}` : "/kulubum", tone: "neutral" },
-        ],
-      },
-      {
-        key: "iletisim",
-        title: "İletişim",
-        tools: [
-          { key: "bildirim", icon: "notifications", label: "Bildirimler", href: "/takimim/bildirimler", tone: "brand", count: extras.unreadNotifications || undefined },
-          { key: "mesaj", icon: "chatbubbles", label: "Mesajlar", href: "/mesajlar", tone: "info" },
+          { key: "bildirim", icon: "notifications", label: "Kulüp bildirimleri", href: "/takimim/bildirimler", tone: "brand", count: extras.unreadNotifications || undefined },
         ],
       },
     ],
-    [counts.invitesSent, counts.penaltiesOpen, extras.unreadNotifications, pendingApplications, signals.pendingChanges.length, team],
+    [counts.penaltiesOpen, extras.unreadNotifications, pendingApplications, signals.pendingChanges.length],
   );
 
   if (dashboard.isLoading) return <HomeSkeleton />;
@@ -243,13 +226,6 @@ export function ClubHome({ signals, go, onAttention }: ClubHomeProps) {
 
   const contributors = (overview?.top_contributors ?? []).slice(0, 3);
 
-  const settings: MenuItemSpec[] = [
-    { key: "yetki", icon: "key", tone: "cyan", title: "Yönetim yetkisi", subtitle: "Takımı devret ya da başkanlıktan istifa et", onPress: () => go("/takimim/bilgiler?bolum=kimlik") },
-    { key: "bildirim", icon: "notifications", tone: "violet", title: "Bildirim tercihleri", subtitle: "Maç, transfer, disiplin — hangisi telefonuna gelsin", onPress: () => go("/bildirim-tercihleri") },
-    { key: "modlar", icon: "toggle", tone: "neutral", title: "Profil modları", subtitle: "Takım başkanı / oyuncu alanını aç-kapat", onPress: () => go("/oyuncum/modlar") },
-    { key: "hesap", icon: "person-circle", tone: "neutral", title: "Hesabım", subtitle: "Üyelik bilgileri ve güvenlik", onPress: () => go("/hesabim") },
-  ];
-
   return (
     <View style={styles.root}>
       <Reveal index={0} scaleFrom={0.97} style={styles.pad}>
@@ -273,13 +249,13 @@ export function ClubHome({ signals, go, onAttention }: ClubHomeProps) {
       </Reveal>
 
       <Reveal index={2} style={[styles.section, styles.pad]}>
-        <SectionHeader title="Kısayollar" inset="flush" />
-        <ControlGrid items={shortcuts} go={go} />
+        <SectionHeader title="Sıradaki maç" inset="flush" action={{ label: "Maçlar", onPress: () => go("/takimim/mac-merkezi") }} />
+        <NextMatchPrep signals={signals} teamName={team.team_name} teamLogo={mediaUrl(team.logo)} go={go} />
       </Reveal>
 
       <Reveal index={3} style={[styles.section, styles.pad]}>
-        <SectionHeader title="Sıradaki maç" inset="flush" action={{ label: "Fikstür", onPress: () => go("/takimim/mac-merkezi") }} />
-        <NextMatchPrep signals={signals} teamName={team.team_name} teamLogo={mediaUrl(team.logo)} go={go} />
+        <SectionHeader title="Kısayollar" inset="flush" />
+        <ControlGrid items={shortcuts} go={go} />
       </Reveal>
 
       <Reveal index={4} style={[styles.section, styles.pad]}>
@@ -322,8 +298,6 @@ export function ClubHome({ signals, go, onAttention }: ClubHomeProps) {
         <SectionHeader title="Tüm araçlar" inset="flush" />
         <ToolDeck sections={sections} go={go} />
       </View>
-
-      <MenuGroup title="Kulüp ayarları" icon="settings" tone="neutral" items={settings} style={[styles.section, styles.pad]} />
     </View>
   );
 }

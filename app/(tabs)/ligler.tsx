@@ -11,7 +11,9 @@
  *   · BAŞLIK EYLEMLERİ: ara · sabitle (raptiye — lig seçicide kısayol çipi
  *     olur, `togglePinLeague`) · takip et (yıldız — `useFollowFlow().toggle`,
  *     takip edince bildirim türleri alt sayfası açılır).
- *   · BEŞ SEKME: Puan · Fikstür · Oyuncular · İstatistik · Haber. Takımlar
+ *   · DÖRT SEKME: Puan · Fikstür · İstatistik · Haber. İstatistik'in içinde iki
+ *     görünüm var: Oyuncular (`?tab=oyuncular`, sıralamalar) ve Lig özeti
+ *     (`?tab=istatistik`, takım ve oyuncu liderleri). Takımlar
  *     sekmesi kalktı: puan tablosunun her satırında takip yıldızı var ve
  *     takım sayfası satıra dokununca açılır. Puan bölmesinin altında kısa
  *     "Gol krallığı" (ilk üç) Oyuncular'a kapı açar. Her bölme
@@ -47,7 +49,7 @@ import { NewsPane } from "@/components/league/NewsPane";
 import { PlayersPane } from "@/components/league/PlayersPane";
 import { StandingsPane } from "@/components/league/StandingsPane";
 import { StatsPane } from "@/components/league/StatsPane";
-import { ScreenHeader, Tabs, useHeaderScroll, type TabItem } from "@/components/ui";
+import { ScreenHeader, SegmentedControl, Tabs, useHeaderScroll, type SegmentedItem, type TabItem } from "@/components/ui";
 import { useNotificationBell } from "@/hooks/useNotificationBell";
 import type { PlayerSort } from "@/lib/types";
 import { useFavorite } from "@/providers/FavoriteProvider";
@@ -64,12 +66,17 @@ type LeagueTab = "puan" | "fikstur" | "oyuncular" | "istatistik" | "haberler";
 const TAB_ITEMS: TabItem<LeagueTab>[] = [
   { key: "puan", label: "Puan" },
   { key: "fikstur", label: "Fikstür" },
-  { key: "oyuncular", label: "Oyuncular" },
-  { key: "istatistik", label: "İstatistik" },
+  { key: "oyuncular", label: "İstatistik" },
   { key: "haberler", label: "Haber" },
 ];
 
-const TAB_KEYS = TAB_ITEMS.map((item) => item.key);
+/** İstatistik sekmesinin iki görünümü. */
+const STATS_VIEWS: SegmentedItem<LeagueTab>[] = [
+  { key: "oyuncular", label: "Oyuncular" },
+  { key: "istatistik", label: "Lig özeti" },
+];
+
+const TAB_KEYS: LeagueTab[] = [...TAB_ITEMS.map((item) => item.key), "istatistik"];
 
 /**
  * Rota anahtarını normalleştirir.
@@ -264,13 +271,15 @@ export default function LeaguesScreen() {
     [bell, leagueFollowed, leagueId, leaguePinned, router, toggleFollow, togglePin],
   );
 
+  const statsSwitch = <SegmentedControl items={STATS_VIEWS} value={tab} onChange={changeTab} size="sm" />;
+
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
       <ScreenHeader
         title={leagueLabel || "Lig"}
         scrollY={scrollY}
         actions={actions}
-        tabs={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} distribute="scroll" sticky />}
+        tabs={<Tabs items={TAB_ITEMS} value={tab === "istatistik" ? "oyuncular" : tab} onChange={changeTab} distribute="scroll" sticky />}
         bottom={
           <>
             {shareTab ? (
@@ -300,12 +309,13 @@ export default function LeaguesScreen() {
       ) : tab === "fikstur" ? (
         <FixturesPane scrollProps={scrollProps} />
       ) : tab === "oyuncular" ? (
-        <PlayersPane scrollProps={scrollProps} initialSort={playerSort} />
+        <PlayersPane scrollProps={scrollProps} initialSort={playerSort} lead={statsSwitch} />
       ) : tab === "istatistik" ? (
         <StatsPane
           scrollProps={scrollProps}
           onOpenPlayers={openPlayers}
           onOpenStandings={openStandings}
+          lead={statsSwitch}
         />
       ) : (
         <NewsPane scrollProps={scrollProps} />

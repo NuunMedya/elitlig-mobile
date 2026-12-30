@@ -319,7 +319,7 @@ uygulamada **tek bir mantıklı yerden** ulaşılır.
 | --- | --- | --- |
 | **Ana Sayfa** | Şu an ne oluyor? | İl · lig · sezon şeridi, vitrin maçı, takip ettiğin takımların maç kartları, canlı/yaklaşan maçlar, puan özeti, gol krallığı, haberler |
 | **Maçlar** | Hangi gün kim kiminle? | Gün şeridi, takvim, Tümü/Canlı/Bitti/Yaklaşan, lig gruplu maç kartları |
-| **Lig** | Ligde durum ne? | İl · lig · sezon şeridi + Puan · Fikstür (Yaklaşan/Sonuçlar) · Takımlar (takip ızgarası) · Oyuncular (sıralamalar) · İstatistik · Haber · Arşiv |
+| **Lig** | Ligde durum ne? | İl · lig · sezon şeridi + Puan · Fikstür (Yaklaşan/Sonuçlar) · İstatistik (Oyuncular/Lig özeti) · Haber |
 | **Kulübüm** | Benim işim ne? | Rol bazlı ızgaralar: Takım Yönetimi (kadro, transfer, davet/başvuru, maç merkezi, maç al, kasa, mesajlar, onay bekleyenler) · Kariyerim (maçlarım, teklifler, sözleşmeler, disiplin, davetler) · Lig Yönetimi · takip ettiğim takımlar |
 | **Profil** | Hesabım ve tercihlerim | Takip ettiklerim · Bildirimler (kutu, mesajlar, bildirim türleri, takip bildirimleri) · Oyunlar · Keşfet · Bilgi ve destek · Ayarlar · çıkış/hesap silme |
 

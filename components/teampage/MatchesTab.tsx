@@ -1,5 +1,6 @@
 /**
- * 2) FİKSTÜR / 3) SONUÇLAR — aya göre gruplu maç listesi.
+ * 2) MAÇLAR — aya göre gruplu maç listesi. Yaklaşan / Sonuçlar seçicisi
+ *    ekran kabuğundadır (`CollapsibleScreen lead`).
  *
  * NE DEĞİŞTİ:
  *   - Liste AYLARA bölünür ("Ekim 2026", yapışkan başlık). 107 maçlık düz
