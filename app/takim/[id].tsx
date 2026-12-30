@@ -54,10 +54,12 @@ import {
   ScreenHeader,
   Skeleton,
   SkeletonCard,
+  SegmentedControl,
   Tabs,
   useCollapsibleHeader,
   useRefresh,
   useToast,
+  type SegmentedItem,
   type TabItem,
 } from "@/components/ui";
 import { H2hSheet, type H2hRival } from "@/components/teampage/H2hSheet";
@@ -106,6 +108,12 @@ const TAB_ITEMS: TabItem<TeamTab>[] = [
   { key: "kadro", label: "Kadro" },
   { key: "istatistik", label: "İstatistik" },
   { key: "transfer", label: "Transferler" },
+];
+
+/** Maçlar sekmesinin iki görünümü. */
+const MATCH_VIEWS: SegmentedItem<TeamTab>[] = [
+  { key: "fikstur", label: "Yaklaşan" },
+  { key: "sonuclar", label: "Sonuçlar" },
 ];
 
 /**
@@ -620,10 +628,6 @@ export default function TeamDetailScreen() {
     (next: TeamTab) => changeTab(next === "fikstur" && noFixtures ? "sonuclar" : next),
     [changeTab, noFixtures],
   );
-  const changeMatchMode = useCallback(
-    (mode: "fixtures" | "results") => changeTab(mode === "fixtures" ? "fikstur" : "sonuclar"),
-    [changeTab],
-  );
 
   /** Rakip seçilince karşılaştırma sayfasına aynı parametrelerle gidilir. */
   const pickRival = useCallback(
@@ -771,6 +775,11 @@ export default function TeamDetailScreen() {
       actions={headerActions}
       hero={hero}
       strip={<Tabs items={TAB_ITEMS} value={tab === "sonuclar" ? "fikstur" : tab} onChange={changeStrip} sticky />}
+      lead={
+        tab === "fikstur" || tab === "sonuclar" ? (
+          <SegmentedControl items={MATCH_VIEWS} value={tab} onChange={changeTab} size="sm" />
+        ) : null
+      }
     >
 
       {tab === "genel" ? (
@@ -812,7 +821,6 @@ export default function TeamDetailScreen() {
         <MatchesTab
           key="fixtures"
           mode="fixtures"
-          onChangeMode={changeMatchMode}
           scrollProps={scrollProps}
           refreshControl={refresh.control}
           matches={upcoming}
@@ -828,7 +836,6 @@ export default function TeamDetailScreen() {
         <MatchesTab
           key="results"
           mode="results"
-          onChangeMode={changeMatchMode}
           scrollProps={scrollProps}
           refreshControl={refresh.control}
           matches={recent}

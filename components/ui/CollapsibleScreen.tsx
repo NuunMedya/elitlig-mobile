@@ -53,7 +53,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, hairline, layout, radius, space, textScale, touchSlop, type } from "@/theme";
+import { colors, frame, hairline, layout, radius, space, textScale, touchSlop, type } from "@/theme";
 import { Aurora } from "./Aurora";
 import { Badge, toneColors } from "./Badge";
 import { HeaderToneContext, type HeaderTone } from "./HeaderTone";
@@ -184,6 +184,12 @@ export interface CollapsibleScreenProps {
   stripTone?: HeaderTone;
   /** Şeridin zemini; verilmezse sahne gradyanı. */
   stripSurface?: string;
+  /**
+   * Şeridin altında, kâğıtta içerikle BİRLİKTE kayan ikinci düzey seçici
+   * (ör. Maçlar ▸ Yaklaşan / Sonuçlar). `CollapsibleTop`/`CollapsibleBody`
+   * çizdiği için yükleniyor, boş ve hata hâllerinde de yerinde durur.
+   */
+  lead?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
@@ -201,6 +207,7 @@ export function CollapsibleScreen({
   strip,
   stripTone = variant === "stage" ? "ink" : "paper",
   stripSurface,
+  lead,
   style,
   children,
 }: CollapsibleScreenProps) {
@@ -262,6 +269,7 @@ export function CollapsibleScreen({
   const top = useMemo<TopContext>(
     () => ({
       node: (
+        <>
         <HeaderToneContext.Provider value="ink">
           <View style={[styles.top, stage ? styles.topInk : styles.topBare]}>
             <View
@@ -281,10 +289,12 @@ export function CollapsibleScreen({
             <View style={{ height: stripHeight }} />
           </View>
         </HeaderToneContext.Provider>
+        {lead ? <View style={styles.lead}>{lead}</View> : null}
+        </>
       ),
       refreshOffset: barHeight,
     }),
-    [backdrop, barHeight, hero, onHeroLayout, stage, stripHeight],
+    [backdrop, barHeight, hero, lead, onHeroLayout, stage, stripHeight],
   );
 
   const ink = colors.onDark;
@@ -399,6 +409,12 @@ const styles = StyleSheet.create({
   },
   topInk: {
     backgroundColor: colors.inkBlock,
+  },
+  lead: {
+    ...frame.page,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: space.md,
+    paddingBottom: space.md,
   },
   topBare: {
     backgroundColor: colors.matchTint,

@@ -216,9 +216,11 @@ export interface StatsPaneProps extends PaneProps {
   onOpenPlayers?: (sort: PlayerSort) => void;
   /** "Tüm sıralama" → Puan bölmesi. */
   onOpenStandings?: () => void;
+  /** İçeriğin tepesindeki görünüm seçici (Oyuncular / Lig özeti). */
+  lead?: React.ReactNode;
 }
 
-export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings }: StatsPaneProps) {
+export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings, lead }: StatsPaneProps) {
   const scope = useScope();
   const scopeKey = useScopeKey();
   const router = useRouter();
@@ -351,6 +353,7 @@ export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings }: Stats
   if (loading || scope.loading) {
     return (
       <View style={paneStyles.skeleton}>
+        {lead}
         <View style={styles.skeletonGrid}>
           {SKELETON_TILES.map((key) => (
             <Skeleton key={key} height={84} radius="lg" style={styles.skeletonTile} />
@@ -362,7 +365,12 @@ export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings }: Stats
     );
   }
   if (standings.isError && scorers.isError) {
-    return <ErrorState error={standings.error} onRetry={refetchAll} />;
+    return (
+      <>
+        <View style={paneStyles.skeleton}>{lead}</View>
+        <ErrorState error={standings.error} onRetry={refetchAll} />
+      </>
+    );
   }
 
   return (
@@ -373,6 +381,7 @@ export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings }: Stats
         <RefreshControl {...refreshControlProps(refresh.refreshing, refresh.onRefresh)} />
       }
     >
+      <View style={styles.lead}>{lead}</View>
       {!hasTeams && !hasPlayers ? (
         <EmptyState
           icon="stats-chart-outline"
@@ -543,6 +552,7 @@ export function StatsPane({ scrollProps, onOpenPlayers, onOpenStandings }: Stats
 const SKELETON_TILES = ["t1", "t2", "t3", "t4", "t5", "t6"] as const;
 
 const styles = StyleSheet.create({
+  lead: { paddingBottom: space.md },
   stack: {
     gap: space.xl,
   },

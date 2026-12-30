@@ -1,6 +1,6 @@
 /**
- * 2) MAÇLAR — aya göre gruplu maç listesi; üstte Yaklaşan / Sonuçlar seçici
- *    (Lig ▸ Fikstür ile aynı kalıp).
+ * 2) MAÇLAR — aya göre gruplu maç listesi. Yaklaşan / Sonuçlar seçicisi
+ *    ekran kabuğundadır (`CollapsibleScreen lead`).
  *
  * NE DEĞİŞTİ:
  *   - Liste AYLARA bölünür ("Ekim 2026", yapışkan başlık). 107 maçlık düz
@@ -40,7 +40,6 @@ import {
   Odometer,
   ProgressRing,
   Reveal,
-  SegmentedControl,
   SkeletonMatchRow,
   TeamLogo,
   Touchable,
@@ -72,16 +71,8 @@ interface MatchSection {
   data: ApiMatch[];
 }
 
-export type MatchesMode = "fixtures" | "results";
-
-const MODE_ITEMS: { key: MatchesMode; label: string }[] = [
-  { key: "fixtures", label: "Yaklaşan" },
-  { key: "results", label: "Sonuçlar" },
-];
-
 export interface MatchesTabProps extends TabShell {
-  mode: MatchesMode;
-  onChangeMode: (mode: MatchesMode) => void;
+  mode: "fixtures" | "results";
   /** Fikstür: gelecek maçlar (artan); sonuçlar: bitmiş maçlar (azalan). */
   matches: ApiMatch[];
   /** Yalnız fikstür: saati geçmiş, sonucu girilmemiş maçlar. */
@@ -99,7 +90,6 @@ const ROW_HEIGHT = 64;
 
 export function MatchesTab({
   mode,
-  onChangeMode,
   teamId,
   teamName,
   scrollProps,
@@ -194,15 +184,10 @@ export function MatchesTab({
     [fixtures],
   );
 
-  const modeSwitch = (
-    <SegmentedControl items={MODE_ITEMS} value={mode} onChange={onChangeMode} size="sm" style={styles.inset} />
-  );
-
   if (loading) {
     return (
       <Animated.ScrollView {...scrollProps} contentContainerStyle={styles.content}>
         <CollapsibleTop contentStyle={styles.content} />
-        <View style={styles.header}>{modeSwitch}</View>
         <SkeletonMatchRow count={6} />
       </Animated.ScrollView>
     );
@@ -214,7 +199,6 @@ export function MatchesTab({
     <>
     <CollapsibleTop contentStyle={styles.content} />
     <View style={styles.header}>
-      {modeSwitch}
       {leagues.length > 1 ? (
         <ChipGroup style={styles.chips}>
           <Chip

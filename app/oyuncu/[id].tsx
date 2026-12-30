@@ -1,12 +1,13 @@
 /**
  * OYUNCU PROFİLİ — `/oyuncu/[id]?tab=<genel|istatistik|maclar|kariyer>`
  *
- * Bir oyuncu sayfasına gelen dört soru, dört segment: "bu oyuncu kim / şu an
+ * Bir oyuncu sayfasına gelen dört soru: "bu oyuncu kim / şu an
  * nasıl" (Genel), "rakamları nedir" (İstatistik), "hangi maçlarda oynadı, kaç
  * aldı" (Maçlar), "nereden geldi" (Kariyer). Yalnız açık segmentin sorgusu
  * çalışır.
  *
- * SABİT SEKMELER: Genel · İstatistik · Maçlar · Kariyer — veri durumuna göre
+ * SABİT SEKMELER: Genel · İstatistik · Maçlar. Kariyer, İstatistik'in ikinci
+ * görünümüdür (Rakamlar / Kariyer); `?tab=kariyer` aynen çalışır. Sekmeler veri durumuna göre
  * gizlenmez, sırası değişmez; verisi olmayan sekme kendi içinde boş durum
  * gösterir.
  *
@@ -81,6 +82,7 @@ import {
   SkeletonCard,
   SkeletonListRow,
   SkeletonTable,
+  SegmentedControl,
   Tabs,
   TeamLogo,
   Touchable,
@@ -88,6 +90,7 @@ import {
   useCollapsibleRefreshOffset,
   useRefresh,
   type FormResult,
+  type SegmentedItem,
   type TabItem,
 } from "@/components/ui";
 import {
@@ -369,10 +372,15 @@ const TAB_ITEMS: TabItem<PlayerTab>[] = [
   { key: "genel", label: "Genel" },
   { key: "istatistik", label: "İstatistik" },
   { key: "maclar", label: "Maçlar" },
+];
+
+/** İstatistik sekmesinin iki görünümü. */
+const STATS_VIEWS: SegmentedItem<PlayerTab>[] = [
+  { key: "istatistik", label: "Rakamlar" },
   { key: "kariyer", label: "Kariyer" },
 ];
 
-const TAB_KEYS = TAB_ITEMS.map((item) => item.key);
+const TAB_KEYS: PlayerTab[] = [...TAB_ITEMS.map((item) => item.key), "kariyer"];
 
 /**
  * TUZAK (ligler.tsx ile aynı): `"İSTATİSTİK".toLocaleLowerCase("tr")` noktasız
@@ -866,7 +874,12 @@ export default function PlayerDetailScreen() {
       title={displayName(playerName)}
       actions={actions}
       hero={hero}
-      strip={<Tabs items={TAB_ITEMS} value={tab} onChange={changeTab} sticky />}
+      strip={<Tabs items={TAB_ITEMS} value={tab === "kariyer" ? "istatistik" : tab} onChange={changeTab} sticky />}
+      lead={
+        tab === "istatistik" || tab === "kariyer" ? (
+          <SegmentedControl items={STATS_VIEWS} value={tab} onChange={changeTab} size="sm" />
+        ) : null
+      }
     >
 
       {tab === "genel" ? (

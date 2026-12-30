@@ -225,9 +225,11 @@ export interface PlayersPaneProps {
   };
   /** Açılıştaki sıralama ölçütü (İstatistik → "Tüm sıralama"). */
   initialSort?: PlayerSort;
+  /** Listenin tepesindeki görünüm seçici (Oyuncular / Lig özeti). */
+  lead?: React.ReactNode;
 }
 
-export function PlayersPane({ scrollProps, initialSort = "topScorers" }: PlayersPaneProps) {
+export function PlayersPane({ scrollProps, initialSort = "topScorers", lead }: PlayersPaneProps) {
   const scope = useScope();
   const router = useRouter();
 
@@ -358,6 +360,7 @@ export function PlayersPane({ scrollProps, initialSort = "topScorers" }: Players
           }
           ListHeaderComponent={
             <View style={styles.listHeader}>
+              {lead}
               {groups.length ? (
                 <ChipGroup style={styles.sortChips}>
                   <Chip
