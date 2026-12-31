@@ -14,7 +14,8 @@ import { Linking, Platform } from "react-native";
 
 import { useToast } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
-import { digitsOf, waNumber } from "@/lib/api/admin/contacts";
+import { dialNumber } from "@/lib/admin/dial";
+import { waNumber } from "@/lib/api/admin/contacts";
 import { adminChat, type OpenConversationInput } from "@/lib/api/chat";
 
 import { addLog, type LogEntry, type LogKind, type LogWho } from "./callLog";
@@ -66,7 +67,7 @@ export function useContactActions(options: ContactActionOptions = {}) {
 
   const call = useCallback(
     async (phone: string, who?: LogWho) => {
-      await open(`tel:${digitsOf(phone)}`, "Arama başlatılamadı.");
+      await open(`tel:${dialNumber(phone)}`, "Arama başlatılamadı.");
       record(who, "call");
     },
     [open, record]
@@ -80,7 +81,7 @@ export function useContactActions(options: ContactActionOptions = {}) {
   );
   const sms = useCallback(
     async (phone: string, who?: LogWho) => {
-      await open(`sms:${digitsOf(phone)}`, "SMS uygulaması açılamadı.");
+      await open(`sms:${dialNumber(phone)}`, "SMS uygulaması açılamadı.");
       record(who, "sms");
     },
     [open, record]
@@ -96,7 +97,7 @@ export function useContactActions(options: ContactActionOptions = {}) {
   /** Birden çok alıcıya SMS (toplu). */
   const smsMany = useCallback(
     (phones: string[]) => {
-      const list = phones.map(digitsOf).filter(Boolean);
+      const list = phones.map(dialNumber).filter(Boolean);
       if (!list.length) return Promise.resolve();
       return open(Platform.OS === "ios" ? `sms:/open?addresses=${list.join(",")}` : `sms:${list.join(",")}`, "SMS uygulaması açılamadı.");
     },

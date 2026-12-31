@@ -26,16 +26,21 @@ export type Inline =
   | { type: "code"; text: string }
   | { type: "wiki"; title: string; text: string }
   | { type: "link"; href: string; children: Inline[] }
+  | { type: "mark"; color: MarkColor; children: Inline[] }
   | { type: "bold" | "italic" | "strike"; children: Inline[] };
 
+/** Vurgu ==metin== · ==🟩metin== (renk simgesi yoksa sarı). */
+export type MarkColor = "y" | "g" | "b" | "p" | "r" | "o";
+const MARK_COLORS: Record<string, MarkColor> = { "🟩": "g", "🟦": "b", "🟪": "p", "🟥": "r", "🟧": "o" };
+
 const INLINE_RE =
-  /(`[^`\n]+`)|(\[\[[^\]\n]{1,200}\]\])|(\[[^\]\n]+\]\((?:https?:\/\/|mailto:|tel:)[^)\s]+\))|(\*\*[^*\n]+\*\*)|(~~[^~\n]+~~)|(\*[^*\n]+\*|_[^_\n]+_)|((?:https?:\/\/)[^\s<>()]+[^\s<>().,;:!?'"])/g;
+  /(`[^`\n]+`)|(\[\[[^\]\n]{1,200}\]\])|(\[[^\]\n]+\]\((?:https?:\/\/|mailto:|tel:)[^)\s]+\))|(\*\*[^*\n]+\*\*)|(~~[^~\n]+~~)|(\*[^*\n]+\*|_[^_\n]+_)|((?:https?:\/\/)[^\s<>()]+[^\s<>().,;:!?'"])|(==[^=\n]+==)/g;
 
 export function parseInline(input = ""): Inline[] {
   const out: Inline[] = [];
   const src = String(input);
   let last = 0;
-  src.replace(INLINE_RE, (match, code, wiki, link, bold, strike, italic, url, offset: number) => {
+  src.replace(INLINE_RE, (match, code, wiki, link, bold, strike, italic, url, mark, offset: number) => {
     if (offset > last) out.push({ type: "text", text: src.slice(last, offset) });
     if (code) out.push({ type: "code", text: code.slice(1, -1) });
     else if (wiki) {
@@ -48,6 +53,10 @@ export function parseInline(input = ""): Inline[] {
     else if (strike) out.push({ type: "strike", children: parseInline(strike.slice(2, -2)) });
     else if (italic) out.push({ type: "italic", children: parseInline(italic.slice(1, -1)) });
     else if (url) out.push({ type: "link", href: url, children: [{ type: "text", text: url }] });
+    else if (mark) {
+      const m = mark.slice(2, -2).match(/^(🟩|🟦|🟪|🟥|🟧)?(.*)$/u);
+      out.push({ type: "mark", color: MARK_COLORS[m?.[1] ?? ""] ?? "y", children: parseInline(m?.[2] ?? "") });
+    }
     last = offset + match.length;
     return match;
   });
@@ -65,7 +74,31 @@ const HR_RE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const FENCE_RE = /^\s*```(.*)$/;
 const TABLE_ROW_RE = /^\s*\|.*\|\s*$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-const tableCells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+/** Hücreler: [[Not|takma]] ve `a|b` içindeki çizgi ile \\| hücreyi bölmez (web ile aynı). */
+export function tableCells(line: string): string[] {
+  const out = [""];
+  const tokens = line.trim().replace(/^\|/, "").replace(/\|$/, "").match(/\\\||\[\[[^\]\n]*\]\]|`[^`\n]*`|[^]/gu) || [];
+  for (const t of tokens) {
+    if (t === "|") out.push("");
+    else if (t === "\\|") out[out.length - 1] += "│";
+    else if (t.length > 2 && /\s\||\|\s/.test(t)) t.split("|").forEach((part, i) => (i ? out.push(part) : (out[out.length - 1] += part)));
+    else out[out.length - 1] += t;
+  }
+  return out.map((c) => c.trim());
+}
+/** Web blok düzenleyicisinin tek satırlık blokları (içindekiler, çizim): önizlemede yazı olarak görünmez. */
+const BLOCK_LINE_RE = /^\s*\[(?:İçindekiler|TOC|Çizim #\d+)\]\s*$/i;
+/** Alıntının özel hâlleri: "[!info] metin" kutu, "[+] Başlık" / "[-] Başlık" açılır bölüm. */
+const BOX_RE = /^\[(?:!([^\]\n]*)|([+-]))\]\s?(.*)$/;
+
+export type CalloutTone = "info" | "ok" | "warn" | "danger" | "plain";
+const TONES: { key: CalloutTone; icon: string; names: string[] }[] = [
+  { key: "info", icon: "💡", names: ["info", "note", "bilgi"] },
+  { key: "ok", icon: "✅", names: ["ok", "tip", "success", "check"] },
+  { key: "warn", icon: "⚠️", names: ["warn", "warning", "caution", "dikkat", "uyarı"] },
+  { key: "danger", icon: "🚨", names: ["danger", "important", "error", "bug", "önemli"] },
+  { key: "plain", icon: "📌", names: ["plain", "gray"] },
+];
 
 export interface ListItem {
   task?: boolean;
@@ -82,6 +115,8 @@ export type Block =
   | { type: "hr"; line: number }
   | { type: "table"; header: Inline[][]; rows: Inline[][][]; line: number }
   | { type: "quote"; children: Block[]; line: number }
+  | { type: "callout"; tone: CalloutTone; icon: string; title: Inline[]; children: Block[]; line: number }
+  | { type: "toggle"; title: Inline[]; label: string; children: Block[]; line: number }
   | { type: "list"; ordered: boolean; items: ListItem[]; line: number }
   | { type: "paragraph"; lines: Inline[][]; line: number };
 
@@ -106,6 +141,10 @@ export function parseBlocks(md = ""): Block[] {
       }
       i += 1;
       blocks.push({ type: "code", lang: fence[1].trim(), text: body.join("\n"), line: start });
+      continue;
+    }
+    if (BLOCK_LINE_RE.test(line)) {
+      i += 1;
       continue;
     }
     const heading = line.match(HEADING_RE);
@@ -137,6 +176,19 @@ export function parseBlocks(md = ""): Block[] {
       while (i < lines.length && /^\s*>/.test(lines[i])) {
         body.push(lines[i].replace(/^\s*>\s?/, ""));
         i += 1;
+      }
+      const box = body[0].match(BOX_RE);
+      if (box) {
+        const children = parseBlocks(body.slice(1).join("\n"));
+        const title = parseInline(box[3]);
+        if (box[2]) blocks.push({ type: "toggle", title, label: flatten(title), children, line: start });
+        else {
+          const own = box[1].match(/\p{Extended_Pictographic}\uFE0F?/u)?.[0] || "";
+          const name = lowerTr(box[1].replace(own, "").trim());
+          const tone = TONES.find((t) => t.names.includes(name) || t.names.includes(name.replace(/ı/g, "i"))) || TONES[0];
+          blocks.push({ type: "callout", tone: tone.key, icon: own || tone.icon, title, children, line: start });
+        }
+        continue;
       }
       blocks.push({ type: "quote", children: parseBlocks(body.join("\n")), line: start });
       continue;
@@ -204,7 +256,8 @@ export function plainText(md = ""): string {
         parseInline(
           line
             .replace(/^\s{0,3}#{1,6}\s+/, "")
-            .replace(/^\s*>\s?/, "")
+            .replace(/^\s*>\s?(?:\[(?:![^\]\n]*|[+-])\]\s?)?/, "")
+            .replace(BLOCK_LINE_RE, "")
             .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/, "")
             .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
             .replace(/^\s*(?:```.*|---+|\*\*\*+)\s*$/, "")
@@ -379,10 +432,31 @@ export function backlinks(notes: ToolNote[], note: Pick<ToolNote, "id" | "title"
   return out;
 }
 
-export function renameLinks(body: string, oldTitle: string, newTitle: string): string {
-  const key = titleKey(oldTitle);
-  if (!key || !newTitle.trim()) return body;
-  return String(body || "").replace(/\[\[([^\]\n|]{1,200})(\|[^\]\n]*)?\]\]/g, (m, t: string, alias = "") => (titleKey(t) === key ? `[[${newTitle.trim()}${alias}]]` : m));
+/**
+ * Yeniden adlandırma sırası. Otomatik kayıt yazarken ara adları da kaydeder ("Sah", "Saha"…):
+ * bağlantılar not bırakılınca, ilk ad ile bir kez sunucuda çevrilir (POST …/relink).
+ */
+export function createRenameQueue() {
+  const waiting = new Map<number, { from: string; to: string }>();
+  return {
+    saved(id: number, before: string | null | undefined, after: string | null | undefined) {
+      const from = waiting.get(id)?.from || String(before || "").trim();
+      const to = String(after || "").trim();
+      if (!from) return;
+      if (from === to) waiting.delete(id);
+      else waiting.set(id, { from, to });
+    },
+    /** Hazır olanlar: açık not beklenir, başlığı boş not yeni ad yazılana dek bekler. */
+    take(openId: number | null): { id: number; from: string }[] {
+      const out: { id: number; from: string }[] = [];
+      for (const [id, { from, to }] of [...waiting]) {
+        if (id === openId || !to) continue;
+        waiting.delete(id);
+        out.push({ id, from });
+      }
+      return out;
+    },
+  };
 }
 
 /* ═══════════════════════════ AKILLI LİSTELER ═══════════════════════════ */
@@ -718,7 +792,7 @@ export function quickNote(value: string): { title: string | null; body: string; 
 export const firstLine = (text = ""): string =>
   String(text || "")
     .split("\n")
-    .map((l) => l.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|#+\s+|>\s?)/, "").trim())
+    .map((l) => l.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|#+\s+|>\s?(?:\[(?:![^\]\n]*|[+-])\]\s?)?)/, "").trim())
     .find(Boolean) || "";
 
 export const lastEdited = (iso: string | undefined | null): string => {

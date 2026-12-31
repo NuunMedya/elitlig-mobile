@@ -18,7 +18,7 @@ import { focusWindow, num } from "@/lib/share/format";
 import type { StandingRow } from "@/lib/types";
 import { useScope } from "@/providers/ScopeProvider";
 import { instagramHandle } from "./MatchShare";
-import { ShareStudio } from "./ShareStudio";
+import { ShareStudio, type StudioExtras } from "./ShareStudio";
 import { playerTemplates, teamTemplates } from "./templates/profiles";
 import { tableTemplates } from "./templates/table";
 import { weeklyTemplates, type WeeklyPerson } from "./templates/weekly";
@@ -177,11 +177,14 @@ export function WeeklyShare({
   onClose,
   set,
   weekLabel,
+  studio,
 }: {
   visible: boolean;
   onClose: () => void;
   set: WeeklyAwardSet | null;
   weekLabel: string;
+  /** İçerik havuzu ekleri. */
+  studio?: StudioExtras;
 }) {
   const scope = useScope();
   const templates = useMemo(() => {
@@ -209,6 +212,7 @@ export function WeeklyShare({
       subtitle={[weekLabel, scope.leagueLabel].filter(Boolean).join(" · ")}
       templates={templates}
       fileParts={["haftanin-enleri", weekLabel]}
+      studio={studio}
       status={templates.length ? null : { kind: "empty", message: "Bu hafta paylaşılacak ödül yok." }}
     />
   );

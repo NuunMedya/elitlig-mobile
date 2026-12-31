@@ -23,6 +23,7 @@ import {
   matchState,
   scoreDelta,
 } from "@/lib/match";
+import { creditedSide } from "@/lib/matchEventCodes";
 import { positionLine } from "@/lib/api/team";
 import type { ApiMatch, ApiMatchEvent, KadroPlayer, KadroResponse, LiveSnapshot } from "@/lib/types";
 
@@ -379,10 +380,8 @@ export function useGoalScorers(
       const own = isOwnGoal(event);
       if (!goal && !own) continue;
 
-      const scoredBy = Number(event.takim_id);
       // Kendi kalesine golde sayı RAKİBE yazılır; sütun da ona göre seçilir.
-      const creditedHome = own ? scoredBy !== Number(homeTeamId) : scoredBy === Number(homeTeamId);
-      const creditedAway = own ? scoredBy !== Number(awayTeamId) : scoredBy === Number(awayTeamId);
+      const side = creditedSide(event, homeTeamId, awayTeamId);
 
       /* Oyuncusuz gol: sütun zaten takımı söyler, satırda yalnız "Gol"
          (kendi kalesine ise "Kendi kalesine"). */
@@ -395,8 +394,8 @@ export function useGoalScorers(
         anonymous: event.oyuncu_id == null,
       };
 
-      if (creditedHome) home.push(line);
-      else if (creditedAway) away.push(line);
+      if (side === "home") home.push(line);
+      else if (side === "away") away.push(line);
     }
 
     const byMinute = (a: ScorerLine, b: ScorerLine) => (a.minute ?? 0) - (b.minute ?? 0);

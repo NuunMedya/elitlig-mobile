@@ -3,8 +3,8 @@
  *
  *   Program · Kartlar
  *
- * Oynanmış maçta skor, oynanmamışta saat yazılır. Sığmayan maçlar
- * "+n maç daha" ile özetlenir; liste kırpılmaz, sayısı söylenir.
+ * Oynanmış maçta skor, oynanmamışta saat yazılır. Kalabalık günde satırlar
+ * sıklaşır; yine sığmayan maçlar ikinci görsele geçer, hiçbiri dışarıda kalmaz.
  */
 
 import React from "react";
@@ -13,6 +13,8 @@ import { View } from "react-native";
 import { clock, upper } from "@/lib/share/format";
 import { Poster, Spacer } from "../canvas/Layout";
 import { CText, Crest, FitName, Glass, Kicker, Overline } from "../canvas/Primitives";
+import type { ShareFormat } from "@/lib/share/canvas";
+import { pageCount, pageOf } from "@/lib/share/paging";
 import type { ShareFrame, ShareTemplateDef } from "../canvas/types";
 import type { ShareTeamRef } from "./match";
 
@@ -39,14 +41,18 @@ export interface FixturesShareData {
   footer: string | null;
 }
 
-function Heading({ f, d }: { f: ShareFrame; d: FixturesShareData }) {
+/** Bir görsele sığan maç. */
+const PROGRAM_FIT = (fmt: ShareFormat) => (fmt === "story" ? 8 : 6);
+const CARDS_FIT = () => 8;
+
+function Heading({ f, d, page, pages }: { f: ShareFrame; d: FixturesShareData; page: number; pages: number }) {
   const { u, t, story } = f;
   return (
     <View style={{ marginTop: u(story ? 6 : 0) }}>
       <Kicker f={f}>{d.kicker}</Kicker>
       <FitName f={f} k="title" text={d.title} width={316} lines={1} align="left" scale={story ? 1.08 : 0.82} min={0.6} style={{ marginTop: u(6) }} />
       <CText f={f} k="body" color={t.inkMuted} style={{ marginTop: u(4) }}>
-        {d.matches.length} maç{d.season ? ` · ${d.season}` : ""}
+        {d.matches.length} maç{d.season ? ` · ${d.season}` : ""}{pages > 1 ? ` · ${page + 1}/${pages}` : ""}
       </CText>
     </View>
   );
@@ -57,9 +63,9 @@ function Heading({ f, d }: { f: ShareFrame; d: FixturesShareData }) {
  * sağda iki takım alt alta (arma + ad), bitmişse her takımın skoru satırın
  * sonunda. Kazanan tam mürekkep, kaybeden sönük.
  */
-function ProgramRow({ f, m, h }: { f: ShareFrame; m: FixtureItem; h: number }) {
+function ProgramRow({ f, m, h, dense }: { f: ShareFrame; m: FixtureItem; h: number; dense: boolean }) {
   const { u, t, story } = f;
-  const crest = story ? 22 : 17;
+  const crest = story ? (dense ? 18 : 22) : dense ? 15 : 17;
   const hs = m.homeScore ?? 0;
   const as = m.awayScore ?? 0;
   const line = (team: ShareTeamRef, score: number | null, lost: boolean, win: boolean) => (
@@ -73,7 +79,7 @@ function ProgramRow({ f, m, h }: { f: ShareFrame; m: FixtureItem; h: number }) {
         lines={1}
         caps
         align="left"
-        scale={story ? 1.02 : 0.9}
+        scale={story ? (dense ? 0.94 : 1.02) : dense ? 0.84 : 0.9}
         min={0.6}
         color={lost ? t.inkSoft : t.ink}
         style={{ flex: 1 }}
@@ -100,7 +106,7 @@ function ProgramRow({ f, m, h }: { f: ShareFrame; m: FixtureItem; h: number }) {
         ) : null}
       </View>
       <View style={{ width: Math.max(1, u(0.7)), alignSelf: "stretch", marginVertical: u(h * 0.18), backgroundColor: t.line }} />
-      <View style={{ flex: 1, gap: u(story ? 7 : 5) }}>
+      <View style={{ flex: 1, gap: u(dense ? (story ? 5 : 3) : story ? 7 : 5) }}>
         {line(m.home, m.homeScore, m.finished && hs < as, m.finished && hs > as)}
         {line(m.away, m.awayScore, m.finished && as < hs, m.finished && as > hs)}
       </View>
@@ -108,40 +114,33 @@ function ProgramRow({ f, m, h }: { f: ShareFrame; m: FixtureItem; h: number }) {
   );
 }
 
-function FixturesProgram({ f, d }: { f: ShareFrame; d: FixturesShareData }) {
+function FixturesProgram({ f, d, page }: { f: ShareFrame; d: FixturesShareData; page: number }) {
   const { u, t, story } = f;
-  // Taşma satırı ("+n maç daha") da yer kaplar: sığmayan varsa bir maç az.
-  const fit = story ? 7 : 4;
-  const cap = d.matches.length > fit ? fit - 1 : fit;
-  const shown = d.matches.slice(0, cap);
-  const rest = d.matches.length - shown.length;
-  const h = story ? (shown.length > 5 ? 56 : 64) : 52;
+  const fit = PROGRAM_FIT(f.fmt);
+  const shown = pageOf(d.matches, fit, page);
+  const dense = shown.length > (story ? 7 : 4);
+  const h = story ? (dense ? 46 : shown.length > 5 ? 56 : 64) : shown.length > 5 ? 42 : dense ? 48 : 52;
   return (
     <Poster f={f} mood="top" title={d.league} meta={d.city} footer={d.footer}>
-      <Heading f={f} d={d} />
+      <Heading f={f} d={d} page={page} pages={pageCount(d.matches.length, fit)} />
       <Spacer f={f} grow={0.4} min={story ? 14 : 8} />
       <Glass f={f} radius={20} style={{ paddingVertical: u(4) }}>
         {shown.map((m, index) => (
           <View key={m.id} style={{ borderTopWidth: index ? Math.max(1, u(0.6)) : 0, borderTopColor: t.line }}>
-            <ProgramRow f={f} m={m} h={h} />
+            <ProgramRow f={f} m={m} h={h} dense={dense} />
           </View>
         ))}
       </Glass>
-      {rest > 0 ? (
-        <CText f={f} k="body" color={t.inkMuted} align="center" style={{ marginTop: u(8) }}>
-          +{rest} maç daha · elitlig.com
-        </CText>
-      ) : null}
       <Spacer f={f} />
     </Poster>
   );
 }
 
-function FixtureCard({ f, m, wide }: { f: ShareFrame; m: FixtureItem; wide?: boolean }) {
+function FixtureCard({ f, m, wide, dense }: { f: ShareFrame; m: FixtureItem; wide?: boolean; dense?: boolean }) {
   const { u, t, story } = f;
   const line = (team: ShareTeamRef, score: number | null, win: boolean) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: u(6) }}>
-      <Crest f={f} logo={team.logo} name={team.name} size={story ? (wide ? 28 : 20) : 16} />
+      <Crest f={f} logo={team.logo} name={team.name} size={story ? (wide ? 28 : 20) : dense ? 14 : 16} />
       <FitName f={f} k="row" text={team.name} room={wide ? 24 : 12} lines={1} caps align="left" scale={story ? (wide ? 1.15 : 0.95) : 0.85} min={0.62} color={win || !m.finished ? t.ink : t.inkSoft} style={{ flex: 1 }} />
       {m.finished ? (
         <CText f={f} k="numStrong" scale={story ? (wide ? 1.6 : 1.2) : 1} color={win ? t.accent : t.ink}>
@@ -153,7 +152,7 @@ function FixtureCard({ f, m, wide }: { f: ShareFrame; m: FixtureItem; wide?: boo
   const h = m.homeScore ?? 0;
   const a = m.awayScore ?? 0;
   return (
-    <Glass f={f} radius={16} style={{ width: wide ? "100%" : "48.5%", padding: u(story ? (wide ? 14 : 10) : 7), gap: u(story ? (wide ? 10 : 7) : 4) }}>
+    <Glass f={f} radius={16} style={{ width: wide ? "100%" : "48.5%", padding: u(story ? (wide ? 14 : 10) : dense ? 6 : 7), gap: u(story ? (wide ? 10 : 7) : dense ? 3 : 4) }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Overline f={f} color={m.finished ? t.inkMuted : t.accent} scale={0.9}>
           {m.finished ? "Maç sonu" : clock(m.time) || "Saat yok"}
@@ -165,33 +164,28 @@ function FixtureCard({ f, m, wide }: { f: ShareFrame; m: FixtureItem; wide?: boo
   );
 }
 
-function FixturesCards({ f, d }: { f: ShareFrame; d: FixturesShareData }) {
-  const { u, t, story } = f;
-  const cap = d.matches.length > (story ? 8 : 6) ? (story ? 7 : 5) : story ? 8 : 6;
-  const shown = d.matches.slice(0, cap);
-  const rest = d.matches.length - shown.length;
+function FixturesCards({ f, d, page }: { f: ShareFrame; d: FixturesShareData; page: number }) {
+  const { u, story } = f;
+  const fit = CARDS_FIT();
+  const shown = pageOf(d.matches, fit, page);
   return (
     <Poster f={f} mood="low" title={d.league} meta={d.city} footer={d.footer}>
-      <Heading f={f} d={d} />
+      <Heading f={f} d={d} page={page} pages={pageCount(d.matches.length, fit)} />
       <Spacer f={f} grow={0.4} min={story ? 14 : 8} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: u(story ? 8 : 6) }}>
         {shown.map((m) => (
-          <FixtureCard key={m.id} f={f} m={m} wide={story && shown.length <= 4} />
+          <FixtureCard key={m.id} f={f} m={m} wide={story && shown.length <= 4} dense={shown.length > 6} />
         ))}
       </View>
-      {rest > 0 ? (
-        <CText f={f} k="body" color={t.inkMuted} align="center" style={{ marginTop: u(8) }}>
-          +{rest} maç daha · elitlig.com
-        </CText>
-      ) : null}
       <Spacer f={f} />
     </Poster>
   );
 }
 
 export function fixturesTemplates(d: FixturesShareData): ShareTemplateDef[] {
+  const total = d.matches.length;
   return [
-    { key: "program", label: "Program", render: (f) => <FixturesProgram f={f} d={d} /> },
-    { key: "kartlar", label: "Kartlar", render: (f) => <FixturesCards f={f} d={d} /> },
+    { key: "program", label: "Program", pages: (fmt) => pageCount(total, PROGRAM_FIT(fmt)), render: (f, page = 0) => <FixturesProgram f={f} d={d} page={page} /> },
+    { key: "kartlar", label: "Kartlar", pages: () => pageCount(total, CARDS_FIT()), render: (f, page = 0) => <FixturesCards f={f} d={d} page={page} /> },
   ];
 }

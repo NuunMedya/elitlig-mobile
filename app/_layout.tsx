@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CallScreen } from "@/components/CallScreen";
 import { DuelInviteListener } from "@/components/duel/DuelInviteListener";
 import { AdLaunchPopup } from "@/components/ads/AdLaunchPopup";
+import { CallOutboxSync } from "@/components/admin/callCenter/desk/CallOutboxSync";
 import { OfflineSyncSetup } from "@/components/offline/OfflineSync";
 import { CrashCatcher } from "@/components/CrashCatcher";
 import { EdgeSwipeBack, GAME_SCREENS } from "@/components/navigation/EdgeSwipeBack";
@@ -143,6 +144,8 @@ export default function RootLayout() {
               <ToastProvider>
                {/* Çevrimdışı oyun sonuçlarının kuyruğu: bağlantı gelince gönderir (sözleşme §7). */}
                <OfflineSyncSetup />
+               {/* Gönderilemeyen çağrı merkezi sonuçları; kutu boşken istek atmaz. */}
+               <CallOutboxSync />
                <FollowFlowProvider>
                <CallProvider>
                 {/* DAİMA AÇIK: her ekranın tepesinde koyu mor blok var (bkz.

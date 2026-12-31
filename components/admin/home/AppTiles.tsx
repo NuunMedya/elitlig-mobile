@@ -42,6 +42,8 @@ const APP_TONES: Record<string, IconTileTone> = {
   talepler: "gold",
   maclar: "mint",
   sahalar: "cyan",
+  "cagri-merkezi": "cyan",
+  "icerik-havuzu": "pink",
   ajanda: "pink",
   "not-defteri": "gold",
   tablolar: "mint",

@@ -28,14 +28,29 @@ export async function captureAndShare(
 ): Promise<ShareOutcome> {
   const [width, height] = SHARE_FORMATS[format].px;
   if (Platform.OS === "web") return downloadOnWeb(target, width, height, fileName);
-  const uri = await captureRef(target, {
-    format: "png",
-    quality: 1,
-    width,
-    height,
-    result: "tmpfile",
-    fileName,
-  });
+  return shareImageFile(await captureToFile(target, format, fileName), fileName);
+}
+
+/**
+ * Tuvali PNG'ye çıkarır ve adresini döndürür (cihazda geçici dosya, web'de
+ * veri adresi). Toplu üretim görselleri önce biriktirir, sonra paylaşır.
+ */
+export async function captureToFile(target: React.RefObject<View | null>, format: ShareFormat, fileName: string): Promise<string> {
+  const [width, height] = SHARE_FORMATS[format].px;
+  if (Platform.OS === "web") {
+    const data = await renderOnWeb(target, width, height);
+    if (!data) throw new Error("Tuval bulunamadı.");
+    return data;
+  }
+  return captureRef(target, { format: "png", quality: 1, width, height, result: "tmpfile", fileName });
+}
+
+/** Hazır görsel dosyasını cihazın paylaşım menüsüne verir (web'de indirir). */
+export async function shareImageFile(uri: string, fileName: string): Promise<ShareOutcome> {
+  if (Platform.OS === "web") {
+    downloadUri(uri, fileName);
+    return "downloaded";
+  }
   if (!(await Sharing.isAvailableAsync())) return "unavailable";
   await Sharing.shareAsync(uri, {
     mimeType: "image/png",
@@ -51,9 +66,16 @@ async function downloadOnWeb(
   height: number,
   fileName: string,
 ): Promise<ShareOutcome> {
+  const data = await renderOnWeb(target, width, height);
+  if (!data) return "unavailable";
+  downloadUri(data, fileName);
+  return "downloaded";
+}
+
+async function renderOnWeb(target: React.RefObject<View | null>, width: number, height: number): Promise<string | null> {
   const node = target.current as unknown as HTMLElement | null;
   const doc = (globalThis as { document?: Document }).document;
-  if (!node || !doc) return "unavailable";
+  if (!node || !doc) return null;
   const { default: html2canvas } = await import("html2canvas");
   // Tuval tam 1080 genişliğe çizilir: ölçek = hedef / düğümün CSS genişliği.
   const scale = width / Math.max(1, node.getBoundingClientRect().width);
@@ -62,13 +84,18 @@ async function downloadOnWeb(
   out.width = width;
   out.height = height;
   out.getContext("2d")?.drawImage(canvas, 0, 0, width, height);
+  return out.toDataURL("image/png");
+}
+
+function downloadUri(uri: string, fileName: string) {
+  const doc = (globalThis as { document?: Document }).document;
+  if (!doc) return;
   const link = doc.createElement("a");
-  link.href = out.toDataURL("image/png");
+  link.href = uri;
   link.download = `${fileName}.png`;
   doc.body.appendChild(link);
   link.click();
   link.remove();
-  return "downloaded";
 }
 
 export { shareFileName } from "./shareFileName";

@@ -73,19 +73,6 @@ const MATCHES_APP: AdminApp = {
   permission: ["matches.view", "matches.create", "matches.update", "matches.live", "matches.lineup", "matches.stats"],
 };
 
-const VENUES_APP: AdminApp = {
-  key: "sahalar",
-  title: "Çağrı merkezi",
-  shortTitle: "Çağrı merkezi",
-  icon: "headset-outline",
-  route: "/yonetim/sahalar",
-  tagline: "Görüşmeler, maç talepleri ve haftalık saha programı",
-  accent: isDark ? "#5EEAD4" : "#0F766E",
-  accentSoft: isDark ? "#0D3B37" : "#CCFBF1",
-  onAccent: on,
-  permission: ["venues.view", "venues.manage"],
-};
-
 const fromTool = (tool: ToolApp): AdminApp => ({ ...tool });
 
 /**
@@ -106,7 +93,8 @@ export const FEATURED_ADMIN_APPS: AdminApp[] = [
 export const MORE_ADMIN_APPS: AdminApp[] = [
   fromTool(TOOL_APPS.talepler),
   MATCHES_APP,
-  VENUES_APP,
+  fromTool(TOOL_APPS["cagri-merkezi"]),
+  fromTool(TOOL_APPS["icerik-havuzu"]),
   fromTool(TOOL_APPS.ajanda),
   fromTool(TOOL_APPS["not-defteri"]),
   fromTool(TOOL_APPS.tablolar),
