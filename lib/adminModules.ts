@@ -89,7 +89,8 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
       { key: "mac-olustur", title: "Maç oluştur", description: "Yeni maç ve fikstür girişi", icon: "add-circle-outline", route: "/yonetim/mac-olustur", permission: ["matches.create"] },
       { key: "toplu-duzenle", title: "Toplu düzenleme", description: "Birden çok maçın saat, saha ve durumunu tek ekranda değiştir", icon: "layers-outline", route: "/yonetim/toplu-duzenle", permission: ["matches.bulk_edit"] },
       { key: "studyo", title: "Yayın stüdyosu", description: "Telefondan maç yayını: skorbord, tekrar, altyazı ve reji", icon: "videocam-outline", route: "/yonetim/studyo", permission: ["matches.live"], keywords: "canlı yayın youtube reji kamera" },
-      { key: "sahalar", title: "Çağrı merkezi", description: "Görüşmeler, maç talepleri ve haftalık saha programı", icon: "headset-outline", route: "/yonetim/sahalar", permission: ["venues.view", "venues.manage"], keywords: "saha maç planlama talep görüşme arama telefon whatsapp program" },
+      { key: "cagri-merkezi", title: "Çağrı merkezi", description: "Takımları ara, boş saatleri sat, maçları teyit et", icon: "headset-outline", route: "/yonetim/araclar/cagri-merkezi", permission: ["venues.view", "venues.manage"], keywords: "arama telefon whatsapp satış pazarlama teyit aday vitrin" },
+      { key: "sahalar", title: "Saha programı ve talepler", shortTitle: "Saha programı", description: "Görüşmeler, maç talepleri ve haftalık saha programı", icon: "calendar-outline", route: "/yonetim/sahalar", permission: ["venues.view", "venues.manage"], keywords: "saha maç planlama talep görüşme program çağrı merkezi" },
       { key: "musaitlik", title: "Takım müsaitliği", description: "Takımların uygun gün ve saatleri", icon: "time-outline", route: "/yonetim/musaitlik", permission: ["venues.view"] },
       { key: "personel", title: "Personel", description: "Spiker, reji, hakem, fotoğrafçı, sağlıkçı", icon: "briefcase-outline", route: "/yonetim/personel", permission: ["staff.view"] },
       { key: "toplu-atama", title: "Toplu personel atama", description: "Maçlara personeli tek ekrandan ata", icon: "people-outline", route: "/yonetim/toplu-atama", permission: ["staff.assign"] },
@@ -158,7 +159,7 @@ export const ADMIN_MODULE_GROUPS: AdminModuleGroup[] = [
     description: "Haberler, görseller, ödüller, yayın ve sponsorlar",
     icon: "newspaper-outline",
     modules: [
-      { key: "icerik-havuzu", title: "İçerik havuzu", description: "Tasarım Stüdyosu: maç, lig ve duyuru görselleri", icon: "images-outline", route: "/yonetim/icerik-havuzu", permission: ["content.pool"] },
+      { key: "icerik-havuzu", title: "İçerik havuzu", description: "Tasarım Stüdyosu: maç, lig ve duyuru görselleri", icon: "images-outline", route: "/yonetim/araclar/icerik-havuzu", permission: ["content.pool"] },
       { key: "haberler", title: "Haberler", description: "Haber ve yazı yaz, yayımla, sabitle", icon: "newspaper-outline", route: "/yonetim/haberler", permission: ["news.create", "news.update"] },
       { key: "haftanin-enleri", title: "Haftanın enleri", description: "Haftanın oyuncusu, kadrosu ve ödüller", icon: "ribbon-outline", route: "/yonetim/haftanin-enleri", permission: ["weekly_awards.view", "weekly_awards.update"] },
       { key: "panorama", title: "Elitlig Panorama", description: "Yayın ekranı ve sahneler", icon: "tv-outline", route: "/yonetim/panorama", permission: ["panorama.view", "panorama.broadcast"] },

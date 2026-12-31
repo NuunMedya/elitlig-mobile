@@ -49,6 +49,10 @@ export interface ToolNote {
   notebook_id?: number | null;
   project_id?: number | null;
   contact_ids?: number[];
+  /** Metin sürümü (tür, başlık, gövde, maddeler değişince artar); eski sunucular göndermez. */
+  version?: number;
+  /** Son yazan başka biriyse adı. */
+  updated_by_name?: string | null;
   /** Yalnız tek not okununca (GET /notes/:id) gelir. */
   shares?: NoteShare[];
 }
@@ -74,8 +78,13 @@ export const listNotes = (archived: "0" | "1" | "all" = "0") =>
 export const createNote = (input: NoteInput) =>
   post<{ item: ToolNote }>("/api/tools/notes", input).then((d) => d.item);
 
-export const updateNote = (id: number, input: NoteInput) =>
+/** `base_version`: metin bu sürümün üzerine yazılır; not değişmişse 409 (güncel not `details[0]`). */
+export const updateNote = (id: number, input: NoteInput & { base_version?: number }) =>
   patch<{ item: ToolNote }>(`/api/tools/notes/${id}`, input).then((d) => d.item);
+
+/** Adı değişen notun eski adla verilmiş [[bağlantıları]] sunucuda, notların güncel metninde çevrilir. */
+export const relinkNote = (id: number, from: string) =>
+  post<{ items: ToolNote[] }>(`/api/tools/notes/${id}/relink`, { from }).then((d) => d.items ?? []);
 
 export const deleteNote = (id: number) => del<{ ok: boolean; id: number }>(`/api/tools/notes/${id}`);
 

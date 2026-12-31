@@ -1,8 +1,8 @@
 /**
  * İÇERİK HAVUZU SUNUM PARÇALARI.
  *
- *   · TemplateCard  şablon kartı: solda gerçek oranında (gönderi 4:5, hikâye
- *                   9:16, kare, yatay 16:9) kategori degradesinde mini tuval,
+ *   · TemplateCard  şablon kartı: solda şablonun gerçek küçük resmi
+ *                   (templateThumbs.ts; yoksa kategori degradesinde tuval),
  *                   sağda ad · açıklama · boyut hapları (oran çizgisiyle);
  *                   mobilde de üretilebilen türde "Mobilde" rozeti.
  *   · FolderCard    klasör kartı: degrade klasör karosu, içerik sayısı
@@ -28,6 +28,7 @@ import {
   type TemplateCategory,
   type TemplateSize,
 } from "@/lib/api/admin/contentPool";
+import { TEMPLATE_THUMBS } from "./templateThumbs";
 import { colors, hairline, radius, space, textScale, type } from "@/theme";
 
 const CATEGORY: Record<TemplateCategory, { icon: keyof typeof Ionicons.glyphMap; tone: IconTileTone }> = {
@@ -64,6 +65,17 @@ export function Canvas({ category, size, height = 76 }: { category: TemplateCate
   );
 }
 
+/** Şablonun gerçek küçük resmi; resmi olmayan türde kategori tuvali. */
+function TemplateThumb({ template, height }: { template: ContentTemplate; height: number }) {
+  const source = TEMPLATE_THUMBS[template.id];
+  const size = template.sizes[0] ?? "square";
+  if (!source) return <Canvas category={template.category} size={size} height={height} />;
+  // Resimler gönderi (4:5) ya da video kapağı (16:9) oranında.
+  const wide = (RATIO[size] ?? 1) > 1;
+  const w = wide ? height : Math.round(height * 0.8);
+  return <Image source={source} style={[styles.thumb, { width: w, height: wide ? Math.round((w * 9) / 16) : height }]} resizeMode="cover" accessibilityIgnoresInvertColors />;
+}
+
 function SizePill({ size }: { size: TemplateSize }) {
   const ratio = RATIO[size] ?? 1;
   return (
@@ -80,7 +92,7 @@ export const TemplateCard = memo(function TemplateCard({ item, onPress }: { item
   return (
     <Touchable feedback="card" onPress={onPress} style={[styles.card, item.featured ? styles.cardFeatured : null]} accessibilityRole="button" accessibilityLabel={`${item.name}, ${TEMPLATE_CATEGORY_LABELS[item.category]}`}>
       <View style={styles.canvasSlot}>
-        <Canvas category={item.category} size={item.sizes[0] ?? "square"} />
+        <TemplateThumb template={item} height={96} />
       </View>
       <View style={styles.body}>
         {/* Uzun kategori adı ("SIRALAMA VE LİSTELER") rozetlerle tek satıra
@@ -90,7 +102,7 @@ export const TemplateCard = memo(function TemplateCard({ item, onPress }: { item
             {TEMPLATE_CATEGORY_LABELS[item.category].toLocaleUpperCase("tr-TR")}
           </Text>
           {item.featured ? <Badge label="Öne çıkan" tone="brand" icon="sparkles" size="xs" /> : null}
-          {item.native ? <Badge label="Mobilde" tone="win" icon="phone-portrait-outline" size="xs" /> : null}
+          {item.native ? <Badge label="Hızlı" tone="win" icon="flash" size="xs" /> : null}
         </View>
         <Text style={styles.title} numberOfLines={2} {...textScale.dense}>
           {item.name}
@@ -147,12 +159,13 @@ export const FolderCard = memo(function FolderCard({ item, onPress, onLongPress 
   );
 });
 
-export const PresetCard = memo(function PresetCard({ item, meta, onPress }: { item: ContentPreset; meta?: string | null; onPress: () => void }) {
+export const PresetCard = memo(function PresetCard({ item, meta, onPress, onMore }: { item: ContentPreset; meta?: string | null; onPress: () => void; onMore: () => void }) {
   const t = templateById(item.templateId);
   return (
-    <Touchable feedback="card" onPress={onPress} style={styles.card} accessibilityRole="button" accessibilityLabel={item.title}>
+    <WithMore label={item.title} onMore={onMore}>
+    <Touchable feedback="card" onPress={onPress} style={[styles.card, styles.cardMore]} accessibilityRole="button" accessibilityLabel={item.title}>
       <View style={styles.canvasSlotSm}>
-        <Canvas category={t?.category ?? "announcement"} size={t?.sizes[0] ?? "square"} height={56} />
+        {t ? <TemplateThumb template={t} height={60} /> : <Canvas category="announcement" size="square" height={56} />}
       </View>
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={1} {...textScale.dense}>
@@ -170,20 +183,33 @@ export const PresetCard = memo(function PresetCard({ item, meta, onPress }: { it
           </View>
         ) : null}
       </View>
-      <Ionicons name="ellipsis-horizontal" size={16} color={colors.textTertiary} />
     </Touchable>
+    </WithMore>
   );
 });
 
 /** Proje boyutu → oran (küçük resim yuvası). */
 const PROJECT_RATIO: Record<string, number> = { portrait: 4 / 5, story: 9 / 16, square: 1, youtube: 16 / 9 };
 
-export const ProjectCard = memo(function ProjectCard({ item, meta, onPress }: { item: StudioProject; meta?: string | null; onPress: () => void }) {
+/** Kart dokununca açar; diğer işler sağdaki üç noktada. */
+function WithMore({ label, onMore, children }: { label: string; onMore: () => void; children: React.ReactNode }) {
+  return (
+    <View>
+      {children}
+      <Touchable feedback="icon" onPress={onMore} style={styles.more} accessibilityRole="button" accessibilityLabel={`${label}: diğer işlemler`}>
+        <Ionicons name="ellipsis-horizontal" size={18} color={colors.textTertiary} />
+      </Touchable>
+    </View>
+  );
+}
+
+export const ProjectCard = memo(function ProjectCard({ item, meta, onPress, onMore }: { item: StudioProject; meta?: string | null; onPress: () => void; onMore: () => void }) {
   const ratio = PROJECT_RATIO[item.sizeId] ?? 4 / 5;
   const h = 56;
   const w = Math.round(Math.min(h * ratio, 64));
   return (
-    <Touchable feedback="card" onPress={onPress} style={styles.card} accessibilityRole="button" accessibilityLabel={`${item.name}, proje`}>
+    <WithMore label={item.name} onMore={onMore}>
+    <Touchable feedback="card" onPress={onPress} style={[styles.card, styles.cardMore]} accessibilityRole="button" accessibilityLabel={`${item.name}, proje`}>
       <View style={styles.canvasSlotSm}>
         {item.thumbnailUrl ? (
           <Image source={{ uri: item.thumbnailUrl }} style={{ width: w, height: Math.round(w / ratio), borderRadius: 6 }} resizeMode="cover" accessibilityIgnoresInvertColors />
@@ -204,16 +230,19 @@ export const ProjectCard = memo(function ProjectCard({ item, meta, onPress }: { 
           </Text>
         ) : null}
       </View>
-      <Ionicons name="ellipsis-horizontal" size={16} color={colors.textTertiary} />
     </Touchable>
+    </WithMore>
   );
 });
 
 const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.xl, backgroundColor: colors.surface1, borderWidth: hairline, borderColor: colors.border },
+  cardMore: { paddingRight: 52 },
+  more: { position: "absolute", right: 0, top: 0, bottom: 0, width: 52, alignItems: "center", justifyContent: "center" },
   cardFeatured: { borderColor: colors.brand },
-  canvasSlot: { width: 84, height: 84, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: colors.surface2 },
+  canvasSlot: { width: 96, height: 104, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: colors.surface2 },
   canvasSlotSm: { width: 64, height: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.lg, backgroundColor: colors.surface2 },
+  thumb: { borderRadius: 8 },
   canvas: { borderRadius: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   canvasLines: { position: "absolute", left: 6, right: 6, bottom: 6, gap: 3 },
   canvasLine: { height: 3, borderRadius: 2, backgroundColor: colors.inkPillBorder },

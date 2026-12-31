@@ -18,12 +18,13 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 
 import { usePlayerNames, useGoalScorers } from "@/components/matchpage/shared";
-import { MatchShare } from "@/components/share/MatchShare";
-import { ShareStudio } from "@/components/share/ShareStudio";
+import { MatchShare, type MatchShareSource } from "@/components/share/MatchShare";
+import { ShareStudio, type StudioExtras } from "@/components/share/ShareStudio";
 import { useTeamLogos } from "@/hooks/useTeamLogos";
+import { matchPost, postMatch } from "@/lib/admin/contentPool/posts";
 import { getMatch, getMatches, getMatchKadro } from "@/lib/api/matches";
 import { stripTeamSuffix } from "@/lib/format";
 import { matchState } from "@/lib/match";
@@ -68,21 +69,26 @@ export function usePoolMatches(enabled: boolean) {
   return { ...query, matches, scope };
 }
 
-export interface PoolMatchShareProps {
-  matchId: number | null;
-  onClose: () => void;
-}
-
-/** Maçı yükler ve paylaşım stüdyosunu açar (`matchId` null ise kapalı). */
-export function PoolMatchShare({ matchId, onClose }: PoolMatchShareProps) {
+/**
+ * Maçın verisi (maç + olaylar + kadro) ve paylaşım tasarımlarının girdisi.
+ * Toplu üretim (contentPool/BatchTab) de aynı türetmeyi kullanır.
+ *
+ * TAZE SKOR: önbellekteki kayıt paylaşılmaz. Açılışta maç yeniden alınır;
+ * alınamazsa eski skorla çizmek yerine hata verilir (`error`). `settled`:
+ * maç, kadro ve logo istekleri bitti, veri artık değişmeyecek.
+ */
+export function usePoolMatchSource(matchId: number | null): { source: MatchShareSource | null; settled: boolean; error: boolean; retry: () => void } {
   const id = matchId ?? 0;
   const open = matchId != null;
   const teams = useTeamLogos();
+  const openedAt = useRef(Date.now()).current;
 
   const matchQuery = useQuery({
     queryKey: queryKeys.match(id),
     queryFn: () => getMatch(id, ["timeline"]),
     enabled: open,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   const kadroQuery = useQuery({
     queryKey: [...queryKeys.match(id), "kadro"],
@@ -91,7 +97,7 @@ export function PoolMatchShare({ matchId, onClose }: PoolMatchShareProps) {
     staleTime: 5 * 60_000,
   });
 
-  const match = matchQuery.data;
+  const match = matchQuery.dataUpdatedAt >= openedAt ? matchQuery.data : undefined;
 
   /* Kadro adlarındaki takım eki temizlenir (maç sayfasıyla aynı kural). */
   const kadro = useMemo(() => {
@@ -124,36 +130,67 @@ export function PoolMatchShare({ matchId, onClose }: PoolMatchShareProps) {
   const nameOf = usePlayerNames(kadro);
   const scorers = useGoalScorers(events, homeTeamId, awayTeamId, nameOf);
 
-  if (!open) return null;
-  if (!match) {
+  const source = useMemo<MatchShareSource | null>(
+    () =>
+      match
+        ? {
+            match,
+            finished: matchState(match) === "finished",
+            homeScore: match.first_team_score ?? null,
+            awayScore: match.second_team_score ?? null,
+            homeLogo: teams.logoFor(match.home_team_id, match.first_team_name),
+            awayLogo: teams.logoFor(match.away_team_id, match.second_team_name),
+            homeTeamId,
+            awayTeamId,
+            scorers,
+            bestPlayers,
+            stats,
+          }
+        : null,
+    [match, teams, homeTeamId, awayTeamId, scorers, bestPlayers, stats],
+  );
+  // Kadro beklenir: golcü adları ondan gelir. Kadro alınamazsa görsel yine çizilir.
+  return {
+    source: kadroQuery.isLoading ? null : source,
+    settled: !matchQuery.isFetching && !kadroQuery.isFetching && !teams.loading,
+    error: matchQuery.isError && !match && !matchQuery.isFetching,
+    retry: () => void matchQuery.refetch(),
+  };
+}
+
+/** Çoklu gönderi metninin satırı (toplu üretim). */
+export const poolMatchRow = ({ match, finished }: MatchShareSource) => ({ ...postMatch(match), finished, league: match.league_name ?? null });
+
+/** Maç kaydından hazır gönderi metni. */
+export function poolMatchPost(source: MatchShareSource): string {
+  const { match, finished, scorers } = source;
+  // Oyuncusu girilmemiş ya da adı bulunamayan gol metne yazılmaz.
+  const named = (list: MatchShareSource["scorers"]["home"]) => list.filter((g) => !/^(Gol|Kendi kalesine|Bilinmeyen oyuncu)$/.test(g.name));
+  return matchPost({ ...postMatch(match), finished }, { league: match.league_name, season: match.match_season, city: match.city }, finished ? { home: named(scorers.home), away: named(scorers.away) } : undefined);
+}
+
+export interface PoolMatchShareProps {
+  matchId: number | null;
+  onClose: () => void;
+  studio?: Omit<StudioExtras, "postText">;
+}
+
+/** Maçı yükler ve paylaşım stüdyosunu açar (`matchId` null ise kapalı). */
+export function PoolMatchShare({ matchId, onClose, studio }: PoolMatchShareProps) {
+  const { source, error, retry } = usePoolMatchSource(matchId);
+  if (matchId == null) return null;
+  if (!source) {
     return (
       <ShareStudio
         visible
         onClose={onClose}
         title="Maç tasarımı"
         templates={[]}
-        fileParts={["mac", id]}
-        status={matchQuery.isError ? { kind: "empty", message: "Maç yüklenemedi. Bağlantını kontrol edip yeniden dene." } : { kind: "loading" }}
+        fileParts={["mac", matchId]}
+        status={error ? { kind: "empty", message: "Güncel skor alınamadı. Bağlantını kontrol edip yeniden dene.", onRetry: retry } : { kind: "loading" }}
       />
     );
   }
 
-  return (
-    <MatchShare
-      visible
-      onClose={onClose}
-      match={match}
-      finished={matchState(match) === "finished"}
-      homeScore={match.first_team_score ?? null}
-      awayScore={match.second_team_score ?? null}
-      homeLogo={teams.logoFor(match.home_team_id, match.first_team_name)}
-      awayLogo={teams.logoFor(match.away_team_id, match.second_team_name)}
-      homeTeamId={homeTeamId}
-      awayTeamId={awayTeamId}
-      scorers={scorers}
-      bestPlayers={bestPlayers}
-      stats={stats}
-      editableText
-    />
-  );
+  return <MatchShare visible onClose={onClose} {...source} editableText studio={studio ? { ...studio, postText: poolMatchPost(source) } : undefined} />;
 }

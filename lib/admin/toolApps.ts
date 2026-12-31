@@ -35,7 +35,9 @@ export type ToolAppKey =
   | "hesap-araclari"
   | "odak-sayaci"
   | "talepler"
-  | "ekipman";
+  | "ekipman"
+  | "cagri-merkezi"
+  | "icerik-havuzu";
 
 export interface ToolApp {
   key: ToolAppKey;
@@ -72,6 +74,28 @@ const ON_ACCENT_LIGHT = "#FFFFFF";
 const ON_ACCENT_DARK = "#14091F";
 
 const DEFS: ToolAppDef[] = [
+  {
+    key: "cagri-merkezi",
+    title: "Çağrı merkezi",
+    shortTitle: "Çağrı merkezi",
+    icon: "headset-outline",
+    route: "/yonetim/araclar/cagri-merkezi",
+    tagline: "Takımları ara, boş saatleri sat, maçları teyit et",
+    permission: ["venues.view", "venues.manage"],
+    light: { accent: "#0F766E", accentSoft: "#CCFBF1" },
+    dark: { accent: "#5EEAD4", accentSoft: "#0D3B37" },
+  },
+  {
+    key: "icerik-havuzu",
+    title: "İçerik havuzu",
+    shortTitle: "İçerik havuzu",
+    icon: "images-outline",
+    route: "/yonetim/araclar/icerik-havuzu",
+    tagline: "Maç, puan durumu ve hafta görselleri; hazırla ve paylaş",
+    permission: ["content.pool"],
+    light: { accent: "#A21CAF", accentSoft: "#FAE8FF" },
+    dark: { accent: "#F0ABFC", accentSoft: "#4A1552" },
+  },
   {
     key: "muhasebe",
     title: "Muhasebe",

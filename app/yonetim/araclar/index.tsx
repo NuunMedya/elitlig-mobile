@@ -31,6 +31,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { AdminScreen } from "@/components/admin";
+import { CallCenterCard } from "@/components/admin/callCenter/desk/CallCenterCard";
+import { ContentPoolCard } from "@/components/admin/contentPool/ContentPoolCard";
 import { appTone } from "@/components/admin/home/AppTiles";
 import { LineRow, Lines, ToolStage } from "@/components/admin/tools/ToolKit";
 import { ToolCard, type ToolLive } from "@/components/admin/tools/hub/ToolCard";
@@ -45,6 +47,7 @@ import { formatMoney } from "@/lib/admin/format";
 import { TOOL_APP_LIST, toolApp } from "@/lib/admin/toolApps";
 import { eventColor } from "@/lib/admin/toolPalette";
 import { eqKeys, getEqDashboard } from "@/lib/api/admin/equipment";
+import { deskKeys, getDeskDay } from "@/lib/api/admin/callDesk";
 import { getProjectSummaries, getToolsOverview, toolKeys, type AgendaOccurrence } from "@/lib/api/admin/tools";
 import { getTodoSummary, todoKeys } from "@/lib/api/todos";
 import { useAuth } from "@/providers/AuthProvider";
@@ -64,6 +67,8 @@ function useClock() {
 
 /** Aramada adın dışında taranan sözcükler (web ToolsHub HUB_KEYWORDS ile aynı aile). */
 const TOOL_KEYWORDS: Record<string, string> = {
+  "icerik-havuzu": "görsel gönderi hikaye story instagram paylaş tasarım afiş stüdyo skor puan durumu",
+  "cagri-merkezi": "arama telefon whatsapp satış maç saha teyit aday vitrin görüşme",
   muhasebe: "gelir gider kasa banka fatura hesap virman cari alacak borç kdv bütçe düzenli ödeme",
   projeler: "süreç aşama adım kişi aday portföy tedarikçi pano",
   gorevler: "yapılacak iş görev todo hatırlatma",
@@ -131,6 +136,10 @@ export default function ToolsHubScreen() {
   const canEquipment = hasAnyPermission(auth.user, ["equipment.view"]);
   const equipment = useQuery({ queryKey: [...eqKeys.all, "dashboard"], queryFn: getEqDashboard, enabled: canEquipment, retry: false });
 
+  // Çağrı merkezi: bugünün arama özeti (öne çıkan kart).
+  const canCallDesk = hasAnyPermission(auth.user, toolApp("cagri-merkezi")?.permission);
+  const callDay = useQuery({ queryKey: deskKeys.day(), queryFn: getDeskDay, enabled: canCallDesk, retry: false });
+
   // Odak sayacından dönünce bugünün turları tazelensin.
   useFocusEffect(
     useCallback(() => {
@@ -150,6 +159,7 @@ export default function ToolsHubScreen() {
     void queryClient.invalidateQueries({ queryKey: todoKeys.summary() });
     void queryClient.invalidateQueries({ queryKey: toolKeys.projects() });
     void queryClient.invalidateQueries({ queryKey: eqKeys.all });
+    void queryClient.invalidateQueries({ queryKey: deskKeys.day() });
     void readTodayFocus().then(setFocus);
   };
 
@@ -292,8 +302,10 @@ export default function ToolsHubScreen() {
         {searching && !tools.length ? (
           <EmptyState compact variant="inline" icon="search-outline" title="Eşleşen araç yok" body="Başka bir sözcük deneyin: muhasebe, tablo, not…" />
         ) : null}
+        {canCallDesk && tools.some((tool) => tool.key === "cagri-merkezi") ? <CallCenterCard day={callDay.data} onOpen={(tab) => router.push(`${routeOf("cagri-merkezi")}${tab ? `?sekme=${tab}` : ""}` as never)} /> : null}
+        {tools.some((tool) => tool.key === "icerik-havuzu") ? <ContentPoolCard onOpen={(tab) => router.push(`${routeOf("icerik-havuzu")}${tab ? `?sekme=${tab}` : ""}` as never)} /> : null}
         <View style={styles.grid}>
-          {tools.map((tool, index) => (
+          {tools.filter((tool) => tool.key !== "cagri-merkezi" && tool.key !== "icerik-havuzu").map((tool, index) => (
             <ToolCard key={tool.key} app={tool} live={lives[tool.key] ?? { caption: tool.tagline }} index={index} onPress={() => router.push(tool.route as never)} />
           ))}
         </View>

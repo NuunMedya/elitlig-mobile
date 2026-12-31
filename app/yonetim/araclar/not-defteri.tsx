@@ -36,7 +36,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { AppState, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet, AdminScreen, confirmAction, type SheetAction } from "@/components/admin";
@@ -60,6 +60,7 @@ import {
   VersionsSheet,
   notebookDeleteCopy,
 } from "@/components/admin/tools/notes/NoteSheets";
+import { flushNoteSaves, noteSaverFor, useNoteSaverReady } from "@/components/admin/tools/notes/useNoteSaver";
 import { useDrawingPreviews } from "@/components/admin/tools/notes/drawing/NoteDrawings";
 import { QuickNoteSheet, type QuickNotePayload } from "@/components/admin/tools/notes/QuickNoteSheet";
 import {
@@ -69,12 +70,12 @@ import {
   isMine,
   isSmartList,
   listFromSlug,
+  createRenameQueue,
   noteText,
   noteToMarkdown,
   notebookPath,
   notebookTree,
   notesToMarkdownFull,
-  renameLinks,
   searchNotes,
   sortNotes,
   toggleTaskLine,
@@ -97,6 +98,8 @@ import {
   removeNotebook,
   restoreNote,
   toolKeys,
+  getNote,
+  relinkNote,
   updateNote,
   type Notebook,
   type NoteInput,
@@ -140,6 +143,7 @@ export default function NotebookScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const auth = useAuth();
+  const userId = auth.user?.id;
   const queryClient = useQueryClient();
   const { width, wide } = useLayout();
   /* Geniş tablet: solda liste, sağda açık not. */
@@ -200,7 +204,7 @@ export default function NotebookScreen() {
     (fn: (d: FullData) => FullData) => queryClient.setQueryData<FullData>(fullKey, (d) => (d ? fn(d) : d)),
     [queryClient, fullKey]
   );
-  const replaceLocal = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: d.items.map((n) => (n.id === item.id ? { ...n, ...item } : n)) })), [setFull]);
+  const replaceLocal = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: d.items.map((n) => (n.id === item.id && !(item.version != null && n.version != null && item.version < n.version) ? { ...n, ...item } : n)) })), [setFull]);
   const refetchAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: toolKeys.notesAll() });
     void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
@@ -213,7 +217,9 @@ export default function NotebookScreen() {
   const isDrawn = useCallback((n: ToolNote) => Boolean(previewOf.get(n.id)?.preview), [previewOf]);
 
   const findNote = useCallback((id: number | null) => (id == null ? null : (items.find((n) => n.id === id) ?? trashItems.find((n) => n.id === id) ?? null)), [items, trashItems]);
-  const editorNote = findNote(editorId);
+  const saver = useMemo(() => noteSaverFor(userId), [userId]);
+  const saverReady = useNoteSaverReady(saver);
+  const editorNote = saverReady ? findNote(editorId) : null;
   const sheetNote = sheet ? findNote(sheet.noteId) : null;
 
   /* ───────────── derin bağlantı: ?not= ───────────── */
@@ -290,58 +296,134 @@ export default function NotebookScreen() {
   }, []);
 
   /* ───────────── tek not işlemleri ───────────── */
+  /** Sürümsüz alanlar (sabitleme, renk, etiket, defter, arşiv, bağlantılar). Metin `saver` ile yazılır. */
   const patchNote = useCallback(
     async (note: ToolNote, values: NoteInput) => {
-      replaceLocal({ ...note, ...values } as ToolNote);
+      const before = Object.fromEntries(Object.keys(values).map((k) => [k, note[k as keyof ToolNote]]));
+      replaceLocal({ id: note.id, ...values } as ToolNote);
       try {
         replaceLocal(await updateNote(note.id, values));
         void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
       } catch (error) {
-        replaceLocal(note);
+        replaceLocal({ id: note.id, ...before } as ToolNote);
         toast.show({ message: errorText(error, "Not güncellenemedi."), tone: "danger" });
       }
     },
     [replaceLocal, queryClient, toast]
   );
 
-  /** Düzenleyici kaydı: yeniden adlandırılan notun [[bağlantıları]] diğer notlarda güncellenir. */
-  const serverTitles = useRef(new Map<number, string | null>());
-  const saveNote = useCallback(
-    async (id: number, input: NoteInput) => {
-      const before = items.find((n) => n.id === id);
-      // Önbellek hemen güncellenir: kayıt sürerken nota geri dönülürse eski metin görünmez.
-      if (before) replaceLocal({ ...before, ...input } as ToolNote);
-      // Başarısız kayıttan sonra da bağlantılar sunucudaki eski ada göre yenilenir.
-      if (before && !serverTitles.current.has(id)) serverTitles.current.set(id, before.title);
-      const saved = await updateNote(id, input);
-      const oldTitle = serverTitles.current.get(id);
-      serverTitles.current.delete(id);
-      replaceLocal(saved);
-      void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
-      if (oldTitle && saved.title && oldTitle !== saved.title) {
-        const newTitle = saved.title;
-        const affected = items.filter((n) => n.id !== id && n.access !== "viewer" && !n.deleted_at && renameLinks(n.body || "", oldTitle, newTitle) !== (n.body || ""));
-        affected.forEach((n) => {
-          const body = renameLinks(n.body || "", oldTitle, newTitle);
-          replaceLocal({ ...n, body });
-          void updateNote(n.id, { body }).then(replaceLocal).catch(() => undefined);
-        });
-        if (affected.length) toast.show({ message: `${affected.length} nottaki bağlantı yeni ada güncellendi.`, tone: "success" });
+  /** Notlar bırakılınca eski adla verilmiş [[bağlantılar]] sunucuda çevrilir; bu cihazdaki metinle not yazılmaz. */
+  const renames = useRef(createRenameQueue());
+  const openNote = useRef<number | null>(null);
+  openNote.current = editorId;
+  const relink = useCallback(
+    (openId: number | null) => {
+      for (const { id, from } of renames.current.take(openId)) {
+        relinkNote(id, from)
+          .then((changed) => {
+            changed.forEach(replaceLocal);
+            if (changed.length) toast.show({ message: `${changed.length} nottaki bağlantı yeni ada güncellendi.`, tone: "success" });
+          })
+          .catch(() => undefined); // eski sunucu (404) ya da bağlantı yok: hiçbir not yazılmaz
       }
-      return saved;
     },
-    [items, replaceLocal, queryClient, toast]
+    [replaceLocal, toast]
+  );
+  const relinkRef = useRef(relink);
+  relinkRef.current = relink;
+  useEffect(() => relinkRef.current(editorId), [editorId]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") relinkRef.current(null);
+    });
+    return () => {
+      openNote.current = null; // ekran kapandıktan sonra biten kayıt da bağlantıları çevirir
+      sub.remove();
+      relinkRef.current(null);
+    };
+  }, []);
+
+  const addToTop = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: [item, ...d.items.filter((n) => n.id !== item.id)] })), [setFull]);
+
+  /* Metin kaydı: not başına tek istek, sürüm denetimi (noteSave.ts). */
+  const applyToEditor = useRef<((id: number, make: (d: ToolNote) => NoteInput | null) => boolean) | null>(null);
+  useEffect(() => {
+    saver.onSending = (id, changes) => replaceLocal({ id, ...changes } as ToolNote);
+    saver.onSaved = (shown, before) => {
+      replaceLocal(shown);
+      void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
+      renames.current.saved(shown.id, before.title, shown.title);
+      relink(openNote.current);
+    };
+    saver.onStale = () => toast.show({ message: "Not başka yerde değişmişti; yenisi alındı. Görevi yeniden işaretle.", tone: "warn" });
+    saver.onFailed = (id, status) => {
+      if (id === openNote.current) return; // düzenleyicide yazıyor
+      if (status.kind === "conflict") toast.show({ message: "Not başka yerde de değişmiş. Yazdıkların duruyor; hangisi kalsın?", tone: "warn", action: { label: "Aç", onPress: () => setEditorId(id) } });
+      else if (status.kind === "error") toast.show({ message: errorText(status.error, "Not kaydedilemedi."), tone: "danger", action: { label: "Tekrar dene", onPress: () => void saver.flush(id) } });
+    };
+  }, [saver, replaceLocal, queryClient, relink, toast]);
+  useEffect(() => saver.sync(items), [saver, items]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", () => flushNoteSaves());
+    return () => {
+      sub.remove();
+      flushNoteSaves();
+    };
+  }, []);
+  /* Not açılınca tazelenir: bilgisayarda az önce yazılan metin çakışmadan gelsin. */
+  useEffect(() => {
+    if (editorId == null) return;
+    getNote(editorId)
+      .then((item) => !item.deleted_at && replaceLocal(item))
+      .catch(() => undefined);
+  }, [editorId, replaceLocal]);
+
+  const keepMine = useCallback(
+    async (mine: ToolNote, theirs: ToolNote) => {
+      // Öteki sürüm kendi cihazımızdansa geçmişe girmeyebilir: kopyası saklanır (web ile aynı).
+      if (!theirs.updated_by_name && (theirs.body || "").trim() && (theirs.body || "") !== (mine.body || "")) {
+        try {
+          addToTop(await createNote({ kind: theirs.kind, title: `${(theirs.title || "Başlıksız not").slice(0, 170)} (diğer sürüm)`, body: theirs.body, checklist: theirs.checklist, tags: theirs.tags }));
+        } catch (error) {
+          toast.show({ message: errorText(error, "Diğer sürümün kopyası oluşturulamadı; kayıt yapılmadı."), tone: "danger" });
+          return;
+        }
+      }
+      await saver.keepMine(mine.id, { kind: mine.kind, title: mine.title, body: mine.body, checklist: mine.checklist });
+    },
+    [saver, addToTop, toast]
+  );
+  const takeTheirs = useCallback(
+    async (mine: ToolNote, keep: "note" | "clipboard") => {
+      try {
+        if (keep === "note") addToTop(await createNote({ kind: mine.kind, title: `${(mine.title || "Başlıksız not").slice(0, 170)} (benim yazdıklarım)`, body: mine.body, checklist: mine.checklist, tags: mine.tags, emoji: mine.emoji }));
+        else if (!(await Clipboard.setStringAsync(noteText(mine)))) throw new Error("clipboard");
+      } catch (error) {
+        toast.show({ message: keep === "note" ? errorText(error, "Yeni not oluşturulamadı.") : "Panoya kopyalanamadı.", tone: "danger" });
+        return;
+      }
+      if (saver.takeTheirs(mine.id, mine)) toast.show({ message: keep === "note" ? "Yazdıkların yeni nota alındı." : "Yazdıkların panoda.", tone: "success" });
+      else toast.show({ message: "Bu sırada yazmaya devam ettin; yeniden seç.", tone: "warn" });
+    },
+    [saver, addToTop, toast]
   );
 
   const toggleTask = useCallback(
     (note: ToolNote, task: TileTask, checklist: boolean) => {
-      if (checklist) void patchNote(note, { checklist: note.checklist.map((c, i) => (i === task.index ? { ...c, done: !c.done } : c)) });
-      else void patchNote(note, { body: toggleTaskLine(note.body || "", task.index) });
+      const make = (n: ToolNote): NoteInput | null => {
+        if (checklist) return n.checklist[task.index]?.text === task.text ? { checklist: n.checklist.map((c, i) => (i === task.index ? { ...c, done: !c.done } : c)) } : null;
+        const body = n.body || "";
+        return (body.split("\n")[task.index] || "").trimEnd().endsWith(task.text.trimEnd()) ? { body: toggleTaskLine(body, task.index) } : null;
+      };
+      if (applyToEditor.current?.(note.id, make)) return;
+      if (saver.status(note.id).kind === "conflict") return setEditorId(note.id);
+      const changes = make(saver.latest(note));
+      if (!changes) return;
+      saver.edit(note, changes, { soft: true });
+      void saver.flush(note.id);
     },
-    [patchNote]
+    [saver]
   );
-
-  const addToTop = useCallback((item: ToolNote) => setFull((d) => ({ ...d, items: [item, ...d.items.filter((n) => n.id !== item.id)] })), [setFull]);
 
   const trashOne = useCallback(
     async (note: ToolNote) => {
@@ -568,19 +650,21 @@ export default function NotebookScreen() {
   const dropIfEmpty = useCallback(
     (id: number, empty: boolean) => {
       if (!fresh.current.delete(id) || !empty) return;
+      saver.drop(id);
       setFull((d) => ({ ...d, items: d.items.filter((n) => n.id !== id) }));
       void destroyNote(id).catch(() => undefined);
     },
-    [setFull]
+    [setFull, saver]
   );
   const closeEditor = useCallback(
     (empty: boolean) => {
       const id = editorId;
       setEditorId(null);
       if (id != null) dropIfEmpty(id, empty);
+      if (id != null && saver.status(id).kind === "conflict") toast.show({ message: "Bu notta seçimin bekliyor. Yazdıkların bu cihazda duruyor.", tone: "warn" });
       void queryClient.invalidateQueries({ queryKey: toolKeys.overview() });
     },
-    [editorId, dropIfEmpty, queryClient]
+    [editorId, dropIfEmpty, queryClient, saver, toast]
   );
 
   const openSheet = useCallback(
@@ -1077,7 +1161,10 @@ export default function NotebookScreen() {
         onDrawOpened={() => setDrawFor(null)}
         onClose={closeEditor}
         onLeave={dropIfEmpty}
-        onUpdate={saveNote}
+        saver={saver}
+        applyRef={applyToEditor}
+        onKeepMine={keepMine}
+        onTakeTheirs={takeTheirs}
         onAction={(kind, note, extra) => void onEditorAction(kind, note, extra)}
         onOpenTitle={(title) => void openByTitle(title)}
         onCreateNotebook={() => {

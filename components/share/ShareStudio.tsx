@@ -29,6 +29,7 @@
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
+import * as Clipboard from "expo-clipboard";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -50,7 +51,29 @@ import { font, SAFE, SHARE_FORMATS, type ShareFormat } from "@/lib/share/canvas"
 import { captureAndShare, shareFileName } from "@/lib/share/capture";
 import { SHARE_THEMES, shareTheme, type ShareThemeKey } from "@/lib/share/palette";
 import { colors, fonts, glowStyle, hairline, layout, radius, space, textScale, type, upperTR } from "@/theme";
+import { ShareTurn } from "./ShareTurn";
 import { makeFrame, type ShareFrame, type ShareTemplateDef } from "./canvas/types";
+
+/**
+ * İçerik havuzunun ek denetimleri (yönetim). Verilmezse stüdyo eski hâliyle
+ * çalışır; üyelerin gördüğü paylaşım ekranı değişmez.
+ */
+export interface StudioExtras {
+  /** Kare (1:1) boyu da sun. */
+  square?: boolean;
+  initialFormat?: ShareFormat;
+  initialTheme?: ShareThemeKey;
+  /** Açılışta seçili tasarım (şablon anahtarı); veride yoksa ilk tasarım. */
+  initialTemplate?: string;
+  /** Hazır gönderi metni: düzenlenir, kopyalanır, paylaşırken panoya alınır. */
+  postText?: string | null;
+  /** Kullanıcı "Paylaştım" dedi. */
+  onShared?: () => void;
+  /** Kullanıcının son boy / stil / tasarım seçimi (cihazda hatırlanır). */
+  onChoice?: (choice: { format: ShareFormat; theme: ShareThemeKey; template: string | null }) => void;
+  /** Aynı içeriği tam düzenleyicide aç. */
+  onAdvanced?: () => void;
+}
 
 export interface ShareStudioProps {
   visible: boolean;
@@ -65,11 +88,13 @@ export interface ShareStudioProps {
   /** Sayfaya özgü ayar (aralık sorusu, ölçüt, gün seçimi). */
   setup?: React.ReactNode;
   /** Veri henüz yok: önizleme yerine bekleme / boş durum. */
-  status?: { kind: "loading" } | { kind: "empty"; message: string } | null;
+  status?: { kind: "loading" } | { kind: "empty"; message: string; onRetry?: () => void } | null;
   /** Başlangıç teması ("neon" maç sonu kutlaması gibi). */
   initialTheme?: ShareThemeKey;
   /** Kullanıcı görsele kendi yazısını ekleyebilsin (üstte / altta bant). */
   editableText?: boolean;
+  /** İçerik havuzu ekleri. */
+  studio?: StudioExtras;
 }
 
 type CaptionPos = "top" | "bottom";
@@ -111,10 +136,16 @@ function CaptionBand({ f, text, pos }: { f: ShareFrame; text: string; pos: Capti
   );
 }
 
-const FORMAT_ITEMS = (Object.keys(SHARE_FORMATS) as ShareFormat[]).map((key) => ({
-  key,
-  label: key === "story" ? "Story · 9:16" : "Gönderi · 4:5",
-}));
+const FORMAT_ITEMS: { key: ShareFormat; label: string }[] = [
+  { key: "story", label: "Story · 9:16" },
+  { key: "post", label: "Gönderi · 4:5" },
+];
+/* İçerik havuzunda üç boy vardır; etiketler telefona sığsın diye kısadır. */
+const POOL_FORMAT_ITEMS: { key: ShareFormat; label: string }[] = [
+  { key: "post", label: "Gönderi 4:5" },
+  { key: "story", label: "Hikâye 9:16" },
+  { key: "square", label: "Kare 1:1" },
+];
 
 /** Küçük resim genişliği (dp). */
 const THUMB_W = 56;
@@ -130,11 +161,16 @@ export function ShareStudio({
   status,
   initialTheme = "gece",
   editableText = false,
+  studio,
 }: ShareStudioProps) {
   const insets = useSafeAreaInsets();
-  const [fmt, setFmt] = useState<ShareFormat>("story");
-  const [themeKey, setThemeKey] = useState<ShareThemeKey>(initialTheme);
-  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const [fmt, setFmt] = useState<ShareFormat>(studio?.initialFormat ?? "story");
+  const [themeKey, setThemeKey] = useState<ShareThemeKey>(studio?.initialTheme ?? initialTheme);
+  const [pickedKey, setPickedKey] = useState<string | null>(studio?.initialTemplate ?? null);
+  // Gönderi metni: kullanıcı dokunana kadar veriden gelen metin gösterilir.
+  const [postDraft, setPostDraft] = useState<string | null>(null);
+  const [postOpen, setPostOpen] = useState(false);
+  const postText = postDraft ?? studio?.postText ?? "";
   const [area, setArea] = useState<{ w: number; h: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
@@ -161,11 +197,14 @@ export function ShareStudio({
 
   // Şablon listesi değişirse (veri geldi, ayar değişti) seçim geçerli kalsın.
   useEffect(() => {
-    if (pickedKey && !templates.some((item) => item.key === pickedKey)) setPickedKey(null);
+    if (templates.length && pickedKey && !templates.some((item) => item.key === pickedKey)) setPickedKey(null);
   }, [pickedKey, templates]);
 
   useEffect(() => {
-    if (!visible) setNote(null);
+    if (!visible) {
+      setNote(null);
+      setTurn(null);
+    }
   }, [visible]);
 
   const [uw, uh] = SHARE_FORMATS[fmt].units;
@@ -186,13 +225,47 @@ export function ShareStudio({
     if (!area || Math.abs(area.w - width) > 1 || Math.abs(area.h - height) > 1) setArea({ w: width, h: height });
   };
 
-  const save = async () => {
+  /* Tek görsele sığmayan liste (kalabalık gün) birden çok görsele bölünür. */
+  const [page, setPage] = useState(0);
+  const pages = active?.pages?.(fmt) ?? 1;
+  const shownPage = Math.min(page, pages - 1);
+  /* Menüsü az önce kapanan görsel: kullanıcı işaretler ve sıradakine geçer. */
+  const [turn, setTurn] = useState<number | null>(null);
+
+  const onChoice = studio?.onChoice;
+  const choose = (next: { format?: ShareFormat; theme?: ShareThemeKey; template?: string }) => {
+    setTurn(null);
+    if (next.format) setFmt(next.format);
+    if (next.theme) setThemeKey(next.theme);
+    if (next.template) setPickedKey(next.template);
+    onChoice?.({ format: next.format ?? fmt, theme: next.theme ?? themeKey, template: next.template ?? active?.key ?? null });
+  };
+
+  const copyPost = async () => {
+    try {
+      await Clipboard.setStringAsync(postText);
+      setNote({ tone: "ok", text: "Metin kopyalandı." });
+    } catch {
+      setNote({ tone: "err", text: "Metin kopyalanamadı." });
+    }
+  };
+
+  const save = async (from = 0) => {
     if (!active || busy) return;
     setBusy(true);
     setNote(null);
     try {
-      const outcome = await captureAndShare(shotRef, fmt, shareFileName(...fileParts, active.key, fmt));
-      if (outcome === "downloaded") setNote({ tone: "ok", text: "PNG indirildi." });
+      // Menüden Instagram'a geçilince metin yapıştırılmaya hazır olsun.
+      if (postText) await Clipboard.setStringAsync(postText).catch(() => false);
+      if (pages > 1) {
+        // Sayfa çizilip arma görselleri otursun diye kısa beklenir.
+        setPage(from);
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
+      const outcome = await captureAndShare(shotRef, fmt, shareFileName(...fileParts, active.key, fmt, pages > 1 ? from + 1 : null));
+      setTurn(outcome !== "unavailable" && (pages > 1 || studio?.onShared) ? from : null);
+      if (outcome === "downloaded") setNote({ tone: "ok", text: postText ? "PNG indirildi, metin kopyalandı." : "PNG indirildi." });
+      else if (outcome === "shared" && postText) setNote({ tone: "ok", text: "Metin de kopyalandı; gönderiye yapıştırabilirsin." });
       else if (outcome === "unavailable") setNote({ tone: "err", text: "Bu cihazda paylaşım menüsü açılamadı." });
     } catch (error) {
       if (__DEV__) console.warn("Paylaşım görseli oluşturulamadı", error);
@@ -215,7 +288,7 @@ export function ShareStudio({
               collapsable={false}
               style={{ width: captureFrame.W, height: captureFrame.H, overflow: "hidden", backgroundColor: theme.bgBottom }}
             >
-              {active.render(captureFrame)}
+              {active.render(captureFrame, shownPage)}
               {captionText ? <CaptionBand f={captureFrame} text={captionText} pos={captionPos} /> : null}
             </View>
           </View>
@@ -225,7 +298,7 @@ export function ShareStudio({
         <KeyboardAvoidingView
           style={[styles.cover, { paddingTop: insets.top }]}
           behavior="padding"
-          enabled={editableText && Platform.OS === "ios"}
+          enabled={(editableText || Boolean(studio)) && Platform.OS === "ios"}
         >
           <View style={styles.topBar}>
             <Touchable
@@ -252,6 +325,19 @@ export function ShareStudio({
                 </Text>
               ) : null}
             </View>
+            {studio?.onAdvanced ? (
+              <Touchable
+                feedback="icon"
+                haptic="light"
+                onPress={studio.onAdvanced}
+                accessibilityRole="button"
+                accessibilityLabel="Stüdyoda düzenle"
+                style={styles.closeBtn}
+                hitSlop={8}
+              >
+                <Ionicons name="color-wand-outline" size={20} color={colors.textPrimary} />
+              </Touchable>
+            ) : null}
             <View style={styles.sizeTag}>
               <Text style={styles.sizeTagText} {...textScale.badge}>
                 {SHARE_FORMATS[fmt].px.join("×")}
@@ -270,6 +356,7 @@ export function ShareStudio({
                 <Text style={styles.emptyText} {...textScale.dense}>
                   {status.message}
                 </Text>
+                {status.onRetry ? <Button label="Yeniden dene" icon="refresh" variant="secondary" size="sm" style={{ alignSelf: "center" }} onPress={status.onRetry} /> : null}
               </View>
             ) : preview && active ? (
               <View
@@ -278,7 +365,7 @@ export function ShareStudio({
                 accessibilityLabel={`${active.label} önizlemesi`}
               >
                 <View style={{ width: preview.W, height: preview.H, overflow: "hidden", borderRadius: radius.md }}>
-                  {active.render(preview)}
+                  {active.render(preview, shownPage)}
                   {captionText ? <CaptionBand f={preview} text={captionText} pos={captionPos} /> : null}
                 </View>
               </View>
@@ -287,7 +374,7 @@ export function ShareStudio({
 
           {/* DENETİMLER */}
           <View style={[styles.panel, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-            <SegmentedControl items={FORMAT_ITEMS} value={fmt} onChange={setFmt} size="sm" />
+            <SegmentedControl items={studio?.square ? POOL_FORMAT_ITEMS : FORMAT_ITEMS} value={fmt} onChange={(format) => choose({ format })} size="sm" />
 
             {/* STİL — dört yayın paketi; her biri adıyla (renk noktası tek başına okunmuyordu). */}
             <View style={styles.styleRow} accessibilityRole="radiogroup" accessibilityLabel="Görsel stili">
@@ -297,12 +384,12 @@ export function ShareStudio({
                   colors={item.swatch}
                   label={item.label}
                   selected={item.key === themeKey}
-                  onPress={() => setThemeKey(item.key)}
+                  onPress={() => choose({ theme: item.key })}
                 />
               ))}
             </View>
 
-            {templates.length > 0 && !status ? (
+            {templates.length > 0 && !status && !postOpen ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -324,7 +411,7 @@ export function ShareStudio({
                             key={item.key}
                             feedback="chip"
                             haptic="selection"
-                            onPress={() => setPickedKey(item.key)}
+                            onPress={() => choose({ template: item.key })}
                             accessibilityRole="button"
                             accessibilityState={{ selected }}
                             accessibilityLabel={`Tasarım: ${item.label}`}
@@ -351,9 +438,18 @@ export function ShareStudio({
               </ScrollView>
             ) : null}
 
-            {setup ? <View style={styles.setup}>{setup}</View> : null}
+            {pages > 1 && !status && !postOpen ? (
+              <SegmentedControl
+                items={Array.from({ length: pages }, (_, i) => ({ key: String(i), label: `${i + 1}. görsel` }))}
+                value={String(shownPage)}
+                onChange={(key) => setPage(Number(key))}
+                size="sm"
+              />
+            ) : null}
 
-            {editableText && !status ? (
+            {setup && !postOpen ? <View style={styles.setup}>{setup}</View> : null}
+
+            {editableText && !status && !postOpen ? (
               <View style={styles.setup}>
                 <Input
                   size="sm"
@@ -371,16 +467,61 @@ export function ShareStudio({
               </View>
             ) : null}
 
-            <Button
-              label={busy ? "Hazırlanıyor…" : "Kaydet / Paylaş"}
-              icon="download-outline"
-              size="lg"
-              fullWidth
-              loading={busy}
-              disabled={!ready}
-              onPress={save}
-              accessibilityHint="Görseli tam çözünürlükte oluşturur ve paylaşım menüsünü açar"
-            />
+            {studio && postText && !status ? (
+              postOpen ? (
+                <View style={styles.setup}>
+                  <Input
+                    value={postText}
+                    onChangeText={setPostDraft}
+                    multiline
+                    numberOfLines={7}
+                    accessibilityLabel="Gönderi metni"
+                    hint="Metin lig verisinden hazırlandı; istediğin gibi değiştir."
+                  />
+                  <Button label="Metni bitir" variant="secondary" size="sm" onPress={() => setPostOpen(false)} />
+                </View>
+              ) : (
+                <View style={styles.postRow}>
+                  <Touchable
+                    feedback="row"
+                    onPress={() => setPostOpen(true)}
+                    style={styles.postText}
+                    accessibilityRole="button"
+                    accessibilityLabel="Gönderi metnini düzenle"
+                  >
+                    <Text style={styles.postTitle} {...textScale.badge}>
+                      Gönderi metni
+                    </Text>
+                    <Text style={styles.postPreview} numberOfLines={1} {...textScale.dense}>
+                      {postText.replace(/\s*\n+\s*/g, " · ")}
+                    </Text>
+                  </Touchable>
+                  <Button label="Kopyala" icon="copy-outline" variant="secondary" size="sm" onPress={() => void copyPost()} />
+                </View>
+              )
+            ) : null}
+
+            {turn != null && !busy ? (
+              <ShareTurn
+                label={pages > 1 ? "Görsel paylaşım menüsüne verildi" : "Bunu paylaştın mı?"}
+                index={turn}
+                total={pages}
+                onMark={studio?.onShared && turn + 1 === pages ? studio.onShared : undefined}
+                onNext={() => void save(turn + 1)}
+                onFinish={() => setTurn(null)}
+              />
+            ) : (
+              <Button
+                label={busy ? "Hazırlanıyor…" : pages > 1 ? `${pages} görseli sırayla paylaş` : "Kaydet / Paylaş"}
+                icon="download-outline"
+                size="lg"
+                fullWidth
+                loading={busy}
+                disabled={!ready}
+                onPress={() => void save()}
+                accessibilityHint="Görseli tam çözünürlükte oluşturur ve paylaşım menüsünü açar"
+              />
+            )}
             <Text style={[styles.hint, note?.tone === "err" ? styles.hintErr : null]} {...textScale.dense}>
               {note?.text ??
                 (Platform.OS === "web"
@@ -526,6 +667,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: space.lg,
     gap: space.md,
+  },
+  postRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  postText: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  postTitle: {
+    ...type.meta,
+    color: colors.textTertiary,
+  },
+  postPreview: {
+    ...type.bodySm,
+    color: colors.textPrimary,
   },
   styleRow: {
     flexDirection: "row",

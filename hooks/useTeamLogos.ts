@@ -13,7 +13,7 @@ import type { ApiTeam } from "@/lib/types";
 export function useTeamLogos() {
   const { cityLabel } = useScope();
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: queryKeys.teamsByCity(cityLabel || undefined),
     queryFn: () => getTeamsByCity(cityLabel),
     enabled: Boolean(cityLabel),
@@ -41,6 +41,8 @@ export function useTeamLogos() {
     };
 
     return {
+      /** Logolar ilk kez alınıyor. */
+      loading: isLoading,
       resolve,
       logoFor: (teamId?: number | null, teamName?: string | null) =>
         resolve(teamId, teamName)?.logo ?? null,
@@ -48,5 +50,5 @@ export function useTeamLogos() {
       idFor: (teamId?: number | null, teamName?: string | null) =>
         resolve(teamId, teamName)?.id ?? (teamId ?? null),
     };
-  }, [data]);
+  }, [data, isLoading]);
 }

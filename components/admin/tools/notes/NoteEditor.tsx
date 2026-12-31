@@ -5,7 +5,8 @@
  * madde, numara, alıntı, kod, bağlantı, [[not bağlantısı]]), Enter ile liste
  * sürdürme ve "Yaz / Önizleme" geçişi. Önizlemede onay kutusuna dokunmak
  * metindeki işareti çevirir. Liste notunda maddeler ayrı düzenlenir.
- * KAYIT: yazarken 700 ms sonra kendiliğinden; "Bitti" bekleyeni hemen yazar.
+ * KAYIT: yazarken 700 ms sonra kendiliğinden; "Bitti" bekleyeni hemen yazar. Sıra ve
+ * sürüm denetimi noteSave.ts'te. Not başka yerde değiştiyse kayıt durur, kullanıcı seçer.
  * ÜST BİLGİ: simge, başlık, sabitleme; defter, etiketler, renk, proje ve kişi
  * bağlantıları, geri bağlantılar, sözcük sayısı.
  * "⋯" MENÜSÜ: sürüm geçmişi, paylaş, bağla, göreve çevir, ajandaya ekle,
@@ -24,7 +25,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet, type SheetAction } from "@/components/admin";
-import { BottomSheet, Button, Chip, ChipGroup, Input, Touchable, useToast, withAlpha } from "@/components/ui";
+import { BottomSheet, Button, Chip, ChipGroup, Input, Touchable, withAlpha } from "@/components/ui";
 import { errorText } from "@/lib/admin/errors";
 import { formatDateTime } from "@/lib/admin/format";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
@@ -37,6 +38,8 @@ import { ChecklistEditor, NoteColorPicker, TagInput } from "../NoteParts";
 import { NoteDrawings } from "./drawing/NoteDrawings";
 import { NoteMarkdown } from "./NoteMarkdown";
 import { NotebookPicker } from "./NoteSheets";
+import type { NoteSaver } from "./noteSave";
+import { useNoteSaveStatus } from "./useNoteSaver";
 import {
   applyFormat,
   backlinks,
@@ -106,8 +109,6 @@ const payloadOf = (d: Draft): NoteInput => ({
   pinned: d.pinned,
 });
 
-type SaveState = "saved" | "dirty" | "saving" | { error: string };
-
 const TOOLBAR: { kind: FormatKind; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
   { kind: "h2", icon: "text-outline", label: "Başlık" },
   { kind: "bold", icon: "text", label: "Kalın" },
@@ -131,7 +132,10 @@ export function NoteEditor({
   onDrawOpened,
   onClose,
   onLeave,
-  onUpdate,
+  saver,
+  applyRef,
+  onKeepMine,
+  onTakeTheirs,
   onAction,
   onOpenTitle,
   onCreateNotebook,
@@ -150,13 +154,20 @@ export function NoteEditor({
   onClose: (empty: boolean) => void;
   /** Bölmede başka nota geçildi. */
   onLeave?: (id: number, empty: boolean) => void;
-  onUpdate: (id: number, input: NoteInput) => Promise<unknown>;
+  saver: NoteSaver;
+  /** Açık nota karttan yapılan değişiklik düzenleyicideki metne uygulanır. */
+  applyRef: React.MutableRefObject<((id: number, make: (d: ToolNote) => NoteInput | null) => boolean) | null>;
+  /** Çakışma: seçimler (kopyalama ve yeni not ekranın işidir). */
+  onKeepMine: (mine: ToolNote, theirs: ToolNote) => Promise<void>;
+  onTakeTheirs: (mine: ToolNote, keep: "note" | "clipboard") => Promise<void>;
   onAction: (kind: EditorAction, note: ToolNote, extra?: string) => void;
   onOpenTitle: (title: string) => void;
   onCreateNotebook: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(note ? draftOf(note) : null);
-  const [state, setState] = useState<SaveState>("saved");
+  const [draft, setDraft] = useState<Draft | null>(note ? draftOf(saver.latest(note)) : null);
+  const status = useNoteSaveStatus(saver, note?.id ?? null);
+  const [choosing, setChoosing] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [menu, setMenu] = useState(false);
   const [pickNotebook, setPickNotebook] = useState(false);
@@ -164,17 +175,14 @@ export function NoteEditor({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [linkQuery, setLinkQuery] = useState("");
   const [forced, setForced] = useState<{ start: number; end: number } | undefined>(undefined);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Draft | null>(draft);
   latest.current = draft;
   const sel = useRef({ start: 0, end: 0 });
-  const dirty = useRef(false);
   /** Yalnız çizim taşıyan not boş sayılmaz. */
   const drawnId = useRef<number | null>(null);
-  const toast = useToast();
   const insets = useSafeAreaInsets();
-  const callbacks = useRef({ onUpdate, onLeave, pane });
-  callbacks.current = { onUpdate, onLeave, pane };
+  const callbacks = useRef({ onLeave, pane });
+  callbacks.current = { onLeave, pane };
 
   const readOnly = !note || note.access === "viewer" || Boolean(note.deleted_at);
   const owner = !note?.access || note.access === "owner";
@@ -183,27 +191,30 @@ export function NoteEditor({
 
   /** Nottan çıkılırken bekleyen yazı KENDİ notuna kaydedilir. */
   const leave = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
     const value = latest.current;
     if (!value) return;
-    if (dirty.current) {
-      dirty.current = false;
-      const send = () => {
-        callbacks.current.onUpdate(value.id, payloadOf(value)).catch((error: unknown) =>
-          toast.show({ message: errorText(error, "Not kaydedilemedi."), tone: "danger", action: { label: "Tekrar dene", onPress: send } })
-        );
-      };
-      send();
-    }
+    void saver.flush(value.id);
     if (callbacks.current.pane) callbacks.current.onLeave?.(value.id, isEmpty(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [saver]);
 
   /* Not değişince ya da sayfa açılınca taslak yeniden kurulur (kayıt dönüşü taslağı ezmez). */
   const noteId = visible && note ? note.id : null;
   const opened = useRef<number | null>(null);
   useEffect(() => {
-    if (opened.current === noteId) return;
+    if (opened.current === noteId) {
+      if (!note || noteId == null) return;
+      // Başka yerde yazılan yeni metin (bekleyen yazı yoksa) ve dokunulmamış etiket, renk… alınır.
+      const newer = saver.track(note);
+      const unsaved = saver.unsaved(note.id);
+      const fresh = draftOf(saver.latest(note));
+      setDraft((prev) => {
+        if (!prev || prev.id !== note.id) return prev;
+        const next = newer ? fresh : { ...prev };
+        for (const key of ["tags", "color", "emoji", "pinned", "notebook_id"] as const) if (!(key in unsaved)) Object.assign(next, { [key]: fresh[key] });
+        return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+      });
+      return;
+    }
     if (opened.current != null) leave();
     opened.current = noteId;
     if (!note || noteId == null) {
@@ -211,13 +222,14 @@ export function NoteEditor({
       setDraft(null);
       return;
     }
-    const next = draftOf(note);
+    saver.track(note);
+    const next = draftOf(saver.latest(note));
     latest.current = next;
     setDraft(next);
-    setState("saved");
+    void saver.flush(note.id); // önceki denemede kaydedilemeyen yazı
     setMode(note.access === "viewer" || note.deleted_at ? "preview" : "write");
     sel.current = { start: next.body.length, end: next.body.length };
-  }, [noteId, note, leave]);
+  }, [noteId, note, leave, saver, status]); // status: çakışma çözülünce liste zaten yeni metni taşıyor olabilir
 
   useEffect(
     () => () => {
@@ -227,36 +239,35 @@ export function NoteEditor({
     [leave]
   );
 
-  const persist = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    const value = latest.current;
-    if (!value || !dirty.current) return;
-    dirty.current = false;
-    setState("saving");
-    try {
-      await callbacks.current.onUpdate(value.id, payloadOf(value));
-      if (latest.current?.id === value.id) setState((s) => (s === "saving" ? "saved" : s));
-    } catch (error) {
-      if (latest.current?.id !== value.id) return;
-      dirty.current = true;
-      setState({ error: errorText(error, "Kaydedilemedi.") });
-    }
-  }, []);
-
+  const base = useRef(note);
+  base.current = note;
   const change = useCallback(
     (patch: Partial<Draft>) => {
-      if (readOnly) return;
-      setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
-      dirty.current = true;
-      setState("dirty");
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void persist(), 700);
+      const target = base.current;
+      if (readOnly || !target || latest.current?.id !== target.id) return;
+      const next = { ...latest.current, ...patch };
+      latest.current = next;
+      setDraft(next);
+      const all = payloadOf(next);
+      saver.edit(target, Object.fromEntries(Object.keys(patch).map((k) => [k, all[k as keyof NoteInput]])));
     },
-    [readOnly, persist]
+    [readOnly, saver]
   );
+  useEffect(() => {
+    applyRef.current = (id, make) => {
+      const value = latest.current;
+      if (!value || value.id !== id || opened.current !== id || !base.current) return false;
+      const patch = make({ ...base.current, ...payloadOf(value) } as ToolNote);
+      if (patch) change(patch as Partial<Draft>);
+      return true;
+    };
+    return () => {
+      applyRef.current = null;
+    };
+  }, [applyRef, change]);
 
   const close = () => {
-    if (dirty.current) void persist();
+    if (latest.current) void saver.flush(latest.current.id);
     onClose(isEmpty(latest.current));
   };
 
@@ -335,7 +346,7 @@ export function NoteEditor({
   const stats = textStats({ title: draft.title, body: draft.body, checklist: draft.checklist });
   const tasks = taskStats({ body: draft.body, checklist: draft.checklist });
   const act = (kind: EditorAction, extra?: string) => {
-    if (dirty.current) void persist();
+    void saver.flush(note.id);
     setMenu(false);
     onAction(kind, current, extra);
   };
@@ -357,7 +368,18 @@ export function NoteEditor({
     { label: "Kalıcı sil", icon: "close-circle-outline", danger: true, hidden: !note.deleted_at, onPress: () => act("destroy") },
   ];
 
-  const stateText = state === "saving" ? "Kaydediliyor…" : state === "dirty" ? "Yazılıyor…" : state === "saved" ? "Kaydedildi" : state.error;
+  const failed = status.kind === "error" || status.kind === "conflict";
+  const stateText = status.kind === "saving" ? "Kaydediliyor…" : status.kind === "dirty" ? "Yazılıyor…" : status.kind === "saved" ? "Kaydedildi" : status.kind === "error" ? errorText(status.error, "Kaydedilemedi.") : "Kaydedilmedi";
+  const theirs = status.kind === "conflict" ? status.theirs : null;
+  const settle = async (run: () => Promise<void>) => {
+    setChoosing(false);
+    setResolving(true);
+    try {
+      await run();
+    } finally {
+      setResolving(false);
+    }
+  };
   const showPreview = readOnly || mode === "preview";
   const bodyForPreview = [draft.body, ...(draft.kind === "checklist" ? draft.checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.text}`) : [])].filter(Boolean).join("\n");
 
@@ -367,7 +389,7 @@ export function NoteEditor({
           <Touchable feedback="icon" haptic="light" onPress={() => setMenu(true)} style={styles.footIcon} accessibilityRole="button" accessibilityLabel="Not işlemleri">
             <Ionicons name="ellipsis-horizontal-circle-outline" size={26} color={colors.textPrimary} />
           </Touchable>
-          <Text style={[styles.state, typeof state === "object" ? styles.stateError : null]} numberOfLines={2} accessibilityLiveRegion="polite" {...textScale.dense}>
+          <Text style={[styles.state, failed ? styles.stateError : null]} numberOfLines={2} accessibilityLiveRegion="polite" {...textScale.dense}>
             {readOnly ? "" : stateText}
           </Text>
           {note.deleted_at ? <Button label="Geri al" icon="arrow-undo" onPress={() => act("restore")} size="md" /> : <Button label="Bitti" onPress={close} size="md" />}
@@ -381,6 +403,18 @@ export function NoteEditor({
         <Banner icon="eye-outline" text={`${note.owner?.name || "Not sahibi"} bu notu seninle görüntüleyici olarak paylaştı.`} />
       ) : note.access === "editor" ? (
         <Banner icon="create-outline" text={`${note.owner?.name || "Not sahibi"} ile ortak not. Düzenleyebilirsin.`} />
+      ) : null}
+
+      {theirs ? (
+        <View style={styles.conflict} accessibilityRole="alert">
+          <Text style={styles.conflictText} {...textScale.dense}>
+            {`Bu not ${theirs.updated_by_name ? `${theirs.updated_by_name} tarafından` : "başka bir cihazda"} değiştirildi. Seçene kadar kayıt durur; yazdıkların bu cihazda.`}
+          </Text>
+          <View style={styles.conflictRow}>
+            <Button label="Benimkini kaydet" variant="secondary" size="sm" disabled={resolving} onPress={() => void settle(() => onKeepMine(current, theirs))} />
+            <Button label="Yenisini al" size="sm" disabled={resolving} onPress={() => setChoosing(true)} />
+          </View>
+        </View>
       ) : null}
 
       <View style={[styles.editor, draft.color ? { backgroundColor: withAlpha(draft.color, 0.18), borderColor: draft.color } : null]}>
@@ -578,6 +612,15 @@ export function NoteEditor({
         {stats.words} sözcük · ~{stats.minutes} dk okuma · Son düzenleme: {formatDateTime(note.updatedAt)}
       </Text>
 
+      <ActionSheet
+        visible={choosing && theirs != null}
+        onClose={() => setChoosing(false)}
+        title="Senin yazdıkların ne olsun?"
+        actions={[
+          { label: "Yeni nota al", icon: "document-text-outline", hint: "İki metin de kalır", onPress: () => void settle(() => onTakeTheirs(current, "note")) },
+          { label: "Panoya kopyala", icon: "copy-outline", hint: "Not, diğer cihazdaki hâline döner", onPress: () => void settle(() => onTakeTheirs(current, "clipboard")) },
+        ]}
+      />
       <ActionSheet visible={menu} onClose={() => setMenu(false)} title={draft.title || "Not"} actions={menuActions} />
 
       <NotebookPicker
@@ -682,6 +725,9 @@ const styles = StyleSheet.create({
   state: { flex: 1, ...type.caption, color: colors.textTertiary, textAlign: "right" },
   stateError: { color: colors.danger },
   banner: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: APP.accentSoft },
+  conflict: { gap: space.sm, padding: space.md, marginBottom: space.md, borderRadius: radius.lg, backgroundColor: colors.warnDim },
+  conflictText: { ...type.bodySm, color: colors.textPrimary },
+  conflictRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   bannerText: { ...type.caption, color: colors.textPrimary, flex: 1 },
   editor: { padding: space.md, gap: space.sm, borderRadius: radius.xl, borderWidth: hairline, borderColor: colors.border, backgroundColor: colors.surface1 },
   top: { flexDirection: "row", alignItems: "center", gap: space.sm },

@@ -21,11 +21,14 @@
 import type { TextStyle } from "react-native";
 import { fonts } from "@/theme/fonts";
 
-export type ShareFormat = "story" | "post";
+/** "square" yalnız İçerik havuzunda seçilebilir (ShareStudio `studio.square`). */
+export type ShareFormat = "story" | "post" | "square";
 
 export const SHARE_FORMATS: Record<ShareFormat, { label: string; short: string; px: [number, number]; units: [number, number] }> = {
   story: { label: "Story 1080×1920", short: "Story", px: [1080, 1920], units: [360, 640] },
   post: { label: "Post 1080×1350", short: "Post", px: [1080, 1350], units: [360, 450] },
+  /* Kare, gönderi yerleşiminin aynı boyda daha geniş tuvalidir: hiçbir şablon taşmaz. */
+  square: { label: "Kare 1080×1080", short: "Kare", px: [1080, 1080], units: [450, 450] },
 };
 
 /**
@@ -37,6 +40,7 @@ export const SHARE_FORMATS: Record<ShareFormat, { label: string; short: string; 
 export const SAFE: Record<ShareFormat, { top: number; bottom: number; side: number }> = {
   story: { top: 46, bottom: 40, side: 22 },
   post: { top: 16, bottom: 14, side: 20 },
+  square: { top: 16, bottom: 14, side: 65 },
 };
 
 /** Tuvalin tasarım genişliği (birim). */
@@ -44,9 +48,9 @@ export const BASE_UNITS = 360;
 
 export type Unit = (n: number) => number;
 
-/** Verilen piksel genişliği için birim çevirici. */
-export function unitFor(width: number): Unit {
-  const k = width / BASE_UNITS;
+/** Verilen piksel genişliği için birim çevirici (`units`: tuvalin birim genişliği). */
+export function unitFor(width: number, units = BASE_UNITS): Unit {
+  const k = width / units;
   return (n: number) => n * k;
 }
 

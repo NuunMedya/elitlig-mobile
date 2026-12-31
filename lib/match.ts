@@ -1,3 +1,4 @@
+import { ASSIST_CODES, eventCode, GOAL_CODES, OWN_GOAL_CODES, RED_CODES, YELLOW_CODES } from "./matchEventCodes";
 import type { ApiMatch, ApiMatchEvent, MacDurumu, MatchState } from "./types";
 
 /**
@@ -39,32 +40,14 @@ export const asMacDurumu = (state: MatchState): MacDurumu =>
 
 /* ===================== OLAYLAR ===================== */
 
-/** constants/matchEvents.js ile aynı kod aileleri. */
-const GOAL_CODES = [
-  "GOAL",
-  "PEN_GOAL",
-  "GOAL_RIGHT_FOOT",
-  "GOAL_LEFT_FOOT",
-  "GOAL_HEADER",
-  "GOAL_PENALTY",
-  "GOAL_FREEKICK",
-  "GOAL_LONG_RIGHT",
-  "GOAL_LONG_LEFT",
-];
-/** GOAL_OWN: reji panelinin (canlı yayın) kullandığı kod. */
-const OWN_GOAL_CODES = ["OG", "OWN_GOAL", "GOAL_OWN"];
-const YELLOW_CODES = ["YELLOW", "YELLOW_CARD"];
-const RED_CODES = ["RED", "RED_CARD"];
-
-const code = (event: Pick<ApiMatchEvent, "olay_kodu">) =>
-  String(event.olay_kodu ?? "").trim().toUpperCase();
+const code = (event: Pick<ApiMatchEvent, "olay_kodu">) => eventCode(event.olay_kodu);
 
 export const isGoal = (event: ApiMatchEvent) => GOAL_CODES.includes(code(event));
 export const isOwnGoal = (event: ApiMatchEvent) => OWN_GOAL_CODES.includes(code(event));
 export const isYellowCard = (event: ApiMatchEvent) => YELLOW_CODES.includes(code(event));
 export const isRedCard = (event: ApiMatchEvent) => RED_CODES.includes(code(event));
 export const isSubstitution = (event: ApiMatchEvent) => code(event) === "SUBSTITUTION";
-export const isAssist = (event: ApiMatchEvent) => code(event) === "ASSIST";
+export const isAssist = (event: ApiMatchEvent) => ASSIST_CODES.includes(code(event));
 
 /** Zaman tünelinde gösterilmeye değer olaylar (istatistik kodları elenir). */
 export const isTimelineEvent = (event: ApiMatchEvent) =>
@@ -98,9 +81,11 @@ export const EVENT_LABEL: Record<EventKind, string> = {
 export function goalDetail(event: ApiMatchEvent): string | null {
   switch (code(event)) {
     case "GOAL_HEADER":
+    case "KAFA_GOL":
       return "kafa";
     case "GOAL_PENALTY":
     case "PEN_GOAL":
+    case "PENALTI_GOL":
       return "penaltı";
     case "GOAL_FREEKICK":
       return "serbest vuruş";

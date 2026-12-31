@@ -19,10 +19,12 @@ export interface ShareTemplateDef {
   label: string;
   /** Seçicideki grup başlığı ("Skor", "Detay", "Oyuncu"). Aynı gruptakiler yan yana durur. */
   group?: string;
-  render: (frame: ShareFrame) => ReactNode;
+  /** Tek görsele sığmayan liste kaç görsele bölünür (verilmezse 1). */
+  pages?: (fmt: ShareFormat) => number;
+  render: (frame: ShareFrame, page?: number) => ReactNode;
 }
 
 export function makeFrame(fmt: ShareFormat, width: number, t: ShareTheme): ShareFrame {
   const [uw, uh] = SHARE_FORMATS[fmt].units;
-  return { fmt, story: fmt === "story", W: width, H: (width * uh) / uw, u: unitFor(width), t };
+  return { fmt, story: fmt === "story", W: width, H: (width * uh) / uw, u: unitFor(width, uw), t };
 }

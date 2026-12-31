@@ -42,7 +42,7 @@ export function appBadge(key: string, counters: AdminCounters): number | null {
 }
 
 /** "Diğer" uygulamaların kategorisi — operasyon (lig işi) ya da çalışma aracı. */
-const OPS_KEYS = new Set(["talepler", "maclar", "sahalar"]);
+const OPS_KEYS = new Set(["talepler", "maclar", "cagri-merkezi"]);
 
 const fold = (value: string) =>
   value

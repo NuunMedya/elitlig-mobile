@@ -1,21 +1,24 @@
 /**
  * NOT ÖNİZLEMESİ — Markdown benzeri metni okunur biçimde çizer (web MarkdownView).
  *
- * Başlık, kalın / italik / üstü çizili, kod, alıntı, madde / numaralı / onay
+ * Başlık, kalın / italik / üstü çizili, ==vurgu==, kod, alıntı, bilgi kutusu
+ * (> [!info]), açılır bölüm (> [+]), madde / numaralı / onay
  * kutulu liste, tablo, ayraç, bağlantı ve [[not bağlantısı]]. Onay kutusuna
  * dokunmak metindeki `[ ]` işaretini çevirir (`onToggleTask`); [[bağlantı]]
  * dokunuşu ilgili notu açar (yoksa oluşturur).
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { Touchable } from "@/components/ui";
+import { withAlpha } from "@/components/ui/Badge";
 import { TOOL_APPS } from "@/lib/admin/toolApps";
+import { todoLabelHex } from "@/lib/admin/toolPalette";
 import { colors, fonts, hairline, radius, space, textScale, touchSlop, type } from "@/theme";
 
-import { parseBlocks, type Block, type Inline } from "./noteUtils";
+import { parseBlocks, type Block, type CalloutTone, type Inline, type MarkColor } from "./noteUtils";
 
 const APP = TOOL_APPS["not-defteri"];
 
@@ -42,6 +45,12 @@ function Inlines({ tokens, onWiki }: { tokens: Inline[]; onWiki?: (title: string
               <Inlines tokens={t.children} onWiki={onWiki} />
             </Text>
           );
+        if (t.type === "mark")
+          return (
+            <Text key={i} style={{ backgroundColor: withAlpha(MARKS[t.color], 0.28) }}>
+              <Inlines tokens={t.children} onWiki={onWiki} />
+            </Text>
+          );
         const style = t.type === "bold" ? styles.bold : t.type === "italic" ? styles.italic : styles.strike;
         return (
           <Text key={i} style={style}>
@@ -50,6 +59,29 @@ function Inlines({ tokens, onWiki }: { tokens: Inline[]; onWiki?: (title: string
         );
       })}
     </>
+  );
+}
+
+const MARKS: Record<MarkColor, string> = { y: colors.yellowCard, g: colors.win, b: todoLabelHex("blue"), p: colors.info, r: colors.danger, o: colors.warn };
+const BOXES: Record<CalloutTone, string> = { info: colors.infoDim, ok: colors.winDim, warn: colors.warnDim, danger: colors.dangerDim, plain: colors.surface2 };
+
+/** Açılır bölüm: kapalı başlar, metne bir şey yazmaz. */
+function Fold({ block, onWiki }: { block: Extract<Block, { type: "toggle" }>; onWiki?: (title: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.stack}>
+      <Touchable feedback="row" haptic="selection" onPress={() => setOpen((v) => !v)} style={styles.foldHead} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={block.label || "Bölüm"}>
+        <Ionicons name={open ? "chevron-down" : "chevron-forward"} size={16} color={colors.textSecondary} />
+        <Text style={[styles.paragraph, styles.itemText, styles.bold]} {...textScale.long}>
+          <Inlines tokens={block.title} onWiki={onWiki} />
+        </Text>
+      </Touchable>
+      {open ? (
+        <View style={styles.foldBody}>
+          <Blocks blocks={block.children} onWiki={onWiki} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -88,9 +120,27 @@ function Blocks({ blocks, onToggleTask, onWiki }: { blocks: Block[]; onToggleTas
         if (b.type === "quote")
           return (
             <View key={i} style={styles.quote}>
-              <Blocks blocks={b.children} onToggleTask={onToggleTask} onWiki={onWiki} />
+              {/* İç satır numaraları nottakiyle aynı değildir: alıntı ve kutu içindeki görev buradan işaretlenmez (web ile aynı). */}
+              <Blocks blocks={b.children} onWiki={onWiki} />
             </View>
           );
+        if (b.type === "callout")
+          return (
+            <View key={i} style={[styles.callout, { backgroundColor: BOXES[b.tone] }]}>
+              <Text style={styles.calloutIcon} accessibilityElementsHidden importantForAccessibility="no" {...textScale.dense}>
+                {b.icon}
+              </Text>
+              <View style={[styles.stack, styles.itemText]}>
+                {b.title.length ? (
+                  <Text style={styles.paragraph} {...textScale.long}>
+                    <Inlines tokens={b.title} onWiki={onWiki} />
+                  </Text>
+                ) : null}
+                {b.children.length ? <Blocks blocks={b.children} onWiki={onWiki} /> : null}
+              </View>
+            </View>
+          );
+        if (b.type === "toggle") return <Fold key={i} block={b} onWiki={onWiki} />;
         if (b.type === "table")
           return (
             <View key={i} style={styles.table}>
@@ -170,6 +220,10 @@ const styles = StyleSheet.create({
   codeBlock: { padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface3 },
   codeText: { ...type.bodySm, fontFamily: "Courier", color: colors.textPrimary },
   quote: { paddingLeft: space.md, borderLeftWidth: 3, borderLeftColor: APP.accent },
+  callout: { flexDirection: "row", alignItems: "flex-start", gap: space.sm, padding: space.md, borderRadius: radius.lg },
+  calloutIcon: { ...type.body },
+  foldHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 44 },
+  foldBody: { paddingLeft: space.lg },
   list: { gap: space.xs },
   item: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   itemText: { flex: 1 },

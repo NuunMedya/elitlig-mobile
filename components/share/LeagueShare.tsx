@@ -20,6 +20,7 @@ import { useTeamLogos } from "@/hooks/useTeamLogos";
 import { getMatches } from "@/lib/api/matches";
 import { getPlayerRankings } from "@/lib/api/players";
 import { getStandings } from "@/lib/api/standings";
+import { fixturesPost, postMatch, rankingPost, standingsPost } from "@/lib/admin/contentPool/posts";
 import { matchState } from "@/lib/match";
 import { queryKeys } from "@/lib/queryKeys";
 import { clampRange, dayMonth, focusWindow, num, weekday } from "@/lib/share/format";
@@ -28,7 +29,7 @@ import { useScope } from "@/providers/ScopeProvider";
 import { space } from "@/theme";
 import { instagramHandle } from "./MatchShare";
 import { MAX_ROWS, RangeSetup, type RangeMode } from "./RangeSetup";
-import { ShareStudio } from "./ShareStudio";
+import { ShareStudio, type StudioExtras } from "./ShareStudio";
 import { fixturesTemplates } from "./templates/fixtures";
 import { playersTemplates, type RankedPlayer } from "./templates/players";
 import { tableTemplates } from "./templates/table";
@@ -69,9 +70,13 @@ export interface LeagueShareProps {
   initialSort?: PlayerSort;
   /** Görsele kendi yazısını ekleme alanı (yönetimdeki İçerik havuzu). */
   editableText?: boolean;
+  /** İçerik havuzu ekleri; `postText` burada veriden üretilir. */
+  studio?: Omit<StudioExtras, "postText">;
+  /** Fikstürde açılış günü (YYYY-AA-GG). */
+  initialDay?: string | null;
 }
 
-export function LeagueShare({ visible, onClose, tab, initialSort, editableText = false }: LeagueShareProps) {
+export function LeagueShare({ visible, onClose, tab, initialSort, editableText = false, studio, initialDay = null }: LeagueShareProps) {
   const scope = useScope();
   const teams = useTeamLogos();
   const focus = useShareFocus(visible);
@@ -172,8 +177,10 @@ export function LeagueShare({ visible, onClose, tab, initialSort, editableText =
     const next = days.find(([key, list]) => key >= todayKey && list.some((m) => matchState(m) !== "finished"));
     return (next ?? days.filter(([key]) => key <= todayKey).pop() ?? days[0])?.[0] ?? null;
   }, [days, todayKey]);
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const day = pickedDay && days.some(([key]) => key === pickedDay) ? pickedDay : defaultDay;
+  const [pickedDay, setPickedDay] = useState<string | null>(initialDay);
+  // İstenen açılış günü bu sezonda yoksa başka güne düşülmez: yanlış günün görseli çıkmasın.
+  const dayMissing = pickedDay != null && pickedDay === initialDay && !days.some(([key]) => key === pickedDay);
+  const day = pickedDay && (dayMissing || days.some(([key]) => key === pickedDay)) ? pickedDay : defaultDay;
   /* Gün şeridi: seçili günün çevresindeki 12 gün (sezon yüzlerce gün olabilir). */
   const dayChips = useMemo(() => {
     // Seçili gün şeridin başında görünsün (yatay şerit kendiliğinden kaymaz).
@@ -272,6 +279,15 @@ export function LeagueShare({ visible, onClose, tab, initialSort, editableText =
       </View>
     ) : null;
 
+  /* Gönderi metni yalnız İçerik havuzunda: görselde yazan sıralamanın aynısı. */
+  const postText = useMemo(() => {
+    if (!studio) return null;
+    const meta = { league: scope.leagueLabel || null, season: scope.seasonLabel || null, city: scope.cityLabel || null };
+    if (tab === "puan") return standingsPost(standings.map((r) => ({ name: r.team_name, value: num(r.display_points) })), meta);
+    if (tab === "oyuncular") return rankingPost(active.label, active.unit, ranked.slice(0, 5).map((p) => ({ name: p.name, team: p.teamName ?? null, value: active.text(p) })), meta);
+    return fixturesPost([dayMonth(day), weekday(day)].filter(Boolean).join(" "), (days.find(([key]) => key === day)?.[1] ?? []).map((m) => ({ ...postMatch(m), finished: matchState(m) === "finished" })), meta);
+  }, [studio, tab, standings, active, ranked, day, days, scope.leagueLabel, scope.seasonLabel, scope.cityLabel]);
+
   const title = tab === "puan" ? "Puan durumu" : tab === "oyuncular" ? active.label : "Fikstür";
   return (
     <ShareStudio
@@ -283,11 +299,12 @@ export function LeagueShare({ visible, onClose, tab, initialSort, editableText =
       fileParts={[tab === "puan" ? "puan-durumu" : tab === "oyuncular" ? metric : "fikstur", scope.leagueLabel]}
       setup={setup}
       editableText={editableText}
+      studio={studio ? { ...studio, postText } : undefined}
       status={
         loading
           ? { kind: "loading" }
           : templates.length === 0
-            ? { kind: "empty", message: tab === "fikstur" ? "Bu ligde paylaşılacak maç yok." : "Bu sezonda paylaşılacak sıralama yok." }
+            ? { kind: "empty", message: (tab === "puan" ? standingsQuery : tab === "oyuncular" ? rankingsQuery : matchesQuery).isError ? "Veri yüklenemedi. Bağlantını kontrol edip yeniden dene." : tab === "fikstur" ? (dayMissing && days.length ? `${dayMonth(day)} için bu sezonda maç yok. Başka bir gün seç.` : "Bu ligde paylaşılacak maç yok.") : "Bu sezonda paylaşılacak sıralama yok." }
             : null
       }
     />
