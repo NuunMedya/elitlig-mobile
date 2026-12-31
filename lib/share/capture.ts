@@ -46,15 +46,15 @@ export async function captureToFile(target: React.RefObject<View | null>, format
 }
 
 /** Hazır görsel dosyasını cihazın paylaşım menüsüne verir (web'de indirir). */
-export async function shareImageFile(uri: string, fileName: string): Promise<ShareOutcome> {
+export async function shareImageFile(uri: string, fileName: string, ext: "png" | "jpg" = "png"): Promise<ShareOutcome> {
   if (Platform.OS === "web") {
-    downloadUri(uri, fileName);
+    downloadUri(uri, fileName, ext);
     return "downloaded";
   }
   if (!(await Sharing.isAvailableAsync())) return "unavailable";
   await Sharing.shareAsync(uri, {
-    mimeType: "image/png",
-    UTI: "public.png",
+    mimeType: ext === "jpg" ? "image/jpeg" : "image/png",
+    UTI: ext === "jpg" ? "public.jpeg" : "public.png",
     dialogTitle: "Görseli kaydet ya da paylaş",
   });
   return "shared";
@@ -87,12 +87,12 @@ async function renderOnWeb(target: React.RefObject<View | null>, width: number, 
   return out.toDataURL("image/png");
 }
 
-function downloadUri(uri: string, fileName: string) {
+function downloadUri(uri: string, fileName: string, ext: "png" | "jpg" = "png") {
   const doc = (globalThis as { document?: Document }).document;
   if (!doc) return;
   const link = doc.createElement("a");
   link.href = uri;
-  link.download = `${fileName}.png`;
+  link.download = `${fileName}.${ext}`;
   doc.body.appendChild(link);
   link.click();
   link.remove();

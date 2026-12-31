@@ -413,6 +413,49 @@ test("eski teyit yanıtı yenisini ezmez", async () => {
   assert.deepEqual([status, sent, box.get().length], ["confirmed", ["no_answer", "confirmed"], 0]);
 });
 
+test("yazma sürerken hesap değişirse kayıt yeni kişinin oturumuyla gitmez", async () => {
+  const sent = [];
+  let hold = null;
+  let writes = 0;
+  const disk = new Map();
+  const box = custom({
+    write: async (u, v) => {
+      writes += 1;
+      if (u === 1 && writes === 2) await new Promise((r) => (hold = r));
+      disk.set(u, v);
+    },
+    send: async (e) => void sent.push(e.id),
+  }, disk);
+  await box.open(1);
+  const going = box.submit(entry("a"));
+  while (!hold) await sleep(1);
+  const other = box.open(2);
+  hold();
+  await Promise.all([other, going]);
+  assert.deepEqual(sent, []);
+  await box.open(1);
+  await box.flush();
+  assert.deepEqual([sent, box.get().length], [["a"], 0]);
+});
+
+test("telefona yazılamayan bekleyen kayıt saklandı sayılmaz", async () => {
+  let full = true;
+  const box = custom({
+    write: async () => {
+      if (full) throw new Error("disk dolu");
+    },
+    send: async () => {
+      throw { kind: "offline", ambiguous: true };
+    },
+  });
+  await box.open(1);
+  assert.equal((await box.submit(entry("a"))).status, "queued");
+  assert.equal(box.stored(), false);
+  full = false;
+  await box.submit(entry("b"));
+  assert.equal(box.stored(), true);
+});
+
 test("aynı kişinin sonuçları yazıldığı sırayla gider", async () => {
   let up = false;
   const sent = [];

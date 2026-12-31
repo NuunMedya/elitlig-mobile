@@ -26,6 +26,9 @@ function classify(error: unknown): SendFailure {
   return { ...readStatus(error.status, error.code), message, code: error.code, details: salesDetails(error) };
 }
 
+/** Bekleyen kayıt telefona yazılamadığında gösterilir. */
+export const UNSTORED = "Bağlantı yok ve telefona da kaydedilemedi (yer dolu olabilir). Gönderilene kadar uygulamayı kapatmayın.";
+
 let me: number | null = null;
 
 export const callOutbox = createOutbox({

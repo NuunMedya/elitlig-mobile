@@ -126,11 +126,18 @@ export function createOutbox(deps: OutboxDeps) {
 
   const boxOf = (owner: number | null) => (owner == null ? EMPTY : (boxes.get(owner) ?? EMPTY));
   let writes: Promise<void> = Promise.resolve();
+  /** Son yazması başarısız olan kutular (depo dolu): kayıtları yalnız bellekte. */
+  const unsaved = new Set<number>();
   const commit = (owner: number, next: OutboxEntry[]): Promise<void> => {
     boxes.set(owner, next.length ? next : EMPTY);
     if (owner === user) listeners.forEach((fn) => fn());
     const value = JSON.stringify(next);
-    writes = writes.then(() => deps.write(owner, value)).catch(() => undefined);
+    writes = writes
+      .then(() => deps.write(owner, value))
+      .then(
+        () => void unsaved.delete(owner),
+        () => void unsaved.add(owner)
+      );
     return writes;
   };
   const patch = (owner: number, id: string, changes: Partial<OutboxEntry>) => commit(owner, boxOf(owner).map((e) => (e.id === id ? { ...e, ...changes } : e)));
@@ -224,6 +231,11 @@ export function createOutbox(deps: OutboxDeps) {
       }
       if (!exists) {
         await patch(owner, id, { uncertain: true });
+        // Yazma sürerken hesap değişmiş olabilir: kayıt yeni kişinin oturumuyla gitmez.
+        if (user !== owner) {
+          await patch(owner, id, { uncertain: entry.uncertain, parked: true });
+          return { done: false, failure: null, error: null };
+        }
         data = await deps.send({ ...entry, uncertain: true, body: freshBody(entry.body) });
       }
       await close(owner, entry, data);
@@ -317,6 +329,8 @@ export function createOutbox(deps: OutboxDeps) {
         return { status: "queued" };
       }).then(async (result) => {
         if (options.replace) await drop(owner, options.replace);
+        // Telefona yazılamadıysa bir kez daha denenir; olmazsa ekran doğrusunu söyler.
+        if (result.status === "queued" && unsaved.has(owner)) await commit(owner, boxOf(owner));
         return result;
       });
     } finally {
@@ -352,6 +366,8 @@ export function createOutbox(deps: OutboxDeps) {
   const own = <T>(fn: (owner: number) => Promise<T>) => (user == null ? Promise.resolve(undefined) : fn(user));
 
   return {
+    /** Açık kutu telefona yazılabildi mi? Hayırsa bekleyenler uygulama kapanınca kaybolur. */
+    stored: () => user == null || !unsaved.has(user),
     open,
     submit,
     flush,

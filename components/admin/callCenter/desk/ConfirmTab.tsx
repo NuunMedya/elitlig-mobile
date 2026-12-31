@@ -11,7 +11,7 @@ import { StyleSheet, Switch, Text, View } from "react-native";
 
 import { BottomSheet, Button, Chip, EmptyState, ErrorState, Input, Skeleton, Touchable, useToast } from "@/components/ui";
 import { clockOf, dayTitle, slotText } from "@/lib/admin/callDesk";
-import { callOutbox, useCallOutbox } from "@/lib/admin/callOutbox";
+import { UNSTORED, callOutbox, useCallOutbox } from "@/lib/admin/callOutbox";
 import { errorText } from "@/lib/admin/errors";
 import { dialNumber } from "@/lib/admin/dial";
 import { waNumber } from "@/lib/api/admin/contacts";
@@ -166,7 +166,7 @@ export function useConfirm(sales: boolean) {
       const result = await callOutbox.submit<ConfirmSaved>(entry);
       const queued = result.status === "queued";
       toast.show({
-        message: queued ? `${call.teamName}: ${STATUS[status].label}. Bağlantı gelince gönderilecek.` : `${call.teamName}: ${STATUS[status].label}.`,
+        message: queued ? `${call.teamName}: ${STATUS[status].label}. ${callOutbox.stored() ? "Bağlantı gelince gönderilecek." : UNSTORED}` : `${call.teamName}: ${STATUS[status].label}.`,
         tone: queued ? "warn" : "success",
         duration: 6000,
         action: result.status === "saved" && result.data.repeated ? undefined : {

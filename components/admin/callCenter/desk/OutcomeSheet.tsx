@@ -36,7 +36,7 @@ import {
   type OutcomeDef,
   type ShowSlot,
 } from "@/lib/admin/callDesk";
-import { callOutbox } from "@/lib/admin/callOutbox";
+import { UNSTORED, callOutbox } from "@/lib/admin/callOutbox";
 import { errorText } from "@/lib/admin/errors";
 import type { OutboxEntry } from "@/lib/admin/outboxCore";
 import { deskKeys } from "@/lib/api/admin/callDesk";
@@ -179,7 +179,7 @@ export function OutcomeSheet({
       onSaved({
         item,
         label: def.label,
-        message: !saved ? "Telefonda saklandı, bağlantı gelince gönderilecek." : booking ? saved.message : "",
+        message: !saved ? (callOutbox.stored() ? "Telefonda saklandı, bağlantı gelince gönderilecek." : UNSTORED) : booking ? saved.message : "",
         queued: !saved,
         entry: { ...entry, createdAt: Date.now(), uncertain: false, state: "waiting", attempts: 0 },
       });

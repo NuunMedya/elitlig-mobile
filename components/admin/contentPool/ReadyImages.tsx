@@ -59,7 +59,7 @@ export function ReadyImages({ images, text, onText, onShared, footer }: { images
     try {
       if (text) await Clipboard.setStringAsync(text).catch(() => false);
       const image = list[at.index];
-      if ((await shareImageFile(image.uri, image.name)) === "unavailable") throw new Error("unavailable");
+      if ((await shareImageFile(image.uri, image.name, image.ext)) === "unavailable") throw new Error("unavailable");
       setTurn({ ...at, list });
     } catch {
       setTurn(null);
